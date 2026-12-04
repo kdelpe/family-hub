@@ -66,7 +66,10 @@ function Theatre({ story }: { story: Story }) {
         </div>
       </div>
       <div className={styles.title}>
-        <h1>{story.title}</h1>
+        {/* Focusable, for Hide's dialog to return to once its button has gone. */}
+        <h1 id="story-title" tabIndex={-1}>
+          {story.title}
+        </h1>
         {where && <p>{where}</p>}
         {story.status === 'draft' && <p className={styles.draft}>Draft · not shared with the family yet</p>}
         <HideIt story={story} />
@@ -199,8 +202,9 @@ function Transcript({ story, q, setQ }: { story: Story; q: string; setQ: (q: str
               )}
               {g.lines.map((line, j) => (
                 <p key={j} className={styles.line}>
-                  <span>{timestamp(line.at)}</span>
-                  {pattern ? <Highlight text={line.text} pattern={pattern} /> : line.text}
+                  <span className={styles.at}>{timestamp(line.at)}</span>
+                  {/* One grid cell for the words, however many marks split them. */}
+                  <span>{pattern ? <Highlight text={line.text} pattern={pattern} /> : line.text}</span>
                 </p>
               ))}
             </div>
@@ -234,14 +238,17 @@ function HideIt({ story }: { story: Story }) {
     },
     onError: onSessionEnded(queryClient),
   })
-  if (story.status !== 'published' || !story.teller || user?.person_id !== story.teller.id) {
+  if (!story.teller || user?.person_id !== story.teller.id) {
     return null
   }
+  // The dialog stays mounted once the story is hidden, so it can close and hand focus back.
   return (
     <>
-      <button ref={button} type="button" onClick={() => setAsking(true)} className={`pill ${styles.hide}`}>
-        Hide this story
-      </button>
+      {story.status === 'published' && (
+        <button ref={button} type="button" onClick={() => setAsking(true)} className={`pill ${styles.hide}`}>
+          Hide this story
+        </button>
+      )}
       <ConfirmDialog
         open={asking}
         question={`Hide “${story.title}”?`}
@@ -255,7 +262,7 @@ function HideIt({ story }: { story: Story }) {
           hide.reset()
           setAsking(false)
         }}
-        focusAfterClose={() => button.current}
+        focusAfterClose={() => (button.current?.isConnected ? button.current : document.getElementById('story-title'))}
       />
     </>
   )

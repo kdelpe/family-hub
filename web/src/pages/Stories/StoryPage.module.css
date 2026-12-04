@@ -56,6 +56,10 @@
   overflow-wrap: anywhere;
 }
 
+.title h1:focus {
+  outline: none;
+}
+
 .title h1 {
   margin: 0;
   font-family: var(--font-serif);
@@ -310,7 +314,7 @@ a.chip:hover {
   color: var(--text);
 }
 
-.line span {
+.line .at {
   padding-top: 3px;
   font-size: 13px;
   color: var(--muted);

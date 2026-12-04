@@ -103,6 +103,8 @@ describe('StoryPage', () => {
     expect(within(transcript).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Landing at JFK'])
     expect(transcript.querySelectorAll('mark')).toHaveLength(1)
     expect(transcript.querySelector('mark')).toHaveTextContent('snow')
+    // The marked word stays in its sentence, beside the timestamp.
+    expect(transcript.querySelector('mark')!.parentElement).toHaveTextContent('I saw snow for the first time and ran out in my socks.')
     expect(transcript.querySelectorAll('p')).toHaveLength(2)
 
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search the transcript' }), { target: { value: 'zzz' } })
@@ -134,6 +136,8 @@ describe('StoryPage', () => {
     expect(url).toBe('/api/stories/brooklyn')
     expect(JSON.parse(init!.body as string)).toEqual({ status: 'draft', consent_confirmed: false })
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Hide this story' })).not.toBeInTheDocument())
+    // Its button gone, focus lands on the title rather than being lost.
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveFocus())
   })
 
   it('offers hiding to no one but the storyteller', () => {
