@@ -51,9 +51,9 @@ export function WelcomeInvite() {
       {linkBroken ? (
         <BrokenLink tokenMissing={token === ''} />
       ) : preview.isError ? (
-        <div className={`${page.form} ${styles.column}`}>
+        <div className={page.form}>
           <PageTitle>Welcome</PageTitle>
-          <h1 className={`${page.title} ${styles.title}`}>Welcome</h1>
+          <h1 className={page.title}>Welcome</h1>
           <p role="alert" className={page.error}>
             {errorMessage(preview.error)}
           </p>
@@ -121,7 +121,7 @@ function SetPassword({ token, link }: { token: string; link: LinkPreview }) {
 
   return (
     // noValidate: an empty field gets the plain-language error under it, not the browser's bubble.
-    <form noValidate className={`${page.form} ${styles.column}`} onSubmit={onSubmit}>
+    <form noValidate className={page.form} onSubmit={onSubmit}>
       <PageTitle>{invite ? 'Welcome' : 'Choose a new password'}</PageTitle>
       {/* For password managers, so the saved password is filed under this email. */}
       <input type="email" name="username" autoComplete="username" value={link.invitee_email} readOnly hidden />
@@ -136,7 +136,7 @@ function SetPassword({ token, link }: { token: string; link: LinkPreview }) {
         </div>
       )}
       <div className={page.heading}>
-        <h1 className={`${page.title} ${styles.title}`}>
+        <h1 className={page.title}>
           {invite ? (firstName ? `Welcome to the family, ${firstName}` : 'Welcome to the family') : 'Choose a new password'}
         </h1>
         <span className={styles.intro}>
@@ -203,10 +203,10 @@ function BrokenLink({ focusHeading = false, tokenMissing = false }: { focusHeadi
     }
   }, [focusHeading])
   return (
-    <div className={`${page.form} ${styles.column}`}>
+    <div className={page.form}>
       <PageTitle>This link doesn’t work anymore</PageTitle>
       <div className={page.heading}>
-        <h1 ref={heading} tabIndex={-1} className={`${page.title} ${styles.title}`}>
+        <h1 ref={heading} tabIndex={-1} className={page.title}>
           This link doesn’t work anymore
         </h1>
         <span className={styles.intro}>

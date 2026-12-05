@@ -47,12 +47,7 @@ export function Login() {
       <title>Sign in — Pluviose Family Hub</title>
       <main className={page.main}>
         <form className={page.form} onSubmit={onSubmit}>
-          <div className={page.heading}>
-            <h1 lang="ht" className={`${page.title} ${styles.title}`}>
-              Lakay se lakay
-            </h1>
-            <span className={styles.subtitle}>There’s no place like home.</span>
-          </div>
+          <h1 className={page.title}>Sign in</h1>
 
           <div className={page.field}>
             <label htmlFor="si-email" className={page.label}>
@@ -102,15 +97,13 @@ export function Login() {
           <button type="submit" aria-disabled={signIn.isPending} className={`pill ${page.primary}`}>
             {signIn.isPending ? 'Signing in…' : 'Sign in'}
           </button>
-          <span className={styles.requestAccess}>
-            First time here?{' '}
-            <Link to="/auth/request-access" className={styles.strong}>
-              Request access
-            </Link>
-          </span>
-
-          <span className={styles.note}>Already invited? Use the link in your invitation email.</span>
         </form>
+        <p className={styles.requestAccess}>
+          New to the family hub?{' '}
+          <Link to="/auth/request-access" className={styles.strong}>
+            Request access
+          </Link>
+        </p>
       </main>
     </>
   )
