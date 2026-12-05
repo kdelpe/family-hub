@@ -346,7 +346,10 @@ func (s *Service) update(ctx context.Context, viewer family.Viewer, id uuid.UUID
 		// Only what the patch names: a teller since deleted from the tree mustn't block changing the people.
 		var teller *uuid.UUID
 		var people []uuid.UUID
-		if patch.TellerID.Set {
+		// The teller kept is held too when it's shared or agreed to now, so it can't leave the tree meanwhile.
+		newlyAgreed := consentAt != nil && row.ConsentConfirmedAt == nil
+		newlyShared := status == statusPublished && row.Status != statusPublished
+		if patch.TellerID.Set || newlyAgreed || newlyShared {
 			teller = f.TellerID
 		}
 		if patch.PersonIDs.Set {

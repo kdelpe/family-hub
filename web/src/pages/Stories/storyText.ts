@@ -87,60 +87,42 @@ export function byChapter(story: Pick<Story, 'chapters' | 'transcript'>) {
 
 type Line = { at: number; text: string }
 
-// The box's text as lines, each keeping its stored breaks when its time and words match, or else when its words
-// match as many originals left as rows (in order); otherwise as typed, rather than with another line's breaks.
+// The box's text as lines, each keeping its stored breaks: lines with the same words pair in order when as many
+// are left as stored, else by time and words; any other row is as typed, rather than with another line's breaks.
 export function transcriptFor(text: string, original: Line[] | null): Line[] {
   if (original && text === transcriptText(original)) {
     return original
   }
   const stored = original ?? []
-  const flat = stored.map((l) => flatLine(l.text))
-  const used = new Set<number>()
-  const sameTime = new Map<string, number[]>()
-  stored.forEach((l, i) => {
-    const k = `${l.at} ${flat[i]}`
-    const list = sameTime.get(k)
-    if (list) {
-      list.push(i)
-    } else {
-      sameTime.set(k, [i])
-    }
-  })
-  const rows = parseTranscript(text)
-  const texts: (string | null)[] = rows.map((row) => {
-    const i = sameTime.get(`${row.at} ${row.text}`)?.find((j) => !used.has(j))
-    if (i === undefined) {
-      return null
-    }
-    used.add(i)
-    return stored[i]!.text
-  })
-  const leftByWords = new Map<string, number[]>()
-  stored.forEach((_, i) => {
-    if (!used.has(i)) {
-      const list = leftByWords.get(flat[i]!)
+  const group = <T,>(items: T[], key: (item: T) => string) => {
+    const groups = new Map<string, number[]>()
+    items.forEach((item, i) => {
+      const k = key(item)
+      const list = groups.get(k)
       if (list) {
         list.push(i)
       } else {
-        leftByWords.set(flat[i]!, [i])
+        groups.set(k, [i])
       }
+    })
+    return groups
+  }
+  const rows = parseTranscript(text)
+  const texts: (string | null)[] = rows.map(() => null)
+  const storedByWords = group(stored, (l) => flatLine(l.text))
+  for (const [words, ks] of group(rows, (row) => row.text)) {
+    const js = storedByWords.get(words) ?? []
+    if (js.length === ks.length) {
+      ks.forEach((k, n) => (texts[k] = stored[js[n]!]!.text))
+      continue
     }
-  })
-  const wanting = new Map<string, number[]>()
-  rows.forEach((row, k) => {
-    if (texts[k] === null) {
-      const list = wanting.get(row.text)
-      if (list) {
-        list.push(k)
-      } else {
-        wanting.set(row.text, [k])
+    const used = new Set<number>()
+    for (const k of ks) {
+      const j = js.find((j) => !used.has(j) && stored[j]!.at === rows[k]!.at)
+      if (j !== undefined) {
+        used.add(j)
+        texts[k] = stored[j]!.text
       }
-    }
-  })
-  for (const [words, ks] of wanting) {
-    const left = leftByWords.get(words) ?? []
-    if (left.length === ks.length) {
-      ks.forEach((k, n) => (texts[k] = stored[left[n]!]!.text))
     }
   }
   return rows.map((row, k) => ({ ...row, text: texts[k] ?? row.text }))
