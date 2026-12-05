@@ -16,3 +16,68 @@ export function timestamp(seconds: number): string {
 
 // "Your father", from the tree's "Father"; "You" stays as it is.
 export const yourRelation = (relation: string) => (relation === 'You' ? relation : `Your ${relation.toLowerCase()}`)
+
+// "8:15" or "1:02:09" as seconds; null when it isn't a time.
+export function seconds(time: string): number | null {
+  // Minutes run past 59 only without hours ("105:30").
+  const m = time.trim().match(/^(\d+):(\d{1,2}):(\d{2})$/) ?? time.trim().match(/^()(\d+):(\d{2})$/)
+  if (!m) {
+    return null
+  }
+  const [h, min, s] = [Number(m[1] || 0), Number(m[2]), Number(m[3])]
+  const at = h * 3600 + min * 60 + s
+  // The server takes up to a day.
+  if (s > 59 || (m[1] !== '' && min > 59) || at > 86400) {
+    return null
+  }
+  return at
+}
+
+// One line for each thing said; a line may start with its time ("8:15 Papa had gone ahead…"), or follow one on a line
+// of its own, as copied transcripts often do. A line without one keeps the time before it.
+export function parseTranscript(text: string): { at: number; text: string }[] {
+  const lines: { at: number; text: string }[] = []
+  let at = 0
+  for (const raw of text.split('\n')) {
+    const line = raw.trim()
+    const alone = line ? seconds(line) : null
+    if (alone !== null) {
+      at = alone
+      continue
+    }
+    const m = line.match(/^(\d+(?::\d{1,2})?:\d{2})\s+(.*)$/)
+    const time = m ? seconds(m[1]!) : null
+    if (m && time !== null) {
+      at = time
+      lines.push({ at, text: m[2]!.trim() })
+    } else if (line) {
+      lines.push({ at, text: line })
+    }
+  }
+  return lines
+}
+
+// The lines back as Add a story shows them to edit; a line holding a break joins up, as each row is one line.
+export const flatLine = (text: string) => text.replace(/\s*\n\s*/g, ' ').trim()
+
+export const transcriptText = (lines: { at: number; text: string }[]) => lines.map((l) => `${timestamp(l.at)} ${flatLine(l.text)}`).join('\n')
+
+// The Add a story guide's topics (design-notes §4.7b), in its order.
+export const topicOrder = ['Growing up', 'Moving & immigration', 'Weddings', 'Work', 'Recipes', 'Holidays']
+
+// The lines under their chapters, in one pass: the server sends both in order. Lines before the first chapter have none.
+export function byChapter(story: Pick<Story, 'chapters' | 'transcript'>) {
+  const chapters = story.chapters ?? []
+  const groups: { chapter: number; lines: { at: number; text: string }[] }[] = [{ chapter: -1, lines: [] }]
+  let next = 0
+  for (const line of story.transcript ?? []) {
+    while (next < chapters.length && chapters[next]!.at <= line.at) {
+      groups.push({ chapter: next++, lines: [] })
+    }
+    groups.at(-1)!.lines.push(line)
+  }
+  while (next < chapters.length) {
+    groups.push({ chapter: next++, lines: [] })
+  }
+  return groups
+}

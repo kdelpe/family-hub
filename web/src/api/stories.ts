@@ -59,6 +59,28 @@ export const storyQuery = (id: string) => ({
   queryFn: ({ signal }: { signal?: AbortSignal }) => api<Story>('GET', `/stories/${encodeURIComponent(id)}`, { signal }),
 })
 
+// What Add a story sends; null leaves a field empty, or clears it when changing one.
+export type StoryFields = {
+  title: string
+  teller_id: string | null
+  consent_confirmed: boolean
+  recorded_on: string | null
+  recorded_on_precision: DatePrecision | null
+  place: string | null
+  summary: string | null
+  language: Story['language']
+  chapters: { at: number; title: string }[]
+  transcript: { at: number; text: string }[]
+  topics: string[]
+  person_ids: string[]
+  other_people: string[]
+}
+
+// Admins only for now; a new story starts as a draft.
+export const createStory = (body: StoryFields) => api<Story>('POST', '/stories', { body })
+
+export const updateStory = (id: string, body: Partial<StoryFields> & { status?: Story['status'] }) =>
+  api<Story>('PATCH', `/stories/${encodeURIComponent(id)}`, { body })
+
 // The storyteller's own change: back to a draft, consent withdrawn, so it isn't shared again without asking them.
-export const hideStory = (id: string) =>
-  api<Story>('PATCH', `/stories/${encodeURIComponent(id)}`, { body: { status: 'draft', consent_confirmed: false } })
+export const hideStory = (id: string) => updateStory(id, { status: 'draft', consent_confirmed: false })
