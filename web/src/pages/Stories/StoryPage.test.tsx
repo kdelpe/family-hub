@@ -48,9 +48,9 @@ const tree = {
 }
 const bus = story({ id: 'bus', title: 'The night the band bus broke down', recorded_on: '2026-09-01', featured: false, chapters: undefined, transcript: undefined })
 
-function renderPage(shown?: Story, published: Story[] = [story({}), bus], personId = 'maya', also: Story[] = []) {
+function renderPage(shown?: Story, published: Story[] = [story({}), bus], personId = 'maya', also: Story[] = [], role = 'member') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
-  client.setQueryData(authKeys.me, { id: 'u1', email: 'maya.pluviose@example.com', role: 'member', person_id: personId })
+  client.setQueryData(authKeys.me, { id: 'u1', email: 'maya.pluviose@example.com', role, person_id: personId })
   client.setQueryData(treeKeys.all, tree)
   client.setQueryData(storyKeys.published, published)
   for (const s of shown ? [shown, ...also] : also) {
@@ -144,6 +144,16 @@ describe('StoryPage', () => {
     renderPage(story({}))
 
     expect(screen.queryByRole('button', { name: 'Hide this story' })).not.toBeInTheDocument()
+  })
+
+  it('lets admins edit it, and no one else', () => {
+    renderPage(story({}), undefined, 'maya', [], 'admin')
+    expect(screen.getByRole('link', { name: 'Edit story' })).toHaveAttribute('href', '/stories/brooklyn/edit')
+  })
+
+  it('offers editing to no member', () => {
+    renderPage(story({}))
+    expect(screen.queryByRole('link', { name: 'Edit story' })).not.toBeInTheDocument()
   })
 
   it('jumps from a chapter to its heading, clearing a search that hid it', () => {

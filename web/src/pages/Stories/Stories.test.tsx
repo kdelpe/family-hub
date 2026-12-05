@@ -46,9 +46,9 @@ const tree = {
   relationships: [{ id: 'r1', type: 'parent_child', subtype: 'biological', parent_id: 'jr', child_id: 'maya' }],
 }
 
-function renderPage({ stories = published, drafts = [] as Story[] } = {}) {
+function renderPage({ stories = published, drafts = [] as Story[], role = 'admin' } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
-  client.setQueryData(authKeys.me, { id: 'u1', email: 'maya.pluviose@example.com', role: 'admin', person_id: 'maya' })
+  client.setQueryData(authKeys.me, { id: 'u1', email: 'maya.pluviose@example.com', role, person_id: 'maya' })
   client.setQueryData(treeKeys.all, tree)
   client.setQueryData(storyKeys.published, stories)
   client.setQueryData(storyKeys.drafts, drafts)
@@ -147,6 +147,20 @@ describe('Stories', () => {
     // Read out too, not only drawn on the still.
     expect(within(drafts).getByText('Draft')).not.toHaveAttribute('aria-hidden')
     expect(within(drafts).getByText('Draft').closest('[aria-hidden="true"]')).toBeNull()
+  })
+
+  it('lets admins add a story and carry on with a draft', () => {
+    renderPage({ drafts: [story({ id: 'kitchen', title: 'Grandma’s kitchen in Jacmel', status: 'draft', teller: nadege })] })
+
+    expect(screen.getByRole('link', { name: '+ Add a story' })).toHaveAttribute('href', '/stories/new')
+    expect(screen.getByRole('link', { name: 'Continue editing “Grandma’s kitchen in Jacmel”' })).toHaveAttribute('href', '/stories/kitchen/edit')
+  })
+
+  it('leaves adding and editing out for members', () => {
+    renderPage({ drafts: [story({ id: 'kitchen', title: 'Grandma’s kitchen in Jacmel', status: 'draft', teller: nadege })], role: 'member' })
+
+    expect(screen.queryByRole('link', { name: '+ Add a story' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Continue editing/ })).not.toBeInTheDocument()
   })
 
   it('gives the recording date even when the storyteller isn’t known', () => {
