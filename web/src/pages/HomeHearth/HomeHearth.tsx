@@ -173,6 +173,17 @@ function Card<T>({
       measure()
     }
   }, [full, moves, measure])
+  // On a short page, a hidden copy of the first three rows is laid out just long enough to be measured at the new width.
+  const sizer = useRef<HTMLDivElement>(null)
+  const [sizingWidth, setSizingWidth] = useState<number>()
+  useLayoutEffect(() => {
+    const first = sizer.current?.firstElementChild
+    const last = sizer.current?.lastElementChild
+    if (sizingWidth !== undefined && first && last) {
+      setFullHeight(last.getBoundingClientRect().bottom - first.getBoundingClientRect().top)
+      setSizingWidth(undefined)
+    }
+  }, [sizingWidth])
   useEffect(() => {
     const box = rows.current?.parentElement
     if (!box || typeof ResizeObserver === 'undefined' || pages < 2) {
@@ -185,7 +196,7 @@ function Card<T>({
         if (rows.current?.childElementCount === perPage) {
           measure()
         } else {
-          setFullHeight(undefined)
+          setSizingWidth(rows.current?.clientWidth)
         }
       }
     })
@@ -210,6 +221,16 @@ function Card<T>({
         className={[styles.rows, moves > 0 && styles.turned, leaving && styles.leaving].filter(Boolean).join(' ')}>
         {shown!.map(children)}
       </div>
+    )
+  }
+  if (sizingWidth !== undefined && items && items.length > perPage) {
+    body = (
+      <>
+        <div ref={sizer} aria-hidden="true" inert className={`${styles.rows} ${styles.sizer}`} style={{ width: sizingWidth }}>
+          {items.slice(0, perPage).map(children)}
+        </div>
+        {body}
+      </>
     )
   }
   return (
