@@ -206,6 +206,23 @@
   gap: 12px;
 }
 
+/* Its card fills the row, as the other card does. */
+.hold {
+  display: grid;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .turned {
+    animation: turnIn 0.5s ease-out both;
+  }
+}
+
+@keyframes turnIn {
+  from {
+    opacity: 0;
+  }
+}
+
 .more {
   flex: none;
   min-height: 44px;

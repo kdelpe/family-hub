@@ -15,7 +15,7 @@ import { PersonHoverCard } from '../../components/PersonHoverCard/PersonHoverCar
 import { StoryOfTheWeek } from '../Stories/StoryOfTheWeek'
 import styles from './HomeHearth.module.css'
 
-// Home (design-notes §4.1): the greeting, the Story of the week, Coming up and New in the family. On this day waits
+// Home (design-notes §4.1): the greeting, the Story of the week, Coming up and New in the tree. On this day waits
 // for photos (Phase 5).
 export function HomeHearth({ now = new Date() }: { now?: Date }) {
   const { user, person } = useSignedIn()
@@ -81,6 +81,7 @@ function Card<T>({
   id,
   title,
   more,
+  turn,
   className,
   query,
   items,
@@ -89,7 +90,8 @@ function Card<T>({
 }: {
   id: string
   title: string
-  more: string
+  more?: string
+  turn?: number
   className?: string
   query: UseQueryResult<Home>
   items: T[] | undefined
@@ -115,7 +117,7 @@ function Card<T>({
     body = <p className={styles.muted}>{empty}</p>
   } else {
     body = (
-      <div ref={rows} className={styles.rows}>
+      <div ref={rows} key={turn} className={turn ? `${styles.rows} ${styles.turned}` : styles.rows}>
         {(open ? items : items.slice(0, shownAtFirst)).map(children)}
       </div>
     )
@@ -126,7 +128,7 @@ function Card<T>({
         <h2 id={id} className={styles.cardTitle}>
           {title}
         </h2>
-        {!open && items && items.length > shownAtFirst && (
+        {more && !open && items && items.length > shownAtFirst && (
           <button
             type="button"
             onClick={(event) => {
@@ -168,6 +170,10 @@ function BirthdayRow({ birthday, soonest, viewerId }: { birthday: Birthday; soon
   )
 }
 
+const turnEvery = 8000
+
+// Three at a time; when there are more, the next three every 8 seconds, round again, except while the pointer or
+// focus is on the card or motion is paused.
 function Newcomers({ query, viewerId, now }: { query: UseQueryResult<Home>; viewerId: string | null; now: Date }) {
   const newcomers = query.data?.newcomers
   // The whole tree, only when there's someone to name a relation for.
@@ -175,35 +181,63 @@ function Newcomers({ query, viewerId, now }: { query: UseQueryResult<Home>; view
   const { relations, isPending } = useRelations(viewerId, needsTree)
   // Held until the tree is read, so a row's line doesn't change under the reader; without it, just when.
   const ready = !needsTree || !isPending
+  const [paused] = useMotionPaused()
+  const [held, setHeld] = useState(false)
+  const [turn, setTurn] = useState(0)
+  const count = newcomers?.length ?? 0
+  const turns = count > shownAtFirst && !paused && !held
+  useEffect(() => {
+    if (!turns) {
+      return
+    }
+    const timer = setInterval(() => setTurn((t) => t + 1), turnEvery)
+    return () => clearInterval(timer)
+  }, [turns])
+  const shown =
+    newcomers && count > shownAtFirst
+      ? Array.from({ length: shownAtFirst }, (_, i) => newcomers[(turn * shownAtFirst + i) % count]!)
+      : newcomers
   return (
-    <Card
-      id="home-new"
-      title="New in the family"
-      more="See more"
-      className={styles.second}
-      query={query}
-      empty="Nobody new in the last month."
-      items={ready ? newcomers : undefined}
-    >
-      {(n: Newcomer) => {
-        const relation = relations?.get(n.id)
-        const added = `added ${addedOn(n.added_at, now)}`
-        return (
-          <div key={n.id} className={styles.row}>
-            <span aria-hidden="true" className={styles.avatar}>
-              {initials(n)}
-            </span>
-            <div className={styles.rowWords}>
-              <PersonHoverCard person={n} viewerId={viewerId}>
-                <Link to={`/people/${n.id}`} className={styles.rowTitle}>
-                  {fullName(n)}
-                </Link>
-              </PersonHoverCard>
-              <span className={styles.muted}>{relation ? `${relation} · ${added}` : added[0]!.toUpperCase() + added.slice(1)}</span>
-            </div>
-          </div>
-        )
+    <div
+      className={styles.hold}
+      onPointerEnter={() => setHeld(true)}
+      onPointerLeave={() => setHeld(false)}
+      onFocus={() => setHeld(true)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) {
+          setHeld(false)
+        }
       }}
-    </Card>
+    >
+      <Card
+        id="home-new"
+        title="New in the tree"
+        turn={turn}
+        className={styles.second}
+        query={query}
+        empty="Nobody added to the tree in the last month."
+        items={ready ? shown : undefined}
+      >
+        {(n: Newcomer) => {
+          const relation = relations?.get(n.id)
+          const added = `added ${addedOn(n.added_at, now)}`
+          return (
+            <div key={n.id} className={styles.row}>
+              <span aria-hidden="true" className={styles.avatar}>
+                {initials(n)}
+              </span>
+              <div className={styles.rowWords}>
+                <PersonHoverCard person={n} viewerId={viewerId}>
+                  <Link to={`/people/${n.id}`} className={styles.rowTitle}>
+                    {fullName(n)}
+                  </Link>
+                </PersonHoverCard>
+                <span className={styles.muted}>{relation ? `${relation} · ${added}` : added[0]!.toUpperCase() + added.slice(1)}</span>
+              </div>
+            </div>
+          )
+        }}
+      </Card>
+    </div>
   )
 }

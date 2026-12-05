@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { authKeys } from '../../api/auth'
 import { type Home, homeKeys } from '../../api/home'
@@ -116,7 +116,7 @@ describe('HomeHearth', () => {
     expect(card.getByRole('link', { name: 'Nadège’s birthday' })).toHaveAttribute('href', '/people/nadege')
     expect(card.getByText('Today')).toBeInTheDocument()
     expect(card.getByText('In 4 days')).toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: 'New in the family' })).getByText('Nobody new in the last month.')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'New in the tree' })).getByText('Nobody added to the tree in the last month.')).toBeInTheDocument()
   })
 
   it('shows three birthdays, then the rest on See all', () => {
@@ -179,10 +179,67 @@ describe('HomeHearth', () => {
       ],
     })
 
-    const card = within(screen.getByRole('region', { name: 'New in the family' }))
+    const card = within(screen.getByRole('region', { name: 'New in the tree' }))
     expect(card.getByRole('link', { name: 'Naomie Désir' })).toHaveAttribute('href', '/people/naomie')
     expect(await card.findByText('Cousin · added Tuesday')).toBeInTheDocument()
     expect(card.getByText('Added today')).toBeInTheDocument()
+  })
+
+  describe('with more than three newcomers', () => {
+    const five = ['Ana', 'Bea', 'Cal', 'Dov', 'Eli'].map((first, i) => ({
+      id: `n${i}`,
+      first_name: first,
+      last_name: 'Pluviose',
+      added_at: new Date(`2026-11-1${i}T12:00`).toISOString(),
+    }))
+    const names = () =>
+      within(screen.getByRole('region', { name: 'New in the tree' }))
+        .getAllByRole('link')
+        .map((a) => a.textContent)
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('shows three at a time, with no See more, and moves on to the next three, round again', () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      renderHome(null, { birthdays: [], newcomers: five })
+
+      expect(names()).toEqual(['Ana Pluviose', 'Bea Pluviose', 'Cal Pluviose'])
+      expect(screen.queryByRole('button', { name: 'See more' })).toBeNull()
+      act(() => vi.advanceTimersByTime(8000))
+      expect(names()).toEqual(['Dov Pluviose', 'Eli Pluviose', 'Ana Pluviose'])
+    })
+
+    it('holds still while pointed at', () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      renderHome(null, { birthdays: [], newcomers: five })
+
+      fireEvent.pointerEnter(screen.getByRole('region', { name: 'New in the tree' }))
+      act(() => vi.advanceTimersByTime(16000))
+
+      expect(names()).toEqual(['Ana Pluviose', 'Bea Pluviose', 'Cal Pluviose'])
+    })
+
+    it('holds still when motion is paused', () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      let setPaused: (paused: boolean) => void = () => {}
+      function Pause() {
+        setPaused = useMotionPaused()[1]
+        return null
+      }
+      render(<Pause />)
+      act(() => setPaused(true))
+      try {
+        renderHome(null, { birthdays: [], newcomers: five })
+
+        act(() => vi.advanceTimersByTime(16000))
+
+        expect(names()).toEqual(['Ana Pluviose', 'Bea Pluviose', 'Cal Pluviose'])
+      } finally {
+        act(() => setPaused(false))
+      }
+    })
   })
 
   it('shows a card for a name pointed at, with links to their profile and their place in the tree', async () => {
