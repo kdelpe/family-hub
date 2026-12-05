@@ -287,6 +287,9 @@ func (s *Service) DeletePerson(ctx context.Context, id uuid.UUID) error {
 func (s *Service) RestorePerson(ctx context.Context, id uuid.UUID) (Person, error) {
 	var person Person
 	err := s.write(ctx, "restore person", func(q *gen.Queries) error {
+		if err := q.BumpStoriesOfPerson(ctx, &id); err != nil {
+			return fmt.Errorf("bump their stories: %w", err)
+		}
 		n, err := q.RestorePerson(ctx, id)
 		if err != nil {
 			return fmt.Errorf("restore person: %w", err)

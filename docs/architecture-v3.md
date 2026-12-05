@@ -379,7 +379,7 @@ CREATE TABLE stories (
   created_at            TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at            TIMESTAMPTZ NOT NULL DEFAULT now(),
   deleted_at            TIMESTAMPTZ,
-  revision              INTEGER NOT NULL DEFAULT 1,   -- counts its own edits (not featuring another story), for if_revision
+  revision              INTEGER NOT NULL DEFAULT 1,   -- counts its edits and restores of people in it (not featuring another), for if_revision
   CHECK ((recorded_on IS NULL) = (recorded_on_precision IS NULL)),
   CHECK (status <> 'published' OR consent_confirmed_at IS NOT NULL),
   CHECK (featured_at IS NULL OR status = 'published')

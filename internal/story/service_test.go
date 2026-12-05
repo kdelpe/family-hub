@@ -742,6 +742,26 @@ func TestSharingWaitsForATellerBeingRemovedFromTheTree(t *testing.T) {
 	assert.Equal(t, "draft", got.Status)
 }
 
+func TestRestoringSomeoneInAStoryMakesOlderCopiesStale(t *testing.T) {
+	f := newFixture(t)
+	aunt := f.person(t, "Rosa", "Pluviose")
+	story := f.publish(t, f.member, Input{Title: "Brooklyn", PersonIDs: []uuid.UUID{aunt}})
+	_, err := f.pool.Exec(t.Context(), `UPDATE persons SET deleted_at = now() WHERE id = $1`, aunt)
+	require.NoError(t, err)
+	opened, err := f.svc.Get(t.Context(), f.member, story.ID)
+	require.NoError(t, err)
+	_, err = family.NewService(f.pool).RestorePerson(t.Context(), aunt)
+	require.NoError(t, err)
+
+	_, err = f.svc.Update(t.Context(), f.member, opened.ID,
+		Patch{PersonIDs: family.Opt[[]uuid.UUID]{Set: true}, IfRevision: family.Opt[int32]{Set: true, Value: opened.Revision}})
+
+	require.ErrorIs(t, err, ErrChanged)
+	got, err := f.svc.Get(t.Context(), f.member, story.ID)
+	require.NoError(t, err)
+	assert.Len(t, got.People, 1)
+}
+
 func TestFeaturingAnotherStoryLeavesThisOnesRevision(t *testing.T) {
 	f := newFixture(t)
 	featured := family.Opt[bool]{Set: true, Value: true}
