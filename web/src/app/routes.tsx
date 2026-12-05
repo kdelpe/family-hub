@@ -17,6 +17,7 @@ import { PersonProfile } from '../pages/PersonProfile/PersonProfile'
 import { RequestAccess } from '../pages/RequestAccess/RequestAccess'
 import { Requests } from '../pages/Requests/Requests'
 import { Stories } from '../pages/Stories/Stories'
+import { AddStory } from '../pages/Stories/AddStory'
 import { StoryPage } from '../pages/Stories/StoryPage'
 import { WelcomeInvite } from '../pages/WelcomeInvite/WelcomeInvite'
 import { AppShell } from './AppShell'
@@ -50,7 +51,9 @@ export const routes: RouteObject[] = [
       ...[...menuPages, ...adminPages].map(({ path }) => ({ path, element: built[path] ?? <NotBuiltYet /> })),
       { path: '/people/:id', element: <PersonProfile /> },
       { path: '/events/:id', element: <EventPage /> },
+      { path: '/stories/new', element: <AddStory /> },
       { path: '/stories/:id', element: <StoryPage /> },
+      { path: '/stories/:id/edit', element: <AddStory /> },
       { path: '/profile', element: <MyProfile /> },
       { path: '/requests', element: <Requests /> },
       { path: '/account', element: <Account /> },
