@@ -241,6 +241,32 @@ describe('HomeHearth', () => {
       expect(names()).toEqual(['Ana Pluviose', 'Bea Pluviose', 'Cal Pluviose'])
     })
 
+    it('stops with its pause button, and goes again with play', () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      renderHome(null, { birthdays: [], newcomers: five })
+      const card = within(screen.getByRole('region', { name: 'New in the tree' }))
+
+      fireEvent.click(card.getByRole('button', { name: 'New in the tree: pause' }))
+      fireEvent.blur(card.getByRole('button', { name: 'New in the tree: play' }))
+      act(() => vi.advanceTimersByTime(16000))
+      expect(names()).toEqual(['Ana Pluviose', 'Bea Pluviose', 'Cal Pluviose'])
+
+      fireEvent.click(card.getByRole('button', { name: 'New in the tree: play' }))
+      act(() => vi.advanceTimersByTime(4000 + fadeOut))
+      expect(names()).toEqual(['Dov Pluviose', 'Eli Pluviose'])
+    })
+
+    it('keeps the rows shown when pointed at while they fade out', () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      renderHome(null, { birthdays: [], newcomers: five })
+
+      act(() => vi.advanceTimersByTime(4000))
+      fireEvent.pointerEnter(screen.getByRole('region', { name: 'New in the tree' }))
+      act(() => vi.advanceTimersByTime(fadeOut * 2))
+
+      expect(names()).toEqual(['Ana Pluviose', 'Bea Pluviose', 'Cal Pluviose'])
+    })
+
     it('pages by hand, back and forth, and says which page it shows', () => {
       vi.useFakeTimers({ shouldAdvanceTime: true })
       renderHome(null, { birthdays: [], newcomers: five })

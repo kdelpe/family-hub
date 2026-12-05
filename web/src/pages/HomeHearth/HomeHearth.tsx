@@ -79,7 +79,8 @@ const turnEvery = 4000
 export const fadeOut = 300
 
 // Three rows at a time; when there are more, the next three every 4 seconds, then the first again, except while the
-// pointer or keyboard focus is on the card or motion is paused. The pager moves by hand, with or without it.
+// pointer or keyboard focus is on the card, motion is paused, or its pager's pause button is pressed. The pager also
+// moves by hand.
 function useTurns(count: number) {
   const [paused] = useMotionPaused()
   // Held apart: a pointer leaving mustn't restart it while a link in the card still has focus.
@@ -88,13 +89,18 @@ function useTurns(count: number) {
   const [page, setPage] = useState(0)
   const [moves, setMoves] = useState(0)
   const [leaving, setLeaving] = useState(false)
+  const [stopped, setStopped] = useState(false)
   const pages = Math.max(1, Math.ceil(count / perPage))
   const swap = useRef<ReturnType<typeof setTimeout>>(undefined)
+  // An automatic swap still fading out when a hold starts is called off, so the rows under the reader stay.
+  const autoSwap = useRef(false)
   const go = useCallback(
-    (by: number) => {
+    (by: number, auto = false) => {
       clearTimeout(swap.current)
+      autoSwap.current = auto
       setLeaving(true)
       swap.current = setTimeout(() => {
+        autoSwap.current = false
         setPage((p) => (((p + by) % pages) + pages) % pages)
         setMoves((m) => m + 1)
         setLeaving(false)
@@ -102,13 +108,20 @@ function useTurns(count: number) {
     },
     [pages],
   )
-  const turns = pages > 1 && !paused && !pointerIn && !focusIn
+  const turns = pages > 1 && !paused && !stopped && !pointerIn && !focusIn
   useEffect(() => {
     if (!turns) {
       return
     }
-    const timer = setInterval(() => go(1), turnEvery)
-    return () => clearInterval(timer)
+    const timer = setInterval(() => go(1, true), turnEvery)
+    return () => {
+      clearInterval(timer)
+      if (autoSwap.current) {
+        clearTimeout(swap.current)
+        autoSwap.current = false
+        setLeaving(false)
+      }
+    }
   }, [turns, go])
   useEffect(() => () => clearTimeout(swap.current), [])
   const hold = {
@@ -121,7 +134,7 @@ function useTurns(count: number) {
       }
     },
   }
-  return { page: page % pages, pages, moves, leaving, hold, go }
+  return { page: page % pages, pages, moves, leaving, hold, go, stopped: stopped || paused, setStopped }
 }
 
 // A card with its title and three of its rows at a time.
@@ -142,15 +155,43 @@ function Card<T>({
   empty: string
   children: (item: T) => ReactNode
 }) {
-  const { page, pages, moves, leaving, hold, go } = useTurns(items?.length ?? 0)
+  const { page, pages, moves, leaving, hold, go, stopped, setStopped } = useTurns(items?.length ?? 0)
   const shown = items?.slice(page * perPage, page * perPage + perPage)
   const rows = useRef<HTMLDivElement>(null)
   const [fullHeight, setFullHeight] = useState<number>()
-  useLayoutEffect(() => {
-    if (shown?.length === perPage && rows.current) {
-      setFullHeight(rows.current.offsetHeight)
+  const full = shown?.length === perPage
+  // From the rows themselves, not the box (which the kept height stretches), and again when the card's width changes.
+  const measure = useCallback(() => {
+    const first = rows.current?.firstElementChild
+    const last = rows.current?.lastElementChild
+    if (first && last) {
+      setFullHeight(last.getBoundingClientRect().bottom - first.getBoundingClientRect().top)
     }
-  }, [shown?.length, moves])
+  }, [])
+  useLayoutEffect(() => {
+    if (full) {
+      measure()
+    }
+  }, [full, moves, measure])
+  useEffect(() => {
+    const box = rows.current?.parentElement
+    if (!box || typeof ResizeObserver === 'undefined' || pages < 2) {
+      return
+    }
+    let width = box.clientWidth
+    const observer = new ResizeObserver(() => {
+      if (box.clientWidth !== width) {
+        width = box.clientWidth
+        if (rows.current?.childElementCount === perPage) {
+          measure()
+        } else {
+          setFullHeight(undefined)
+        }
+      }
+    })
+    observer.observe(box)
+    return () => observer.disconnect()
+  }, [pages, measure])
 
   let body: ReactNode
   if (query.isError && !items) {
@@ -180,13 +221,21 @@ function Card<T>({
         {pages > 1 && (
           <div className={styles.pager}>
             <button type="button" aria-label={`${title}: previous`} onClick={() => go(-1)} className={styles.pageButton}>
-              ‹
+              <span aria-hidden="true">‹</span>
             </button>
             <span className={styles.pageCount}>
               {page + 1} of {pages}
             </span>
             <button type="button" aria-label={`${title}: next`} onClick={() => go(1)} className={styles.pageButton}>
-              ›
+              <span aria-hidden="true">›</span>
+            </button>
+            <button
+              type="button"
+              aria-label={stopped ? `${title}: play` : `${title}: pause`}
+              onClick={() => setStopped(!stopped)}
+              className={styles.pageButton}
+            >
+              <span aria-hidden="true" className={stopped ? styles.playIcon : styles.pauseIcon} />
             </button>
           </div>
         )}
