@@ -76,14 +76,3 @@ WHERE sp.story_id = @story_id AND p.id = sp.person_id AND p.deleted_at IS NULL;
 
 -- name: AddStoryPeople :exec
 INSERT INTO story_persons (story_id, person_id) SELECT @story_id, unnest(@person_ids::uuid[]);
-
--- A restored person shows up in their stories again, so a copy opened before isn't current. In id order, story rows
--- before the person's, as a story's edit takes them.
--- name: BumpStoriesOfPerson :exec
-UPDATE stories SET revision = revision + 1
-WHERE id IN (
-  SELECT s.id FROM stories s
-  WHERE s.deleted_at IS NULL
-    AND (s.teller_person_id = @person_id OR EXISTS (SELECT 1 FROM story_persons sp WHERE sp.story_id = s.id AND sp.person_id = @person_id))
-  ORDER BY s.id FOR UPDATE
-);

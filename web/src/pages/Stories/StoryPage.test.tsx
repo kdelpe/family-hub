@@ -38,7 +38,7 @@ const story = (over: Partial<Story>): Story => ({
   featured: true,
   created_by: null,
   created_at: '2026-11-26T10:00:00Z',
-  revision: 4,
+  revision: '4-ab',
   ...over,
 })
 

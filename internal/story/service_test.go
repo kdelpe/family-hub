@@ -105,7 +105,7 @@ func TestCreateAndGet(t *testing.T) {
 			created, err := f.svc.Create(t.Context(), f.member, tt.in)
 			require.NoError(t, err)
 
-			tt.want.ID, tt.want.CreatedBy, tt.want.CreatedAt, tt.want.Revision = created.ID, &f.member.UserID, created.CreatedAt, 1
+			tt.want.ID, tt.want.CreatedBy, tt.want.CreatedAt, tt.want.Revision, tt.want.edits = created.ID, &f.member.UserID, created.CreatedAt, created.Revision, 1
 			assert.Equal(t, tt.want, created)
 			got, err := f.svc.Get(t.Context(), f.member, created.ID)
 			require.NoError(t, err)
@@ -662,7 +662,7 @@ func TestAChangeMadeAgainstAnOldCopyIsRefused(t *testing.T) {
 			require.NoError(t, err)
 
 			got, err := f.svc.Update(t.Context(), f.member, story.ID,
-				Patch{Title: family.Opt[string]{Set: true, Value: "Flatbush"}, IfRevision: family.Opt[int32]{Set: true, Value: story.Revision}})
+				Patch{Title: family.Opt[string]{Set: true, Value: "Flatbush"}, IfRevision: family.Opt[string]{Set: true, Value: story.Revision}})
 
 			if tt.wantErr != nil {
 				require.ErrorIs(t, err, tt.wantErr)
@@ -673,7 +673,7 @@ func TestAChangeMadeAgainstAnOldCopyIsRefused(t *testing.T) {
 			}
 			require.NoError(t, err)
 			assert.Equal(t, "Flatbush", got.Title)
-			assert.Equal(t, story.Revision+1, got.Revision)
+			assert.Equal(t, story.edits+1, got.edits)
 		})
 	}
 }
@@ -742,24 +742,37 @@ func TestSharingWaitsForATellerBeingRemovedFromTheTree(t *testing.T) {
 	assert.Equal(t, "draft", got.Status)
 }
 
-func TestRestoringSomeoneInAStoryMakesOlderCopiesStale(t *testing.T) {
+func TestRestoringOrRemovingSomeoneInAStoryMakesOlderCopiesStale(t *testing.T) {
 	f := newFixture(t)
-	aunt := f.person(t, "Rosa", "Pluviose")
-	story := f.publish(t, f.member, Input{Title: "Brooklyn", PersonIDs: []uuid.UUID{aunt}})
-	_, err := f.pool.Exec(t.Context(), `UPDATE persons SET deleted_at = now() WHERE id = $1`, aunt)
-	require.NoError(t, err)
-	opened, err := f.svc.Get(t.Context(), f.member, story.ID)
-	require.NoError(t, err)
-	_, err = family.NewService(f.pool).RestorePerson(t.Context(), aunt)
-	require.NoError(t, err)
+	tests := []struct {
+		name         string
+		removedFirst bool
+		// change: what happens to the tagged person after the copy is opened.
+		change string
+	}{
+		{name: "restored", removedFirst: true, change: `UPDATE persons SET deleted_at = NULL WHERE id = $1`},
+		{name: "removed", change: `UPDATE persons SET deleted_at = now() WHERE id = $1`},
+	}
 
-	_, err = f.svc.Update(t.Context(), f.member, opened.ID,
-		Patch{PersonIDs: family.Opt[[]uuid.UUID]{Set: true}, IfRevision: family.Opt[int32]{Set: true, Value: opened.Revision}})
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			aunt := f.person(t, "Rosa", "Pluviose")
+			story := f.publish(t, f.member, Input{Title: "Brooklyn", PersonIDs: []uuid.UUID{aunt}})
+			if tt.removedFirst {
+				_, err := f.pool.Exec(t.Context(), `UPDATE persons SET deleted_at = now() WHERE id = $1`, aunt)
+				require.NoError(t, err)
+			}
+			opened, err := f.svc.Get(t.Context(), f.member, story.ID)
+			require.NoError(t, err)
+			_, err = f.pool.Exec(t.Context(), tt.change, aunt)
+			require.NoError(t, err)
 
-	require.ErrorIs(t, err, ErrChanged)
-	got, err := f.svc.Get(t.Context(), f.member, story.ID)
-	require.NoError(t, err)
-	assert.Len(t, got.People, 1)
+			_, err = f.svc.Update(t.Context(), f.member, opened.ID,
+				Patch{Title: family.Opt[string]{Set: true, Value: "Flatbush"}, IfRevision: family.Opt[string]{Set: true, Value: opened.Revision}})
+
+			require.ErrorIs(t, err, ErrChanged)
+		})
+	}
 }
 
 func TestFeaturingAnotherStoryLeavesThisOnesRevision(t *testing.T) {
@@ -780,7 +793,7 @@ func TestFeaturingAnotherStoryLeavesThisOnesRevision(t *testing.T) {
 }
 
 func TestAHideMayNameTheRevisionItWasMadeAgainst(t *testing.T) {
-	assert.True(t, Patch{Status: family.Opt[string]{Set: true, Value: "draft"}, IfRevision: family.Opt[int32]{Set: true, Value: 3}}.OnlyHides())
+	assert.True(t, Patch{Status: family.Opt[string]{Set: true, Value: "draft"}, IfRevision: family.Opt[string]{Set: true, Value: "3-0"}}.OnlyHides())
 }
 
 func TestATellerWhoCanEditStillWithdrawsConsentByHiding(t *testing.T) {

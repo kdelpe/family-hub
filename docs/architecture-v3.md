@@ -379,7 +379,7 @@ CREATE TABLE stories (
   created_at            TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at            TIMESTAMPTZ NOT NULL DEFAULT now(),
   deleted_at            TIMESTAMPTZ,
-  revision              INTEGER NOT NULL DEFAULT 1,   -- counts its edits and restores of people in it (not featuring another), for if_revision
+  revision              INTEGER NOT NULL DEFAULT 1,   -- counts its own edits (not featuring another story), for if_revision
   CHECK ((recorded_on IS NULL) = (recorded_on_precision IS NULL)),
   CHECK (status <> 'published' OR consent_confirmed_at IS NOT NULL),
   CHECK (featured_at IS NULL OR status = 'published')
@@ -538,7 +538,7 @@ Server-side checks enforce this (a member's `PATCH /api/persons/{id}` is rejecte
 | DELETE | `/api/media/{id}` | uploader/admin | Soft delete (object removal is deferred, §9) |
 | GET | `/api/stories` | session | Published stories, without chapters or transcript (`GET /api/stories/{id}` has them); `?teller_id=&topic=&q=` (`q` searches title, summary and transcript); the featured one first. `?status=draft` lists drafts instead: those the caller added or tells, or everyone's for admins (the "Your drafts" row) |
 | POST | `/api/stories` | admin (members when `MEMBERS_CAN_CONTRIBUTE=true`, not built yet) | Create a draft (with `person_ids`, `other_people`, and from Phase 5 `media_id`). `media_id` must be a `for_story` recording uploaded by the caller (admins may use anyone's), and not already used by another story |
-| GET/PATCH | `/api/stories/{id}` | GET: session (drafts: their creator, their teller and admins); PATCH: admin, or the creator when contributions are enabled; the teller may always hide it (§9.6): a member's PATCH other than `{status: "draft", consent_confirmed: false}` (either or both, optionally with `if_revision`) is a `403`; a published story is hidden only by `status: "draft"`, since `consent_confirmed: false` alone is a `400` that leaves it published | Read / update, including chapters, transcript and publishing (requires `consent_confirmed_at`). A story carries `revision`, a count of its edits; an optional `if_revision` applies the change only if the story is still at that revision, checked under its lock, otherwise `409`, so an edit made against a copy someone has since changed (even changed and changed back) isn't applied |
+| GET/PATCH | `/api/stories/{id}` | GET: session (drafts: their creator, their teller and admins); PATCH: admin, or the creator when contributions are enabled; the teller may always hide it (§9.6): a member's PATCH other than `{status: "draft", consent_confirmed: false}` (either or both, optionally with `if_revision`) is a `403`; a published story is hidden only by `status: "draft"`, since `consent_confirmed: false` alone is a `400` that leaves it published | Read / update, including chapters, transcript and publishing (requires `consent_confirmed_at`). A story carries `revision`, a string naming the copy: its edit count and who of the tree it shows, so restoring or removing someone in it changes it too; an optional `if_revision` applies the change only if the story is still at that revision, checked under its lock, otherwise `409`, so an edit made against a copy someone has since changed (even changed and changed back) isn't applied |
 | DELETE | `/api/stories/{id}` | admin (the creator too once members can contribute) | Soft delete |
 | GET | `/api/stories/{id}/captions.vtt` | as GET `/api/stories/{id}` | WebVTT captions generated from the transcript |
 

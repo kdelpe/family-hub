@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"reflect"
 	"slices"
 	"strings"
@@ -85,8 +86,10 @@ type Story struct {
 	Featured            bool
 	CreatedBy           *uuid.UUID
 	CreatedAt           time.Time
-	// Revision counts its edits: an edit may name it (Patch.IfRevision) to apply only if no one has changed it since.
-	Revision int32
+	// Revision is the copy as seen: its edit count and who of the tree is in it, so an edit naming it (Patch.IfRevision)
+	// is refused once someone has changed it or restored or removed someone in it.
+	Revision string
+	edits    int32
 }
 
 // Person is a name only, so a story never shows a date or contact the viewer couldn't see.
@@ -143,7 +146,7 @@ type Patch struct {
 	OtherPeople         family.Opt[[]string]
 	// A precondition, checked under the story's lock: the change applies only if the story is still at this revision
 	// (Story.Revision), so an edit made against a copy someone has since changed is refused rather than applied.
-	IfRevision family.Opt[int32]
+	IfRevision family.Opt[string]
 }
 
 // Filter narrows a list; Drafts lists drafts instead of published stories.
@@ -283,8 +286,18 @@ func (s *Service) update(ctx context.Context, viewer family.Viewer, id uuid.UUID
 		if err != nil {
 			return err
 		}
-		if patch.IfRevision.Set && patch.IfRevision.Value != row.Revision {
-			return fmt.Errorf("%w: someone has changed it since", ErrChanged)
+		if patch.IfRevision.Set {
+			people, err := q.ListStoryPeople(ctx, []uuid.UUID{id})
+			if err != nil {
+				return fmt.Errorf("list story people: %w", err)
+			}
+			ids := make([]uuid.UUID, len(people))
+			for i, p := range people {
+				ids[i] = p.ID
+			}
+			if patch.IfRevision.Value != revision(row.Revision, row.LiveTellerID, ids) {
+				return fmt.Errorf("%w: someone has changed it since", ErrChanged)
+			}
 		}
 		current, err := toInput(row)
 		if err != nil {
@@ -537,7 +550,34 @@ func withPeople(ctx context.Context, q *gen.Queries, stories []Story) error {
 		s := &stories[at[row.StoryID]]
 		s.People = append(s.People, Person{ID: row.ID, FirstName: row.FirstName, LastName: row.LastName})
 	}
+	for i := range stories {
+		s := &stories[i]
+		var teller *uuid.UUID
+		if s.Teller != nil {
+			teller = &s.Teller.ID
+		}
+		ids := make([]uuid.UUID, len(s.People))
+		for j, p := range s.People {
+			ids[j] = p.ID
+		}
+		s.Revision = revision(s.edits, teller, ids)
+	}
 	return nil
+}
+
+// revision names a copy by its edits and who of the tree it shows, so restoring or removing someone in it counts too.
+func revision(edits int32, teller *uuid.UUID, people []uuid.UUID) string {
+	h := fnv.New64a()
+	if teller != nil {
+		h.Write(teller[:])
+	}
+	h.Write([]byte{0})
+	sorted := slices.Clone(people)
+	slices.SortFunc(sorted, func(a, b uuid.UUID) int { return bytes.Compare(a[:], b[:]) })
+	for _, id := range sorted {
+		h.Write(id[:])
+	}
+	return fmt.Sprintf("%d-%x", edits, h.Sum64())
 }
 
 // lockPeople holds the teller and the people in the story until commit, so none of them is deleted meanwhile.
@@ -577,7 +617,7 @@ func toStory(row gen.GetStoryRow) (Story, error) {
 		ID: row.ID, Title: row.Title, Status: row.Status, ConsentConfirmed: row.ConsentConfirmedAt != nil,
 		RecordedOn: formatDate(row.RecordedOn, row.RecordedOnPrecision), RecordedOnPrecision: row.RecordedOnPrecision,
 		Place: row.Place, Summary: row.Summary, Language: row.Language, Topics: row.Topics, People: []Person{},
-		OtherPeople: row.OtherPeople, Featured: row.FeaturedAt != nil, CreatedBy: row.CreatedBy, CreatedAt: row.CreatedAt, Revision: row.Revision,
+		OtherPeople: row.OtherPeople, Featured: row.FeaturedAt != nil, CreatedBy: row.CreatedBy, CreatedAt: row.CreatedAt, edits: row.Revision,
 	}
 	if row.TellerID != nil {
 		story.Teller = &Person{ID: *row.TellerID, FirstName: *row.TellerFirstName, LastName: row.TellerLastName}

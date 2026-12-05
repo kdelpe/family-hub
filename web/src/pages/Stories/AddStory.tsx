@@ -229,7 +229,7 @@ function Guide({ story }: { story?: Story }) {
   // Status goes only when it changes, so a save neither undoes another admin's publish nor reads as hiding it.
   const savedStatus = useRef<Story['status']>(story?.status ?? 'draft')
   // The revision this guide's copy is of: a save made against it is refused once someone else has changed the story.
-  const revision = useRef<number | null>(story?.revision ?? null)
+  const revision = useRef<string | null>(story?.revision ?? null)
   const [done, setDone] = useState<Story | null>(null)
   const [tried, setTried] = useState<string | null>(null)
   const sheet = useRef<HTMLElement>(null)

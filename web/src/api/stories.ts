@@ -23,8 +23,8 @@ export type Story = {
   featured: boolean
   created_by: string | null
   created_at: string
-  // Counts its edits: an edit naming it (if_revision) applies only if no one has changed the story since.
-  revision: number
+  // The copy as seen: an edit naming it (if_revision) applies only if no one has changed the story since.
+  revision: string
 }
 
 export const storyKeys = {
@@ -82,7 +82,7 @@ export type StoryFields = {
 export const createStory = (body: StoryFields) => api<Story>('POST', '/stories', { body })
 
 // With if_revision, a 409 if someone has changed the story since that revision.
-export const updateStory = (id: string, body: Partial<StoryFields> & { status?: Story['status']; if_revision?: number }) =>
+export const updateStory = (id: string, body: Partial<StoryFields> & { status?: Story['status']; if_revision?: string }) =>
   api<Story>('PATCH', `/stories/${encodeURIComponent(id)}`, { body })
 
 // The storyteller's own change: back to a draft, consent withdrawn, so it isn't shared again without asking them.

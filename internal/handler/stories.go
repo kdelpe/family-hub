@@ -56,7 +56,7 @@ type storyResponse struct {
 	Featured            bool                  `json:"featured"`
 	CreatedBy           *uuid.UUID            `json:"created_by"`
 	CreatedAt           time.Time             `json:"created_at"`
-	Revision            int32                 `json:"revision"`
+	Revision            string                `json:"revision"`
 }
 
 type storyPersonResponse struct {
@@ -101,7 +101,7 @@ type updateStoryRequest struct {
 	Topics              optional[[]string]        `json:"topics"`
 	PersonIDs           optional[[]uuid.UUID]     `json:"person_ids"`
 	OtherPeople         optional[[]string]        `json:"other_people"`
-	IfRevision          required[int32]           `json:"if_revision"`
+	IfRevision          required[string]          `json:"if_revision"`
 }
 
 // List takes ?teller_id=&topic=&q=, and ?status=draft for drafts instead of published stories.
@@ -189,7 +189,7 @@ func (s *Stories) Update(w http.ResponseWriter, r *http.Request) {
 		Chapters: family.Opt[[]story.Chapter](req.Chapters), Transcript: family.Opt[[]story.Line](req.Transcript),
 		Topics: family.Opt[[]string](req.Topics), PersonIDs: family.Opt[[]uuid.UUID](req.PersonIDs),
 		OtherPeople: family.Opt[[]string](req.OtherPeople),
-		IfRevision:  family.Opt[int32](req.IfRevision),
+		IfRevision:  family.Opt[string](req.IfRevision),
 	}
 	update := s.svc.Update
 	if !viewer.IsAdmin {

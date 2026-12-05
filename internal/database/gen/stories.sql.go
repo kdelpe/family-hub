@@ -26,23 +26,6 @@ func (q *Queries) AddStoryPeople(ctx context.Context, arg AddStoryPeopleParams) 
 	return err
 }
 
-const bumpStoriesOfPerson = `-- name: BumpStoriesOfPerson :exec
-UPDATE stories SET revision = revision + 1
-WHERE id IN (
-  SELECT s.id FROM stories s
-  WHERE s.deleted_at IS NULL
-    AND (s.teller_person_id = $1 OR EXISTS (SELECT 1 FROM story_persons sp WHERE sp.story_id = s.id AND sp.person_id = $1))
-  ORDER BY s.id FOR UPDATE
-)
-`
-
-// A restored person shows up in their stories again, so a copy opened before isn't current. In id order, story rows
-// before the person's, as a story's edit takes them.
-func (q *Queries) BumpStoriesOfPerson(ctx context.Context, personID *uuid.UUID) error {
-	_, err := q.db.Exec(ctx, bumpStoriesOfPerson, personID)
-	return err
-}
-
 const clearStoryPeople = `-- name: ClearStoryPeople :exec
 DELETE FROM story_persons sp
 USING persons p
