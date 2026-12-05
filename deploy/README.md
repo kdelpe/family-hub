@@ -76,8 +76,8 @@ The backups are **Lightsail snapshots** of the whole server, database included (
 
   ```sh
   umask 077  # the dump holds everyone's details, so only you can read it
-cd ~/family-hub && docker compose exec -T postgres pg_dump -U app -Fc familyhub > ~/familyhub-$(date +%F).dump
-chmod 600 ~/familyhub-*.dump
+  cd ~/family-hub && docker compose exec -T postgres pg_dump -U app -Fc familyhub > ~/familyhub-$(date +%F).dump
+  chmod 600 ~/familyhub-*.dump
   ```
 
   then on your computer `scp ubuntu@<server IP>:~/familyhub-*.dump .`, and delete the file from the server. Keep it somewhere private: it holds everyone's details.
