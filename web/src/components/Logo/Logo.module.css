@@ -1,15 +1,8 @@
-.ground {
-  fill: var(--accent-tint);
+.line {
   stroke: var(--accent);
 }
 
-.stem {
-  fill: none;
-  stroke: var(--accent);
-  stroke-linecap: round;
-}
-
-.top {
+.crown {
   fill: var(--accent);
 }
 
@@ -17,19 +10,14 @@
   fill: var(--logo-leaf);
 }
 
-.onCover .ground {
-  fill: var(--cover-hover);
+.onCover .line {
   stroke: var(--gold);
 }
 
-.onCover .stem {
-  stroke: var(--gold);
-}
-
-.onCover .top {
-  fill: var(--on-cover-soft);
+.onCover .crown {
+  fill: var(--gold);
 }
 
 .onCover .leaf {
-  fill: var(--logo-cover-leaf);
+  fill: var(--gold-pale);
 }

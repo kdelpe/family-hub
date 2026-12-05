@@ -12,37 +12,12 @@ import {
 } from '../../api/contacts'
 import { AskButton } from '../../components/AskButton/AskButton'
 import { CheckPill } from '../../components/CheckPill/CheckPill'
+import { LogoMark } from '../../components/Logo/Logo'
 import { PhotoFade } from '../../components/PhotoFade/PhotoFade'
 import { familyName } from '../../lib/familySides'
 import { fullName, initials } from '../../lib/names'
 import { type Book, type BookPage, letterOf, nameOf, pageNumber, pageTints } from './bookPages'
 import styles from './Members.module.css'
-
-export function TreeMark({ size, className }: { size: number; className: string }) {
-  return (
-    <svg aria-hidden="true" width={size} height={size} viewBox="0 0 80 80" className={className}>
-      <g fill="none" stroke="currentColor" strokeLinecap="round">
-        <path d="M40 70 V38" strokeWidth="3.2" />
-        <path
-          d="M40 52 C33 47 27 45 20 38 M40 52 C47 47 53 45 60 38 M40 44 C36 38 32 34 28 26 M40 44 C44 38 48 34 52 26 M40 38 V18"
-          strokeWidth="2.2"
-        />
-        <path d="M30 70 C35 67 45 67 50 70" strokeWidth="1.6" />
-      </g>
-      <g fill="currentColor">
-        <circle cx="20" cy="36" r="4.2" />
-        <circle cx="60" cy="36" r="4.2" />
-        <circle cx="27" cy="24" r="4.2" />
-        <circle cx="53" cy="24" r="4.2" />
-        <circle cx="40" cy="15" r="4.6" />
-        <circle cx="33" cy="31" r="3" />
-        <circle cx="47" cy="31" r="3" />
-        <circle cx="14" cy="44" r="2.6" />
-        <circle cx="66" cy="44" r="2.6" />
-      </g>
-    </svg>
-  )
-}
 
 const flourish = (where: string) => (
   <svg aria-hidden="true" width="34" height="34" viewBox="0 0 34 34" className={`${styles.flourish} ${where}`}>
@@ -147,7 +122,7 @@ function Body({ page, book, viewerId, paused, goTo }: { page: BookPage } & Omit<
           {flourish(styles.bottomLeft!)}
           {flourish(styles.bottomRight!)}
           <div className={styles.coverWords}>
-            <TreeMark size={120} className={styles.gold!} />
+            <LogoMark size={120} className={styles.gold!} />
             <span className={styles.coverTitle}>{familyName}</span>
             <span aria-hidden="true" className={styles.coverRule}>
               <span />
@@ -165,14 +140,14 @@ function Body({ page, book, viewerId, paused, goTo }: { page: BookPage } & Omit<
         <div className={`${styles.cover} ${styles.backCover}`}>
           <span aria-hidden="true" className={styles.hingeBack} />
           <span aria-hidden="true" className={styles.borderBack} />
-          <TreeMark size={64} className={styles.goldSoft!} />
+          <LogoMark size={64} className={styles.goldSoft!} />
         </div>
       )
     case 'endpaperFront':
       return (
         <div className={styles.endpaper}>
           <div className={styles.bookplate}>
-            <TreeMark size={70} className={styles.accentMark!} />
+            <LogoMark size={70} className={styles.accentMark!} />
             <span className={styles.kicker}>This book belongs to</span>
             <span className={styles.bookplateName}>{`The ${familyName} Family`}</span>
           </div>
@@ -242,7 +217,7 @@ function Body({ page, book, viewerId, paused, goTo }: { page: BookPage } & Omit<
     case 'notes':
       return (
         <div className={styles.notesPage}>
-          <TreeMark size={56} className={styles.faintMark!} />
+          <LogoMark size={56} className={styles.faintMark!} />
           <span className={styles.notesTitle}>Notes</span>
         </div>
       )
