@@ -1,11 +1,8 @@
-.stem {
-  fill: none;
+.line {
   stroke: var(--accent);
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
-.top {
+.crown {
   fill: var(--accent);
 }
 
@@ -13,11 +10,11 @@
   fill: var(--logo-leaf);
 }
 
-.onCover .stem {
+.onCover .line {
   stroke: var(--gold);
 }
 
-.onCover .top {
+.onCover .crown {
   fill: var(--gold);
 }
 
