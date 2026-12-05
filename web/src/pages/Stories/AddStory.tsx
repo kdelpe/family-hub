@@ -94,36 +94,38 @@ function chaptersOf(chapters: Form['chapters']) {
   return { valid, bad: bad < 0 ? -1 : chapters.indexOf(filled[bad]!) }
 }
 
-// The transcript to save. A box left as it was sends it back exactly as stored; edited, each row with an original's
-// words takes that original's text, breaks and all, whatever its time now, one original per row in order.
-function transcriptFor(form: Form, story: Story | undefined): Line[] {
+// The transcript to save, keeping the line breaks the box shows as spaces. Left as it was, it goes back exactly as
+// stored. Edited, a row with an original's time and words takes that original's text first; then a retimed row takes
+// the next original left with its words, in order, so repeated lines keep theirs and one never borrows another's.
+export function transcriptFor(form: Pick<Form, 'text'>, story: Story | undefined): Line[] {
   const original = story?.transcript ?? []
   if (story && form.text === transcriptText(original)) {
     return original
   }
-  // First a row with an original's time and words takes that original; then a retimed row takes the one original
-  // left with its words, only when there is just one, so a hidden break never moves to another line.
-  const rows = parseTranscript(form.text)
+  const queue = (key: (l: Line, flat: string) => string) => {
+    const byKey = new Map<string, number[]>()
+    original.forEach((l, i) => {
+      const k = key(l, flatLine(l.text))
+      byKey.set(k, [...(byKey.get(k) ?? []), i])
+    })
+    return byKey
+  }
+  const sameTime = queue((l, flat) => `${l.at} ${flat}`)
+  const sameWords = queue((_, flat) => flat)
   const used = new Set<number>()
-  const texts = rows.map((row) => {
-    const i = original.findIndex((l, j) => !used.has(j) && l.at === row.at && flatLine(l.text) === row.text)
-    if (i < 0) {
-      return null
+  const take = (list: number[] | undefined) => {
+    while (list?.length) {
+      const i = list.shift()!
+      if (!used.has(i)) {
+        used.add(i)
+        return original[i]!.text
+      }
     }
-    used.add(i)
-    return original[i]!.text
-  })
-  return rows.map((row, k) => {
-    if (texts[k] !== null) {
-      return { ...row, text: texts[k]! }
-    }
-    const left = original.flatMap((l, j) => (!used.has(j) && flatLine(l.text) === row.text ? [j] : []))
-    if (left.length !== 1) {
-      return row
-    }
-    used.add(left[0]!)
-    return { ...row, text: original[left[0]!]!.text }
-  })
+    return null
+  }
+  const rows = parseTranscript(form.text)
+  const exact = rows.map((row) => take(sameTime.get(`${row.at} ${row.text}`)))
+  return rows.map((row, k) => ({ ...row, text: exact[k] ?? take(sameWords.get(row.text)) ?? row.text }))
 }
 
 // What stops it saving, with the step to fix it on; null when it can be saved.
@@ -261,7 +263,7 @@ function Guide({ story }: { story?: Story }) {
   // Status goes only when it changes, so a save neither undoes another admin's publish nor reads as hiding it.
   const savedStatus = useRef<Story['status']>(story?.status ?? 'draft')
   // The revision this guide's copy is of: a save made against it is refused once someone else has changed the story.
-  const revision = useRef<string | null>(story?.updated_at ?? null)
+  const revision = useRef<number | null>(story?.revision ?? null)
   const [done, setDone] = useState<Story | null>(null)
   const [tried, setTried] = useState<string | null>(null)
   const sheet = useRef<HTMLElement>(null)
@@ -310,11 +312,11 @@ function Guide({ story }: { story?: Story }) {
         const updated = await updateStory(savedId, {
           ...changed,
           ...(status && status !== savedStatus.current && { status }),
-          ...(revision.current && { if_updated_at: revision.current }),
+          ...(revision.current !== null && { if_revision: revision.current }),
         })
         saved.current = fields
         savedStatus.current = updated.status
-        revision.current = updated.updated_at
+        revision.current = updated.revision
         return updated
       }
       const since = sessionGeneration()
@@ -322,14 +324,14 @@ function Guide({ story }: { story?: Story }) {
       // Saved once, it's changed from then on, even if publishing it fails.
       setSavedId(created.id)
       saved.current = fields
-      revision.current = created.updated_at
+      revision.current = created.revision
       // Signed out meanwhile, it isn't published under whoever signs in next.
       if (status !== 'published' || !sameSession(since)) {
         return created
       }
-      const published = await updateStory(created.id, { status, if_updated_at: created.updated_at })
+      const published = await updateStory(created.id, { status, if_revision: created.revision })
       savedStatus.current = published.status
-      revision.current = published.updated_at
+      revision.current = published.revision
       return published
     },
     onMutate: sessionGeneration,

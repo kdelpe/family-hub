@@ -37,7 +37,7 @@ const draft: Story = {
   featured: false,
   created_by: 'u1',
   created_at: '2026-11-26T10:00:00Z',
-  updated_at: '2026-11-27T09:00:00Z',
+  revision: 4,
 }
 
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>
@@ -150,7 +150,7 @@ describe('AddStory', () => {
       },
     ])
     // Published only if still as created.
-    expect(sent('PATCH')).toEqual([{ url: '/api/stories/new', body: { status: 'published', if_updated_at: '2026-11-27T09:00:00Z' } }])
+    expect(sent('PATCH')).toEqual([{ url: '/api/stories/new', body: { status: 'published', if_revision: 4 } }])
     expect(screen.getByRole('link', { name: 'View the story' })).toHaveAttribute('href', '/stories/new')
   })
 
@@ -217,7 +217,7 @@ describe('AddStory', () => {
     expect(await screen.findByRole('heading', { name: 'Saved as a draft' })).toBeInTheDocument()
     expect(sent('POST')).toEqual([])
     // Only what changed: a teller, a tagged person or a transcript line the form can't show exactly isn't resent.
-    expect(sent('PATCH')).toEqual([{ url: '/api/stories/brooklyn', body: { title: 'How we came to Flatbush', if_updated_at: '2026-11-27T09:00:00Z' } }])
+    expect(sent('PATCH')).toEqual([{ url: '/api/stories/brooklyn', body: { title: 'How we came to Flatbush', if_revision: 4 } }])
   })
 
   it('sends the date with its precision, even when only one changed', async () => {
@@ -229,7 +229,7 @@ describe('AddStory', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save as draft' }))
 
     expect(await screen.findByRole('heading', { name: 'Saved as a draft' })).toBeInTheDocument()
-    expect(sent('PATCH')[0]!.body).toEqual({ recorded_on: '1965', recorded_on_precision: 'circa', if_updated_at: '2026-11-27T09:00:00Z' })
+    expect(sent('PATCH')[0]!.body).toEqual({ recorded_on: '1965', recorded_on_precision: 'circa', if_revision: 4 })
   })
 
   it('keeps the breaks in a line left as it was', async () => {

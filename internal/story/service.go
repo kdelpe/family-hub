@@ -85,8 +85,8 @@ type Story struct {
 	Featured            bool
 	CreatedBy           *uuid.UUID
 	CreatedAt           time.Time
-	// UpdatedAt is its revision: an edit may name it (Patch.IfUpdatedAt) to apply only if no one has changed it since.
-	UpdatedAt time.Time
+	// Revision counts its edits: an edit may name it (Patch.IfRevision) to apply only if no one has changed it since.
+	Revision int32
 }
 
 // Person is a name only, so a story never shows a date or contact the viewer couldn't see.
@@ -142,8 +142,8 @@ type Patch struct {
 	PersonIDs           family.Opt[[]uuid.UUID]
 	OtherPeople         family.Opt[[]string]
 	// A precondition, checked under the story's lock: the change applies only if the story is still at this revision
-	// (Story.UpdatedAt), so an edit made against a copy someone has since changed is refused rather than applied.
-	IfUpdatedAt family.Opt[time.Time]
+	// (Story.Revision), so an edit made against a copy someone has since changed is refused rather than applied.
+	IfRevision family.Opt[int32]
 }
 
 // Filter narrows a list; Drafts lists drafts instead of published stories.
@@ -283,7 +283,7 @@ func (s *Service) update(ctx context.Context, viewer family.Viewer, id uuid.UUID
 		if err != nil {
 			return err
 		}
-		if patch.IfUpdatedAt.Set && !patch.IfUpdatedAt.Value.Equal(row.UpdatedAt) {
+		if patch.IfRevision.Set && patch.IfRevision.Value != row.Revision {
 			return fmt.Errorf("%w: someone has changed it since", ErrChanged)
 		}
 		current, err := toInput(row)
@@ -459,8 +459,8 @@ func (p Patch) OnlyHides() bool {
 	}
 	v := reflect.ValueOf(p)
 	for i := range v.NumField() {
-		// IfUpdatedAt changes nothing, so a hide may carry it.
-		if name := v.Type().Field(i).Name; name != "Status" && name != "ConsentConfirmed" && name != "IfUpdatedAt" && v.Field(i).FieldByName("Set").Bool() {
+		// IfRevision changes nothing, so a hide may carry it.
+		if name := v.Type().Field(i).Name; name != "Status" && name != "ConsentConfirmed" && name != "IfRevision" && v.Field(i).FieldByName("Set").Bool() {
 			return false
 		}
 	}
@@ -566,7 +566,7 @@ func toStory(row gen.GetStoryRow) (Story, error) {
 		ID: row.ID, Title: row.Title, Status: row.Status, ConsentConfirmed: row.ConsentConfirmedAt != nil,
 		RecordedOn: formatDate(row.RecordedOn, row.RecordedOnPrecision), RecordedOnPrecision: row.RecordedOnPrecision,
 		Place: row.Place, Summary: row.Summary, Language: row.Language, Topics: row.Topics, People: []Person{},
-		OtherPeople: row.OtherPeople, Featured: row.FeaturedAt != nil, CreatedBy: row.CreatedBy, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
+		OtherPeople: row.OtherPeople, Featured: row.FeaturedAt != nil, CreatedBy: row.CreatedBy, CreatedAt: row.CreatedAt, Revision: row.Revision,
 	}
 	if row.TellerID != nil {
 		story.Teller = &Person{ID: *row.TellerID, FirstName: *row.TellerFirstName, LastName: row.TellerLastName}

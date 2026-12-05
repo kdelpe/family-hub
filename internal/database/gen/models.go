@@ -143,6 +143,7 @@ type Story struct {
 	CreatedAt           time.Time
 	UpdatedAt           time.Time
 	DeletedAt           *time.Time
+	Revision            int32
 }
 
 type StoryPerson struct {

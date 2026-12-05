@@ -4,7 +4,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -104,7 +103,7 @@ func TestCreateAndGet(t *testing.T) {
 			created, err := f.svc.Create(t.Context(), f.member, tt.in)
 			require.NoError(t, err)
 
-			tt.want.ID, tt.want.CreatedBy, tt.want.CreatedAt, tt.want.UpdatedAt = created.ID, &f.member.UserID, created.CreatedAt, created.UpdatedAt
+			tt.want.ID, tt.want.CreatedBy, tt.want.CreatedAt, tt.want.Revision = created.ID, &f.member.UserID, created.CreatedAt, created.Revision
 			assert.Equal(t, tt.want, created)
 			got, err := f.svc.Get(t.Context(), f.member, created.ID)
 			require.NoError(t, err)
@@ -637,26 +636,65 @@ func TestANewTellerMustConsentAgain(t *testing.T) {
 func TestAChangeMadeAgainstAnOldCopyIsRefused(t *testing.T) {
 	f := newFixture(t)
 	jr := f.person(t, "Jean-Robert", "Pluviose")
-	story := f.publish(t, f.member, Input{Title: "Brooklyn", TellerID: &jr, ConsentConfirmed: true})
-	opened := story.UpdatedAt
-	draft := family.Opt[string]{Set: true, Value: "draft"}
-	published := family.Opt[string]{Set: true, Value: "published"}
-	// Hidden and shared again since: status and teller match the old copy, but its revision doesn't.
-	hidden, err := f.svc.Update(t.Context(), f.member, story.ID, Patch{Status: draft})
-	require.NoError(t, err)
-	_, err = f.svc.Update(t.Context(), f.member, story.ID, Patch{Status: published, IfUpdatedAt: family.Opt[time.Time]{Set: true, Value: hidden.UpdatedAt}})
-	require.NoError(t, err)
+	status := func(s string) family.Opt[string] { return family.Opt[string]{Set: true, Value: s} }
 
-	_, err = f.svc.Update(t.Context(), f.member, story.ID, Patch{Title: family.Opt[string]{Set: true, Value: "Flatbush"}, IfUpdatedAt: family.Opt[time.Time]{Set: true, Value: opened}})
+	tests := []struct {
+		name string
+		// since: changes made by someone else after the copy was opened.
+		since   []Patch
+		wantErr error
+	}{
+		{name: "no one has changed it"},
+		{name: "changed since", since: []Patch{{Title: family.Opt[string]{Set: true, Value: "Theirs"}}}, wantErr: ErrChanged},
+		{name: "hidden and shared again since", since: []Patch{{Status: status("draft")}, {Status: status("published"), ConsentConfirmed: family.Opt[bool]{Set: true, Value: true}}}, wantErr: ErrChanged},
+	}
 
-	require.ErrorIs(t, err, ErrChanged)
-	got, err := f.svc.Get(t.Context(), f.member, story.ID)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			story := f.publish(t, f.member, Input{Title: "Brooklyn", TellerID: &jr, ConsentConfirmed: true})
+			for _, p := range tt.since {
+				_, err := f.svc.Update(t.Context(), f.member, story.ID, p)
+				require.NoError(t, err)
+			}
+			before, err := f.svc.Get(t.Context(), f.member, story.ID)
+			require.NoError(t, err)
+
+			got, err := f.svc.Update(t.Context(), f.member, story.ID,
+				Patch{Title: family.Opt[string]{Set: true, Value: "Flatbush"}, IfRevision: family.Opt[int32]{Set: true, Value: story.Revision}})
+
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				after, err := f.svc.Get(t.Context(), f.member, story.ID)
+				require.NoError(t, err)
+				assert.Equal(t, before, after)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, "Flatbush", got.Title)
+			assert.Equal(t, story.Revision+1, got.Revision)
+		})
+	}
+}
+
+func TestFeaturingAnotherStoryLeavesThisOnesRevision(t *testing.T) {
+	f := newFixture(t)
+	featured := family.Opt[bool]{Set: true, Value: true}
+	first := f.publish(t, f.member, Input{Title: "First"})
+	first, err := f.svc.Update(t.Context(), f.admin, first.ID, Patch{Featured: featured})
 	require.NoError(t, err)
-	assert.Equal(t, "Brooklyn", got.Title)
+	second := f.publish(t, f.member, Input{Title: "Second"})
+
+	_, err = f.svc.Update(t.Context(), f.admin, second.ID, Patch{Featured: featured})
+
+	require.NoError(t, err)
+	got, err := f.svc.Get(t.Context(), f.member, first.ID)
+	require.NoError(t, err)
+	assert.False(t, got.Featured)
+	assert.Equal(t, first.Revision, got.Revision)
 }
 
 func TestAHideMayNameTheRevisionItWasMadeAgainst(t *testing.T) {
-	assert.True(t, Patch{Status: family.Opt[string]{Set: true, Value: "draft"}, IfUpdatedAt: family.Opt[time.Time]{Set: true, Value: time.Now()}}.OnlyHides())
+	assert.True(t, Patch{Status: family.Opt[string]{Set: true, Value: "draft"}, IfRevision: family.Opt[int32]{Set: true, Value: 3}}.OnlyHides())
 }
 
 func TestATellerWhoCanEditStillWithdrawsConsentByHiding(t *testing.T) {
