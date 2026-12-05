@@ -46,7 +46,7 @@ A private, invite-only, multi-generational family archive: interactive family tr
 | DB access | pgx v5 pool + **sqlc** | Typed queries from `.sql` files; no runtime reflection. Generated types are plain Go: `uuid.UUID` (`github.com/google/uuid`), `time.Time`, `time.Duration` for intervals, and pointers for nullable columns (`sqlc.yaml` overrides) |
 | Migrations | golang-migrate, embedded, pgx v5 driver | Auto-run gated by `AUTO_MIGRATE` |
 | Storage | S3 API via aws-sdk-go-v2 | Local server chosen at the start of Phase 5 (§9.5); R2 in prod |
-| Mail | SMTP (`net/smtp`) behind a `Mailer` interface | Mailpit local; Resend/SES/Postmark SMTP later |
+| Mail | SMTP (`net/smtp`) behind a `Mailer` interface | Mailpit local; Amazon SES SMTP in production (§14) |
 | Frontend | React 19 + TypeScript + Vite, TanStack Query, Motion, Radix UI | Focus-view family tree (§7); plain CSS, look and pages from `docs/design/` |
 | Jobs | Postgres queue (`FOR UPDATE SKIP LOCKED`) in-process | No Redis/SQS needed at this scale; added in Phase 6 |
 | Auth | Argon2id via `golang.org/x/crypto/argon2`, NFC normalization via `golang.org/x/text`; hidden password prompt for `admin create` via `golang.org/x/term` | The `x/` packages are maintained by the Go team |
@@ -109,7 +109,7 @@ family-hub/
 │       ├── styles/               # tokens.css (design-notes §1.1 variables), base.css, fonts.css
 │       ├── assets/fonts/         # the bundled woff2 files (their OFL licenses ship from public/licenses/)
 │       └── lib/                  # small pure helpers (e.g. date + precision formatting)
-├── deploy/                       # compose.yaml (production), Caddyfile, settings templates, first-deploy steps; backup + restore scripts (Phase 4c)
+├── deploy/                       # compose.yaml (production), Caddyfile, settings templates, first-deploy, update, mail and backup steps
 ├── docs/
 │   └── architecture-v3.md        # the design; kept current as decisions change
 ├── CLAUDE.md                     # working rules (branches, commits, approach)
@@ -856,7 +856,6 @@ The binary has only the commands production needs; dev-only tasks live in the Ma
 | `APP_TIMEZONE` | `America/New_York` | Defines "today" for the upcoming-birthdays panel; the home page's "Good evening" follows each viewer's own clock, since the family lives in several timezones |
 | `FAMILY_NAME` | `Torres` | Shown in the menu, page titles, emails ("the <FAMILY_NAME> Family Hub"); kept out of code |
 | `FAMILY_SIDES` | `Torres,Ruiz` | Labels for the `first` and `second` family sides. Since 2026-11-21 only the first is used: the hub follows one family (design-notes §3.2) |
-| `BACKUP_PING_URL` | `https://hc-ping.com/<uuid>` | Pinged after each successful backup (§11) |
 
 `S3_PUBLIC_ENDPOINT` matters because SigV4 includes the `Host` header: if the app runs in Docker and signs against `storage:9000`, the browser's request to `localhost:9000` fails signature validation.
 
@@ -1116,11 +1115,10 @@ SELECT EXISTS (SELECT 1 FROM anc WHERE id = sqlc.arg(child_id)::uuid);
 
 For a "multi-decade" archive, this section matters more than any other.
 
-- **Postgres:** nightly `pg_dump -Fc` (run from a `postgres:18` container so the client matches the server) to a bucket in a **different account/provider** than the media bucket, 30 daily + 12 monthly retention. Managed Postgres with PITR is a bonus, not a substitute.
+- **Postgres (owner's call, 2026-12-05):** Lightsail snapshots of the whole server: automatic daily ones (the last seven kept) plus a manual one before each update, kept until deleted. No separate off-site dump: only admins can change family entries, so a week of history is enough. Accepted gaps: the snapshots live in the same AWS project (a paused project pauses them too), deleting the server deletes its automatic ones, and a restore brings back the whole server. Now and then the admin also saves a `pg_dump -Fc` to their own computer (`deploy/README.md`).
 - **Media:** originals are never deleted synchronously (§9.3). Periodically `rclone sync` originals to a second location (external disk, Backblaze B2, or S3 Glacier). R2 doesn't offer object versioning as far as I know **(verify)**, so this copy is your protection against accidental deletes and account problems.
-- **Know when a backup fails:** the backup job pings `BACKUP_PING_URL` (a free dead-man's-switch service such as healthchecks.io) only on success. If no ping arrives in ~26 h, you get an email. Without this, a broken backup is discovered only when you need it.
-- **Succession:** name a second admin and keep a one-page handover note (where the VPS, domain, R2, mail provider and backup buckets live; how to renew the domain; how to run a restore), stored somewhere they can reach without you. A multi-decade archive shouldn't depend on one person's accounts.
-- **Restore drill:** a documented, scripted restore (`make restore-drill`) into a scratch DB + bucket, run once in Phase 4c, again in Phase 7 once media exists, and then twice a year. An untested backup is a hope.
+- **Succession:** name a second admin and keep a one-page handover note (where the server and its snapshots, domain, R2 and mail live; how to renew the domain; how to run a restore), stored somewhere they can reach without you. A multi-decade archive shouldn't depend on one person's accounts.
+- **Restore drill:** create a new server from the latest snapshot, check the app answers, then delete it (`deploy/README.md`). Once in Phase 4c, again in Phase 7 once media exists, then twice a year. An untested backup is a hope.
 - **Export:** a `family-hub export` command later (people/relationships/events as JSON + GEDCOM) keeps the data portable beyond this app.
 
 ## 12. Security & privacy checklist
@@ -1159,7 +1157,7 @@ For a "multi-decade" archive, this section matters more than any other.
 
 ## 14. Deployment
 
-**Chosen (2026-11-21): option A on AWS Lightsail**, the $12/month plan (2 GB, 2 vCPU, 60 GB disk, 3 TB transfer) with a public IPv4 and a static IP, Ubuntu 24.04 LTS. The files are in `deploy/` and the first-deploy steps in `deploy/README.md`. Lightsail's automatic snapshots are an extra layer, not the §11 backups: those go to another provider, so losing the AWS account can't take the database and its backups together. Weighed and passed over: Heroku (Postgres 18 support unclear, the cheap database allows hours of downtime a month), Oracle's free tier (halved in 2026, and idle servers can be reclaimed) and Hetzner in the US (about $20/month after its 2026 price rises); Vultr, DigitalOcean and Akamai are like-for-like fallbacks.
+**Chosen (2026-11-21): option A on AWS Lightsail**, the $12/month plan (2 GB, 2 vCPU, 60 GB disk, 3 TB transfer) with a public IPv4 and a static IP, Ubuntu 24.04 LTS. The files are in `deploy/` and the first-deploy steps in `deploy/README.md`. Lightsail's snapshots are the database backups (§11). Mail goes through **Amazon SES** in the same project, over SMTP (owner, 2026-12-05). The domain is registered at Cloudflare, outside the AWS project, so a paused project can't take the domain with it. Weighed and passed over: Heroku (Postgres 18 support unclear, the cheap database allows hours of downtime a month), Oracle's free tier (halved in 2026, and idle servers can be reclaimed) and Hetzner in the US (about $20/month after its 2026 price rises); Vultr, DigitalOcean and Akamai are like-for-like fallbacks.
 
 
 | Option | Shape | Pros | Cons |
@@ -1186,7 +1184,7 @@ Real family data gets entered from Phase 4 onward, so Phase 4c deploys with back
 | **3. People, tree & contacts API** | Person linking (§5.1, moved from Phase 2 so it lands with the `persons` table), invites "from" a person, access requests and member suggestions with tree matching, admin-only persons/relationships writes, `/api/tree`, ancestors/descendants, cycle validation, contact methods with visibility filtering, social accounts, phone/WhatsApp/address on request (`contact_requests`), `/api/directory` | Integration tests incl. cycle rejection and the role/visibility matrix (§13); one-login-per-person enforced; seed script loads a sample family |
 | **4a. Frontend shell** | The design's shell and pages (`docs/design/`): sign in, request access, Welcome + first-time setup, forgot password, Home, People, person profile, directory, "My profile" (name, birthday, bio and contact visibility toggles; initials only, avatars arrive in Phase 5), Members & invites with the Requests queue | Accept an invite via Mailpit, set a password, sign in and land on the home page; forgot-password works end to end; edit own name, birthday, bio and contact visibility; a member sees only visible contacts in profiles and the directory; works on desktop and phone |
 | **4b. Family tree** | **Mockup first:** a standalone clickable focus-view mockup (§7) with the real family shape, tried on the owner's phone, then by one non-technical relative. Then the real focus-view family tree centered on "you" (§7), "back to me", search-to-jump, admin add-parent/child/partner/sibling flows (§7). Before the real tree, measure `GET /api/tree` for a test family of 5,000+ people on a phone; if it's too slow, build the neighborhood read (§10) and have the tree, People and profile pages use it | Sample family can be navigated by clicking, with multiple marriages and step-children shown as households, on desktop and phone; an admin can build a branch without touching raw edges; the tree's load time for 5,000+ people is measured, and the neighborhood read is built if needed |
-| **4c. First deploy** | Deploy (§14), mail provider + domain with SPF/DKIM/DMARC, nightly backups + failure alert, restore drill, TLS, basic security headers | Deployed behind TLS; login email lands in Gmail and Outlook inboxes; restore drill passes; a deliberately failed backup triggers the alert; first real invites sent |
+| **4c. First deploy** | Deploy (§14), Amazon SES + domain with SPF/DKIM/DMARC, Lightsail snapshots + restore drill, TLS, basic security headers | Deployed behind TLS; login email lands in Gmail and Outlook inboxes; a snapshot restores to a working server; first real invites sent |
 | **5. Events & media (originals)** | **Storage spike first:** choose the local server and prove the four capabilities in §9.5 against it and R2 with a throwaway Go test; add `storage` to compose. Then events + feed, upload/confirm/view (admin-only at first; members via `MEMBERS_CAN_CONTRIBUTE`), avatars (members can always set their own), tagging, orphan sweep, admin "missing info" tracker (§5.4) | Upload a 1 GB video from the browser and play it back with seeking |
 | **5b. Stories** | Stories with chapters, typed transcripts, captions, search, consent; Stories, A story and Add a story pages (§9.6) | Add a story with a video file, publish it after confirming consent, find it by a word from its transcript, and play it with captions on desktop and phone |
 | **6. Processing** | Worker: thumbnails, posters, H.264 variant, HEIC, EXIF; start accepting HEIC, TIFF and QuickTime uploads | An iPhone HEVC `.mov` plays in Chrome and Firefox |
@@ -1215,4 +1213,4 @@ Real family data gets entered from Phase 4 onward, so Phase 4c deploys with back
 **Still open, but not blocking until later**
 
 - **Local storage server:** settled by the storage spike at the start of Phase 5 (§9.5).
-- **Mail provider and sending domain:** needed before the first real invites, because invite and password-reset emails depend on it (locally, Mailpit covers everything). My recommendation: register a cheap dedicated domain and use it for both the site and email, sending through a transactional provider with a free tier. Current lean: **Resend** (3,000/month free, SMTP), with Postmark as the switch-by-config alternative; register the domain at Cloudflare Registrar (DNS alongside R2), auto-renew on, several years prepaid, and listed in the handover note. **Verify current limits at Phase 4c.** Add the SPF/DKIM/DMARC records the provider gives you, then test delivery to Gmail and Outlook.
+- **Mail provider and sending domain (settled 2026-12-05):** Amazon SES in the project's Region over SMTP, and a dedicated domain registered at Cloudflare Registrar with auto-renew on, listed in the handover note. Records and steps in `deploy/README.md`.
