@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 
 import { type Birthday, type Home, homeQuery, type Newcomer } from '../../api/home'
+import { publishedStoriesQuery } from '../../api/stories'
 import { addedOn, inDays, monthAndDay } from '../../lib/dates'
 import { greeting } from '../../lib/dayPart'
 import { errorMessage } from '../../lib/errorMessage'
@@ -11,10 +12,11 @@ import { fullName, initials } from '../../lib/names'
 import { useRelations } from '../../lib/useRelations'
 import { useSignedIn } from '../../lib/useSignedIn'
 import { PersonHoverCard } from '../../components/PersonHoverCard/PersonHoverCard'
+import { StoryOfTheWeek } from '../Stories/StoryOfTheWeek'
 import styles from './HomeHearth.module.css'
 
-// Home (design-notes §4.1): the hero, Coming up and New in the family. On this day and Story of the week wait for
-// photos and stories (Phase 5).
+// Home (design-notes §4.1): the greeting, the Story of the week, Coming up and New in the family. On this day waits
+// for photos (Phase 5).
 export function HomeHearth({ now = new Date() }: { now?: Date }) {
   const { user, person } = useSignedIn()
   const hello = greeting(now)
@@ -23,6 +25,8 @@ export function HomeHearth({ now = new Date() }: { now?: Date }) {
   const [stillAtStart] = useState(paused)
   const home = useQuery(homeQuery)
   const next = home.data?.birthdays[0]
+  // Left out until it loads, or when none is featured: Home is then as before.
+  const featured = useQuery(publishedStoriesQuery).data?.find((s) => s.featured)
 
   return (
     <main className={styles.page}>
@@ -32,6 +36,7 @@ export function HomeHearth({ now = new Date() }: { now?: Date }) {
         <h1 className={styles.title}>{person ? `${hello}, ${person.first_name}` : hello}</h1>
         {next && <BirthdayLine birthday={next} viewerId={user?.person_id ?? null} />}
       </section>
+      {featured && <StoryOfTheWeek story={featured} onHome className={styles.story} />}
       <div className={styles.cards}>
         <Card
           id="home-coming-up"

@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { authKeys } from '../../api/auth'
 import { type Home, homeKeys } from '../../api/home'
 import { personKeys } from '../../api/persons'
+import { type Story, storyKeys } from '../../api/stories'
 import { treeKeys } from '../../api/tree'
 import { useMotionPaused } from '../../lib/motion'
 import { HomeHearth } from './HomeHearth'
@@ -30,12 +31,13 @@ const tree = {
   ],
 }
 
-function renderHome(personId: string | null, home: Omit<Home, 'counts'> & Partial<Home> = nothing) {
+function renderHome(personId: string | null, home: Omit<Home, 'counts'> & Partial<Home> = nothing, stories: Story[] = []) {
   const client = new QueryClient()
   client.setQueryData(authKeys.me, { id: 'u1', email: 'maya.pluviose@example.com', role: 'admin', person_id: personId })
   client.setQueryData(personKeys.one('p1'), { id: 'p1', first_name: 'Maya', last_name: 'Pluviose' })
   client.setQueryData(homeKeys.all, { counts, ...home })
   client.setQueryData(treeKeys.all, tree)
+  client.setQueryData(storyKeys.published, stories)
   render(
     <QueryClientProvider client={client}>
       <RouterProvider router={createMemoryRouter([{ path: '/', element: <HomeHearth now={fridayEvening} /> }])} />
@@ -43,7 +45,43 @@ function renderHome(personId: string | null, home: Omit<Home, 'counts'> & Partia
   )
 }
 
+const story = (featured: boolean): Story => ({
+  id: 'brooklyn',
+  title: 'How we came to Brooklyn',
+  status: 'published',
+  consent_confirmed: true,
+  teller: { id: 'gma', first_name: 'Rose', last_name: 'Pluviose' },
+  recorded_on: '2026-10-01',
+  recorded_on_precision: 'month',
+  place: null,
+  summary: 'We landed at JFK in January with one suitcase between us.',
+  language: 'en',
+  topics: [],
+  people: [],
+  other_people: [],
+  featured,
+  created_by: null,
+  created_at: '2026-11-26T10:00:00Z',
+  revision: '1-ab',
+})
+
 describe('HomeHearth', () => {
+  it('shows the Story of the week, its summary, and ways to it and the rest', () => {
+    renderHome('p1', nothing, [story(true)])
+
+    const screenOf = within(screen.getByRole('region', { name: 'Story of the week' }))
+    expect(screenOf.getByRole('heading', { name: 'How we came to Brooklyn' })).toBeInTheDocument()
+    expect(screenOf.getByText('We landed at JFK in January with one suitcase between us.')).toBeInTheDocument()
+    expect(screenOf.getByRole('link', { name: 'Watch the story' })).toHaveAttribute('href', '/stories/brooklyn')
+    expect(screenOf.getByRole('link', { name: 'More stories ›' })).toHaveAttribute('href', '/stories')
+  })
+
+  it('leaves the Story of the week out when none is featured', () => {
+    renderHome('p1', nothing, [story(false)])
+
+    expect(screen.queryByRole('region', { name: 'Story of the week' })).not.toBeInTheDocument()
+  })
+
   it('greets the viewer by name for the time of day', () => {
     renderHome('p1')
 
