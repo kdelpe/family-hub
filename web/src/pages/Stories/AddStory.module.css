@@ -514,6 +514,10 @@
   cursor: pointer;
 }
 
+.primary:hover {
+  color: #fff;
+}
+
 .secondary {
   border-color: var(--input-border);
   background: var(--surface);

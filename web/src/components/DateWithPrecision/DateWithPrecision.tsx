@@ -21,8 +21,15 @@ export function DateWithPrecision({ id, legend, draft, onChange }: { id: string;
               key={p.id}
               type="button"
               aria-pressed={draft.precision === p.id}
-              // Switching away drops a half-typed day the picker never reported, so its flag goes too.
-              onClick={() => onChange((d) => ({ ...d, precision: p.id, dayUnfinished: d.precision === p.id && d.dayUnfinished }))}
+              // Switching away drops a half-typed day the picker never reported, so its flag goes too. Switching to an exact
+              // day from a year already given waits for the day, rather than clearing the date unasked.
+              onClick={() =>
+                onChange((d) => ({
+                  ...d,
+                  precision: p.id,
+                  dayUnfinished: d.precision === p.id ? d.dayUnfinished : p.id === 'day' && d.day === '' && d.year !== '',
+                }))
+              }
               className={styles.switchOption}
             >
               {draft.precision === p.id && (

@@ -123,6 +123,9 @@ function problemWith(form: Form, sharing: boolean, tellerGone: boolean): { step:
   if (valid.length > 200) {
     return { step: 2, text: 'A story can have up to 200 chapters. Remove some on Transcript.' }
   }
+  if (form.topics.length > 20) {
+    return { step: 1, text: 'A story can have up to 20 topics. Turn some off on Details.' }
+  }
   if (form.personIds.length > 100 || form.otherPeople.length > 100) {
     return { step: 1, text: 'A story can name up to 100 people from the tree and 100 more. Remove some on Details.' }
   }
@@ -185,7 +188,7 @@ export function AddStory() {
   } else if (id === undefined) {
     // Keyed by the visit, so Add another story starts afresh.
     content = <Guide key={location.key} />
-  } else if (opened?.id === id) {
+  } else if (opened) {
     content = <Guide key={opened.id} story={opened} />
   } else if (story.isError) {
     content =
@@ -257,6 +260,10 @@ function Guide({ story }: { story?: Story }) {
     mutationFn: async (status?: Story['status']) => {
       const fields = fieldsOf(form)
       // The box shows a line holding breaks on one row; one left as it was keeps its breaks.
+      // A box left as it was sends the transcript back exactly as stored.
+      if (story && form.text === transcriptText(story.transcript ?? [])) {
+        fields.transcript = story.transcript ?? []
+      }
       const kept = new Map<string, string[]>()
       for (const l of story?.transcript ?? []) {
         const key = `${l.at} ${flatLine(l.text)}`
@@ -482,7 +489,12 @@ function StorytellerStep({ tellerId, onPick }: { tellerId: string | null; onPick
 
 function DetailsStep({ form, set, known, storyTopics }: { form: Form; set: (change: Change) => void; known: StoryPerson[]; storyTopics: string[] }) {
   // The story's own topics stay offered once turned off, as there's nowhere to type one back.
-  const topics = [...topicOrder, ...storyTopics.filter((t) => !topicOrder.includes(t))]
+  // The API compares topics ignoring case: a story's "work" is the Work pill, spelt as saved.
+  const same = (a: string, b: string) => a.toLocaleLowerCase() === b.toLocaleLowerCase()
+  const topics = [
+    ...topicOrder.map((t) => storyTopics.find((s) => same(s, t)) ?? t),
+    ...storyTopics.filter((s) => !topicOrder.some((t) => same(s, t))),
+  ]
   return (
     <>
       <h2 className={styles.q}>About this story</h2>
@@ -518,9 +530,9 @@ function DetailsStep({ form, set, known, storyTopics }: { form: Form; set: (chan
         </span>
         <div className={styles.pills}>
           {topics.map((t) => {
-            const on = form.topics.includes(t)
+            const on = form.topics.some((x) => same(x, t))
             return (
-              <button key={t} type="button" aria-pressed={on} onClick={() => set({ topics: on ? form.topics.filter((x) => x !== t) : [...form.topics, t] })} className={styles.topic}>
+              <button key={t} type="button" aria-pressed={on} onClick={() => set({ topics: on ? form.topics.filter((x) => !same(x, t)) : [...form.topics, t] })} className={styles.topic}>
                 {t}
               </button>
             )
