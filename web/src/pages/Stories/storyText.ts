@@ -87,8 +87,8 @@ export function byChapter(story: Pick<Story, 'chapters' | 'transcript'>) {
 
 type Line = { at: number; text: string }
 
-// The box's text as lines, each keeping its stored breaks: lines with the same words pair in order when as many
-// are left as stored, else by time and words; any other row is as typed, rather than with another line's breaks.
+// The box's text as lines, keeping stored breaks: same-words lines pair by time and words, or all in order when as
+// many as stored and that agrees; where it's a guess, a row is as typed rather than with another line's breaks.
 export function transcriptFor(text: string, original: Line[] | null): Line[] {
   if (original && text === transcriptText(original)) {
     return original
@@ -112,18 +112,22 @@ export function transcriptFor(text: string, original: Line[] | null): Line[] {
   const storedByWords = group(stored, (l) => flatLine(l.text))
   for (const [words, ks] of group(rows, (row) => row.text)) {
     const js = storedByWords.get(words) ?? []
-    if (js.length === ks.length) {
-      ks.forEach((k, n) => (texts[k] = stored[js[n]!]!.text))
-      continue
-    }
     const used = new Set<number>()
+    const exact = new Map<number, number>()
     for (const k of ks) {
       const j = js.find((j) => !used.has(j) && stored[j]!.at === rows[k]!.at)
       if (j !== undefined) {
         used.add(j)
-        texts[k] = stored[j]!.text
+        exact.set(k, j)
       }
     }
+    const inOrder = js.length === ks.length && ks.every((k, n) => (exact.get(k) ?? js[n]) === js[n])
+    ks.forEach((k, n) => {
+      const j = inOrder ? js[n] : exact.get(k)
+      if (j !== undefined) {
+        texts[k] = stored[j]!.text
+      }
+    })
   }
   return rows.map((row, k) => ({ ...row, text: texts[k] ?? row.text }))
 }

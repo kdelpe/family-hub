@@ -108,15 +108,28 @@ describe('transcriptFor', () => {
       ],
     },
     {
-      name: 'repeated lines shifted onto each other’s times keep theirs in order',
+      // Reads the same as deleting 0:00 and adding 0:20, so neither takes the 0:00 line's break.
+      name: 'repeated lines shifted onto each other’s times don’t guess',
       transcript: [
         { at: 0, text: 'Nou\nprale.' },
         { at: 10, text: 'Nou prale.' },
       ],
       text: '0:10 Nou prale.\n0:20 Nou prale.',
       want: [
-        { at: 10, text: 'Nou\nprale.' },
+        { at: 10, text: 'Nou prale.' },
         { at: 20, text: 'Nou prale.' },
+      ],
+    },
+    {
+      name: 'repeated lines with their times swapped keep theirs by time',
+      transcript: [
+        { at: 0, text: 'A\nB' },
+        { at: 10, text: 'A B' },
+      ],
+      text: '0:10 A B\n0:00 A B',
+      want: [
+        { at: 10, text: 'A B' },
+        { at: 0, text: 'A\nB' },
       ],
     },
     {

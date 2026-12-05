@@ -1,9 +1,11 @@
 package story
 
 import (
+	"context"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -716,6 +718,28 @@ func TestADraftWhoseTellerLeftTheTreeIsSharedOnceANewOneIsPicked(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, "published", got.Status)
+}
+
+func TestSharingWaitsForATellerBeingRemovedFromTheTree(t *testing.T) {
+	f := newFixture(t)
+	jr := f.person(t, "Jean-Robert", "Pluviose")
+	story, err := f.svc.Create(t.Context(), f.member, Input{Title: "Brooklyn", TellerID: &jr, ConsentConfirmed: true})
+	require.NoError(t, err)
+	removal, err := f.pool.Begin(t.Context())
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = removal.Rollback(context.Background()) })
+	_, err = removal.Exec(t.Context(), `SELECT 1 FROM persons WHERE id = $1 FOR UPDATE`, jr)
+	require.NoError(t, err)
+
+	ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
+	defer cancel()
+	_, err = f.svc.Update(ctx, f.member, story.ID, Patch{Status: family.Opt[string]{Set: true, Value: "published"}})
+
+	require.Error(t, err)
+	require.NoError(t, removal.Rollback(t.Context()))
+	got, err := f.svc.Get(t.Context(), f.member, story.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "draft", got.Status)
 }
 
 func TestFeaturingAnotherStoryLeavesThisOnesRevision(t *testing.T) {
