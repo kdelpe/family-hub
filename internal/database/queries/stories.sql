@@ -68,7 +68,10 @@ UPDATE stories SET featured_at = NULL, updated_at = now() WHERE featured_at IS N
 UPDATE stories SET deleted_at = now(), featured_at = NULL, updated_at = now() WHERE id = @id;
 
 -- name: ClearStoryPeople :exec
-DELETE FROM story_persons WHERE story_id = @story_id;
+-- Only the tags a client can see: people removed from the tree keep theirs, in case they're restored.
+DELETE FROM story_persons sp
+USING persons p
+WHERE sp.story_id = @story_id AND p.id = sp.person_id AND p.deleted_at IS NULL;
 
 -- name: AddStoryPeople :exec
 INSERT INTO story_persons (story_id, person_id) SELECT @story_id, unnest(@person_ids::uuid[]);

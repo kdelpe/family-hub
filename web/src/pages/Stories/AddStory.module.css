@@ -110,6 +110,10 @@
   display: contents;
 }
 
+.sheet:focus {
+  outline: none;
+}
+
 .q {
   margin: 0;
   font-family: var(--font-serif);

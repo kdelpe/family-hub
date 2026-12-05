@@ -58,7 +58,7 @@ export function parseTranscript(text: string): { at: number; text: string }[] {
 }
 
 // The lines back as Add a story shows them to edit; a line holding a break joins up, as each row is one line.
-export const flatLine = (text: string) => text.replace(/\s*\n\s*/g, ' ').trim()
+export const flatLine = (text: string) => text.replace(/\s*[\r\n\u2028\u2029]+\s*/g, ' ').trim()
 
 export const transcriptText = (lines: { at: number; text: string }[]) => lines.map((l) => `${timestamp(l.at)} ${flatLine(l.text)}`).join('\n')
 

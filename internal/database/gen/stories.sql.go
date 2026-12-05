@@ -27,9 +27,12 @@ func (q *Queries) AddStoryPeople(ctx context.Context, arg AddStoryPeopleParams) 
 }
 
 const clearStoryPeople = `-- name: ClearStoryPeople :exec
-DELETE FROM story_persons WHERE story_id = $1
+DELETE FROM story_persons sp
+USING persons p
+WHERE sp.story_id = $1 AND p.id = sp.person_id AND p.deleted_at IS NULL
 `
 
+// Only the tags a client can see: people removed from the tree keep theirs, in case they're restored.
 func (q *Queries) ClearStoryPeople(ctx context.Context, storyID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, clearStoryPeople, storyID)
 	return err

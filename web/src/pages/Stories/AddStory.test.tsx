@@ -215,7 +215,7 @@ describe('AddStory', () => {
     expect(await screen.findByRole('heading', { name: 'Saved as a draft' })).toBeInTheDocument()
     expect(sent('POST')).toEqual([])
     // Only what changed: a teller, a tagged person or a transcript line the form can't show exactly isn't resent.
-    expect(sent('PATCH')).toEqual([{ url: '/api/stories/brooklyn', body: { title: 'How we came to Flatbush', consent_confirmed: false, status: 'draft' } }])
+    expect(sent('PATCH')).toEqual([{ url: '/api/stories/brooklyn', body: { title: 'How we came to Flatbush', status: 'draft' } }])
   })
 
   it('sends the date with its precision, even when only one changed', async () => {
@@ -227,7 +227,7 @@ describe('AddStory', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save as draft' }))
 
     expect(await screen.findByRole('heading', { name: 'Saved as a draft' })).toBeInTheDocument()
-    expect(sent('PATCH')[0]!.body).toEqual({ recorded_on: '1965', recorded_on_precision: 'circa', consent_confirmed: false, status: 'draft' })
+    expect(sent('PATCH')[0]!.body).toEqual({ recorded_on: '1965', recorded_on_precision: 'circa', status: 'draft' })
   })
 
   it('keeps the breaks in a line left as it was', async () => {
@@ -287,7 +287,7 @@ describe('AddStory', () => {
     fireEvent.click(screen.getByRole('button', { name: /Share/ }))
     fireEvent.click(screen.getByRole('checkbox', { name: /The storyteller agreed/ }))
 
-    fireEvent.click(screen.getByRole('button', { name: 'Publish story' }))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Save changes' }).at(-1)!)
 
     expect(screen.getByRole('alert')).toHaveTextContent('Pick who is telling it on Storyteller before sharing it.')
     expect(sent('PATCH')).toEqual([])

@@ -19,6 +19,7 @@ import { byChapter, flatLine, parseTranscript, seconds, timestamp, topicOrder, t
 
 const collator = new Intl.Collator()
 const noPeople: StoryPerson[] = []
+const noTopics: string[] = []
 // Each chapter row's own key, so removing one doesn't hand its focus to the next.
 let nextChapter = 0
 const chapterRow = (at = '', title = '') => ({ key: nextChapter++, at, title })
@@ -174,7 +175,7 @@ export function AddStory() {
     setOpenedFor(id)
     setOpened(null)
   }
-  if (story.data && story.isFetchedAfterMount && opened?.id !== story.data.id) {
+  if (story.status === 'success' && !story.isFetching && story.isFetchedAfterMount && opened?.id !== story.data.id) {
     setOpened(story.data)
   }
 
@@ -224,7 +225,14 @@ function Guide({ story }: { story?: Story }) {
   const [done, setDone] = useState<Story | null>(null)
   const [tried, setTried] = useState<string | null>(null)
   const sheet = useRef<HTMLElement>(null)
+  const moved = useRef(false)
   const doneHeading = useRef<HTMLHeadingElement>(null)
+  // Focus follows the step, so Tab goes on into its fields rather than from the footer.
+  useEffect(() => {
+    if (moved.current) {
+      sheet.current?.focus({ preventScroll: true })
+    }
+  }, [step])
   useEffect(() => {
     if (done) {
       doneHeading.current?.focus()
@@ -236,6 +244,7 @@ function Guide({ story }: { story?: Story }) {
     setForm((f) => ({ ...f, ...(typeof change === 'function' ? change(f) : change) }))
   }
   const go = (to: number) => {
+    moved.current = true
     setStep(to)
     setTried(null)
     save.reset()
@@ -246,8 +255,13 @@ function Guide({ story }: { story?: Story }) {
     mutationFn: async (status?: Story['status']) => {
       const fields = fieldsOf(form)
       // The box shows a line holding breaks on one row; one left as it was keeps its breaks.
-      const kept = new Map((story?.transcript ?? []).map((l) => [`${l.at} ${flatLine(l.text)}`, l.text]))
-      fields.transcript = fields.transcript.map((l) => ({ ...l, text: kept.get(`${l.at} ${l.text}`) ?? l.text }))
+      const kept = new Map<string, string[]>()
+      for (const l of story?.transcript ?? []) {
+        const key = `${l.at} ${flatLine(l.text)}`
+        kept.set(key, [...(kept.get(key) ?? []), l.text])
+      }
+      // Each original matches one row, so two alike keep their own text.
+      fields.transcript = fields.transcript.map((l) => ({ ...l, text: kept.get(`${l.at} ${l.text}`)?.shift() ?? l.text }))
       if (savedId && saved.current) {
         const was = saved.current
         const changed: Partial<StoryFields> = Object.fromEntries(Object.entries(fields).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(was[k as keyof StoryFields])))
@@ -255,16 +269,22 @@ function Guide({ story }: { story?: Story }) {
         if ('recorded_on' in changed || 'recorded_on_precision' in changed) {
           Object.assign(changed, { recorded_on: fields.recorded_on, recorded_on_precision: fields.recorded_on_precision })
         }
-        // Consent always goes, as a new storyteller needs it confirmed again.
-        const updated = await updateStory(savedId, { ...changed, consent_confirmed: fields.consent_confirmed, ...(status && { status }) })
+        // Consent goes when changed, and with a new storyteller, who needs it confirmed again; left out otherwise, so a
+        // storyteller hiding it meanwhile isn't undone.
+        if ('teller_id' in changed) {
+          changed.consent_confirmed = fields.consent_confirmed
+        }
+        const updated = await updateStory(savedId, { ...changed, ...(status && { status }) })
         saved.current = fields
         return updated
       }
+      const since = sessionGeneration()
       const created = await createStory(fields)
       // Saved once, it's changed from then on, even if publishing it fails.
       setSavedId(created.id)
       saved.current = fields
-      return status === 'published' ? updateStory(created.id, { status }) : created
+      // Signed out meanwhile, it isn't published under whoever signs in next.
+      return status === 'published' && sameSession(since) ? updateStory(created.id, { status }) : created
     },
     onMutate: sessionGeneration,
     onSuccess: (story, _, since) => {
@@ -340,13 +360,13 @@ function Guide({ story }: { story?: Story }) {
           </li>
         ))}
       </ol>
-      <section ref={sheet} aria-label={steps[step]} className={styles.sheet}>
+      <section ref={sheet} tabIndex={-1} aria-label={steps[step]} className={styles.sheet}>
         <div inert={save.isPending} className={styles.stepBody}>
           {/* Picking the one picked again clears it. */}
           {step === 0 && <StorytellerStep tellerId={form.tellerId} onPick={(id) => set((f) => ({ tellerId: f.tellerId === id ? null : id, consent: false }))} />}
-          {step === 1 && <DetailsStep form={form} set={set} known={story?.people ?? noPeople} />}
+          {step === 1 && <DetailsStep form={form} set={set} known={story?.people ?? noPeople} storyTopics={story?.topics ?? noTopics} />}
           {step === 2 && <TranscriptStep form={form} set={set} />}
-          {step === 3 && <ShareStep form={form} set={set} first={first} />}
+          {step === 3 && <ShareStep form={form} set={set} first={first} shared={wasShared} />}
         </div>
         {(tried || save.isError) && <p role="alert">{tried ?? refusedMessage(save.error!)}</p>}
         <div className={styles.foot}>
@@ -355,11 +375,21 @@ function Guide({ story }: { story?: Story }) {
           </button>
           <div className={styles.footRight}>
             {step < 3 && (
-              <button type="button" disabled={save.isPending} onClick={() => trySave(wasShared ? undefined : 'draft')} className={`pill ${styles.secondary}`}>
+              <button
+                type="button"
+                disabled={save.isPending}
+                onClick={() => trySave(wasShared ? undefined : 'draft')}
+                className={`pill ${styles.secondary}`}
+              >
                 {wasShared ? 'Save changes' : 'Save as draft'}
               </button>
             )}
-            {step < 3 ? (
+            {step === 3 && wasShared ? (
+              // A shared story's changes save as they are: no choice here to take it back to a draft.
+              <button type="button" disabled={save.isPending} onClick={() => trySave()} className={`pill ${styles.primary}`}>
+                {save.isPending ? 'Saving…' : 'Save changes'}
+              </button>
+            ) : step < 3 ? (
               <button type="button" disabled={save.isPending} onClick={() => go(step + 1)} className={`pill ${styles.primary}`}>
                 Continue
               </button>
@@ -446,8 +476,9 @@ function StorytellerStep({ tellerId, onPick }: { tellerId: string | null; onPick
   )
 }
 
-function DetailsStep({ form, set, known }: { form: Form; set: (change: Change) => void; known: StoryPerson[] }) {
-  const topics = [...topicOrder, ...form.topics.filter((t) => !topicOrder.includes(t))]
+function DetailsStep({ form, set, known, storyTopics }: { form: Form; set: (change: Change) => void; known: StoryPerson[]; storyTopics: string[] }) {
+  // The story's own topics stay offered once turned off, as there's nowhere to type one back.
+  const topics = [...topicOrder, ...storyTopics.filter((t) => !topicOrder.includes(t))]
   return (
     <>
       <h2 className={styles.q}>About this story</h2>
@@ -504,10 +535,14 @@ function PeoplePicker({ form, set, known }: { form: Form; set: (change: Change) 
   const byId = useMemo(() => new Map<string, StoryPerson>([...known, ...(tree.data?.persons ?? [])].map((p) => [p.id, p])), [known, tree.data])
   const typed = find.trim()
   const personIds = form.personIds
-  const matches = useMemo(
-    () => (typed ? (tree.data?.persons ?? []).filter((p) => !personIds.includes(p.id) && nameMatches(fullName(p), typed)).slice(0, 6) : []),
-    [tree.data, typed, personIds],
-  )
+  const lower = typed.toLocaleLowerCase()
+  const { matches, inTree } = useMemo(() => {
+    const persons = tree.data?.persons ?? []
+    const exact = (p: StoryPerson) => fullName(p).toLocaleLowerCase() === lower
+    const found = typed ? persons.filter((p) => !personIds.includes(p.id) && nameMatches(fullName(p), typed)) : []
+    // Exact names first, so six suggestions never hide the one meant.
+    return { matches: [...found.filter(exact), ...found.filter((p) => !exact(p))].slice(0, 6), inTree: persons.some(exact) }
+  }, [tree.data, typed, lower, personIds])
   const add = (change: Partial<Form>) => {
     set(change)
     setFind('')
@@ -559,7 +594,8 @@ function PeoplePicker({ form, set, known }: { form: Form; set: (change: Change) 
               </button>
             </li>
           ))}
-          {![...form.otherPeople, ...matches.map(fullName), ...form.personIds.flatMap((id) => (byId.has(id) ? [fullName(byId.get(id)!)] : []))].some((name) => name.toLocaleLowerCase() === typed.toLocaleLowerCase()) && (
+          {/* Not offered until the tree is read, or for a name already in it or already added. */}
+          {tree.data && !inTree && !form.otherPeople.some((name) => name.toLocaleLowerCase() === lower) && (
             <li>
               <button type="button" onClick={() => add({ otherPeople: [...form.otherPeople, typed] })} className={styles.out}>
                 Add “{typed}” (not in the tree)
@@ -672,7 +708,7 @@ const Preview = memo(function Preview({ lines, chapters }: { lines: Line[]; chap
   ))
 })
 
-function ShareStep({ form, set, first }: { form: Form; set: (change: Change) => void; first: string | null }) {
+function ShareStep({ form, set, first, shared }: { form: Form; set: (change: Change) => void; first: string | null; shared: boolean }) {
   const them = first ?? 'its storyteller'
   return (
     <>
@@ -684,18 +720,23 @@ function ShareStep({ form, set, first }: { form: Form; set: (change: Change) => 
           <small>Ask before you publish. Stories can hold private memories, and {them} can hide it again at any time.</small>
         </span>
       </label>
-      <div role="group" aria-label="How to save it" className={styles.choices}>
-        {[
-          { publish: false, title: 'Save as draft', hint: `Only you${first ? `, ${first}` : ''} and the admins can see it.` },
-          { publish: true, title: 'Publish to the family', hint: 'Everyone signed in can read it on Stories.' },
-        ].map((c) => (
-          <button key={c.title} type="button" aria-pressed={form.publish === c.publish} onClick={() => set({ publish: c.publish })} className={styles.choice}>
-            <b>{c.title}</b>
-            <small>{c.hint}</small>
-          </button>
-        ))}
-      </div>
-      {form.publish && !form.consent && <p className={styles.warn}>Tick the box above before publishing. You can still save a draft.</p>}
+      {shared ? (
+        <p className={styles.note}>It’s shared with the family, and stays shared when you save these changes.</p>
+      ) : (
+        <div role="group" aria-label="How to save it" className={styles.choices}>
+          {[
+            { publish: false, title: 'Save as draft', hint: `Only you${first ? `, ${first}` : ''} and the admins can see it.` },
+            { publish: true, title: 'Publish to the family', hint: 'Everyone signed in can read it on Stories.' },
+          ].map((c) => (
+            <button key={c.title} type="button" aria-pressed={form.publish === c.publish} onClick={() => set({ publish: c.publish })} className={styles.choice}>
+              <b>{c.title}</b>
+              <small>{c.hint}</small>
+            </button>
+          ))}
+        </div>
+      )}
+      {shared && !form.consent && <p className={styles.warn}>A shared story needs this box ticked.</p>}
+      {!shared && form.publish && !form.consent && <p className={styles.warn}>Tick the box above before publishing. You can still save a draft.</p>}
     </>
   )
 }
