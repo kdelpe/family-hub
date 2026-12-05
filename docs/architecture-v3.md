@@ -185,6 +185,7 @@ CREATE TABLE persons (
   first_name            TEXT NOT NULL,
   middle_name           TEXT,
   last_name             TEXT,                           -- optional: older relatives' surnames are often unknown
+  nickname              TEXT,                           -- what the family calls them ("Ti Jo"), shown with the name everywhere and searchable (owner, 2026-12-05)
   maiden_name           TEXT,
   side                  TEXT CHECK (side IN ('first','second','both','married_in')),  -- only married_in is shown (the Members chip); second is kept but not offered (design-notes §3.2)
   birth_place           TEXT,                           -- "Jacmel"; shown on profiles and the family strip
@@ -207,11 +208,14 @@ CREATE TABLE persons (
   -- no empty or whitespace-only names: the service trims input and stores a blank surname as NULL,
   -- which also keeps search_name free of a trailing space
   CHECK (btrim(first_name) <> ''),
-  CHECK (last_name IS NULL OR btrim(last_name) <> '')
+  CHECK (last_name IS NULL OR btrim(last_name) <> ''),
+  CHECK (nickname IS NULL OR btrim(nickname) <> '')
 );
 -- search_name is a stored generated column, so queries and the index can't drift apart
 CREATE INDEX idx_persons_name_trgm ON persons
   USING gin (search_name gin_trgm_ops) WHERE deleted_at IS NULL;
+CREATE INDEX idx_persons_nickname_trgm ON persons
+  USING gin (nickname gin_trgm_ops) WHERE deleted_at IS NULL;
 
 -- Relationships ---------------------------------------------------------------
 -- Only two kinds are stored; everything else is derived (§3.4):
@@ -474,11 +478,13 @@ JSON in/out. Errors: `{"error": {"code": "not_found", "message": "..."}}` with a
 
 **Roles.** The tree is maintained by admins only, because most family members won't be comfortable editing it.
 - `admin`: create, edit and soft-delete/restore people; create and edit relationships; manage users and their person links; edit anyone's contact info; delete any event or media.
-- `member`: read the tree and see everyone's *visible* contact info; edit **only their own linked person's** profile (name, birthday, bio, avatar) and contact methods with visibility; (once enabled) create events and upload/tag media. Both are **admin-only at first**; setting `MEMBERS_CAN_CONTRIBUTE=true` opens them to members without a code change. Members can delete their own uploads and events.
+- `member`: read the tree and see everyone's *visible* contact info; edit **only their own linked person's** profile (names, nickname, birthday, bio, avatar) and contact methods with visibility; (once enabled) create events and upload/tag media. Both are **admin-only at first**; setting `MEMBERS_CAN_CONTRIBUTE=true` opens them to members without a code change. Members can delete their own uploads and events.
 
-Server-side checks enforce this (a member's `PATCH /api/persons/{id}` is rejected unless `id` is their own `person_id`, and then allows only their first and last name, birthday and bio); the UI hiding buttons is a convenience, not the control.
+Server-side checks enforce this (a member's `PATCH /api/persons/{id}` is rejected unless `id` is their own `person_id`, and then allows only their first, middle and last name, nickname, birthday and bio); the UI hiding buttons is a convenience, not the control.
 
 **Auth column:** `session` means a signed-in user is required; `admin` additionally requires the admin role. Only the sign-in flow itself works without a session (`no session (sign-in flow)`), and none of those endpoints return family data. Health checks are reachable only from the server itself.
+
+**Nicknames:** wherever a response names a person (`first_name`/`last_name`, or a combined `name`), it also carries `nickname`, `null` when there's none; the lists below leave it out for brevity. Invite and sign-in previews and emails (`from_name`, greetings) use the real name only. Access-request `related_names` also match nicknames.
 
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
@@ -506,7 +512,7 @@ Server-side checks enforce this (a member's `PATCH /api/persons/{id}` is rejecte
 | GET | `/api/home` | session | Home's cards: `{birthdays: [{id, first_name, last_name, on, in_days}], newcomers: [{id, first_name, last_name, added_at}], counts: {people, generations, new_this_month}}` (`counts` unused by Home since 2026-11-25, until the Stories rework). `birthdays` are living people with a full birth date whose birthday falls from today through 14 days out in `APP_TIMEZONE` (§5.3), soonest first; `on` is that coming date, never the birth year. `newcomers` are up to 20 people added in the last 30 days, other than the viewer, newest first. `counts`: everyone in the tree (not deleted), the longest parent line, and people added since the 1st of this month in `APP_TIMEZONE` |
 | POST | `/api/persons` | admin | Create |
 | GET | `/api/persons/{id}` | session | Profile, direct relations and tagged media; its contact methods come from `/api/persons/{id}/contacts`, so they're fetched fresh (§5.2) |
-| PATCH | `/api/persons/{id}` | admin, or the linked user for their own profile fields | Update → `200` with the person. Only the fields sent change; `null` clears one. A member may send only `first_name`, `last_name`, `birth_date`, `birth_date_precision` and `bio` (and `avatar_media_id` once media arrives, Phase 5), and only for the person their login is linked to: they know their own details best; anything else is a `403 forbidden`. `404 not_found`, `503 busy` |
+| PATCH | `/api/persons/{id}` | admin, or the linked user for their own profile fields | Update → `200` with the person. Only the fields sent change; `null` clears one. A member may send only `first_name`, `middle_name`, `last_name`, `nickname`, `birth_date`, `birth_date_precision` and `bio` (and `avatar_media_id` once media arrives, Phase 5), and only for the person their login is linked to: they know their own details best; anything else is a `403 forbidden`. `404 not_found`, `503 busy` |
 | DELETE | `/api/persons/{id}` | admin | Soft delete → `204`; `409 conflict` while an enabled login is linked to them (a disabled one loses the link, §5.1) |
 | POST | `/api/persons/{id}/restore` | admin | Undo soft delete |
 | POST | `/api/persons/{id}/relatives` | admin | The admin "Add parent / child / partner / sibling" flows (§7): `{relation, person_id}` for someone already in the tree, or `{relation, person: {…as POST /api/persons}}` for someone new, plus `subtype` (the parent links' or the couple's, as `POST /api/relationships`), `ended` (partner), `other_parent_id` (child: linked to that parent too) or `shared_parent_id` (sibling: half, through that parent only; otherwise full, through each of the person's biological or adoptive parents still in the tree, and refused while there are none; parents someone already in the tree shares are skipped, `409` when that's all of them) → `201` with `{person, relationships: [links in the POST /api/relationships shape]}`. The new person and every link are saved in **one transaction**, each link checked as `POST /api/relationships` checks it, so a refused link leaves nothing behind (`400 validation_error`, `409 conflict`). `404 not_found` when the person in the path is unknown or deleted, `503 busy` |
@@ -1108,7 +1114,7 @@ SELECT EXISTS (SELECT 1 FROM anc WHERE id = sqlc.arg(child_id)::uuid);
 ```
 
   The `::uuid` casts are for sqlc, which can't infer a parameter's type inside a recursive CTE. Couple edges aren't traversed, so they can't create loops. The same locked transaction also rejects a third **biological** parent for the child (§3.3).
-- **Name search** queries the `search_name` generated column (§3.1), which the trigram index covers, so query and index can't drift apart. To make middle or maiden names searchable later, change the column's expression in a migration.
+- **Name search** queries the `search_name` generated column (§3.1) and the `nickname`, each covered by its own trigram index; a person matches on either, ranked by the better of the two. The nickname stays out of `search_name` so A–Z order and access-request matching still go by the real name. To make middle or maiden names searchable later, change the column's expression in a migration.
 - Direction convention is enforced by the service, not just documented: the API accepts `{type:"parent_child", parent_id, child_id}` and maps to `person_a/person_b`; for couples it sorts the pair so `person_a < person_b`.
 
 ## 11. Backups and durability
