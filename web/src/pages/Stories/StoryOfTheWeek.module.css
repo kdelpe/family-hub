@@ -152,11 +152,27 @@
   background: var(--gold-pale);
 }
 
-/* On Home: the summary set larger, in the serif, and a way to the rest. No quote marks: it's about the story, not
-   the teller's words. */
+/* On Home: shorter, so the page fits a laptop screen; the summary in the serif, cut at two lines, and a way to the
+   rest. No quote marks: it's about the story, not the teller's words. */
+.home .still {
+  min-height: 0;
+}
+
+.home .heroText {
+  padding: 16px 26px;
+}
+
+.home .heroText h2 {
+  font-size: 28px;
+}
+
 .lead {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   font-family: var(--font-serif);
-  font-size: 19px;
+  font-size: 18px;
   line-height: 1.4;
 }
 

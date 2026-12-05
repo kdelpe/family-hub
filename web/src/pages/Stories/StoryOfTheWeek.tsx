@@ -31,7 +31,7 @@ export function StoryOfTheWeek({
     .join(' · ')
   const aboutLine = about && about.charAt(0).toUpperCase() + about.slice(1)
   return (
-    <section aria-label="Story of the week" data-still={still || undefined} className={[styles.hero, className].filter(Boolean).join(' ')}>
+    <section aria-label="Story of the week" data-still={still || undefined} className={[styles.hero, onHome && styles.home, className].filter(Boolean).join(' ')}>
       <Still story={story} />
       <div className={styles.heroText}>
         <span className={styles.kick}>Story of the week</span>
