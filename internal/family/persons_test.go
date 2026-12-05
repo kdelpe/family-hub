@@ -167,6 +167,34 @@ func TestBirthYearIsHiddenForLivingPeople(t *testing.T) {
 	}
 }
 
+func TestBlankNicknameIsStoredAsNull(t *testing.T) {
+	svc, admin := newService(t)
+	tests := []struct {
+		name string
+		nick *string
+	}{
+		{name: "empty", nick: new("")},
+		{name: "spaces only", nick: new("   ")},
+		{name: "a tab and spaces", nick: new(" \t ")},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			created, err := svc.CreatePerson(t.Context(), admin, PersonInput{FirstName: "Rosa", Nickname: tt.nick})
+			require.NoError(t, err)
+			assert.Nil(t, created.Nickname)
+
+			named, err := svc.UpdatePerson(t.Context(), Viewer{IsAdmin: true}, created.ID, PersonPatch{Nickname: Opt[*string]{Set: true, Value: new("Ti Ro")}})
+			require.NoError(t, err)
+			require.Equal(t, new("Ti Ro"), named.Nickname)
+
+			cleared, err := svc.UpdatePerson(t.Context(), Viewer{IsAdmin: true}, created.ID, PersonPatch{Nickname: Opt[*string]{Set: true, Value: tt.nick}})
+			require.NoError(t, err)
+			assert.Nil(t, cleared.Nickname)
+		})
+	}
+}
+
 func TestListSearchesAndFilters(t *testing.T) {
 	svc, admin := newService(t)
 	for _, in := range []PersonInput{
