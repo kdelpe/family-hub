@@ -259,18 +259,23 @@ function Guide({ story }: { story?: Story }) {
   const save = useMutation({
     mutationFn: async (status?: Story['status']) => {
       const fields = fieldsOf(form)
-      // The box shows a line holding breaks on one row; one left as it was keeps its breaks.
-      // A box left as it was sends the transcript back exactly as stored.
+      // A box left as it was sends the transcript back exactly as stored. Edited, each row the same as an original
+      // (same time and words) takes that original's text, breaks and all, one original per row in order.
       if (story && form.text === transcriptText(story.transcript ?? [])) {
         fields.transcript = story.transcript ?? []
+      } else if (story) {
+        const kept = new Map<string, { texts: string[]; next: number }>()
+        for (const l of story.transcript ?? []) {
+          const key = `${l.at} ${flatLine(l.text)}`
+          const entry = kept.get(key) ?? { texts: [], next: 0 }
+          entry.texts.push(l.text)
+          kept.set(key, entry)
+        }
+        fields.transcript = fields.transcript.map((l) => {
+          const entry = kept.get(`${l.at} ${l.text}`)
+          return { ...l, text: entry && entry.next < entry.texts.length ? entry.texts[entry.next++]! : l.text }
+        })
       }
-      const kept = new Map<string, string[]>()
-      for (const l of story?.transcript ?? []) {
-        const key = `${l.at} ${flatLine(l.text)}`
-        kept.set(key, [...(kept.get(key) ?? []), l.text])
-      }
-      // Each original matches one row, so two alike keep their own text.
-      fields.transcript = fields.transcript.map((l) => ({ ...l, text: kept.get(`${l.at} ${l.text}`)?.shift() ?? l.text }))
       if (savedId && saved.current) {
         const was = saved.current
         const changed: Partial<StoryFields> = Object.fromEntries(Object.entries(fields).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(was[k as keyof StoryFields])))
