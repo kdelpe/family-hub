@@ -119,20 +119,27 @@ describe('HomeHearth', () => {
     expect(within(screen.getByRole('region', { name: 'New in the tree' })).getByText('Nobody added to the tree in the last month.')).toBeInTheDocument()
   })
 
-  it('shows three birthdays, then the rest on See all', () => {
-    const names = ['Ana', 'Bruno', 'Carla', 'Didier', 'Elise']
-    renderHome('p1', {
-      newcomers: [],
-      birthdays: names.map((first_name, i) => ({ id: first_name, first_name, last_name: null, on: `2026-11-2${i}`, in_days: i })),
-    })
-    const card = within(screen.getByRole('region', { name: 'Coming up' }))
-    expect(card.getAllByRole('link').map((a) => a.textContent)).toEqual(['Ana’s birthday', 'Bruno’s birthday', 'Carla’s birthday'])
+  it('shows three birthdays at a time, in date order, then the next ones, and keeps the soonest marked', () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const names = ['Ana', 'Bruno', 'Carla', 'Didier', 'Elise']
+      renderHome('p1', {
+        newcomers: [],
+        birthdays: names.map((first_name, i) => ({ id: first_name, first_name, last_name: null, on: `2026-11-2${i}`, in_days: i })),
+      })
+      const card = within(screen.getByRole('region', { name: 'Coming up' }))
+      const shown = () => card.getAllByRole('link').map((a) => a.textContent)
+      expect(shown()).toEqual(['Ana’s birthday', 'Bruno’s birthday', 'Carla’s birthday'])
+      expect(card.queryByRole('button', { name: 'See all' })).toBeNull()
 
-    fireEvent.click(card.getByRole('button', { name: 'See all' }), { detail: 0 })
+      act(() => vi.advanceTimersByTime(4000 + fadeOut))
+      expect(shown()).toEqual(['Didier’s birthday', 'Elise’s birthday'])
 
-    expect(card.getAllByRole('link')).toHaveLength(5)
-    expect(card.getByRole('link', { name: 'Didier’s birthday' })).toHaveFocus()
-    expect(card.queryByRole('button', { name: 'See all' })).not.toBeInTheDocument()
+      act(() => vi.advanceTimersByTime(4000 + fadeOut))
+      expect(shown()).toEqual(['Ana’s birthday', 'Bruno’s birthday', 'Carla’s birthday'])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it.each([
@@ -201,14 +208,14 @@ describe('HomeHearth', () => {
       vi.useRealTimers()
     })
 
-    it('shows three at a time, with no See more, and moves on to the next three, round again', () => {
+    it('shows three at a time, with no See more, then the next ones', () => {
       vi.useFakeTimers({ shouldAdvanceTime: true })
       renderHome(null, { birthdays: [], newcomers: five })
 
       expect(names()).toEqual(['Ana Pluviose', 'Bea Pluviose', 'Cal Pluviose'])
       expect(screen.queryByRole('button', { name: 'See more' })).toBeNull()
-      act(() => vi.advanceTimersByTime(8000 + fadeOut))
-      expect(names()).toEqual(['Dov Pluviose', 'Eli Pluviose', 'Ana Pluviose'])
+      act(() => vi.advanceTimersByTime(4000 + fadeOut))
+      expect(names()).toEqual(['Dov Pluviose', 'Eli Pluviose'])
     })
 
     it('holds still while pointed at', () => {

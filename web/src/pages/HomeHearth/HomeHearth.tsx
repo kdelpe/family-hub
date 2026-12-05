@@ -1,5 +1,5 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query'
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type FocusEvent, type ReactNode, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 
 import { type Birthday, type Home, homeQuery, type Newcomer } from '../../api/home'
@@ -44,13 +44,12 @@ export function HomeHearth({ now = new Date() }: { now?: Date }) {
           <Card
             id="home-coming-up"
             title="Coming up"
-            more="See all"
-            className={styles.first}
+              className={styles.first}
             query={home}
             empty="No birthdays in the next two weeks."
             items={home.data?.birthdays}
           >
-            {(b, i) => <BirthdayRow key={b.id} birthday={b} soonest={i === 0} viewerId={user?.person_id ?? null} />}
+            {(b) => <BirthdayRow key={b.id} birthday={b} soonest={b === next} viewerId={user?.person_id ?? null} />}
           </Card>
           <Newcomers query={home} viewerId={user?.person_id ?? null} now={now} />
         </div>
@@ -74,15 +73,55 @@ function BirthdayLine({ birthday: b, viewerId }: { birthday: Birthday; viewerId:
   )
 }
 
-const shownAtFirst = 3
+const perPage = 3
+const turnEvery = 4000
+// How long the rows shown take to fade out before the next ones come in.
+export const fadeOut = 300
 
-// A card with its title, and the button that shows the rest of its rows beside it.
+// Three rows at a time; when there are more, the next three every 4 seconds, then the first again, except while the
+// pointer or keyboard focus is on the card or motion is paused.
+function useTurns(count: number) {
+  const [paused] = useMotionPaused()
+  const [held, setHeld] = useState(false)
+  const [turn, setTurn] = useState(0)
+  const [leaving, setLeaving] = useState(false)
+  const turns = count > perPage && !paused && !held
+  useEffect(() => {
+    if (!turns) {
+      return
+    }
+    let swap: ReturnType<typeof setTimeout> | undefined
+    const timer = setInterval(() => {
+      setLeaving(true)
+      swap = setTimeout(() => {
+        setTurn((t) => t + 1)
+        setLeaving(false)
+      }, fadeOut)
+    }, turnEvery)
+    return () => {
+      clearInterval(timer)
+      clearTimeout(swap)
+      setLeaving(false)
+    }
+  }, [turns])
+  const hold = {
+    onPointerEnter: () => setHeld(true),
+    onPointerLeave: () => setHeld(false),
+    onFocus: () => setHeld(true),
+    onBlur: (event: FocusEvent<HTMLElement>) => {
+      if (!event.currentTarget.contains(event.relatedTarget)) {
+        setHeld(false)
+      }
+    },
+  }
+  const page = count > 0 ? turn % Math.ceil(count / perPage) : 0
+  return { turn, page, leaving, hold }
+}
+
+// A card with its title and three of its rows at a time.
 function Card<T>({
   id,
   title,
-  more,
-  turn,
-  leaving = false,
   className,
   query,
   items,
@@ -91,24 +130,13 @@ function Card<T>({
 }: {
   id: string
   title: string
-  more?: string
-  turn?: number
-  leaving?: boolean
   className?: string
   query: UseQueryResult<Home>
   items: T[] | undefined
   empty: string
-  children: (item: T, index: number) => ReactNode
+  children: (item: T) => ReactNode
 }) {
-  const [open, setOpen] = useState(false)
-  const rows = useRef<HTMLDivElement>(null)
-  const byKeyboard = useRef(false)
-  // The button is gone once pressed, so keyboard focus moves on to the first row it showed.
-  useEffect(() => {
-    if (open && byKeyboard.current) {
-      rows.current?.children[shownAtFirst]?.querySelector('a')?.focus()
-    }
-  }, [open])
+  const { turn, page, leaving, hold } = useTurns(items?.length ?? 0)
 
   let body: ReactNode
   if (query.isError && !items) {
@@ -119,34 +147,17 @@ function Card<T>({
     body = <p className={styles.muted}>{empty}</p>
   } else {
     body = (
-      <div
-        ref={rows}
-        key={turn}
-        className={[styles.rows, turn && styles.turned, leaving && styles.leaving].filter(Boolean).join(' ')}
-      >
-        {(open ? items : items.slice(0, shownAtFirst)).map(children)}
+      <div key={turn} className={[styles.rows, turn > 0 && styles.turned, leaving && styles.leaving].filter(Boolean).join(' ')}>
+        {items.slice(page * perPage, page * perPage + perPage).map(children)}
       </div>
     )
   }
   return (
-    <section aria-labelledby={id} className={`${styles.card} ${className ?? ''}`}>
+    <section aria-labelledby={id} className={`${styles.card} ${className ?? ''}`} {...hold}>
       <div className={styles.cardHead}>
         <h2 id={id} className={styles.cardTitle}>
           {title}
         </h2>
-        {more && !open && items && items.length > shownAtFirst && (
-          <button
-            type="button"
-            onClick={(event) => {
-              // detail is 0 for a keyboard press; a mouse click keeps focus where it is.
-              byKeyboard.current = event.detail === 0
-              setOpen(true)
-            }}
-            className={styles.more}
-          >
-            {more}
-          </button>
-        )}
       </div>
       {body}
     </section>
@@ -176,12 +187,6 @@ function BirthdayRow({ birthday, soonest, viewerId }: { birthday: Birthday; soon
   )
 }
 
-const turnEvery = 8000
-// How long the three shown take to fade out before the next three come in.
-export const fadeOut = 450
-
-// Three at a time; when there are more, the next three every 8 seconds, round again, except while the pointer or
-// focus is on the card or motion is paused.
 function Newcomers({ query, viewerId, now }: { query: UseQueryResult<Home>; viewerId: string | null; now: Date }) {
   const newcomers = query.data?.newcomers
   // The whole tree, only when there's someone to name a relation for.
@@ -189,76 +194,34 @@ function Newcomers({ query, viewerId, now }: { query: UseQueryResult<Home>; view
   const { relations, isPending } = useRelations(viewerId, needsTree)
   // Held until the tree is read, so a row's line doesn't change under the reader; without it, just when.
   const ready = !needsTree || !isPending
-  const [paused] = useMotionPaused()
-  const [held, setHeld] = useState(false)
-  const [turn, setTurn] = useState(0)
-  const [leaving, setLeaving] = useState(false)
-  const count = newcomers?.length ?? 0
-  const turns = count > shownAtFirst && !paused && !held
-  useEffect(() => {
-    if (!turns) {
-      return
-    }
-    let swap: ReturnType<typeof setTimeout> | undefined
-    const timer = setInterval(() => {
-      setLeaving(true)
-      swap = setTimeout(() => {
-        setTurn((t) => t + 1)
-        setLeaving(false)
-      }, fadeOut)
-    }, turnEvery)
-    return () => {
-      clearInterval(timer)
-      clearTimeout(swap)
-      setLeaving(false)
-    }
-  }, [turns])
-  const shown =
-    newcomers && count > shownAtFirst
-      ? Array.from({ length: shownAtFirst }, (_, i) => newcomers[(turn * shownAtFirst + i) % count]!)
-      : newcomers
   return (
-    <div
-      className={styles.hold}
-      onPointerEnter={() => setHeld(true)}
-      onPointerLeave={() => setHeld(false)}
-      onFocus={() => setHeld(true)}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) {
-          setHeld(false)
-        }
-      }}
+    <Card
+      id="home-new"
+      title="New in the tree"
+      className={styles.second}
+      query={query}
+      empty="Nobody added to the tree in the last month."
+      items={ready ? newcomers : undefined}
     >
-      <Card
-        id="home-new"
-        title="New in the tree"
-        turn={turn}
-        leaving={leaving}
-        className={styles.second}
-        query={query}
-        empty="Nobody added to the tree in the last month."
-        items={ready ? shown : undefined}
-      >
-        {(n: Newcomer) => {
-          const relation = relations?.get(n.id)
-          const added = `added ${addedOn(n.added_at, now)}`
-          return (
-            <div key={n.id} className={styles.row}>
-              <span aria-hidden="true" className={styles.avatar}>
-                {initials(n)}
-              </span>
-              <div className={styles.rowWords}>
-                <PersonHoverCard person={n} viewerId={viewerId}>
-                  <Link to={`/people/${n.id}`} className={styles.rowTitle}>
-                    {fullName(n)}
-                  </Link>
-                </PersonHoverCard>
-                <span className={styles.muted}>{relation ? `${relation} · ${added}` : added[0]!.toUpperCase() + added.slice(1)}</span>
-              </div>
+      {(n: Newcomer) => {
+        const relation = relations?.get(n.id)
+        const added = `added ${addedOn(n.added_at, now)}`
+        return (
+          <div key={n.id} className={styles.row}>
+            <span aria-hidden="true" className={styles.avatar}>
+              {initials(n)}
+            </span>
+            <div className={styles.rowWords}>
+              <PersonHoverCard person={n} viewerId={viewerId}>
+                <Link to={`/people/${n.id}`} className={styles.rowTitle}>
+                  {fullName(n)}
+                </Link>
+              </PersonHoverCard>
+              <span className={styles.muted}>{relation ? `${relation} · ${added}` : added[0]!.toUpperCase() + added.slice(1)}</span>
             </div>
-          )
-        }}
-      </Card>
-    </div>
+          </div>
+        )
+      }}
+    </Card>
   )
 }
