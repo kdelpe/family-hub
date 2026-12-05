@@ -1,5 +1,5 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query'
-import { type FocusEvent, type ReactNode, useEffect, useState } from 'react'
+import { type FocusEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 
 import { type Birthday, type Home, homeQuery, type Newcomer } from '../../api/home'
@@ -137,6 +137,14 @@ function Card<T>({
   children: (item: T) => ReactNode
 }) {
   const { turn, page, leaving, hold } = useTurns(items?.length ?? 0)
+  const shown = items?.slice(page * perPage, page * perPage + perPage)
+  const rows = useRef<HTMLDivElement>(null)
+  const [fullHeight, setFullHeight] = useState<number>()
+  useLayoutEffect(() => {
+    if (shown?.length === perPage && rows.current) {
+      setFullHeight(rows.current.offsetHeight)
+    }
+  }, [shown?.length, turn])
 
   let body: ReactNode
   if (query.isError && !items) {
@@ -147,8 +155,13 @@ function Card<T>({
     body = <p className={styles.muted}>{empty}</p>
   } else {
     body = (
-      <div key={turn} className={[styles.rows, turn > 0 && styles.turned, leaving && styles.leaving].filter(Boolean).join(' ')}>
-        {items.slice(page * perPage, page * perPage + perPage).map(children)}
+      <div
+        key={turn}
+        ref={rows}
+        // A page of one or two keeps the height of three, so the card doesn't change size as it turns.
+        style={{ minHeight: fullHeight }}
+        className={[styles.rows, turn > 0 && styles.turned, leaving && styles.leaving].filter(Boolean).join(' ')}>
+        {shown!.map(children)}
       </div>
     )
   }
