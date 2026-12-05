@@ -24,7 +24,8 @@ export function dateDraft(date: string | null, precision: DatePrecision | null, 
 // The date as the API takes it, null when none was given, or 'invalid' when what's typed isn't one yet.
 export function dateOf({ precision, day, dayUnfinished, month, year }: DateDraft): string | null | 'invalid' {
   if (precision === 'day') {
-    return dayUnfinished ? 'invalid' : day || null
+    // The picker can report a five-digit year the API won't take.
+    return dayUnfinished || (day !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(day)) ? 'invalid' : day || null
   }
   if (year === '' && (precision !== 'month' || month === '')) {
     return null

@@ -456,8 +456,10 @@
 .continue {
   position: relative;
   z-index: 2;
-  display: inline-block;
-  margin: 8px 2px 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 0 2px;
   font-size: 14px;
   font-weight: 600;
 }

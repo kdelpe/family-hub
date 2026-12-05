@@ -33,12 +33,15 @@ export function seconds(time: string): number | null {
   return at
 }
 
+// The box's rows: a textarea keeps Unicode line separators and lone carriage returns as breaks too.
+export const transcriptRows = (text: string) => text.split(/\r\n|[\n\r\u2028\u2029]/)
+
 // One line for each thing said; a line may start with its time ("8:15 Papa had gone ahead…"), or follow one on a line
 // of its own, as copied transcripts often do. A line without one keeps the time before it.
 export function parseTranscript(text: string): { at: number; text: string }[] {
   const lines: { at: number; text: string }[] = []
   let at = 0
-  for (const raw of text.split('\n')) {
+  for (const raw of transcriptRows(text)) {
     const line = raw.trim()
     const alone = line ? seconds(line) : null
     if (alone !== null) {

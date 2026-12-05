@@ -15,7 +15,7 @@ import { useRelations } from '../../lib/useRelations'
 import { useSignedIn } from '../../lib/useSignedIn'
 import styles from './AddStory.module.css'
 import { Portrait } from './Portrait'
-import { byChapter, flatLine, parseTranscript, seconds, timestamp, topicOrder, transcriptText, yourRelation } from './storyText'
+import { byChapter, flatLine, parseTranscript, seconds, transcriptRows, timestamp, topicOrder, transcriptText, yourRelation } from './storyText'
 
 const collator = new Intl.Collator()
 const noPeople: StoryPerson[] = []
@@ -105,7 +105,7 @@ function problemWith(form: Form, sharing: boolean, tellerGone: boolean): { step:
   }
   // The server's limits, counted as it counts them, in characters rather than UTF-16 units.
   const chars = (s: string) => [...s].length
-  const long = form.text.split('\n').findIndex((l) => chars(parseTranscript(l)[0]?.text ?? '') > 5000)
+  const long = transcriptRows(form.text).findIndex((l) => chars(parseTranscript(l)[0]?.text ?? '') > 5000)
   if (long >= 0) {
     return { step: 2, text: `Line ${long + 1} of the transcript is over 5,000 characters. Break it into shorter lines on Transcript.` }
   }
@@ -222,6 +222,8 @@ function Guide({ story }: { story?: Story }) {
   // reads as missing, and a transcript line holding breaks reads as one line, so resending them would lose them.
   const [initial] = useState(() => (story ? { ...fieldsOf(formFrom(story)), transcript: story.transcript ?? [] } : null))
   const saved = useRef<StoryFields | null>(initial)
+  // Status goes only when it changes, so a save neither undoes another admin's publish nor reads as hiding it.
+  const savedStatus = useRef<Story['status']>(story?.status ?? 'draft')
   const [done, setDone] = useState<Story | null>(null)
   const [tried, setTried] = useState<string | null>(null)
   const sheet = useRef<HTMLElement>(null)
@@ -274,8 +276,9 @@ function Guide({ story }: { story?: Story }) {
         if ('teller_id' in changed) {
           changed.consent_confirmed = fields.consent_confirmed
         }
-        const updated = await updateStory(savedId, { ...changed, ...(status && { status }) })
+        const updated = await updateStory(savedId, { ...changed, ...(status && status !== savedStatus.current && { status }) })
         saved.current = fields
+        savedStatus.current = updated.status
         return updated
       }
       const since = sessionGeneration()
@@ -361,6 +364,7 @@ function Guide({ story }: { story?: Story }) {
         ))}
       </ol>
       <section ref={sheet} tabIndex={-1} aria-label={steps[step]} className={styles.sheet}>
+        {tried && <p role="alert">{tried}</p>}
         <div inert={save.isPending} className={styles.stepBody}>
           {/* Picking the one picked again clears it. */}
           {step === 0 && <StorytellerStep tellerId={form.tellerId} onPick={(id) => set((f) => ({ tellerId: f.tellerId === id ? null : id, consent: false }))} />}
@@ -368,7 +372,7 @@ function Guide({ story }: { story?: Story }) {
           {step === 2 && <TranscriptStep form={form} set={set} />}
           {step === 3 && <ShareStep form={form} set={set} first={first} shared={wasShared} />}
         </div>
-        {(tried || save.isError) && <p role="alert">{tried ?? refusedMessage(save.error!)}</p>}
+        {save.isError && <p role="alert">{refusedMessage(save.error)}</p>}
         <div className={styles.foot}>
           <button type="button" disabled={step === 0 || save.isPending} onClick={() => go(step - 1)} className={styles.quiet}>
             ‹ Back
@@ -645,7 +649,7 @@ function TranscriptStep({ form, set }: { form: Form; set: (change: Change) => vo
           <label htmlFor="as-text">Transcript</label>
           <textarea id="as-text" aria-describedby={hintId} rows={12} value={form.text} onChange={(e) => set({ text: e.target.value })} className={styles.textarea} />
         </div>
-        <div className={styles.preview} aria-label="As it will show" role="region">
+        <div className={styles.preview} aria-label="As it will show" role="region" tabIndex={0}>
           <h3>As it will show · {lines.length === 1 ? '1 line' : `${lines.length} lines`}</h3>
           <Preview lines={lines} chapters={chapters} />
         </div>

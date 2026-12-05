@@ -215,7 +215,7 @@ describe('AddStory', () => {
     expect(await screen.findByRole('heading', { name: 'Saved as a draft' })).toBeInTheDocument()
     expect(sent('POST')).toEqual([])
     // Only what changed: a teller, a tagged person or a transcript line the form can't show exactly isn't resent.
-    expect(sent('PATCH')).toEqual([{ url: '/api/stories/brooklyn', body: { title: 'How we came to Flatbush', status: 'draft' } }])
+    expect(sent('PATCH')).toEqual([{ url: '/api/stories/brooklyn', body: { title: 'How we came to Flatbush' } }])
   })
 
   it('sends the date with its precision, even when only one changed', async () => {
@@ -227,7 +227,7 @@ describe('AddStory', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save as draft' }))
 
     expect(await screen.findByRole('heading', { name: 'Saved as a draft' })).toBeInTheDocument()
-    expect(sent('PATCH')[0]!.body).toEqual({ recorded_on: '1965', recorded_on_precision: 'circa', status: 'draft' })
+    expect(sent('PATCH')[0]!.body).toEqual({ recorded_on: '1965', recorded_on_precision: 'circa' })
   })
 
   it('keeps the breaks in a line left as it was', async () => {
