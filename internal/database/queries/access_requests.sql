@@ -1,7 +1,9 @@
 -- While a request for the email is pending, a new one is dropped and the pending one left as it was (§5).
 -- name: CreateAccessRequest :execrows
-INSERT INTO access_requests (full_name, email, side, relationship, related_names, note, source, suggested_by)
-VALUES (@full_name, @email, sqlc.narg(side), sqlc.narg(relationship), @related_names::text[], sqlc.narg(note), @source, sqlc.narg(suggested_by))
+INSERT INTO access_requests (full_name, first_name, middle_name, last_name, nickname, birth_date, email, side,
+  relationship, related_names, note, source, suggested_by)
+VALUES (@full_name, @first_name, sqlc.narg(middle_name), @last_name, sqlc.narg(nickname), sqlc.narg(birth_date), @email,
+  sqlc.narg(side), sqlc.narg(relationship), @related_names::text[], sqlc.narg(note), @source, sqlc.narg(suggested_by))
 ON CONFLICT (email) WHERE status = 'pending' DO NOTHING;
 
 -- name: PendingAccessRequestExists :one
@@ -10,7 +12,7 @@ SELECT EXISTS (SELECT 1 FROM access_requests WHERE email = @email AND status = '
 -- The Requests queue: pending (oldest first), then the ones declined in the last 90 days, latest first, which
 -- can still be reopened. The limit is a backstop: the form is rate-limited, and a family's queue is short.
 -- name: ListAccessRequests :many
-SELECT r.id, r.full_name, r.email, r.side, r.relationship, r.related_names, r.note, r.source, r.status,
+SELECT r.id, r.full_name, r.first_name, r.middle_name, r.last_name, r.nickname, r.birth_date, r.email, r.side, r.relationship, r.related_names, r.note, r.source, r.status,
   r.reviewed_at, r.created_at, sp.id AS suggester_person_id, sp.first_name AS suggester_first_name, sp.last_name AS suggester_last_name,
   sp.nickname AS suggester_nickname
 FROM access_requests r
