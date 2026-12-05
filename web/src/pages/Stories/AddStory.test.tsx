@@ -271,11 +271,23 @@ describe('AddStory', () => {
   it('saves changes to a shared story without taking it back to a draft', async () => {
     renderGuide('/stories/brooklyn/edit', 'admin', [{ ...draft, status: 'published', consent_confirmed: true }])
     await screen.findByRole('button', { name: /Jean-Robert Pluviose/ })
+    fireEvent.click(screen.getByRole('button', { name: /Details/ }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Flatbush' } })
 
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
     expect(await screen.findByRole('heading', { name: 'Shared with the family' })).toBeInTheDocument()
-    expect(sent('PATCH')[0]!.body).not.toHaveProperty('status')
+    expect(sent('PATCH')).toEqual([{ url: '/api/stories/brooklyn', body: { title: 'Flatbush', if_revision: 4 } }])
+  })
+
+  it('sends nothing when nothing changed, so no one else’s copy goes stale', async () => {
+    renderGuide('/stories/brooklyn/edit', 'admin', [{ ...draft, status: 'published', consent_confirmed: true }])
+    await screen.findByRole('button', { name: /Jean-Robert Pluviose/ })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+
+    expect(await screen.findByRole('heading', { name: 'Shared with the family' })).toBeInTheDocument()
+    expect(sent('PATCH')).toEqual([])
   })
 
   it('asks for consent again when the storyteller changes', async () => {

@@ -15,7 +15,7 @@ import { useRelations } from '../../lib/useRelations'
 import { useSignedIn } from '../../lib/useSignedIn'
 import styles from './AddStory.module.css'
 import { Portrait } from './Portrait'
-import { byChapter, flatLine, parseTranscript, seconds, transcriptRows, timestamp, topicOrder, transcriptText, yourRelation } from './storyText'
+import { byChapter, parseTranscript, seconds, timestamp, topicOrder, transcriptFor, transcriptRows, transcriptText, yourRelation } from './storyText'
 
 const collator = new Intl.Collator()
 const noPeople: StoryPerson[] = []
@@ -94,40 +94,6 @@ function chaptersOf(chapters: Form['chapters']) {
   return { valid, bad: bad < 0 ? -1 : chapters.indexOf(filled[bad]!) }
 }
 
-// The transcript to save, keeping the line breaks the box shows as spaces. Left as it was, it goes back exactly as
-// stored. Edited, a row with an original's time and words takes that original's text first; then a retimed row takes
-// the next original left with its words, in order, so repeated lines keep theirs and one never borrows another's.
-export function transcriptFor(form: Pick<Form, 'text'>, story: Story | undefined): Line[] {
-  const original = story?.transcript ?? []
-  if (story && form.text === transcriptText(original)) {
-    return original
-  }
-  const queue = (key: (l: Line, flat: string) => string) => {
-    const byKey = new Map<string, number[]>()
-    original.forEach((l, i) => {
-      const k = key(l, flatLine(l.text))
-      byKey.set(k, [...(byKey.get(k) ?? []), i])
-    })
-    return byKey
-  }
-  const sameTime = queue((l, flat) => `${l.at} ${flat}`)
-  const sameWords = queue((_, flat) => flat)
-  const used = new Set<number>()
-  const take = (list: number[] | undefined) => {
-    while (list?.length) {
-      const i = list.shift()!
-      if (!used.has(i)) {
-        used.add(i)
-        return original[i]!.text
-      }
-    }
-    return null
-  }
-  const rows = parseTranscript(form.text)
-  const exact = rows.map((row) => take(sameTime.get(`${row.at} ${row.text}`)))
-  return rows.map((row, k) => ({ ...row, text: exact[k] ?? take(sameWords.get(row.text)) ?? row.text }))
-}
-
 // What stops it saving, with the step to fix it on; null when it can be saved.
 // sharing: it will be shared once saved. tellerGone: it was shared, and its storyteller has since left the tree.
 function problemWith(form: Form, story: Story | undefined, sharing: boolean, tellerGone: boolean): { step: number; text: string } | null {
@@ -144,7 +110,7 @@ function problemWith(form: Form, story: Story | undefined, sharing: boolean, tel
     return { step: 2, text: `Line ${long + 1} of the transcript is over 5,000 characters. Break it into shorter lines on Transcript.` }
   }
   // Counted as it will be sent, with any breaks a line keeps.
-  const lines = transcriptFor(form, story)
+  const lines = transcriptFor(form.text, story?.transcript ?? null)
   if (lines.reduce((n, l) => n + chars(l.text), 0) > 300000) {
     return { step: 2, text: 'The transcript is over 300,000 characters. Split it into two stories.' }
   }
@@ -296,7 +262,7 @@ function Guide({ story }: { story?: Story }) {
   const save = useMutation({
     mutationFn: async (status?: Story['status']) => {
       const fields = fieldsOf(form)
-      fields.transcript = transcriptFor(form, story)
+      fields.transcript = transcriptFor(form.text, story?.transcript ?? null)
       if (savedId && saved.current) {
         const was = saved.current
         const changed: Partial<StoryFields> = Object.fromEntries(Object.entries(fields).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(was[k as keyof StoryFields])))
@@ -308,6 +274,10 @@ function Guide({ story }: { story?: Story }) {
         // storyteller hiding it meanwhile isn't undone.
         if ('teller_id' in changed) {
           changed.consent_confirmed = fields.consent_confirmed
+        }
+        // Nothing to send: no request, so the revision isn't moved on for anyone else editing it.
+        if (Object.keys(changed).length === 0 && !(status && status !== savedStatus.current)) {
+          return storyQuery(savedId).queryFn({})
         }
         const updated = await updateStory(savedId, {
           ...changed,

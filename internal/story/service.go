@@ -309,6 +309,10 @@ func (s *Service) update(ctx context.Context, viewer family.Viewer, id uuid.UUID
 		// A new teller hasn't agreed to anything yet, unless consent is confirmed again in this same change.
 		newTeller := patch.TellerID.Set && !equalIDs(patch.TellerID.Value, row.TellerPersonID)
 		reconfirmed := patch.ConsentConfirmed.Set && patch.ConsentConfirmed.Value
+		// Agreement can't be newly recorded for a teller since removed from the tree: whoever confirms it can't see them.
+		if reconfirmed && consentAt == nil && !newTeller && row.TellerPersonID != nil && row.LiveTellerID == nil {
+			return fmt.Errorf("%w: the storyteller is no longer in the tree; pick who is telling it before confirming they agreed", ErrInvalidStory)
+		}
 		switch {
 		case !f.ConsentConfirmed || hiddenByTeller || (newTeller && !reconfirmed):
 			consentAt = nil

@@ -676,6 +676,19 @@ func TestAChangeMadeAgainstAnOldCopyIsRefused(t *testing.T) {
 	}
 }
 
+func TestConsentIsntNewlyConfirmedForATellerRemovedFromTheTree(t *testing.T) {
+	f := newFixture(t)
+	jr := f.person(t, "Jean-Robert", "Pluviose")
+	story, err := f.svc.Create(t.Context(), f.member, Input{Title: "Brooklyn", TellerID: &jr})
+	require.NoError(t, err)
+	_, err = f.pool.Exec(t.Context(), `UPDATE persons SET deleted_at = now() WHERE id = $1`, jr)
+	require.NoError(t, err)
+
+	_, err = f.svc.Update(t.Context(), f.member, story.ID, Patch{ConsentConfirmed: family.Opt[bool]{Set: true, Value: true}})
+
+	require.ErrorIs(t, err, ErrInvalidStory)
+}
+
 func TestFeaturingAnotherStoryLeavesThisOnesRevision(t *testing.T) {
 	f := newFixture(t)
 	featured := family.Opt[bool]{Set: true, Value: true}
