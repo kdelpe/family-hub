@@ -1,6 +1,5 @@
 import { useMutation } from '@tanstack/react-query'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router'
 
 import { type FamilySide, relationships, requestAccess } from '../../api/accessRequests'
 import { errorMessage } from '../../lib/errorMessage'
@@ -75,11 +74,8 @@ export function RequestAccess() {
   return (
     <>
       <title>Request access — Pluviose Family Hub</title>
-      <main className={`${page.main} ${page.tallMain}`}>
-        <div className={`${page.form} ${styles.column}`}>
-          <Link to="/auth/login" className={page.backLink}>
-            <span aria-hidden="true">← </span>Back to sign in
-          </Link>
+      <main className={page.main}>
+        <div className={page.form}>
           {send.isSuccess ? (
             <div role="status" className={page.sentCard}>
               <div className={page.sentIcon}>
@@ -87,7 +83,7 @@ export function RequestAccess() {
                   <path d="M5 12.5 L10 17 L19 7" className={page.sentIconLine} strokeWidth="2.4" strokeLinecap="round" />
                 </svg>
               </div>
-              <h1 ref={sentHeading} tabIndex={-1} className={`${page.title} ${page.sentTitle}`}>
+              <h1 ref={sentHeading} tabIndex={-1} className={page.title}>
                 {firstName ? `Thank you, ${firstName}` : 'Thank you'}
               </h1>
               <p className={page.sentText}>
@@ -99,7 +95,7 @@ export function RequestAccess() {
           ) : (
             <form aria-labelledby="ra-title" className={styles.request} onSubmit={onSubmit}>
               <div className={`${page.heading} ${styles.heading}`}>
-                <h1 id="ra-title" className={`${page.title} ${styles.title}`}>
+                <h1 id="ra-title" className={page.title}>
                   Request access
                 </h1>
                 <p className={styles.intro}>

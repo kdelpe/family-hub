@@ -1,162 +1,92 @@
 .page {
+  --card-width: 480px;
+  position: relative;
+  isolation: isolate;
   width: 100%;
   min-height: 100vh;
-  display: flex;
-  flex-wrap: wrap;
-}
-
-.brand {
-  /* The menu's green cover (owner's pick A, 2026-11-25), so signing in opens the same book. */
-  position: relative;
-  flex: 1 1 480px;
-  padding: 56px;
-  background: linear-gradient(180deg, var(--accent), var(--cover-deep));
-  color: var(--on-cover);
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 24px;
-  --tree-branch: var(--cover-tree-branch);
-  --tree-root: var(--cover-tree-root);
-  --mountain-back: var(--cover-hill-back);
-  --mountain-front: var(--cover-hill-front);
-  --grass: var(--cover-ground);
-  --line: var(--cover-ground);
-  --leaf-1: var(--cover-leaf-1);
-  --leaf-2: var(--cover-leaf-2);
-  --leaf-3: var(--cover-leaf-3);
-  --leaf-4: var(--cover-leaf-4);
-  --leaf-5: var(--cover-leaf-5);
-  --leaf-6: var(--cover-leaf-6);
-  --leaf-7: var(--cover-leaf-7);
-}
-
-/* The cover's thin gold double frame. */
-.brand::before,
-.brand::after {
-  content: '';
-  position: absolute;
-  pointer-events: none;
-  border-radius: 14px;
-  border: 1px solid var(--cover-frame);
-}
-
-.brand::before {
-  inset: 12px;
-}
-
-.brand::after {
-  inset: 17px;
-  border-radius: 10px;
-  opacity: 0.45;
-}
-
-/* Side by side, the panel is exactly one window tall and the tree takes what the words leave. */
-@media (width >= 960px) {
-  /* Never wrap here: a classic scrollbar can make the page narrower than the media query's 960px. */
-  .page {
-    flex-wrap: nowrap;
-  }
-
-  .brand {
-    position: sticky;
-    top: 0;
-    /* Room for the logo and words on a very short window; the page scrolls instead. */
-    min-height: 520px;
-    height: 100vh;
-    /* Phone browsers' 100vh counts the hidden address bar; dvh is the visible height. */
-    height: 100dvh;
-  }
-}
-
-.identity {
+  min-height: 100dvh;
+  padding: 32px 16px 36px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
-  text-align: center;
+  gap: 26px;
+}
+
+/* The sky band every signed-in page has, with its dots (as in AppShell). */
+.page::before,
+.page::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: 380px;
+  pointer-events: none;
+}
+
+.page::before {
+  background: linear-gradient(100deg, var(--sky-1) 0%, var(--sky-2) 40%, var(--sky-3) 75%, var(--sky-4) 100%);
+  -webkit-mask-image: linear-gradient(#000 50%, transparent);
+  mask-image: linear-gradient(#000 50%, transparent);
+}
+
+.page::after {
+  background-image: radial-gradient(circle at 25% 25%, color-mix(in srgb, var(--accent) 15%, transparent) 1.6px, transparent 2.2px);
+  background-size: 26px 26px;
+  -webkit-mask-image: linear-gradient(#000, transparent 80%);
+  mask-image: linear-gradient(#000, transparent 80%);
+}
+
+.top {
+  width: 100%;
+  max-width: var(--card-width);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mark {
+  color: var(--accent);
 }
 
 .names {
   display: flex;
   flex-direction: column;
-  align-items: center;
   gap: 3px;
 }
 
 .familyName {
   font-family: var(--font-serif);
-  font-size: 30px;
+  font-size: 20px;
   font-weight: 600;
-  line-height: 1.1;
-  color: var(--on-cover-current);
+  line-height: 1;
 }
 
 .hub {
-  font-size: 13px;
-  letter-spacing: 0.12em;
+  font-size: 10px;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
-  /* The paler gold: the cover's own gold is under 4.5:1 for text this small. */
-  color: var(--gold-pale);
+  color: var(--muted);
 }
 
-.words {
-  display: flex;
-  flex-direction: column;
+.signIn {
+  min-height: 44px;
+  display: inline-flex;
   align-items: center;
-  gap: 10px;
-  text-align: center;
-  align-self: center;
-}
-
-.tagline {
-  margin: 0;
-  font-family: var(--font-serif);
-  font-size: 26px;
-  line-height: 1.3;
-  color: var(--on-cover-current);
+  padding-inline: 4px;
+  font-weight: 600;
 }
 
 .proverb {
-  margin: 0;
-  color: var(--on-cover-soft);
+  margin: auto 0 0;
+  max-width: var(--card-width);
+  text-align: center;
+  font-size: 14px;
   font-style: italic;
-}
-
-/* Stacked, the cover shrinks to a green bar over the form, as the menu does, so the form starts on the first screen. */
-@media (width < 960px) {
-  /* Wrapped rows would otherwise share the window's height, stretching the bar. */
-  .page {
-    align-content: flex-start;
-  }
-
-  .brand {
-    flex-basis: 100%;
-    flex-direction: row;
-    justify-content: flex-start;
-    padding: 24px 32px;
-  }
-
-  .brand > :not(.identity) {
-    display: none;
-  }
-
-  .identity {
-    flex-direction: row;
-    gap: 14px;
-    text-align: left;
-  }
-
-  .identity svg {
-    width: 52px;
-    height: 52px;
-  }
-
-  .names {
-    align-items: flex-start;
-  }
-
-  .familyName {
-    font-size: 24px;
-  }
+  color: var(--muted);
 }

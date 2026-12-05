@@ -65,9 +65,8 @@ describe('Login', () => {
     stubLogin()
     renderLogin()
 
-    expect(screen.getByRole('heading', { name: 'Lakay se lakay' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Request access' })).toHaveAttribute('href', '/auth/request-access')
-    expect(screen.getByText('Already invited? Use the link in your invitation email.')).toBeInTheDocument()
   })
 
   it('shows and hides the password', () => {
