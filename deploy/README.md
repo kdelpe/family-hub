@@ -45,7 +45,7 @@ First take a manual snapshot (see [Backups](#backups)), named after the version 
 docker compose pull app && docker compose up -d --wait
 ```
 
-The app runs any new database migrations as it starts. If the new version misbehaves, create a server from that snapshot (below) and move the static IP to it.
+The app runs any new database migrations as it starts. If the new version misbehaves, create a server from that snapshot (below), add the firewall rules from first-deploy step 1 (a new server doesn't copy them), then move the static IP to it.
 
 ## Checking on it
 
@@ -71,11 +71,13 @@ The backups are **Lightsail snapshots** of the whole server, database included (
 
 - **Automatic snapshots:** daily, the last seven kept. Deleting the server deletes them too, so never delete it to start over.
 - **Manual snapshot before each update:** *Instances* → the server → *Snapshots* → *Create snapshot*. Manual snapshots stay until you delete them, even if the server goes. Delete old ones once a release has run fine for a while; each costs storage.
-- **Restore test**, once before real data and then twice a year: on the newest snapshot, *Create new instance* (same plan). SSH to the new server and check `cd ~/family-hub && docker compose ps` shows all three up and `curl -s 127.0.0.1:8080/ready` answers. Then delete the test server. It has its own IP, so the real site is untouched.
+- **Restore test**, once before real data and then twice a year: on the newest snapshot, *Create new instance* (same plan). SSH to the new server and check `cd ~/family-hub && docker compose ps` shows all three up and `curl -fsS 127.0.0.1:8080/ready` prints `ok` (it fails if the database isn't there). Then delete the test server. It has its own IP, so the real site is untouched.
 - **A copy on your own computer**, now and then once real data is in: on the server,
 
   ```sh
-  cd ~/family-hub && docker compose exec -T postgres pg_dump -U app -Fc familyhub > ~/familyhub-$(date +%F).dump
+  umask 077  # the dump holds everyone's details, so only you can read it
+cd ~/family-hub && docker compose exec -T postgres pg_dump -U app -Fc familyhub > ~/familyhub-$(date +%F).dump
+chmod 600 ~/familyhub-*.dump
   ```
 
   then on your computer `scp ubuntu@<server IP>:~/familyhub-*.dump .`, and delete the file from the server. Keep it somewhere private: it holds everyone's details.
