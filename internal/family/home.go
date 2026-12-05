@@ -39,6 +39,7 @@ type Birthday struct {
 	ID        uuid.UUID
 	FirstName string
 	LastName  *string
+	Nickname  *string
 	On        time.Time
 	InDays    int
 }
@@ -48,6 +49,7 @@ type Newcomer struct {
 	ID        uuid.UUID
 	FirstName string
 	LastName  *string
+	Nickname  *string
 	AddedAt   time.Time
 }
 
@@ -67,7 +69,7 @@ func (s *Service) Home(ctx context.Context, viewer Viewer, now time.Time, loc *t
 		}
 		for _, b := range born {
 			on := days[b.MonthDay]
-			home.Birthdays = append(home.Birthdays, Birthday{ID: b.ID, FirstName: b.FirstName, LastName: b.LastName, On: on.date, InDays: on.in})
+			home.Birthdays = append(home.Birthdays, Birthday{ID: b.ID, FirstName: b.FirstName, LastName: b.LastName, Nickname: b.Nickname, On: on.date, InDays: on.in})
 		}
 		slices.SortFunc(home.Birthdays, func(a, b Birthday) int {
 			return cmp.Or(cmp.Compare(a.InDays, b.InDays), cmp.Compare(a.FirstName, b.FirstName), cmp.Compare(deref(a.LastName), deref(b.LastName)))
@@ -77,7 +79,7 @@ func (s *Service) Home(ctx context.Context, viewer Viewer, now time.Time, loc *t
 			return fmt.Errorf("added since: %w", err)
 		}
 		for _, a := range added {
-			home.Newcomers = append(home.Newcomers, Newcomer{ID: a.ID, FirstName: a.FirstName, LastName: a.LastName, AddedAt: a.CreatedAt})
+			home.Newcomers = append(home.Newcomers, Newcomer{ID: a.ID, FirstName: a.FirstName, LastName: a.LastName, Nickname: a.Nickname, AddedAt: a.CreatedAt})
 		}
 		local := now.In(loc)
 		counts, err := q.FamilyCounts(ctx, time.Date(local.Year(), local.Month(), 1, 0, 0, 0, 0, loc))

@@ -33,10 +33,10 @@ var (
 		Revision:  "4-ab",
 	}
 	testStoryBody = `{"id":"` + testStoryID.String() + `","title":"How we came to Brooklyn","status":"published","consent_confirmed":true,
-		"teller":{"id":"` + testPersonID.String() + `","first_name":"Jean-Robert","last_name":"Pluviose"},
+		"teller":{"id":"` + testPersonID.String() + `","first_name":"Jean-Robert","last_name":"Pluviose","nickname":null},
 		"recorded_on":"2026-10","recorded_on_precision":"month","place":null,"summary":null,"language":"mixed",
 		"chapters":[{"at":0,"title":"Jacmel"}],"transcript":[{"at":3,"text":"Nou prale."}],"topics":["Moving"],
-		"people":[{"id":"` + otherPersonID.String() + `","first_name":"Joseph","last_name":null}],"other_people":["Père Antoine"],
+		"people":[{"id":"` + otherPersonID.String() + `","first_name":"Joseph","last_name":null,"nickname":null}],"other_people":["Père Antoine"],
 		"featured":true,"created_by":"` + testUser.ID.String() + `","created_at":"2026-11-26T15:04:05Z","revision":"4-ab"}`
 	storyNotFoundBody    = `{"error":{"code":"not_found","message":"story not found"}}`
 	memberViewerNoPerson = family.Viewer{UserID: testUser.ID}

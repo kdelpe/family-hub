@@ -28,6 +28,7 @@ type TreePerson struct {
 	ID         uuid.UUID
 	FirstName  string
 	LastName   *string
+	Nickname   *string
 	Side       *string
 	Gender     *string
 	IsDeceased bool
@@ -49,6 +50,7 @@ type Relative struct {
 	ID                 uuid.UUID
 	FirstName          string
 	LastName           *string
+	Nickname           *string
 	IsDeceased         bool
 	BirthDate          *string
 	BirthDatePrecision *string
@@ -82,7 +84,7 @@ func (s *Service) Tree(ctx context.Context) (Tree, error) {
 		}
 		tree.Persons = make([]TreePerson, 0, len(people))
 		for _, p := range people {
-			person := TreePerson{ID: p.ID, FirstName: p.FirstName, LastName: p.LastName, Side: p.Side, Gender: p.Gender, IsDeceased: p.IsDeceased}
+			person := TreePerson{ID: p.ID, FirstName: p.FirstName, LastName: p.LastName, Nickname: p.Nickname, Side: p.Side, Gender: p.Gender, IsDeceased: p.IsDeceased}
 			if p.BioExcerpt != "" {
 				person.BioExcerpt = &p.BioExcerpt
 			}
@@ -146,7 +148,7 @@ func toRelatives[R gen.AncestorsRow | gen.DescendantsRow](rows []R) []Relative {
 	relatives := make([]Relative, 0, len(rows))
 	for _, row := range rows {
 		r := gen.AncestorsRow(row)
-		rel := Relative{ID: r.ID, FirstName: r.FirstName, LastName: r.LastName, IsDeceased: r.IsDeceased, Depth: int(r.Depth)}
+		rel := Relative{ID: r.ID, FirstName: r.FirstName, LastName: r.LastName, Nickname: r.Nickname, IsDeceased: r.IsDeceased, Depth: int(r.Depth)}
 		// The precision only goes out with a date the viewer may see.
 		if r.BirthDate != "" {
 			rel.BirthDate, rel.BirthDatePrecision = &r.BirthDate, r.BirthDatePrecision

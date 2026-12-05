@@ -83,6 +83,7 @@ type RelatedName struct {
 type PersonName struct {
 	PersonID uuid.UUID
 	Name     string
+	Nickname *string
 }
 
 type AccessRequests struct {
@@ -157,7 +158,8 @@ func (s *AccessRequests) List(ctx context.Context) ([]AccessRequest, error) {
 			RelatedNames: names, Note: row.Note, Source: row.Source, Status: row.Status, ReviewedAt: row.ReviewedAt, CreatedAt: row.CreatedAt,
 		}
 		if row.SuggesterPersonID != nil && row.SuggesterFirstName != nil {
-			r.SuggestedBy = &PersonName{PersonID: *row.SuggesterPersonID, Name: auth.FullName(*row.SuggesterFirstName, row.SuggesterLastName)}
+			r.SuggestedBy = &PersonName{PersonID: *row.SuggesterPersonID, Name: auth.FullName(*row.SuggesterFirstName, row.SuggesterLastName),
+				Nickname: row.SuggesterNickname}
 		}
 		requests = append(requests, r)
 	}
@@ -315,7 +317,7 @@ func matchNames(ctx context.Context, q *gen.Queries, rows []gen.ListAccessReques
 		return nil, fmt.Errorf("match related names: %w", err)
 	}
 	for _, m := range found {
-		matches[typed[m.Idx]] = &PersonName{PersonID: m.PersonID, Name: auth.FullName(m.FirstName, m.LastName)}
+		matches[typed[m.Idx]] = &PersonName{PersonID: m.PersonID, Name: auth.FullName(m.FirstName, m.LastName), Nickname: m.Nickname}
 	}
 	return matches, nil
 }

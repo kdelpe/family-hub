@@ -89,6 +89,7 @@ type LinkedPerson struct {
 	ID        uuid.UUID
 	FirstName string
 	LastName  *string
+	Nickname  *string
 }
 
 type Page struct {
@@ -131,7 +132,7 @@ func accountFromRow(row gen.ListUsersRow) Account {
 		DisabledAt: row.DisabledAt, LastLoginAt: row.LastLoginAt, CreatedAt: row.CreatedAt,
 	}
 	if row.PersonID != nil {
-		a.Person = &LinkedPerson{ID: *row.PersonID, FirstName: row.PersonFirstName, LastName: row.PersonLastName}
+		a.Person = &LinkedPerson{ID: *row.PersonID, FirstName: row.PersonFirstName, LastName: row.PersonLastName, Nickname: row.PersonNickname}
 	}
 	switch {
 	case row.DisabledAt != nil:

@@ -85,12 +85,13 @@ func (q *Queries) DeleteContact(ctx context.Context, arg DeleteContactParams) (i
 }
 
 const directoryPersons = `-- name: DirectoryPersons :many
-SELECT p.id, p.first_name, p.last_name, p.side,
+SELECT p.id, p.first_name, p.last_name, p.nickname, p.side,
   EXISTS (SELECT 1 FROM users u WHERE u.person_id = p.id AND u.disabled_at IS NULL) AS has_account
 FROM persons p
 WHERE p.deleted_at IS NULL AND NOT p.is_deceased
-  AND ($1::text = '' OR p.search_name ILIKE '%' || $2::text || '%' ESCAPE '\' OR p.search_name % $1::text)
-ORDER BY CASE WHEN $1::text = '' THEN 0 ELSE similarity(p.search_name, $1::text) END DESC, lower(p.search_name), p.id
+  AND ($1::text = '' OR p.search_name ILIKE '%' || $2::text || '%' ESCAPE '\' OR p.search_name % $1::text
+    OR p.nickname ILIKE '%' || $2::text || '%' ESCAPE '\' OR p.nickname % $1::text)
+ORDER BY CASE WHEN $1::text = '' THEN 0 ELSE greatest(similarity(p.search_name, $1::text), similarity(coalesce(p.nickname, ''), $1::text)) END DESC, lower(p.search_name), p.id
 LIMIT 20000
 `
 
@@ -103,6 +104,7 @@ type DirectoryPersonsRow struct {
 	ID         uuid.UUID
 	FirstName  string
 	LastName   *string
+	Nickname   *string
 	Side       *string
 	HasAccount bool
 }
@@ -122,6 +124,7 @@ func (q *Queries) DirectoryPersons(ctx context.Context, arg DirectoryPersonsPara
 			&i.ID,
 			&i.FirstName,
 			&i.LastName,
+			&i.Nickname,
 			&i.Side,
 			&i.HasAccount,
 		); err != nil {

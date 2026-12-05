@@ -169,7 +169,10 @@ func TestListMatchesNamesAndShowsTheQueue(t *testing.T) {
 	frantz := insertNamedPerson(t, pool, "Frantz", "Monestime")
 	stanley := insertNamedPerson(t, pool, "Stanley", "Jean-Louis")
 	gone := insertNamedPerson(t, pool, "Gone", "Away")
-	_, err := pool.Exec(t.Context(), `UPDATE persons SET deleted_at = now() WHERE id = $1`, gone)
+	jo := insertNamedPerson(t, pool, "Joseph", "Pierre")
+	_, err := pool.Exec(t.Context(), `UPDATE persons SET nickname = 'Ti Jo' WHERE id = $1`, jo)
+	require.NoError(t, err)
+	_, err = pool.Exec(t.Context(), `UPDATE persons SET deleted_at = now() WHERE id = $1`, gone)
 	require.NoError(t, err)
 	var suggester uuid.UUID
 	require.NoError(t, pool.QueryRow(t.Context(), `INSERT INTO users (email, role, person_id) VALUES ('stanley@example.com', 'member', $1) RETURNING id`, stanley).Scan(&suggester))
@@ -192,7 +195,7 @@ func TestListMatchesNamesAndShowsTheQueue(t *testing.T) {
 	insert("old@example.com", "declined", "91 days", nil, nil)
 	insert("approved@example.com", "approved", "1 day", nil, nil)
 	insert("second@example.com", "pending", "1 hour", nil, &suggester)
-	insert("first@example.com", "pending", "2 hours", []string{"Frantz Monestim", "Gone Away", "Nobody Here"}, nil)
+	insert("first@example.com", "pending", "2 hours", []string{"Frantz Monestim", "Gone Away", "Nobody Here", "Ti Jo"}, nil)
 
 	requests, err := svc.List(t.Context())
 
@@ -209,7 +212,8 @@ func TestListMatchesNamesAndShowsTheQueue(t *testing.T) {
 		{Name: "Frantz Monestim", Match: &PersonName{PersonID: frantz, Name: "Frantz Monestime"}},
 		{Name: "Gone Away"},
 		{Name: "Nobody Here"},
-	}, requests[0].RelatedNames, "a near spelling matches; deleted people and strangers don't")
+		{Name: "Ti Jo", Match: &PersonName{PersonID: jo, Name: "Joseph Pierre", Nickname: new("Ti Jo")}},
+	}, requests[0].RelatedNames, "a near spelling or a nickname matches; deleted people and strangers don't")
 	assert.Equal(t, &PersonName{PersonID: stanley, Name: "Stanley Jean-Louis"}, requests[1].SuggestedBy)
 }
 

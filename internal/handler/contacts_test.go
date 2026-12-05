@@ -205,7 +205,7 @@ func TestContactRequests(t *testing.T) {
 			}, wantStatus: http.StatusOK,
 			wantBody: `{"person_id":"` + testPersonID.String() + `","requests":[{"id":"01890000-0000-7000-8000-0000000000ee","kind":"phone","status":"pending",
 				"created_at":"2026-11-15T09:30:00Z","decided_at":null,
-				"from":{"person_id":"01890000-0000-7000-8000-0000000000cc","name":"Darline Monestime"}}]}`},
+				"from":{"person_id":"01890000-0000-7000-8000-0000000000cc","name":"Darline Monestime","nickname":null}}]}`},
 		{name: "share", serve: func(h *handler.Contacts) http.HandlerFunc { return h.Share }, method: http.MethodPost, rid: requestID.String(),
 			expect: func(svc *mocks.ContactsService) {
 				svc.EXPECT().Decide(mock.Anything, memberViewer, requestID, contacts.Share).Return(nil)
@@ -256,7 +256,7 @@ func TestDirectory(t *testing.T) {
 		wantBody   string
 	}{
 		{name: "each person with what the viewer may see", query: "maya", entries: []contacts.DirectoryEntry{entry}, wantStatus: http.StatusOK,
-			wantBody: `{"people":[{"id":"` + testPersonID.String() + `","first_name":"Maya","last_name":"Pluviose","side":"paternal","has_account":true,"contacts":[` +
+			wantBody: `{"people":[{"id":"` + testPersonID.String() + `","first_name":"Maya","last_name":"Pluviose","nickname":null,"side":"paternal","has_account":true,"contacts":[` +
 				testContactBody + `,{"kind":"phone","requestable":true,"my_request_status":"none"}]}]}`},
 		{name: "nobody", entries: []contacts.DirectoryEntry{}, wantStatus: http.StatusOK, wantBody: `{"people":[]}`},
 		{name: "a search too long", query: "maya", err: fmt.Errorf("%w: search is longer than 100 characters", family.ErrInvalidFilter),

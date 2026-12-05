@@ -99,6 +99,7 @@ type Person struct {
 	CreatedAt          time.Time
 	UpdatedAt          time.Time
 	DeletedAt          *time.Time
+	Nickname           *string
 }
 
 type Relationship struct {

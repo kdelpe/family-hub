@@ -26,7 +26,7 @@ var (
 		CreatedAt: time.Date(2026, 11, 21, 15, 4, 5, 0, time.UTC),
 	}
 	testEventBody = `{"id":"` + testEventID.String() + `","title":"Wedding in Jacmel","date":"1962-06-02","date_precision":"day",
-		"location":"Jacmel","description":null,"people":[{"id":"` + testPersonID.String() + `","first_name":"Rosa","last_name":"Pierre"}],
+		"location":"Jacmel","description":null,"people":[{"id":"` + testPersonID.String() + `","first_name":"Rosa","last_name":"Pierre","nickname":null}],
 		"created_at":"2026-11-21T15:04:05Z"}`
 	eventNotFoundBody = `{"error":{"code":"not_found","message":"event not found"}}`
 )

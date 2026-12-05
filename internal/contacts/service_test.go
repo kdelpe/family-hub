@@ -353,6 +353,25 @@ func TestDirectoryPutsTheBestMatchFirst(t *testing.T) {
 	assert.Equal(t, []string{"Rosalind", "Rosa"}, []string{got[0].FirstName, got[1].FirstName})
 }
 
+func TestDirectoryFindsANickname(t *testing.T) {
+	svc, pool := newService(t)
+	jean := insertPerson(t, pool, "Jean")
+	_, err := pool.Exec(t.Context(), `UPDATE persons SET nickname = 'Ti Jo' WHERE id = $1`, jean)
+	require.NoError(t, err)
+	insertPerson(t, pool, "Rosa")
+
+	for _, q := range []string{"ti jo", "Ti Joo"} {
+		t.Run(q, func(t *testing.T) {
+			got, err := svc.Directory(t.Context(), admin, q)
+
+			require.NoError(t, err)
+			require.Len(t, got, 1)
+			assert.Equal(t, "Jean", got[0].FirstName)
+			assert.Equal(t, new("Ti Jo"), got[0].Nickname)
+		})
+	}
+}
+
 func TestDirectorySearchRules(t *testing.T) {
 	svc, _ := newService(t)
 

@@ -26,6 +26,8 @@ func TestCreateRefusesAnInvalidPerson(t *testing.T) {
 		{name: "no first name", in: PersonInput{FirstName: "   "}, wantErrMsg: "a first name is required"},
 		{name: "first name too long", in: PersonInput{FirstName: strings.Repeat("é", maxNameLength+1)}, wantErrMsg: "the first name is longer than 100 characters"},
 		{name: "last name too long", in: PersonInput{FirstName: "Rosa", LastName: new(strings.Repeat("a", maxNameLength+1))}, wantErrMsg: "the last name is longer than 100 characters"},
+		{name: "nickname too long", in: PersonInput{FirstName: "Rosa", Nickname: new(strings.Repeat("a", maxNameLength+1))}, wantErrMsg: "the nickname is longer than 100 characters"},
+		{name: "a line break in the nickname", in: PersonInput{FirstName: "Rosa", Nickname: new("Ti\nRo")}, wantErrMsg: "the nickname contains a character that isn't allowed"},
 		{name: "bio too long", in: PersonInput{FirstName: "Rosa", Bio: new(strings.Repeat("a", maxBioLength+1))}, wantErrMsg: "the bio is longer than 5000 characters"},
 		{name: "unknown side", in: PersonInput{FirstName: "Rosa", Side: new("north")}, wantErrMsg: "side must be one of first, second, both, married_in"},
 		{name: "unknown gender", in: PersonInput{FirstName: "Rosa", Gender: new("x")}, wantErrMsg: "gender must be one of male, female, other, unknown"},
@@ -107,7 +109,7 @@ func TestCreateStoresTrimmedNames(t *testing.T) {
 	svc, admin := newService(t)
 
 	got, err := svc.CreatePerson(t.Context(), admin, PersonInput{
-		FirstName: "  Rosa ", LastName: new("   "), MaidenName: new(" Pierre "), Bio: new(""),
+		FirstName: "  Rosa ", LastName: new("   "), Nickname: new(" Ti Ro "), MaidenName: new(" Pierre "), Bio: new(""),
 		BirthDate: new("1950-03-14"), BirthDatePrecision: new("day"),
 		DeathDate: new("2001-06"), DeathDatePrecision: new("month"), IsDeceased: true,
 	})
@@ -115,6 +117,7 @@ func TestCreateStoresTrimmedNames(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "Rosa", got.FirstName)
 	assert.Nil(t, got.LastName, "a blank surname is stored as NULL")
+	assert.Equal(t, new("Ti Ro"), got.Nickname)
 	assert.Equal(t, new("Pierre"), got.MaidenName)
 	assert.Nil(t, got.Bio)
 	assert.Equal(t, new("1950-03-14"), got.BirthDate)
@@ -164,11 +167,39 @@ func TestBirthYearIsHiddenForLivingPeople(t *testing.T) {
 	}
 }
 
+func TestBlankNicknameIsStoredAsNull(t *testing.T) {
+	svc, admin := newService(t)
+	tests := []struct {
+		name string
+		nick *string
+	}{
+		{name: "empty", nick: new("")},
+		{name: "spaces only", nick: new("   ")},
+		{name: "a tab and spaces", nick: new(" \t ")},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			created, err := svc.CreatePerson(t.Context(), admin, PersonInput{FirstName: "Rosa", Nickname: tt.nick})
+			require.NoError(t, err)
+			assert.Nil(t, created.Nickname)
+
+			named, err := svc.UpdatePerson(t.Context(), Viewer{IsAdmin: true}, created.ID, PersonPatch{Nickname: Opt[*string]{Set: true, Value: new("Ti Ro")}})
+			require.NoError(t, err)
+			require.Equal(t, new("Ti Ro"), named.Nickname)
+
+			cleared, err := svc.UpdatePerson(t.Context(), Viewer{IsAdmin: true}, created.ID, PersonPatch{Nickname: Opt[*string]{Set: true, Value: tt.nick}})
+			require.NoError(t, err)
+			assert.Nil(t, cleared.Nickname)
+		})
+	}
+}
+
 func TestListSearchesAndFilters(t *testing.T) {
 	svc, admin := newService(t)
 	for _, in := range []PersonInput{
 		{FirstName: "Rosa", LastName: new("Pierre"), Side: new("first")},
-		{FirstName: "Jean", LastName: new("Pierre"), Side: new("second"), IsDeceased: true},
+		{FirstName: "Jean", LastName: new("Pierre"), Nickname: new("Ti Jo"), Side: new("second"), IsDeceased: true},
 		{FirstName: "Marie", Side: new("both")},
 		{FirstName: "Paul", LastName: new("100%_sure")},
 	} {
@@ -187,6 +218,8 @@ func TestListSearchesAndFilters(t *testing.T) {
 		{name: "everyone A–Z, without the deleted", want: []string{"Jean", "Marie", "Paul", "Rosa"}},
 		{name: "part of a name", in: ListInput{Query: "  ros "}, want: []string{"Rosa"}},
 		{name: "a surname", in: ListInput{Query: "pierre"}, want: []string{"Jean", "Rosa"}},
+		{name: "a nickname", in: ListInput{Query: "ti jo"}, want: []string{"Jean"}},
+		{name: "a misspelt nickname", in: ListInput{Query: "Ti Joo"}, want: []string{"Jean"}},
 		{name: "someone without a surname", in: ListInput{Query: "Marie"}, want: []string{"Marie"}},
 		{name: "a misspelling", in: ListInput{Query: "Rosa Piere"}, want: []string{"Rosa"}},
 		{name: "wildcards are plain characters", in: ListInput{Query: "%_"}, want: []string{"Paul"}},
@@ -310,15 +343,17 @@ func TestAMemberChangesOnlyTheirOwnNameBirthdayAndBio(t *testing.T) {
 	bio := PersonPatch{Bio: Opt[*string]{Set: true, Value: new("Tells the best stories.")}}
 
 	tests := []struct {
-		name      string
-		viewer    Viewer
-		id        uuid.UUID
-		patch     PersonPatch
-		wantBio   *string
-		wantBirth *string
-		wantFirst string
-		wantLast  *string
-		wantErr   error
+		name       string
+		viewer     Viewer
+		id         uuid.UUID
+		patch      PersonPatch
+		wantBio    *string
+		wantBirth  *string
+		wantFirst  string
+		wantLast   *string
+		wantNick   *string
+		wantMiddle *string
+		wantErr    error
 	}{
 		{name: "their own bio", viewer: Viewer{PersonID: &maya}, id: maya, patch: bio, wantBio: new("Tells the best stories.")},
 		{name: "their own birthday", viewer: Viewer{PersonID: &maya}, id: maya,
@@ -329,6 +364,15 @@ func TestAMemberChangesOnlyTheirOwnNameBirthdayAndBio(t *testing.T) {
 		{name: "someone else's birthday", viewer: Viewer{PersonID: &maya}, id: rosa,
 			patch:   PersonPatch{BirthDate: Opt[*string]{Set: true, Value: new("1978-06-06")}, BirthDatePrecision: Opt[*string]{Set: true, Value: new("day")}},
 			wantErr: ErrNotYourProfile},
+		{name: "their own middle name and nickname", viewer: Viewer{PersonID: &maya}, id: maya,
+			patch:    PersonPatch{MiddleName: Opt[*string]{Set: true, Value: new("Rose")}, Nickname: Opt[*string]{Set: true, Value: new("Mimi")}},
+			wantNick: new("Mimi"), wantMiddle: new("Rose")},
+		{name: "their own middle name alone", viewer: Viewer{PersonID: &maya}, id: maya,
+			patch: PersonPatch{MiddleName: Opt[*string]{Set: true, Value: new("Lucie")}}, wantMiddle: new("Lucie")},
+		{name: "their own side", viewer: Viewer{PersonID: &maya}, id: maya,
+			patch: PersonPatch{Side: Opt[*string]{Set: true, Value: new("both")}}, wantErr: ErrNotYourProfile},
+		{name: "someone else's nickname", viewer: Viewer{PersonID: &maya}, id: rosa,
+			patch: PersonPatch{Nickname: Opt[*string]{Set: true, Value: new("Grann")}}, wantErr: ErrNotYourProfile},
 		{name: "clearing it", viewer: Viewer{PersonID: &maya}, id: maya, patch: PersonPatch{Bio: Opt[*string]{Set: true}}},
 		{name: "someone else's bio", viewer: Viewer{PersonID: &maya}, id: rosa, patch: bio, wantErr: ErrNotYourProfile},
 		{name: "a login linked to nobody", viewer: Viewer{}, id: maya, patch: bio, wantErr: ErrNotYourProfile},
@@ -367,6 +411,12 @@ func TestAMemberChangesOnlyTheirOwnNameBirthdayAndBio(t *testing.T) {
 			}
 			if tt.patch.LastName.Set {
 				assert.Equal(t, tt.wantLast, got.LastName)
+			}
+			if tt.patch.Nickname.Set {
+				assert.Equal(t, tt.wantNick, got.Nickname)
+			}
+			if tt.patch.MiddleName.Set {
+				assert.Equal(t, tt.wantMiddle, got.MiddleName)
 			}
 			wantFirst := "Maya"
 			if tt.patch.FirstName.Set {

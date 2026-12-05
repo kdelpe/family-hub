@@ -12,7 +12,7 @@ WHERE id = @id AND deleted_at IS NULL;
 
 -- Names only, never dates or contacts (§10); people deleted from the tree drop out.
 -- name: ListEventPeople :many
-SELECT ep.event_id, p.id, p.first_name, p.last_name
+SELECT ep.event_id, p.id, p.first_name, p.last_name, p.nickname
 FROM event_persons ep
 JOIN persons p ON p.id = ep.person_id AND p.deleted_at IS NULL
 WHERE ep.event_id = ANY(@event_ids::uuid[])

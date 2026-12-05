@@ -114,7 +114,7 @@ func TestListUsers(t *testing.T) {
 		NextCursor: "next",
 	}
 	const pageBody = `{"users":[{"id":"01890000-0000-7000-8000-000000000001","email":"test@example.com","role":"member","status":"invited",
-		"person":{"id":"01890000-0000-7000-8000-0000000000aa","first_name":"Rosa","last_name":"Pierre"},
+		"person":{"id":"01890000-0000-7000-8000-0000000000aa","first_name":"Rosa","last_name":"Pierre","nickname":null},
 		"invite_expires_at":"2026-11-21T12:00:00Z","disabled_at":null,"last_login_at":null,"created_at":"2026-11-14T12:00:00Z"}],"next_cursor":"next"}`
 
 	tests := []struct {

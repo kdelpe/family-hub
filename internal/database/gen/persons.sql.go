@@ -13,11 +13,11 @@ import (
 )
 
 const createPerson = `-- name: CreatePerson :one
-INSERT INTO persons (first_name, middle_name, last_name, maiden_name, side, birth_place, gender,
+INSERT INTO persons (first_name, middle_name, last_name, nickname, maiden_name, side, birth_place, gender,
   birth_date, birth_date_precision, death_date, death_date_precision, is_deceased, bio, created_by)
-VALUES ($1, $2, $3, $4, $5,
-  $6, $7, $8, $9,
-  $10, $11, $12, $13, $14)
+VALUES ($1, $2, $3, $4, $5, $6,
+  $7, $8, $9, $10,
+  $11, $12, $13, $14, $15)
 RETURNING id
 `
 
@@ -25,6 +25,7 @@ type CreatePersonParams struct {
 	FirstName          string
 	MiddleName         *string
 	LastName           *string
+	Nickname           *string
 	MaidenName         *string
 	Side               *string
 	BirthPlace         *string
@@ -43,6 +44,7 @@ func (q *Queries) CreatePerson(ctx context.Context, arg CreatePersonParams) (uui
 		arg.FirstName,
 		arg.MiddleName,
 		arg.LastName,
+		arg.Nickname,
 		arg.MaidenName,
 		arg.Side,
 		arg.BirthPlace,
@@ -61,7 +63,7 @@ func (q *Queries) CreatePerson(ctx context.Context, arg CreatePersonParams) (uui
 }
 
 const getPerson = `-- name: GetPerson :one
-SELECT p.id, p.first_name, p.middle_name, p.last_name, p.maiden_name, p.side, p.birth_place, p.gender,
+SELECT p.id, p.first_name, p.middle_name, p.last_name, p.nickname, p.maiden_name, p.side, p.birth_place, p.gender,
   coalesce(masked_birth_date(p, $1::boolean, $2::uuid), '')::text AS birth_date,
   p.birth_date_precision, p.death_date, p.death_date_precision, p.is_deceased, p.bio
 FROM persons p
@@ -79,6 +81,7 @@ type GetPersonRow struct {
 	FirstName          string
 	MiddleName         *string
 	LastName           *string
+	Nickname           *string
 	MaidenName         *string
 	Side               *string
 	BirthPlace         *string
@@ -99,6 +102,7 @@ func (q *Queries) GetPerson(ctx context.Context, arg GetPersonParams) (GetPerson
 		&i.FirstName,
 		&i.MiddleName,
 		&i.LastName,
+		&i.Nickname,
 		&i.MaidenName,
 		&i.Side,
 		&i.BirthPlace,
@@ -114,7 +118,7 @@ func (q *Queries) GetPerson(ctx context.Context, arg GetPersonParams) (GetPerson
 }
 
 const getPersons = `-- name: GetPersons :many
-SELECT p.id, p.first_name, p.middle_name, p.last_name, p.maiden_name, p.side, p.birth_place, p.gender,
+SELECT p.id, p.first_name, p.middle_name, p.last_name, p.nickname, p.maiden_name, p.side, p.birth_place, p.gender,
   coalesce(masked_birth_date(p, $1::boolean, $2::uuid), '')::text AS birth_date,
   p.birth_date_precision, p.death_date, p.death_date_precision, p.is_deceased, p.bio
 FROM persons p
@@ -133,6 +137,7 @@ type GetPersonsRow struct {
 	FirstName          string
 	MiddleName         *string
 	LastName           *string
+	Nickname           *string
 	MaidenName         *string
 	Side               *string
 	BirthPlace         *string
@@ -159,6 +164,7 @@ func (q *Queries) GetPersons(ctx context.Context, arg GetPersonsParams) ([]GetPe
 			&i.FirstName,
 			&i.MiddleName,
 			&i.LastName,
+			&i.Nickname,
 			&i.MaidenName,
 			&i.Side,
 			&i.BirthPlace,
@@ -182,16 +188,17 @@ func (q *Queries) GetPersons(ctx context.Context, arg GetPersonsParams) ([]GetPe
 
 const listPersons = `-- name: ListPersons :many
 
-SELECT p.id, p.first_name, p.middle_name, p.last_name, p.maiden_name, p.side, p.birth_place, p.gender,
+SELECT p.id, p.first_name, p.middle_name, p.last_name, p.nickname, p.maiden_name, p.side, p.birth_place, p.gender,
   -- sqlc types a function result as never NULL, so a hidden or missing date comes back as ''.
   coalesce(masked_birth_date(p, $1::boolean, $2::uuid), '')::text AS birth_date,
   p.birth_date_precision, p.death_date, p.death_date_precision, p.is_deceased, p.bio
 FROM persons p
 WHERE p.deleted_at IS NULL
-  AND ($3::text = '' OR p.search_name ILIKE '%' || $4::text || '%' ESCAPE '\' OR p.search_name % $3::text)
+  AND ($3::text = '' OR p.search_name ILIKE '%' || $4::text || '%' ESCAPE '\' OR p.search_name % $3::text
+    OR p.nickname ILIKE '%' || $4::text || '%' ESCAPE '\' OR p.nickname % $3::text)
   AND ($5::text = '' OR p.side = $5::text)
   AND ($6::boolean IS NULL OR p.is_deceased = $6::boolean)
-ORDER BY CASE WHEN $3::text = '' THEN 0 ELSE similarity(p.search_name, $3::text) END DESC, lower(p.search_name), p.id
+ORDER BY CASE WHEN $3::text = '' THEN 0 ELSE greatest(similarity(p.search_name, $3::text), similarity(coalesce(p.nickname, ''), $3::text)) END DESC, lower(p.search_name), p.id
 LIMIT $7
 `
 
@@ -210,6 +217,7 @@ type ListPersonsRow struct {
 	FirstName          string
 	MiddleName         *string
 	LastName           *string
+	Nickname           *string
 	MaidenName         *string
 	Side               *string
 	BirthPlace         *string
@@ -245,6 +253,7 @@ func (q *Queries) ListPersons(ctx context.Context, arg ListPersonsParams) ([]Lis
 			&i.FirstName,
 			&i.MiddleName,
 			&i.LastName,
+			&i.Nickname,
 			&i.MaidenName,
 			&i.Side,
 			&i.BirthPlace,
@@ -267,7 +276,7 @@ func (q *Queries) ListPersons(ctx context.Context, arg ListPersonsParams) ([]Lis
 }
 
 const lockPerson = `-- name: LockPerson :one
-SELECT id, first_name, middle_name, last_name, maiden_name, side, birth_place, gender,
+SELECT id, first_name, middle_name, last_name, nickname, maiden_name, side, birth_place, gender,
   birth_date, birth_date_precision, death_date, death_date_precision, is_deceased, bio
 FROM persons WHERE id = $1 AND deleted_at IS NULL FOR NO KEY UPDATE
 `
@@ -277,6 +286,7 @@ type LockPersonRow struct {
 	FirstName          string
 	MiddleName         *string
 	LastName           *string
+	Nickname           *string
 	MaidenName         *string
 	Side               *string
 	BirthPlace         *string
@@ -298,6 +308,7 @@ func (q *Queries) LockPerson(ctx context.Context, id uuid.UUID) (LockPersonRow, 
 		&i.FirstName,
 		&i.MiddleName,
 		&i.LastName,
+		&i.Nickname,
 		&i.MaidenName,
 		&i.Side,
 		&i.BirthPlace,
@@ -360,17 +371,18 @@ func (q *Queries) SoftDeletePerson(ctx context.Context, id uuid.UUID) error {
 
 const updatePerson = `-- name: UpdatePerson :exec
 UPDATE persons SET first_name = $1, middle_name = $2, last_name = $3,
-  maiden_name = $4, side = $5, birth_place = $6,
-  gender = $7, birth_date = $8, birth_date_precision = $9,
-  death_date = $10, death_date_precision = $11,
-  is_deceased = $12, bio = $13, updated_at = now()
-WHERE id = $14
+  nickname = $4, maiden_name = $5, side = $6, birth_place = $7,
+  gender = $8, birth_date = $9, birth_date_precision = $10,
+  death_date = $11, death_date_precision = $12,
+  is_deceased = $13, bio = $14, updated_at = now()
+WHERE id = $15
 `
 
 type UpdatePersonParams struct {
 	FirstName          string
 	MiddleName         *string
 	LastName           *string
+	Nickname           *string
 	MaidenName         *string
 	Side               *string
 	BirthPlace         *string
@@ -389,6 +401,7 @@ func (q *Queries) UpdatePerson(ctx context.Context, arg UpdatePersonParams) erro
 		arg.FirstName,
 		arg.MiddleName,
 		arg.LastName,
+		arg.Nickname,
 		arg.MaidenName,
 		arg.Side,
 		arg.BirthPlace,

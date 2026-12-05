@@ -2,7 +2,7 @@
 -- name: GetStory :one
 SELECT s.id, s.title, s.status, s.consent_confirmed_at, s.recorded_on, s.recorded_on_precision, s.place, s.summary,
   s.language, s.chapters, s.transcript, s.topics, s.other_people, s.featured_at, s.created_by, s.created_at, s.revision,
-  p.id AS teller_id, p.first_name AS teller_first_name, p.last_name AS teller_last_name
+  p.id AS teller_id, p.first_name AS teller_first_name, p.last_name AS teller_last_name, p.nickname AS teller_nickname
 FROM stories s
 LEFT JOIN persons p ON p.id = s.teller_person_id AND p.deleted_at IS NULL
 WHERE s.id = @id AND s.deleted_at IS NULL;
@@ -12,7 +12,7 @@ WHERE s.id = @id AND s.deleted_at IS NULL;
 -- name: ListStories :many
 SELECT s.id, s.title, s.status, s.consent_confirmed_at, s.recorded_on, s.recorded_on_precision, s.place, s.summary,
   s.language, '[]'::jsonb AS chapters, '[]'::jsonb AS transcript, s.topics, s.other_people, s.featured_at, s.created_by, s.created_at, s.revision,
-  p.id AS teller_id, p.first_name AS teller_first_name, p.last_name AS teller_last_name
+  p.id AS teller_id, p.first_name AS teller_first_name, p.last_name AS teller_last_name, p.nickname AS teller_nickname
 FROM stories s
 LEFT JOIN persons p ON p.id = s.teller_person_id AND p.deleted_at IS NULL
 WHERE s.deleted_at IS NULL AND s.status = @status
@@ -26,7 +26,7 @@ WHERE s.deleted_at IS NULL AND s.status = @status
 ORDER BY s.featured_at DESC NULLS LAST, s.created_at DESC, s.id DESC;
 
 -- name: ListStoryPeople :many
-SELECT sp.story_id, p.id, p.first_name, p.last_name
+SELECT sp.story_id, p.id, p.first_name, p.last_name, p.nickname
 FROM story_persons sp
 JOIN persons p ON p.id = sp.person_id AND p.deleted_at IS NULL
 WHERE sp.story_id = ANY(@story_ids::uuid[])

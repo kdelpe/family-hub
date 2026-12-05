@@ -57,6 +57,7 @@ type Person struct {
 	FirstName          string
 	MiddleName         *string
 	LastName           *string
+	Nickname           *string
 	MaidenName         *string
 	Side               *string
 	BirthPlace         *string
@@ -75,6 +76,7 @@ type PersonInput struct {
 	FirstName          string
 	MiddleName         *string
 	LastName           *string
+	Nickname           *string
 	MaidenName         *string
 	Side               *string
 	BirthPlace         *string
@@ -97,6 +99,7 @@ type PersonPatch struct {
 	FirstName          Opt[string]
 	MiddleName         Opt[*string]
 	LastName           Opt[*string]
+	Nickname           Opt[*string]
 	MaidenName         Opt[*string]
 	Side               Opt[*string]
 	BirthPlace         Opt[*string]
@@ -199,7 +202,8 @@ func (s *Service) CreatePerson(ctx context.Context, createdBy uuid.UUID, in Pers
 
 func insertPerson(ctx context.Context, q *gen.Queries, createdBy uuid.UUID, f fields) (uuid.UUID, error) {
 	id, err := q.CreatePerson(ctx, gen.CreatePersonParams{
-		FirstName: f.FirstName, MiddleName: f.MiddleName, LastName: f.LastName, MaidenName: f.MaidenName, Side: f.Side,
+		FirstName: f.FirstName, MiddleName: f.MiddleName, LastName: f.LastName, Nickname: f.Nickname,
+		MaidenName: f.MaidenName, Side: f.Side,
 		BirthPlace: f.BirthPlace, Gender: f.Gender, BirthDate: f.birthDate, BirthDatePrecision: f.BirthDatePrecision,
 		DeathDate: f.deathDate, DeathDatePrecision: f.DeathDatePrecision, IsDeceased: f.IsDeceased, Bio: f.Bio, CreatedBy: &createdBy,
 	})
@@ -209,18 +213,18 @@ func insertPerson(ctx context.Context, q *gen.Queries, createdBy uuid.UUID, f fi
 	return id, nil
 }
 
-// UpdatePerson lets an admin change anything, and a member only their own name, birthday and bio (§4).
+// UpdatePerson lets an admin change anything, and a member only their own names, nickname, birthday and bio (§4).
 func (s *Service) UpdatePerson(ctx context.Context, viewer Viewer, id uuid.UUID, patch PersonPatch) (Person, error) {
 	if !viewer.IsAdmin {
 		if viewer.PersonID == nil || *viewer.PersonID != id {
 			return Person{}, fmt.Errorf("%w: you can change only your own profile", ErrNotYourProfile)
 		}
 		own := PersonPatch{
-			FirstName: patch.FirstName, LastName: patch.LastName,
+			FirstName: patch.FirstName, MiddleName: patch.MiddleName, LastName: patch.LastName, Nickname: patch.Nickname,
 			BirthDate: patch.BirthDate, BirthDatePrecision: patch.BirthDatePrecision, Bio: patch.Bio,
 		}
 		if patch != own {
-			return Person{}, fmt.Errorf("%w: members can change only their name, birthday and bio", ErrNotYourProfile)
+			return Person{}, fmt.Errorf("%w: members can change only their names, nickname, birthday and bio", ErrNotYourProfile)
 		}
 	}
 	var person Person
@@ -237,7 +241,8 @@ func (s *Service) UpdatePerson(ctx context.Context, viewer Viewer, id uuid.UUID,
 			return err
 		}
 		err = q.UpdatePerson(ctx, gen.UpdatePersonParams{
-			ID: id, FirstName: f.FirstName, MiddleName: f.MiddleName, LastName: f.LastName, MaidenName: f.MaidenName, Side: f.Side,
+			ID: id, FirstName: f.FirstName, MiddleName: f.MiddleName, LastName: f.LastName, Nickname: f.Nickname,
+			MaidenName: f.MaidenName, Side: f.Side,
 			BirthPlace: f.BirthPlace, Gender: f.Gender, BirthDate: f.birthDate, BirthDatePrecision: f.BirthDatePrecision,
 			DeathDate: f.deathDate, DeathDatePrecision: f.DeathDatePrecision, IsDeceased: f.IsDeceased, Bio: f.Bio,
 		})
@@ -307,6 +312,7 @@ func (p PersonPatch) apply(in PersonInput) PersonInput {
 	set(&in.FirstName, p.FirstName)
 	set(&in.MiddleName, p.MiddleName)
 	set(&in.LastName, p.LastName)
+	set(&in.Nickname, p.Nickname)
 	set(&in.MaidenName, p.MaidenName)
 	set(&in.Side, p.Side)
 	set(&in.BirthPlace, p.BirthPlace)
@@ -345,6 +351,7 @@ func normalize(in PersonInput) (fields, error) {
 	}{
 		{"middle name", &f.MiddleName, maxNameLength, false},
 		{"last name", &f.LastName, maxNameLength, false},
+		{"nickname", &f.Nickname, maxNameLength, false},
 		{"maiden name", &f.MaidenName, maxNameLength, false},
 		{"birth place", &f.BirthPlace, maxPlaceLength, false},
 		{"bio", &f.Bio, maxBioLength, true},
@@ -423,7 +430,7 @@ func parseDate(what string, value, precision *string, graceDays int) (*time.Time
 
 func fromRow(row gen.LockPersonRow) PersonInput {
 	return PersonInput{
-		FirstName: row.FirstName, MiddleName: row.MiddleName, LastName: row.LastName, MaidenName: row.MaidenName,
+		FirstName: row.FirstName, MiddleName: row.MiddleName, LastName: row.LastName, Nickname: row.Nickname, MaidenName: row.MaidenName,
 		Side: row.Side, BirthPlace: row.BirthPlace, Gender: row.Gender,
 		BirthDate: formatDate(row.BirthDate, row.BirthDatePrecision), BirthDatePrecision: row.BirthDatePrecision,
 		DeathDate: formatDate(row.DeathDate, row.DeathDatePrecision), DeathDatePrecision: row.DeathDatePrecision,
@@ -433,8 +440,8 @@ func fromRow(row gen.LockPersonRow) PersonInput {
 
 func toPerson(row gen.GetPersonRow) Person {
 	p := Person{
-		ID: row.ID, FirstName: row.FirstName, MiddleName: row.MiddleName, LastName: row.LastName, MaidenName: row.MaidenName,
-		Side: row.Side, BirthPlace: row.BirthPlace, Gender: row.Gender, IsDeceased: row.IsDeceased, Bio: row.Bio,
+		ID: row.ID, FirstName: row.FirstName, MiddleName: row.MiddleName, LastName: row.LastName, Nickname: row.Nickname,
+		MaidenName: row.MaidenName, Side: row.Side, BirthPlace: row.BirthPlace, Gender: row.Gender, IsDeceased: row.IsDeceased, Bio: row.Bio,
 		DeathDate: formatDate(row.DeathDate, row.DeathDatePrecision), DeathDatePrecision: row.DeathDatePrecision,
 	}
 	// The precision only goes out with a date the viewer may see.

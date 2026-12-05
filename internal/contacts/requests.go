@@ -37,6 +37,7 @@ type Request struct {
 type Requester struct {
 	PersonID uuid.UUID
 	Name     string
+	Nickname *string
 }
 
 // Decision is what the owner does with a request: from the status it must have, to the one it gets.
@@ -121,7 +122,7 @@ func (s *Service) Requests(ctx context.Context, viewer family.Viewer) ([]Request
 		for _, r := range rows {
 			requests = append(requests, Request{
 				ID: r.ID, Kind: r.Kind, Status: r.Status, CreatedAt: r.CreatedAt, DecidedAt: r.DecidedAt,
-				From: Requester{PersonID: r.RequesterPersonID, Name: auth.FullName(r.FirstName, r.LastName)},
+				From: Requester{PersonID: r.RequesterPersonID, Name: auth.FullName(r.FirstName, r.LastName), Nickname: r.Nickname},
 			})
 		}
 		return nil

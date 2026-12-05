@@ -73,9 +73,9 @@ func TestListAccessRequests(t *testing.T) {
 
 	assertBody(t, rec, http.StatusOK, `{"requests":[{"id":"01890000-0000-7000-8000-0000000000ee","full_name":"Kervens Pluviose",
 		"email":"kervens@example.com","side":"first","relationship":"son",
-		"related_names":[{"name":"Maya Pluviose","match":{"person_id":"01890000-0000-7000-8000-0000000000aa","name":"Maya Pluviose"}},
+		"related_names":[{"name":"Maya Pluviose","match":{"person_id":"01890000-0000-7000-8000-0000000000aa","name":"Maya Pluviose","nickname":null}},
 			{"name":"Nobody","match":null}],
-		"note":null,"source":"member_suggestion","suggested_by":{"person_id":"01890000-0000-7000-8000-0000000000cc","name":"Stanley Jean-Louis"},
+		"note":null,"source":"member_suggestion","suggested_by":{"person_id":"01890000-0000-7000-8000-0000000000cc","name":"Stanley Jean-Louis","nickname":null},
 		"status":"pending","reviewed_at":null,"created_at":"2026-11-15T09:30:00Z"}]}`)
 }
 
