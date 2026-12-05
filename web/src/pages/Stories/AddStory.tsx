@@ -101,15 +101,28 @@ function transcriptFor(form: Form, story: Story | undefined): Line[] {
   if (story && form.text === transcriptText(original)) {
     return original
   }
-  const kept = new Map<string, { texts: string[]; next: number }>()
-  for (const l of original) {
-    const entry = kept.get(flatLine(l.text)) ?? { texts: [], next: 0 }
-    entry.texts.push(l.text)
-    kept.set(flatLine(l.text), entry)
-  }
-  return parseTranscript(form.text).map((l) => {
-    const entry = kept.get(l.text)
-    return { ...l, text: entry && entry.next < entry.texts.length ? entry.texts[entry.next++]! : l.text }
+  // First a row with an original's time and words takes that original; then a retimed row takes the one original
+  // left with its words, only when there is just one, so a hidden break never moves to another line.
+  const rows = parseTranscript(form.text)
+  const used = new Set<number>()
+  const texts = rows.map((row) => {
+    const i = original.findIndex((l, j) => !used.has(j) && l.at === row.at && flatLine(l.text) === row.text)
+    if (i < 0) {
+      return null
+    }
+    used.add(i)
+    return original[i]!.text
+  })
+  return rows.map((row, k) => {
+    if (texts[k] !== null) {
+      return { ...row, text: texts[k]! }
+    }
+    const left = original.flatMap((l, j) => (!used.has(j) && flatLine(l.text) === row.text ? [j] : []))
+    if (left.length !== 1) {
+      return row
+    }
+    used.add(left[0]!)
+    return { ...row, text: original[left[0]!]!.text }
   })
 }
 
@@ -247,6 +260,8 @@ function Guide({ story }: { story?: Story }) {
   const saved = useRef<StoryFields | null>(initial)
   // Status goes only when it changes, so a save neither undoes another admin's publish nor reads as hiding it.
   const savedStatus = useRef<Story['status']>(story?.status ?? 'draft')
+  // The revision this guide's copy is of: a save made against it is refused once someone else has changed the story.
+  const revision = useRef<string | null>(story?.updated_at ?? null)
   const [done, setDone] = useState<Story | null>(null)
   const [tried, setTried] = useState<string | null>(null)
   const sheet = useRef<HTMLElement>(null)
@@ -295,13 +310,11 @@ function Guide({ story }: { story?: Story }) {
         const updated = await updateStory(savedId, {
           ...changed,
           ...(status && status !== savedStatus.current && { status }),
-          // Refused if someone else has since shared it or taken it back to a draft, or, when confirming consent,
-          // changed who's telling it: the edit was made against what this guide showed.
-          if_status: savedStatus.current,
-          ...('consent_confirmed' in changed && !('teller_id' in changed) && { if_teller_id: was.teller_id }),
+          ...(revision.current && { if_updated_at: revision.current }),
         })
         saved.current = fields
         savedStatus.current = updated.status
+        revision.current = updated.updated_at
         return updated
       }
       const since = sessionGeneration()
@@ -309,8 +322,15 @@ function Guide({ story }: { story?: Story }) {
       // Saved once, it's changed from then on, even if publishing it fails.
       setSavedId(created.id)
       saved.current = fields
+      revision.current = created.updated_at
       // Signed out meanwhile, it isn't published under whoever signs in next.
-      return status === 'published' && sameSession(since) ? updateStory(created.id, { status }) : created
+      if (status !== 'published' || !sameSession(since)) {
+        return created
+      }
+      const published = await updateStory(created.id, { status, if_updated_at: created.updated_at })
+      savedStatus.current = published.status
+      revision.current = published.updated_at
+      return published
     },
     onMutate: sessionGeneration,
     onSuccess: (story, _, since) => {

@@ -56,6 +56,7 @@ type storyResponse struct {
 	Featured            bool                  `json:"featured"`
 	CreatedBy           *uuid.UUID            `json:"created_by"`
 	CreatedAt           time.Time             `json:"created_at"`
+	UpdatedAt           time.Time             `json:"updated_at"`
 }
 
 type storyPersonResponse struct {
@@ -100,8 +101,7 @@ type updateStoryRequest struct {
 	Topics              optional[[]string]        `json:"topics"`
 	PersonIDs           optional[[]uuid.UUID]     `json:"person_ids"`
 	OtherPeople         optional[[]string]        `json:"other_people"`
-	IfTellerID          optional[*uuid.UUID]      `json:"if_teller_id"`
-	IfStatus            required[string]          `json:"if_status"`
+	IfUpdatedAt         required[time.Time]       `json:"if_updated_at"`
 }
 
 // List takes ?teller_id=&topic=&q=, and ?status=draft for drafts instead of published stories.
@@ -189,7 +189,7 @@ func (s *Stories) Update(w http.ResponseWriter, r *http.Request) {
 		Chapters: family.Opt[[]story.Chapter](req.Chapters), Transcript: family.Opt[[]story.Line](req.Transcript),
 		Topics: family.Opt[[]string](req.Topics), PersonIDs: family.Opt[[]uuid.UUID](req.PersonIDs),
 		OtherPeople: family.Opt[[]string](req.OtherPeople),
-		IfTellerID:  family.Opt[*uuid.UUID](req.IfTellerID), IfStatus: family.Opt[string](req.IfStatus),
+		IfUpdatedAt: family.Opt[time.Time](req.IfUpdatedAt),
 	}
 	update := s.svc.Update
 	if !viewer.IsAdmin {
@@ -268,7 +268,7 @@ func toStoryResponse(st story.Story, full bool) storyResponse {
 		ID: st.ID, Title: st.Title, Status: st.Status, ConsentConfirmed: st.ConsentConfirmed,
 		RecordedOn: st.RecordedOn, RecordedOnPrecision: st.RecordedOnPrecision, Place: st.Place, Summary: st.Summary,
 		Language: st.Language, Topics: nonNil(st.Topics),
-		People: people, OtherPeople: nonNil(st.OtherPeople), Featured: st.Featured, CreatedBy: st.CreatedBy, CreatedAt: st.CreatedAt,
+		People: people, OtherPeople: nonNil(st.OtherPeople), Featured: st.Featured, CreatedBy: st.CreatedBy, CreatedAt: st.CreatedAt, UpdatedAt: st.UpdatedAt,
 	}
 	if full {
 		resp.Chapters, resp.Transcript = new(nonNil(st.Chapters)), new(nonNil(st.Transcript))

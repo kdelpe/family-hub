@@ -1,7 +1,7 @@
 -- The teller is a name only, as for an event's people (§10); a teller deleted from the tree drops out.
 -- name: GetStory :one
 SELECT s.id, s.title, s.status, s.consent_confirmed_at, s.recorded_on, s.recorded_on_precision, s.place, s.summary,
-  s.language, s.chapters, s.transcript, s.topics, s.other_people, s.featured_at, s.created_by, s.created_at,
+  s.language, s.chapters, s.transcript, s.topics, s.other_people, s.featured_at, s.created_by, s.created_at, s.updated_at,
   p.id AS teller_id, p.first_name AS teller_first_name, p.last_name AS teller_last_name
 FROM stories s
 LEFT JOIN persons p ON p.id = s.teller_person_id AND p.deleted_at IS NULL
@@ -11,7 +11,7 @@ WHERE s.id = @id AND s.deleted_at IS NULL;
 -- Chapters and transcripts are left out: a list shows neither, and a transcript can be long.
 -- name: ListStories :many
 SELECT s.id, s.title, s.status, s.consent_confirmed_at, s.recorded_on, s.recorded_on_precision, s.place, s.summary,
-  s.language, '[]'::jsonb AS chapters, '[]'::jsonb AS transcript, s.topics, s.other_people, s.featured_at, s.created_by, s.created_at,
+  s.language, '[]'::jsonb AS chapters, '[]'::jsonb AS transcript, s.topics, s.other_people, s.featured_at, s.created_by, s.created_at, s.updated_at,
   p.id AS teller_id, p.first_name AS teller_first_name, p.last_name AS teller_last_name
 FROM stories s
 LEFT JOIN persons p ON p.id = s.teller_person_id AND p.deleted_at IS NULL
@@ -44,7 +44,7 @@ RETURNING id;
 -- name: LockStory :one
 SELECT s.id, s.title, s.teller_person_id, s.status, s.consent_confirmed_at, s.recorded_on, s.recorded_on_precision,
   s.place, s.summary, s.language, s.chapters, s.transcript, s.topics, s.other_people, s.featured_at, s.created_by,
-  p.id AS live_teller_id
+  s.updated_at, p.id AS live_teller_id
 FROM stories s
 LEFT JOIN persons p ON p.id = s.teller_person_id AND p.deleted_at IS NULL
 WHERE s.id = @id AND s.deleted_at IS NULL FOR UPDATE OF s;

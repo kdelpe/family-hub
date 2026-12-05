@@ -86,7 +86,7 @@ func (q *Queries) CreateStory(ctx context.Context, arg CreateStoryParams) (uuid.
 
 const getStory = `-- name: GetStory :one
 SELECT s.id, s.title, s.status, s.consent_confirmed_at, s.recorded_on, s.recorded_on_precision, s.place, s.summary,
-  s.language, s.chapters, s.transcript, s.topics, s.other_people, s.featured_at, s.created_by, s.created_at,
+  s.language, s.chapters, s.transcript, s.topics, s.other_people, s.featured_at, s.created_by, s.created_at, s.updated_at,
   p.id AS teller_id, p.first_name AS teller_first_name, p.last_name AS teller_last_name
 FROM stories s
 LEFT JOIN persons p ON p.id = s.teller_person_id AND p.deleted_at IS NULL
@@ -110,6 +110,7 @@ type GetStoryRow struct {
 	FeaturedAt          *time.Time
 	CreatedBy           *uuid.UUID
 	CreatedAt           time.Time
+	UpdatedAt           time.Time
 	TellerID            *uuid.UUID
 	TellerFirstName     *string
 	TellerLastName      *string
@@ -136,6 +137,7 @@ func (q *Queries) GetStory(ctx context.Context, id uuid.UUID) (GetStoryRow, erro
 		&i.FeaturedAt,
 		&i.CreatedBy,
 		&i.CreatedAt,
+		&i.UpdatedAt,
 		&i.TellerID,
 		&i.TellerFirstName,
 		&i.TellerLastName,
@@ -145,7 +147,7 @@ func (q *Queries) GetStory(ctx context.Context, id uuid.UUID) (GetStoryRow, erro
 
 const listStories = `-- name: ListStories :many
 SELECT s.id, s.title, s.status, s.consent_confirmed_at, s.recorded_on, s.recorded_on_precision, s.place, s.summary,
-  s.language, '[]'::jsonb AS chapters, '[]'::jsonb AS transcript, s.topics, s.other_people, s.featured_at, s.created_by, s.created_at,
+  s.language, '[]'::jsonb AS chapters, '[]'::jsonb AS transcript, s.topics, s.other_people, s.featured_at, s.created_by, s.created_at, s.updated_at,
   p.id AS teller_id, p.first_name AS teller_first_name, p.last_name AS teller_last_name
 FROM stories s
 LEFT JOIN persons p ON p.id = s.teller_person_id AND p.deleted_at IS NULL
@@ -186,6 +188,7 @@ type ListStoriesRow struct {
 	FeaturedAt          *time.Time
 	CreatedBy           *uuid.UUID
 	CreatedAt           time.Time
+	UpdatedAt           time.Time
 	TellerID            *uuid.UUID
 	TellerFirstName     *string
 	TellerLastName      *string
@@ -226,6 +229,7 @@ func (q *Queries) ListStories(ctx context.Context, arg ListStoriesParams) ([]Lis
 			&i.FeaturedAt,
 			&i.CreatedBy,
 			&i.CreatedAt,
+			&i.UpdatedAt,
 			&i.TellerID,
 			&i.TellerFirstName,
 			&i.TellerLastName,
@@ -283,7 +287,7 @@ func (q *Queries) ListStoryPeople(ctx context.Context, storyIds []uuid.UUID) ([]
 const lockStory = `-- name: LockStory :one
 SELECT s.id, s.title, s.teller_person_id, s.status, s.consent_confirmed_at, s.recorded_on, s.recorded_on_precision,
   s.place, s.summary, s.language, s.chapters, s.transcript, s.topics, s.other_people, s.featured_at, s.created_by,
-  p.id AS live_teller_id
+  s.updated_at, p.id AS live_teller_id
 FROM stories s
 LEFT JOIN persons p ON p.id = s.teller_person_id AND p.deleted_at IS NULL
 WHERE s.id = $1 AND s.deleted_at IS NULL FOR UPDATE OF s
@@ -306,6 +310,7 @@ type LockStoryRow struct {
 	OtherPeople         []string
 	FeaturedAt          *time.Time
 	CreatedBy           *uuid.UUID
+	UpdatedAt           time.Time
 	LiveTellerID        *uuid.UUID
 }
 
@@ -330,6 +335,7 @@ func (q *Queries) LockStory(ctx context.Context, id uuid.UUID) (LockStoryRow, er
 		&i.OtherPeople,
 		&i.FeaturedAt,
 		&i.CreatedBy,
+		&i.UpdatedAt,
 		&i.LiveTellerID,
 	)
 	return i, err
