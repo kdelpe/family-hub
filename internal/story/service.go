@@ -320,7 +320,7 @@ func (s *Service) update(ctx context.Context, viewer family.Viewer, id uuid.UUID
 			consentAt = new(time.Now())
 		}
 		// Nor shared newly with a teller removed from the tree, whom no one editing it can see.
-		if status == statusPublished && row.Status != statusPublished && row.TellerPersonID != nil && row.LiveTellerID == nil {
+		if status == statusPublished && row.Status != statusPublished && !newTeller && row.TellerPersonID != nil && row.LiveTellerID == nil {
 			return fmt.Errorf("%w: the storyteller is no longer in the tree; pick who is telling it before sharing it", ErrInvalidStory)
 		}
 		if status == statusPublished && consentAt == nil {

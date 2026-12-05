@@ -702,6 +702,22 @@ func TestADraftWhoseTellerLeftTheTreeIsntShared(t *testing.T) {
 	require.ErrorIs(t, err, ErrInvalidStory)
 }
 
+func TestADraftWhoseTellerLeftTheTreeIsSharedOnceANewOneIsPicked(t *testing.T) {
+	f := newFixture(t)
+	jr := f.person(t, "Jean-Robert", "Pluviose")
+	joseph := f.person(t, "Joseph", "Pluviose")
+	story, err := f.svc.Create(t.Context(), f.member, Input{Title: "Brooklyn", TellerID: &jr, ConsentConfirmed: true})
+	require.NoError(t, err)
+	_, err = f.pool.Exec(t.Context(), `UPDATE persons SET deleted_at = now() WHERE id = $1`, jr)
+	require.NoError(t, err)
+
+	got, err := f.svc.Update(t.Context(), f.member, story.ID, Patch{TellerID: family.Opt[*uuid.UUID]{Set: true, Value: &joseph},
+		ConsentConfirmed: family.Opt[bool]{Set: true, Value: true}, Status: family.Opt[string]{Set: true, Value: "published"}})
+
+	require.NoError(t, err)
+	assert.Equal(t, "published", got.Status)
+}
+
 func TestFeaturingAnotherStoryLeavesThisOnesRevision(t *testing.T) {
 	f := newFixture(t)
 	featured := family.Opt[bool]{Set: true, Value: true}

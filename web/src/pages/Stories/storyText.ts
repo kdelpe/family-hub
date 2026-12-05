@@ -87,10 +87,8 @@ export function byChapter(story: Pick<Story, 'chapters' | 'transcript'>) {
 
 type Line = { at: number; text: string }
 
-// The transcript to save from the box, which shows each line's breaks as spaces. Left as stored (original non-null),
-// it goes back exactly as stored. Edited, a row with an original's time and words takes that original's text. Rows
-// retimed take, in order, the originals left with their words, but only when as many are left as rows want them:
-// otherwise which is which is a guess, and a row is saved as typed rather than with another line's breaks.
+// The box's text as lines, each keeping its stored breaks when its time and words match, or else when its words
+// match as many originals left as rows (in order); otherwise as typed, rather than with another line's breaks.
 export function transcriptFor(text: string, original: Line[] | null): Line[] {
   if (original && text === transcriptText(original)) {
     return original
@@ -101,7 +99,12 @@ export function transcriptFor(text: string, original: Line[] | null): Line[] {
   const sameTime = new Map<string, number[]>()
   stored.forEach((l, i) => {
     const k = `${l.at} ${flat[i]}`
-    sameTime.set(k, [...(sameTime.get(k) ?? []), i])
+    const list = sameTime.get(k)
+    if (list) {
+      list.push(i)
+    } else {
+      sameTime.set(k, [i])
+    }
   })
   const rows = parseTranscript(text)
   const texts: (string | null)[] = rows.map((row) => {
