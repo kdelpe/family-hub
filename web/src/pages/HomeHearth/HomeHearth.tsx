@@ -1,5 +1,5 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query'
-import { type FocusEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { type FocusEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 
 import { type Birthday, type Home, homeQuery, type Newcomer } from '../../api/home'
@@ -79,43 +79,49 @@ const turnEvery = 4000
 export const fadeOut = 300
 
 // Three rows at a time; when there are more, the next three every 4 seconds, then the first again, except while the
-// pointer or keyboard focus is on the card or motion is paused.
+// pointer or keyboard focus is on the card or motion is paused. The pager moves by hand, with or without it.
 function useTurns(count: number) {
   const [paused] = useMotionPaused()
-  const [held, setHeld] = useState(false)
-  const [turn, setTurn] = useState(0)
+  // Held apart: a pointer leaving mustn't restart it while a link in the card still has focus.
+  const [pointerIn, setPointerIn] = useState(false)
+  const [focusIn, setFocusIn] = useState(false)
+  const [page, setPage] = useState(0)
+  const [moves, setMoves] = useState(0)
   const [leaving, setLeaving] = useState(false)
-  const turns = count > perPage && !paused && !held
+  const pages = Math.max(1, Math.ceil(count / perPage))
+  const swap = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const go = useCallback(
+    (by: number) => {
+      clearTimeout(swap.current)
+      setLeaving(true)
+      swap.current = setTimeout(() => {
+        setPage((p) => (((p + by) % pages) + pages) % pages)
+        setMoves((m) => m + 1)
+        setLeaving(false)
+      }, fadeOut)
+    },
+    [pages],
+  )
+  const turns = pages > 1 && !paused && !pointerIn && !focusIn
   useEffect(() => {
     if (!turns) {
       return
     }
-    let swap: ReturnType<typeof setTimeout> | undefined
-    const timer = setInterval(() => {
-      setLeaving(true)
-      swap = setTimeout(() => {
-        setTurn((t) => t + 1)
-        setLeaving(false)
-      }, fadeOut)
-    }, turnEvery)
-    return () => {
-      clearInterval(timer)
-      clearTimeout(swap)
-      setLeaving(false)
-    }
-  }, [turns])
+    const timer = setInterval(() => go(1), turnEvery)
+    return () => clearInterval(timer)
+  }, [turns, go])
+  useEffect(() => () => clearTimeout(swap.current), [])
   const hold = {
-    onPointerEnter: () => setHeld(true),
-    onPointerLeave: () => setHeld(false),
-    onFocus: () => setHeld(true),
+    onPointerEnter: () => setPointerIn(true),
+    onPointerLeave: () => setPointerIn(false),
+    onFocus: () => setFocusIn(true),
     onBlur: (event: FocusEvent<HTMLElement>) => {
       if (!event.currentTarget.contains(event.relatedTarget)) {
-        setHeld(false)
+        setFocusIn(false)
       }
     },
   }
-  const page = count > 0 ? turn % Math.ceil(count / perPage) : 0
-  return { turn, page, leaving, hold }
+  return { page: page % pages, pages, moves, leaving, hold, go }
 }
 
 // A card with its title and three of its rows at a time.
@@ -136,7 +142,7 @@ function Card<T>({
   empty: string
   children: (item: T) => ReactNode
 }) {
-  const { turn, page, leaving, hold } = useTurns(items?.length ?? 0)
+  const { page, pages, moves, leaving, hold, go } = useTurns(items?.length ?? 0)
   const shown = items?.slice(page * perPage, page * perPage + perPage)
   const rows = useRef<HTMLDivElement>(null)
   const [fullHeight, setFullHeight] = useState<number>()
@@ -144,7 +150,7 @@ function Card<T>({
     if (shown?.length === perPage && rows.current) {
       setFullHeight(rows.current.offsetHeight)
     }
-  }, [shown?.length, turn])
+  }, [shown?.length, moves])
 
   let body: ReactNode
   if (query.isError && !items) {
@@ -156,11 +162,11 @@ function Card<T>({
   } else {
     body = (
       <div
-        key={turn}
+        key={moves}
         ref={rows}
         // A page of one or two keeps the height of three, so the card doesn't change size as it turns.
         style={{ minHeight: fullHeight }}
-        className={[styles.rows, turn > 0 && styles.turned, leaving && styles.leaving].filter(Boolean).join(' ')}>
+        className={[styles.rows, moves > 0 && styles.turned, leaving && styles.leaving].filter(Boolean).join(' ')}>
         {shown!.map(children)}
       </div>
     )
@@ -171,6 +177,19 @@ function Card<T>({
         <h2 id={id} className={styles.cardTitle}>
           {title}
         </h2>
+        {pages > 1 && (
+          <div className={styles.pager}>
+            <button type="button" aria-label={`${title}: previous`} onClick={() => go(-1)} className={styles.pageButton}>
+              ‹
+            </button>
+            <span className={styles.pageCount}>
+              {page + 1} of {pages}
+            </span>
+            <button type="button" aria-label={`${title}: next`} onClick={() => go(1)} className={styles.pageButton}>
+              ›
+            </button>
+          </div>
+        )}
       </div>
       {body}
     </section>

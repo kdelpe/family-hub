@@ -113,6 +113,47 @@
   gap: 12px;
 }
 
+.pager {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: -8px -10px -8px 0;
+}
+
+.pageCount {
+  min-width: 4.5ch;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.pageButton {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  font: inherit;
+  font-size: 22px;
+  line-height: 1;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.pageButton:hover {
+  background: var(--accent-tint);
+}
+
+.pageButton:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
 .cardTitle {
   margin: 0;
   font-family: var(--font-serif);
