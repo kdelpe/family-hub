@@ -48,13 +48,13 @@ const tree = {
 }
 const bus = story({ id: 'bus', title: 'The night the band bus broke down', recorded_on: '2026-09-01', featured: false, chapters: undefined, transcript: undefined })
 
-function renderPage(shown?: Story, published: Story[] = [story({}), bus], personId = 'maya') {
+function renderPage(shown?: Story, published: Story[] = [story({}), bus], personId = 'maya', also: Story[] = []) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   client.setQueryData(authKeys.me, { id: 'u1', email: 'maya.pluviose@example.com', role: 'member', person_id: personId })
   client.setQueryData(treeKeys.all, tree)
   client.setQueryData(storyKeys.published, published)
-  if (shown) {
-    client.setQueryData(storyQuery(shown.id).queryKey, shown)
+  for (const s of shown ? [shown, ...also] : also) {
+    client.setQueryData(storyQuery(s.id).queryKey, s)
   }
   render(
     <QueryClientProvider client={client}>
@@ -158,6 +158,22 @@ describe('StoryPage', () => {
     expect(search).toHaveValue('')
     expect(document.getElementById('chapter-0')).toHaveTextContent('Growing up in Jacmel')
     expect(Element.prototype.scrollIntoView).toHaveBeenCalled()
+  })
+
+  it('starts another story at its top, with Tab from there', () => {
+    // jsdom has no scrolling element of its own.
+    Object.defineProperty(document, 'scrollingElement', { value: document.documentElement, configurable: true })
+    renderPage(story({}), undefined, 'maya', [bus])
+    const link = within(screen.getByRole('region', { name: 'More from Jean-Robert' })).getByRole('link')
+    document.documentElement.scrollTop = 600
+    link.focus()
+
+    fireEvent.click(link)
+
+    expect(screen.getByRole('heading', { level: 1, name: 'The night the band bus broke down' })).toBeInTheDocument()
+    expect(document.documentElement.scrollTop).toBe(0)
+    expect(screen.getByRole('main')).toHaveFocus()
+    delete (document as { scrollingElement?: Element }).scrollingElement
   })
 
   it('says so when the story isn’t there', async () => {

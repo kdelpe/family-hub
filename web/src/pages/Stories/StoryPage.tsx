@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Link, useParams } from 'react-router'
 
@@ -29,9 +29,22 @@ export function StoryPage() {
   const story = useQuery(storyQuery(id))
   const st = story.data
   const gone = story.error instanceof ApiError && story.error.status === 404
+  const pageRef = useRef<HTMLElement>(null)
+
+  // As on the event page: the next story starts at its top, and so does Tab from the link that led there.
+  useLayoutEffect(() => {
+    if (document.scrollingElement) {
+      document.scrollingElement.scrollTop = 0
+    }
+    const page = pageRef.current
+    const focused = document.activeElement
+    if (page && page !== focused && (focused === document.body || page.contains(focused))) {
+      page.focus({ preventScroll: true })
+    }
+  }, [id])
 
   return (
-    <main className={styles.page}>
+    <main ref={pageRef} tabIndex={-1} className={styles.page}>
       <title>{`${st?.title ?? 'Story'} — Pluviose Family Hub`}</title>
       <Link to="/stories" className={styles.back}>
         ‹ Stories
