@@ -51,6 +51,19 @@
   animation: none;
 }
 
+/* With the side menu, Home fills the screen under the top strip, and the story takes the spare height. */
+@media (min-width: 801px) {
+  .page {
+    box-sizing: border-box;
+    min-height: calc(100dvh - 32px);
+  }
+
+  .story {
+    flex: 1 1 auto;
+    max-height: 700px;
+  }
+}
+
 @keyframes rise {
   from {
     opacity: 0;

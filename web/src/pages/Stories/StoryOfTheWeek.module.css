@@ -163,7 +163,7 @@
 }
 
 .home .heroText h2 {
-  font-size: 28px;
+  font-size: clamp(28px, 3.6vh, 38px);
 }
 
 .lead {
@@ -172,7 +172,7 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   font-family: var(--font-serif);
-  font-size: 18px;
+  font-size: clamp(18px, 2.1vh, 22px);
   line-height: 1.4;
 }
 
