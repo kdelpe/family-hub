@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"reflect"
 	"slices"
 	"strings"
@@ -48,6 +49,7 @@ var (
 	ErrStoryNotFound = errors.New("story not found")
 	ErrInvalidStory  = errors.New("invalid story")
 	ErrNotAllowed    = errors.New("not allowed")
+	ErrChanged       = errors.New("story changed")
 )
 
 // A month or year is stored as its first day, as for people's dates.
@@ -84,6 +86,10 @@ type Story struct {
 	Featured            bool
 	CreatedBy           *uuid.UUID
 	CreatedAt           time.Time
+	// Revision is the copy as seen: its edit count and who of the tree is in it, so an edit naming it (Patch.IfRevision)
+	// is refused once someone has changed it or restored or removed someone in it.
+	Revision string
+	edits    int32
 }
 
 // Person is a name only, so a story never shows a date or contact the viewer couldn't see.
@@ -138,6 +144,9 @@ type Patch struct {
 	Topics              family.Opt[[]string]
 	PersonIDs           family.Opt[[]uuid.UUID]
 	OtherPeople         family.Opt[[]string]
+	// A precondition, checked under the story's lock: the change applies only if the story is still at this revision
+	// (Story.Revision), so an edit made against a copy someone has since changed is refused rather than applied.
+	IfRevision family.Opt[string]
 }
 
 // Filter narrows a list; Drafts lists drafts instead of published stories.
@@ -277,6 +286,25 @@ func (s *Service) update(ctx context.Context, viewer family.Viewer, id uuid.UUID
 		if err != nil {
 			return err
 		}
+		// Who of the tree is in it, held so no one is removed or restored before commit: the revision and the teller
+		// checks below stay true.
+		held, err := q.LockStoryPersons(ctx, gen.LockStoryPersonsParams{TellerID: row.TellerPersonID, StoryID: id})
+		if err != nil {
+			return fmt.Errorf("lock story persons: %w", err)
+		}
+		row.LiveTellerID = nil
+		var live []uuid.UUID
+		for _, p := range held {
+			if p.Live && p.Tagged {
+				live = append(live, p.ID)
+			}
+			if p.Live && row.TellerPersonID != nil && p.ID == *row.TellerPersonID {
+				row.LiveTellerID = &p.ID
+			}
+		}
+		if patch.IfRevision.Set && patch.IfRevision.Value != revision(row.Revision, row.LiveTellerID, live) {
+			return fmt.Errorf("%w: someone has changed it since", ErrChanged)
+		}
 		current, err := toInput(row)
 		if err != nil {
 			return err
@@ -300,11 +328,19 @@ func (s *Service) update(ctx context.Context, viewer family.Viewer, id uuid.UUID
 		// A new teller hasn't agreed to anything yet, unless consent is confirmed again in this same change.
 		newTeller := patch.TellerID.Set && !equalIDs(patch.TellerID.Value, row.TellerPersonID)
 		reconfirmed := patch.ConsentConfirmed.Set && patch.ConsentConfirmed.Value
+		// Agreement can't be newly recorded for a teller since removed from the tree: whoever confirms it can't see them.
+		if reconfirmed && consentAt == nil && !newTeller && row.TellerPersonID != nil && row.LiveTellerID == nil {
+			return fmt.Errorf("%w: the storyteller is no longer in the tree; pick who is telling it before confirming they agreed", ErrInvalidStory)
+		}
 		switch {
 		case !f.ConsentConfirmed || hiddenByTeller || (newTeller && !reconfirmed):
 			consentAt = nil
 		case newTeller || consentAt == nil:
 			consentAt = new(time.Now())
+		}
+		// Nor shared newly with a teller removed from the tree, whom no one editing it can see.
+		if status == statusPublished && row.Status != statusPublished && !newTeller && row.TellerPersonID != nil && row.LiveTellerID == nil {
+			return fmt.Errorf("%w: the storyteller is no longer in the tree; pick who is telling it before sharing it", ErrInvalidStory)
 		}
 		if status == statusPublished && consentAt == nil {
 			return fmt.Errorf("%w: confirm the storyteller agreed to share it before publishing", ErrInvalidStory)
@@ -329,7 +365,10 @@ func (s *Service) update(ctx context.Context, viewer family.Viewer, id uuid.UUID
 		// Only what the patch names: a teller since deleted from the tree mustn't block changing the people.
 		var teller *uuid.UUID
 		var people []uuid.UUID
-		if patch.TellerID.Set {
+		// The teller kept is held too when it's shared or agreed to now, so it can't leave the tree meanwhile.
+		newlyAgreed := consentAt != nil && row.ConsentConfirmedAt == nil
+		newlyShared := status == statusPublished && row.Status != statusPublished
+		if patch.TellerID.Set || newlyAgreed || newlyShared {
 			teller = f.TellerID
 		}
 		if patch.PersonIDs.Set {
@@ -450,7 +489,8 @@ func (p Patch) OnlyHides() bool {
 	}
 	v := reflect.ValueOf(p)
 	for i := range v.NumField() {
-		if name := v.Type().Field(i).Name; name != "Status" && name != "ConsentConfirmed" && v.Field(i).FieldByName("Set").Bool() {
+		// IfRevision changes nothing, so a hide may carry it.
+		if name := v.Type().Field(i).Name; name != "Status" && name != "ConsentConfirmed" && name != "IfRevision" && v.Field(i).FieldByName("Set").Bool() {
 			return false
 		}
 	}
@@ -516,7 +556,34 @@ func withPeople(ctx context.Context, q *gen.Queries, stories []Story) error {
 		s := &stories[at[row.StoryID]]
 		s.People = append(s.People, Person{ID: row.ID, FirstName: row.FirstName, LastName: row.LastName})
 	}
+	for i := range stories {
+		s := &stories[i]
+		var teller *uuid.UUID
+		if s.Teller != nil {
+			teller = &s.Teller.ID
+		}
+		ids := make([]uuid.UUID, len(s.People))
+		for j, p := range s.People {
+			ids[j] = p.ID
+		}
+		s.Revision = revision(s.edits, teller, ids)
+	}
 	return nil
+}
+
+// revision names a copy by its edits and who of the tree it shows, so restoring or removing someone in it counts too.
+func revision(edits int32, teller *uuid.UUID, people []uuid.UUID) string {
+	h := fnv.New64a()
+	if teller != nil {
+		h.Write(teller[:])
+	}
+	h.Write([]byte{0})
+	sorted := slices.Clone(people)
+	slices.SortFunc(sorted, func(a, b uuid.UUID) int { return bytes.Compare(a[:], b[:]) })
+	for _, id := range sorted {
+		h.Write(id[:])
+	}
+	return fmt.Sprintf("%d-%x", edits, h.Sum64())
 }
 
 // lockPeople holds the teller and the people in the story until commit, so none of them is deleted meanwhile.
@@ -556,7 +623,7 @@ func toStory(row gen.GetStoryRow) (Story, error) {
 		ID: row.ID, Title: row.Title, Status: row.Status, ConsentConfirmed: row.ConsentConfirmedAt != nil,
 		RecordedOn: formatDate(row.RecordedOn, row.RecordedOnPrecision), RecordedOnPrecision: row.RecordedOnPrecision,
 		Place: row.Place, Summary: row.Summary, Language: row.Language, Topics: row.Topics, People: []Person{},
-		OtherPeople: row.OtherPeople, Featured: row.FeaturedAt != nil, CreatedBy: row.CreatedBy, CreatedAt: row.CreatedAt,
+		OtherPeople: row.OtherPeople, Featured: row.FeaturedAt != nil, CreatedBy: row.CreatedBy, CreatedAt: row.CreatedAt, edits: row.Revision,
 	}
 	if row.TellerID != nil {
 		story.Teller = &Person{ID: *row.TellerID, FirstName: *row.TellerFirstName, LastName: row.TellerLastName}

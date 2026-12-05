@@ -10,10 +10,8 @@ import { useRelations } from '../../lib/useRelations'
 import { useSignedIn } from '../../lib/useSignedIn'
 import { Portrait } from './Portrait'
 import styles from './Stories.module.css'
-import { pick, recorded, stories, yourRelation } from './storyText'
+import { pick, recorded, stories, topicOrder, yourRelation } from './storyText'
 
-// The Add a story guide's topics (design-notes §4.7b), in its order; any others follow A–Z.
-const topicOrder = ['Growing up', 'Moving & immigration', 'Weddings', 'Work', 'Recipes', 'Holidays']
 const stills = [styles.v1, styles.v2, styles.v3, styles.v4, styles.v5, styles.v6]
 
 // Stories (design-notes §4.6).
@@ -53,6 +51,8 @@ export function Stories() {
   const tellerName = tellers.find((t) => t.person.id === teller)?.person
   const listTitle = tellerName ? `Stories told by ${fullName(tellerName)}` : (topic ?? 'All stories')
   const myDrafts = drafts.data ?? []
+  const { user } = useSignedIn()
+  const admin = user?.role === 'admin'
 
   return (
     <main className={styles.page}>
@@ -81,6 +81,11 @@ export function Stories() {
               className={styles.searchInput}
             />
           </div>
+        )}
+        {admin && (
+          <Link to="/stories/new" className={`pill ${styles.addStory}`}>
+            + Add a story
+          </Link>
         )}
       </div>
       {published.isPending ? (
@@ -121,7 +126,7 @@ export function Stories() {
               </h2>
               <ul className={styles.prints}>
                 {myDrafts.map((s) => (
-                  <Print key={s.id} story={s} />
+                  <Print key={s.id} story={s} editable={admin} />
                 ))}
               </ul>
             </section>
@@ -206,7 +211,7 @@ function Featured({ story }: { story: Story }) {
   )
 }
 
-function Print({ story }: { story: Story }) {
+function Print({ story, editable = false }: { story: Story; editable?: boolean }) {
   const when = recorded(story)
   const who = [story.teller && fullName(story.teller), when].filter(Boolean).join(' · ')
   return (
@@ -220,6 +225,11 @@ function Print({ story }: { story: Story }) {
       </h3>
       {who && <p className={styles.who}>{who}</p>}
       {story.summary && <p className={styles.about}>{story.summary}</p>}
+      {editable && (
+        <Link to={`/stories/${story.id}/edit`} aria-label={`Continue editing “${story.title}”`} className={styles.continue}>
+          Continue editing
+        </Link>
+      )}
     </li>
   )
 }

@@ -30,13 +30,14 @@ var (
 		Topics:     []string{"Moving"}, People: []story.Person{{ID: otherPersonID, FirstName: "Joseph"}},
 		OtherPeople: []string{"Père Antoine"}, Featured: true, CreatedBy: &testUser.ID,
 		CreatedAt: time.Date(2026, 11, 26, 15, 4, 5, 0, time.UTC),
+		Revision:  "4-ab",
 	}
 	testStoryBody = `{"id":"` + testStoryID.String() + `","title":"How we came to Brooklyn","status":"published","consent_confirmed":true,
 		"teller":{"id":"` + testPersonID.String() + `","first_name":"Jean-Robert","last_name":"Pluviose"},
 		"recorded_on":"2026-10","recorded_on_precision":"month","place":null,"summary":null,"language":"mixed",
 		"chapters":[{"at":0,"title":"Jacmel"}],"transcript":[{"at":3,"text":"Nou prale."}],"topics":["Moving"],
 		"people":[{"id":"` + otherPersonID.String() + `","first_name":"Joseph","last_name":null}],"other_people":["Père Antoine"],
-		"featured":true,"created_by":"` + testUser.ID.String() + `","created_at":"2026-11-26T15:04:05Z"}`
+		"featured":true,"created_by":"` + testUser.ID.String() + `","created_at":"2026-11-26T15:04:05Z","revision":"4-ab"}`
 	storyNotFoundBody    = `{"error":{"code":"not_found","message":"story not found"}}`
 	memberViewerNoPerson = family.Viewer{UserID: testUser.ID}
 	adminViewerNoPerson  = family.Viewer{UserID: testUser.ID, IsAdmin: true}
@@ -56,10 +57,10 @@ func TestListStories(t *testing.T) {
 			wantBody: `{"stories":[` + strings.Replace(testStoryBody, `"chapters":[{"at":0,"title":"Jacmel"}],"transcript":[{"at":3,"text":"Nou prale."}],`, ``, 1) + `]}`},
 		{name: "nothing yet", wantFilter: &story.Filter{}, wantStatus: http.StatusOK, wantBody: `{"stories":[]}`},
 		{name: "a bare story lists empty, not null", wantFilter: &story.Filter{},
-			stories: []story.Story{{ID: testStoryID, Title: "Draft", Status: "draft", CreatedAt: testStory.CreatedAt}}, wantStatus: http.StatusOK,
+			stories: []story.Story{{ID: testStoryID, Title: "Draft", Status: "draft", CreatedAt: testStory.CreatedAt, Revision: testStory.Revision}}, wantStatus: http.StatusOK,
 			wantBody: `{"stories":[{"id":"` + testStoryID.String() + `","title":"Draft","status":"draft","consent_confirmed":false,"teller":null,
 				"recorded_on":null,"recorded_on_precision":null,"place":null,"summary":null,"language":null,
-				"topics":[],"people":[],"other_people":[],"featured":false,"created_by":null,"created_at":"2026-11-26T15:04:05Z"}]}`},
+				"topics":[],"people":[],"other_people":[],"featured":false,"created_by":null,"created_at":"2026-11-26T15:04:05Z","revision":"4-ab"}]}`},
 		{name: "filtered", query: "?teller_id=" + testPersonID.String() + "&topic=Work&q=snow&status=published",
 			wantFilter: &story.Filter{TellerID: &testPersonID, Topic: new("Work"), Q: new("snow")}, wantStatus: http.StatusOK, wantBody: `{"stories":[]}`},
 		{name: "drafts", query: "?status=draft", wantFilter: &story.Filter{Drafts: true}, wantStatus: http.StatusOK, wantBody: `{"stories":[]}`},
@@ -189,6 +190,17 @@ func TestUpdateStory(t *testing.T) {
 			wantStatus: http.StatusNotFound, wantBody: storyNotFoundBody},
 		{name: "not a story id", role: auth.RoleAdmin, id: "42", body: `{}`, wantStatus: http.StatusNotFound, wantBody: storyNotFoundBody},
 		{name: "busy", role: auth.RoleAdmin, body: `{}`, wantPatch: &story.Patch{}, updateErr: auth.ErrBusy, wantStatus: http.StatusServiceUnavailable, wantBody: busyBody},
+		{name: "an edit made against a revision", role: auth.RoleAdmin, body: `{"title":"Brooklyn","if_revision":"4-ab"}`,
+			wantPatch:  &story.Patch{Title: family.Opt[string]{Set: true, Value: "Brooklyn"}, IfRevision: family.Opt[string]{Set: true, Value: "4-ab"}},
+			wantStatus: http.StatusOK, wantBody: testStoryBody},
+		{name: "a revision someone has since moved past", role: auth.RoleAdmin, body: `{"title":"Brooklyn","if_revision":"3-ab"}`,
+			wantPatch: &story.Patch{Title: family.Opt[string]{Set: true, Value: "Brooklyn"}, IfRevision: family.Opt[string]{Set: true, Value: "3-ab"}},
+			updateErr: fmt.Errorf("%w: someone has changed it since", story.ErrChanged), wantStatus: http.StatusConflict,
+			wantBody: `{"error":{"code":"conflict","message":"story changed: someone has changed it since"}}`},
+		{name: "a revision can't be null", role: auth.RoleAdmin, body: `{"if_revision":null}`, wantStatus: http.StatusBadRequest, wantBody: badJSONBody},
+		{name: "a member hides the revision they saw", role: auth.RoleMember, body: `{"status":"draft","consent_confirmed":false,"if_revision":"4-ab"}`,
+			wantPatch:  &story.Patch{Status: hide.Status, ConsentConfirmed: hide.ConsentConfirmed, IfRevision: family.Opt[string]{Set: true, Value: "4-ab"}},
+			wantStatus: http.StatusOK, wantBody: testStoryBody},
 	}
 
 	for _, tt := range tests {

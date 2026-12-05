@@ -56,6 +56,7 @@ type storyResponse struct {
 	Featured            bool                  `json:"featured"`
 	CreatedBy           *uuid.UUID            `json:"created_by"`
 	CreatedAt           time.Time             `json:"created_at"`
+	Revision            string                `json:"revision"`
 }
 
 type storyPersonResponse struct {
@@ -100,6 +101,7 @@ type updateStoryRequest struct {
 	Topics              optional[[]string]        `json:"topics"`
 	PersonIDs           optional[[]uuid.UUID]     `json:"person_ids"`
 	OtherPeople         optional[[]string]        `json:"other_people"`
+	IfRevision          required[string]          `json:"if_revision"`
 }
 
 // List takes ?teller_id=&topic=&q=, and ?status=draft for drafts instead of published stories.
@@ -187,6 +189,7 @@ func (s *Stories) Update(w http.ResponseWriter, r *http.Request) {
 		Chapters: family.Opt[[]story.Chapter](req.Chapters), Transcript: family.Opt[[]story.Line](req.Transcript),
 		Topics: family.Opt[[]string](req.Topics), PersonIDs: family.Opt[[]uuid.UUID](req.PersonIDs),
 		OtherPeople: family.Opt[[]string](req.OtherPeople),
+		IfRevision:  family.Opt[string](req.IfRevision),
 	}
 	update := s.svc.Update
 	if !viewer.IsAdmin {
@@ -234,6 +237,8 @@ func (s *Stories) fail(w http.ResponseWriter, r *http.Request, err error, what s
 		httpx.Error(w, http.StatusNotFound, "not_found", err.Error())
 	case errors.Is(err, story.ErrNotAllowed):
 		httpx.Error(w, http.StatusForbidden, "forbidden", err.Error())
+	case errors.Is(err, story.ErrChanged):
+		httpx.Error(w, http.StatusConflict, "conflict", err.Error())
 	case errors.Is(err, auth.ErrBusy):
 		busy(w)
 	default:
@@ -263,7 +268,7 @@ func toStoryResponse(st story.Story, full bool) storyResponse {
 		ID: st.ID, Title: st.Title, Status: st.Status, ConsentConfirmed: st.ConsentConfirmed,
 		RecordedOn: st.RecordedOn, RecordedOnPrecision: st.RecordedOnPrecision, Place: st.Place, Summary: st.Summary,
 		Language: st.Language, Topics: nonNil(st.Topics),
-		People: people, OtherPeople: nonNil(st.OtherPeople), Featured: st.Featured, CreatedBy: st.CreatedBy, CreatedAt: st.CreatedAt,
+		People: people, OtherPeople: nonNil(st.OtherPeople), Featured: st.Featured, CreatedBy: st.CreatedBy, CreatedAt: st.CreatedAt, Revision: st.Revision,
 	}
 	if full {
 		resp.Chapters, resp.Transcript = new(nonNil(st.Chapters)), new(nonNil(st.Transcript))

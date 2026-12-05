@@ -13,7 +13,7 @@ import { useRelations } from '../../lib/useRelations'
 import { useSignedIn } from '../../lib/useSignedIn'
 import { Portrait } from './Portrait'
 import styles from './StoryPage.module.css'
-import { recorded, stories, timestamp, yourRelation } from './storyText'
+import { byChapter, recorded, stories, timestamp, yourRelation } from './storyText'
 
 const spoken: Record<NonNullable<Story['language']>, string> = {
   ht: 'Spoken in Haitian Creole',
@@ -85,7 +85,10 @@ function Theatre({ story }: { story: Story }) {
         </h1>
         {where && <p>{where}</p>}
         {story.status === 'draft' && <p className={styles.draft}>Draft · not shared with the family yet</p>}
-        <HideIt story={story} />
+        <div className={styles.actions}>
+          <EditIt story={story} />
+          <HideIt story={story} />
+        </div>
       </div>
       <div className={styles.cols}>
         <Transcript story={story} q={q} setQ={setQ} />
@@ -151,25 +154,6 @@ function Theatre({ story }: { story: Story }) {
   )
 }
 
-type Line = NonNullable<Story['transcript']>[number]
-
-// The lines under their chapters, in one pass: the server sends both in order. Lines before the first chapter have none.
-function byChapter(story: Story) {
-  const chapters = story.chapters ?? []
-  const groups: { chapter: number; lines: Line[] }[] = [{ chapter: -1, lines: [] }]
-  let next = 0
-  for (const line of story.transcript ?? []) {
-    while (next < chapters.length && chapters[next]!.at <= line.at) {
-      groups.push({ chapter: next++, lines: [] })
-    }
-    groups.at(-1)!.lines.push(line)
-  }
-  while (next < chapters.length) {
-    groups.push({ chapter: next++, lines: [] })
-  }
-  return groups
-}
-
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 function Transcript({ story, q, setQ }: { story: Story; q: string; setQ: (q: string) => void }) {
@@ -232,6 +216,18 @@ function Highlight({ text, pattern }: { text: string; pattern: RegExp }) {
   return text.split(pattern).map((part, i) => (i % 2 === 1 ? <mark key={i}>{part}</mark> : part))
 }
 
+function EditIt({ story }: { story: Story }) {
+  const { user } = useSignedIn()
+  if (user?.role !== 'admin') {
+    return null
+  }
+  return (
+    <Link to={`/stories/${story.id}/edit`} className={`pill ${styles.action}`}>
+      Edit story
+    </Link>
+  )
+}
+
 // Only the storyteller sees it, and only while the story is shared (§9.6).
 function HideIt({ story }: { story: Story }) {
   const { user } = useSignedIn()
@@ -258,7 +254,7 @@ function HideIt({ story }: { story: Story }) {
   return (
     <>
       {story.status === 'published' && (
-        <button ref={button} type="button" onClick={() => setAsking(true)} className={`pill ${styles.hide}`}>
+        <button ref={button} type="button" onClick={() => setAsking(true)} className={`pill ${styles.action}`}>
           Hide this story
         </button>
       )}

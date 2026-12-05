@@ -435,6 +435,35 @@
   text-decoration: underline;
 }
 
+.addStory {
+  height: 44px;
+  padding: 0 20px;
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--accent);
+  border-radius: 22px;
+  background: var(--accent);
+  font-weight: 600;
+  color: #fff;
+  text-decoration: none;
+}
+
+.addStory:hover {
+  color: #fff;
+}
+
+/* Above the link that covers the print. */
+.continue {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 0 2px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
 .who {
   margin: 2px 2px 0;
   font-family: var(--font-serif);

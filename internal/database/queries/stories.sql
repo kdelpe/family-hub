@@ -1,7 +1,7 @@
 -- The teller is a name only, as for an event's people (§10); a teller deleted from the tree drops out.
 -- name: GetStory :one
 SELECT s.id, s.title, s.status, s.consent_confirmed_at, s.recorded_on, s.recorded_on_precision, s.place, s.summary,
-  s.language, s.chapters, s.transcript, s.topics, s.other_people, s.featured_at, s.created_by, s.created_at,
+  s.language, s.chapters, s.transcript, s.topics, s.other_people, s.featured_at, s.created_by, s.created_at, s.revision,
   p.id AS teller_id, p.first_name AS teller_first_name, p.last_name AS teller_last_name
 FROM stories s
 LEFT JOIN persons p ON p.id = s.teller_person_id AND p.deleted_at IS NULL
@@ -11,7 +11,7 @@ WHERE s.id = @id AND s.deleted_at IS NULL;
 -- Chapters and transcripts are left out: a list shows neither, and a transcript can be long.
 -- name: ListStories :many
 SELECT s.id, s.title, s.status, s.consent_confirmed_at, s.recorded_on, s.recorded_on_precision, s.place, s.summary,
-  s.language, '[]'::jsonb AS chapters, '[]'::jsonb AS transcript, s.topics, s.other_people, s.featured_at, s.created_by, s.created_at,
+  s.language, '[]'::jsonb AS chapters, '[]'::jsonb AS transcript, s.topics, s.other_people, s.featured_at, s.created_by, s.created_at, s.revision,
   p.id AS teller_id, p.first_name AS teller_first_name, p.last_name AS teller_last_name
 FROM stories s
 LEFT JOIN persons p ON p.id = s.teller_person_id AND p.deleted_at IS NULL
@@ -44,7 +44,7 @@ RETURNING id;
 -- name: LockStory :one
 SELECT s.id, s.title, s.teller_person_id, s.status, s.consent_confirmed_at, s.recorded_on, s.recorded_on_precision,
   s.place, s.summary, s.language, s.chapters, s.transcript, s.topics, s.other_people, s.featured_at, s.created_by,
-  p.id AS live_teller_id
+  s.revision, p.id AS live_teller_id
 FROM stories s
 LEFT JOIN persons p ON p.id = s.teller_person_id AND p.deleted_at IS NULL
 WHERE s.id = @id AND s.deleted_at IS NULL FOR UPDATE OF s;
@@ -54,7 +54,8 @@ UPDATE stories SET title = @title, teller_person_id = sqlc.narg(teller_person_id
   consent_confirmed_at = sqlc.narg(consent_confirmed_at), recorded_on = sqlc.narg(recorded_on),
   recorded_on_precision = sqlc.narg(recorded_on_precision), place = sqlc.narg(place), summary = sqlc.narg(summary),
   language = sqlc.narg(language), chapters = @chapters, transcript = @transcript, topics = @topics,
-  other_people = @other_people, featured_at = sqlc.narg(featured_at), updated_at = now()
+  other_people = @other_people, featured_at = sqlc.narg(featured_at), updated_at = now(),
+  revision = revision + 1
 WHERE id = @id;
 
 -- Featuring takes this lock first, so the next one waits and then sees this one's story to unfeature.
@@ -68,7 +69,19 @@ UPDATE stories SET featured_at = NULL, updated_at = now() WHERE featured_at IS N
 UPDATE stories SET deleted_at = now(), featured_at = NULL, updated_at = now() WHERE id = @id;
 
 -- name: ClearStoryPeople :exec
-DELETE FROM story_persons WHERE story_id = @story_id;
+-- Only the tags a client can see: people removed from the tree keep theirs, in case they're restored.
+DELETE FROM story_persons sp
+USING persons p
+WHERE sp.story_id = @story_id AND p.id = sp.person_id AND p.deleted_at IS NULL;
 
 -- name: AddStoryPeople :exec
 INSERT INTO story_persons (story_id, person_id) SELECT @story_id, unnest(@person_ids::uuid[]);
+
+-- Everyone in the story, teller too, held against removal or restore until commit, so its revision stays as checked.
+-- name: LockStoryPersons :many
+SELECT p.id, (p.deleted_at IS NULL)::bool AS live,
+  EXISTS (SELECT 1 FROM story_persons sp WHERE sp.story_id = @story_id AND sp.person_id = p.id)::bool AS tagged
+FROM persons p
+WHERE p.id = sqlc.narg(teller_id)::uuid OR p.id IN (SELECT person_id FROM story_persons WHERE story_id = @story_id)
+ORDER BY p.id
+FOR SHARE;

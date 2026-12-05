@@ -27,9 +27,12 @@ func (q *Queries) AddStoryPeople(ctx context.Context, arg AddStoryPeopleParams) 
 }
 
 const clearStoryPeople = `-- name: ClearStoryPeople :exec
-DELETE FROM story_persons WHERE story_id = $1
+DELETE FROM story_persons sp
+USING persons p
+WHERE sp.story_id = $1 AND p.id = sp.person_id AND p.deleted_at IS NULL
 `
 
+// Only the tags a client can see: people removed from the tree keep theirs, in case they're restored.
 func (q *Queries) ClearStoryPeople(ctx context.Context, storyID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, clearStoryPeople, storyID)
 	return err
@@ -83,7 +86,7 @@ func (q *Queries) CreateStory(ctx context.Context, arg CreateStoryParams) (uuid.
 
 const getStory = `-- name: GetStory :one
 SELECT s.id, s.title, s.status, s.consent_confirmed_at, s.recorded_on, s.recorded_on_precision, s.place, s.summary,
-  s.language, s.chapters, s.transcript, s.topics, s.other_people, s.featured_at, s.created_by, s.created_at,
+  s.language, s.chapters, s.transcript, s.topics, s.other_people, s.featured_at, s.created_by, s.created_at, s.revision,
   p.id AS teller_id, p.first_name AS teller_first_name, p.last_name AS teller_last_name
 FROM stories s
 LEFT JOIN persons p ON p.id = s.teller_person_id AND p.deleted_at IS NULL
@@ -107,6 +110,7 @@ type GetStoryRow struct {
 	FeaturedAt          *time.Time
 	CreatedBy           *uuid.UUID
 	CreatedAt           time.Time
+	Revision            int32
 	TellerID            *uuid.UUID
 	TellerFirstName     *string
 	TellerLastName      *string
@@ -133,6 +137,7 @@ func (q *Queries) GetStory(ctx context.Context, id uuid.UUID) (GetStoryRow, erro
 		&i.FeaturedAt,
 		&i.CreatedBy,
 		&i.CreatedAt,
+		&i.Revision,
 		&i.TellerID,
 		&i.TellerFirstName,
 		&i.TellerLastName,
@@ -142,7 +147,7 @@ func (q *Queries) GetStory(ctx context.Context, id uuid.UUID) (GetStoryRow, erro
 
 const listStories = `-- name: ListStories :many
 SELECT s.id, s.title, s.status, s.consent_confirmed_at, s.recorded_on, s.recorded_on_precision, s.place, s.summary,
-  s.language, '[]'::jsonb AS chapters, '[]'::jsonb AS transcript, s.topics, s.other_people, s.featured_at, s.created_by, s.created_at,
+  s.language, '[]'::jsonb AS chapters, '[]'::jsonb AS transcript, s.topics, s.other_people, s.featured_at, s.created_by, s.created_at, s.revision,
   p.id AS teller_id, p.first_name AS teller_first_name, p.last_name AS teller_last_name
 FROM stories s
 LEFT JOIN persons p ON p.id = s.teller_person_id AND p.deleted_at IS NULL
@@ -183,6 +188,7 @@ type ListStoriesRow struct {
 	FeaturedAt          *time.Time
 	CreatedBy           *uuid.UUID
 	CreatedAt           time.Time
+	Revision            int32
 	TellerID            *uuid.UUID
 	TellerFirstName     *string
 	TellerLastName      *string
@@ -223,6 +229,7 @@ func (q *Queries) ListStories(ctx context.Context, arg ListStoriesParams) ([]Lis
 			&i.FeaturedAt,
 			&i.CreatedBy,
 			&i.CreatedAt,
+			&i.Revision,
 			&i.TellerID,
 			&i.TellerFirstName,
 			&i.TellerLastName,
@@ -280,7 +287,7 @@ func (q *Queries) ListStoryPeople(ctx context.Context, storyIds []uuid.UUID) ([]
 const lockStory = `-- name: LockStory :one
 SELECT s.id, s.title, s.teller_person_id, s.status, s.consent_confirmed_at, s.recorded_on, s.recorded_on_precision,
   s.place, s.summary, s.language, s.chapters, s.transcript, s.topics, s.other_people, s.featured_at, s.created_by,
-  p.id AS live_teller_id
+  s.revision, p.id AS live_teller_id
 FROM stories s
 LEFT JOIN persons p ON p.id = s.teller_person_id AND p.deleted_at IS NULL
 WHERE s.id = $1 AND s.deleted_at IS NULL FOR UPDATE OF s
@@ -303,6 +310,7 @@ type LockStoryRow struct {
 	OtherPeople         []string
 	FeaturedAt          *time.Time
 	CreatedBy           *uuid.UUID
+	Revision            int32
 	LiveTellerID        *uuid.UUID
 }
 
@@ -327,6 +335,7 @@ func (q *Queries) LockStory(ctx context.Context, id uuid.UUID) (LockStoryRow, er
 		&i.OtherPeople,
 		&i.FeaturedAt,
 		&i.CreatedBy,
+		&i.Revision,
 		&i.LiveTellerID,
 	)
 	return i, err
@@ -340,6 +349,47 @@ SELECT pg_advisory_xact_lock(hashtext('story of the week'))
 func (q *Queries) LockStoryOfTheWeek(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, lockStoryOfTheWeek)
 	return err
+}
+
+const lockStoryPersons = `-- name: LockStoryPersons :many
+SELECT p.id, (p.deleted_at IS NULL)::bool AS live,
+  EXISTS (SELECT 1 FROM story_persons sp WHERE sp.story_id = $1 AND sp.person_id = p.id)::bool AS tagged
+FROM persons p
+WHERE p.id = $2::uuid OR p.id IN (SELECT person_id FROM story_persons WHERE story_id = $1)
+ORDER BY p.id
+FOR SHARE
+`
+
+type LockStoryPersonsParams struct {
+	StoryID  uuid.UUID
+	TellerID *uuid.UUID
+}
+
+type LockStoryPersonsRow struct {
+	ID     uuid.UUID
+	Live   bool
+	Tagged bool
+}
+
+// Everyone in the story, teller too, held against removal or restore until commit, so its revision stays as checked.
+func (q *Queries) LockStoryPersons(ctx context.Context, arg LockStoryPersonsParams) ([]LockStoryPersonsRow, error) {
+	rows, err := q.db.Query(ctx, lockStoryPersons, arg.StoryID, arg.TellerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LockStoryPersonsRow
+	for rows.Next() {
+		var i LockStoryPersonsRow
+		if err := rows.Scan(&i.ID, &i.Live, &i.Tagged); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const softDeleteStory = `-- name: SoftDeleteStory :exec
@@ -365,7 +415,8 @@ UPDATE stories SET title = $1, teller_person_id = $2, status = $3,
   consent_confirmed_at = $4, recorded_on = $5,
   recorded_on_precision = $6, place = $7, summary = $8,
   language = $9, chapters = $10, transcript = $11, topics = $12,
-  other_people = $13, featured_at = $14, updated_at = now()
+  other_people = $13, featured_at = $14, updated_at = now(),
+  revision = revision + 1
 WHERE id = $15
 `
 

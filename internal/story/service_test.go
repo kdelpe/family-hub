@@ -1,9 +1,11 @@
 package story
 
 import (
+	"context"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -103,7 +105,8 @@ func TestCreateAndGet(t *testing.T) {
 			created, err := f.svc.Create(t.Context(), f.member, tt.in)
 			require.NoError(t, err)
 
-			tt.want.ID, tt.want.CreatedBy, tt.want.CreatedAt = created.ID, &f.member.UserID, created.CreatedAt
+			tt.want.ID, tt.want.CreatedBy, tt.want.CreatedAt, tt.want.Revision, tt.want.edits = created.ID, &f.member.UserID, created.CreatedAt, created.Revision, 1
+			assert.Regexp(t, `^1-[0-9a-f]+$`, created.Revision)
 			assert.Equal(t, tt.want, created)
 			got, err := f.svc.Get(t.Context(), f.member, created.ID)
 			require.NoError(t, err)
@@ -631,6 +634,167 @@ func TestANewTellerMustConsentAgain(t *testing.T) {
 			assert.Equal(t, tt.wantConsent, got.ConsentConfirmed)
 		})
 	}
+}
+
+func TestAChangeMadeAgainstAnOldCopyIsRefused(t *testing.T) {
+	f := newFixture(t)
+	jr := f.person(t, "Jean-Robert", "Pluviose")
+	status := func(s string) family.Opt[string] { return family.Opt[string]{Set: true, Value: s} }
+
+	tests := []struct {
+		name string
+		// since: changes made by someone else after the copy was opened.
+		since   []Patch
+		wantErr error
+	}{
+		{name: "no one has changed it"},
+		{name: "changed since", since: []Patch{{Title: family.Opt[string]{Set: true, Value: "Theirs"}}}, wantErr: ErrChanged},
+		{name: "hidden and shared again since", since: []Patch{{Status: status("draft")}, {Status: status("published"), ConsentConfirmed: family.Opt[bool]{Set: true, Value: true}}}, wantErr: ErrChanged},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			story := f.publish(t, f.member, Input{Title: "Brooklyn", TellerID: &jr, ConsentConfirmed: true})
+			for _, p := range tt.since {
+				_, err := f.svc.Update(t.Context(), f.member, story.ID, p)
+				require.NoError(t, err)
+			}
+			before, err := f.svc.Get(t.Context(), f.member, story.ID)
+			require.NoError(t, err)
+
+			got, err := f.svc.Update(t.Context(), f.member, story.ID,
+				Patch{Title: family.Opt[string]{Set: true, Value: "Flatbush"}, IfRevision: family.Opt[string]{Set: true, Value: story.Revision}})
+
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				after, err := f.svc.Get(t.Context(), f.member, story.ID)
+				require.NoError(t, err)
+				assert.Equal(t, before, after)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, "Flatbush", got.Title)
+			assert.Equal(t, story.edits+1, got.edits)
+		})
+	}
+}
+
+func TestConsentIsntNewlyConfirmedForATellerRemovedFromTheTree(t *testing.T) {
+	f := newFixture(t)
+	jr := f.person(t, "Jean-Robert", "Pluviose")
+	story, err := f.svc.Create(t.Context(), f.member, Input{Title: "Brooklyn", TellerID: &jr})
+	require.NoError(t, err)
+	_, err = f.pool.Exec(t.Context(), `UPDATE persons SET deleted_at = now() WHERE id = $1`, jr)
+	require.NoError(t, err)
+
+	_, err = f.svc.Update(t.Context(), f.member, story.ID, Patch{ConsentConfirmed: family.Opt[bool]{Set: true, Value: true}})
+
+	require.ErrorIs(t, err, ErrInvalidStory)
+}
+
+func TestADraftWhoseTellerLeftTheTreeIsntShared(t *testing.T) {
+	f := newFixture(t)
+	jr := f.person(t, "Jean-Robert", "Pluviose")
+	story, err := f.svc.Create(t.Context(), f.member, Input{Title: "Brooklyn", TellerID: &jr, ConsentConfirmed: true})
+	require.NoError(t, err)
+	_, err = f.pool.Exec(t.Context(), `UPDATE persons SET deleted_at = now() WHERE id = $1`, jr)
+	require.NoError(t, err)
+
+	_, err = f.svc.Update(t.Context(), f.member, story.ID, Patch{Status: family.Opt[string]{Set: true, Value: "published"}})
+
+	require.ErrorIs(t, err, ErrInvalidStory)
+}
+
+func TestADraftWhoseTellerLeftTheTreeIsSharedOnceANewOneIsPicked(t *testing.T) {
+	f := newFixture(t)
+	jr := f.person(t, "Jean-Robert", "Pluviose")
+	joseph := f.person(t, "Joseph", "Pluviose")
+	story, err := f.svc.Create(t.Context(), f.member, Input{Title: "Brooklyn", TellerID: &jr, ConsentConfirmed: true})
+	require.NoError(t, err)
+	_, err = f.pool.Exec(t.Context(), `UPDATE persons SET deleted_at = now() WHERE id = $1`, jr)
+	require.NoError(t, err)
+
+	got, err := f.svc.Update(t.Context(), f.member, story.ID, Patch{TellerID: family.Opt[*uuid.UUID]{Set: true, Value: &joseph},
+		ConsentConfirmed: family.Opt[bool]{Set: true, Value: true}, Status: family.Opt[string]{Set: true, Value: "published"}})
+
+	require.NoError(t, err)
+	assert.Equal(t, "published", got.Status)
+}
+
+func TestSharingWaitsForATellerBeingRemovedFromTheTree(t *testing.T) {
+	f := newFixture(t)
+	jr := f.person(t, "Jean-Robert", "Pluviose")
+	story, err := f.svc.Create(t.Context(), f.member, Input{Title: "Brooklyn", TellerID: &jr, ConsentConfirmed: true})
+	require.NoError(t, err)
+	removal, err := f.pool.Begin(t.Context())
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = removal.Rollback(context.Background()) })
+	_, err = removal.Exec(t.Context(), `SELECT 1 FROM persons WHERE id = $1 FOR UPDATE`, jr)
+	require.NoError(t, err)
+
+	ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
+	defer cancel()
+	_, err = f.svc.Update(ctx, f.member, story.ID, Patch{Status: family.Opt[string]{Set: true, Value: "published"}})
+
+	require.Error(t, err)
+	require.NoError(t, removal.Rollback(t.Context()))
+	got, err := f.svc.Get(t.Context(), f.member, story.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "draft", got.Status)
+}
+
+func TestRestoringOrRemovingSomeoneInAStoryMakesOlderCopiesStale(t *testing.T) {
+	f := newFixture(t)
+	tests := []struct {
+		name         string
+		removedFirst bool
+		// change: what happens to the tagged person after the copy is opened.
+		change string
+	}{
+		{name: "restored", removedFirst: true, change: `UPDATE persons SET deleted_at = NULL WHERE id = $1`},
+		{name: "removed", change: `UPDATE persons SET deleted_at = now() WHERE id = $1`},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			aunt := f.person(t, "Rosa", "Pluviose")
+			story := f.publish(t, f.member, Input{Title: "Brooklyn", PersonIDs: []uuid.UUID{aunt}})
+			if tt.removedFirst {
+				_, err := f.pool.Exec(t.Context(), `UPDATE persons SET deleted_at = now() WHERE id = $1`, aunt)
+				require.NoError(t, err)
+			}
+			opened, err := f.svc.Get(t.Context(), f.member, story.ID)
+			require.NoError(t, err)
+			_, err = f.pool.Exec(t.Context(), tt.change, aunt)
+			require.NoError(t, err)
+
+			_, err = f.svc.Update(t.Context(), f.member, opened.ID,
+				Patch{Title: family.Opt[string]{Set: true, Value: "Flatbush"}, IfRevision: family.Opt[string]{Set: true, Value: opened.Revision}})
+
+			require.ErrorIs(t, err, ErrChanged)
+		})
+	}
+}
+
+func TestFeaturingAnotherStoryLeavesThisOnesRevision(t *testing.T) {
+	f := newFixture(t)
+	featured := family.Opt[bool]{Set: true, Value: true}
+	first := f.publish(t, f.member, Input{Title: "First"})
+	first, err := f.svc.Update(t.Context(), f.admin, first.ID, Patch{Featured: featured})
+	require.NoError(t, err)
+	second := f.publish(t, f.member, Input{Title: "Second"})
+
+	_, err = f.svc.Update(t.Context(), f.admin, second.ID, Patch{Featured: featured})
+
+	require.NoError(t, err)
+	got, err := f.svc.Get(t.Context(), f.member, first.ID)
+	require.NoError(t, err)
+	assert.False(t, got.Featured)
+	assert.Equal(t, first.Revision, got.Revision)
+}
+
+func TestAHideMayNameTheRevisionItWasMadeAgainst(t *testing.T) {
+	assert.True(t, Patch{Status: family.Opt[string]{Set: true, Value: "draft"}, IfRevision: family.Opt[string]{Set: true, Value: "3-0"}}.OnlyHides())
 }
 
 func TestATellerWhoCanEditStillWithdrawsConsentByHiding(t *testing.T) {
