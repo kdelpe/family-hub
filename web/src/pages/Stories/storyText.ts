@@ -88,31 +88,23 @@ export function byChapter(story: Pick<Story, 'chapters' | 'transcript'>) {
 type Line = { at: number; text: string }
 
 // The transcript to save from the box, which shows each line's breaks as spaces. Left as stored (original non-null),
-// it goes back exactly as stored. Edited, a row with an original's time and words takes that original's text; then a
-// retimed row takes the original left with its words nearest its time, so each keeps its own breaks.
+// it goes back exactly as stored. Edited, a row with an original's time and words takes that original's text. Rows
+// retimed take, in order, the originals left with their words, but only when as many are left as rows want them:
+// otherwise which is which is a guess, and a row is saved as typed rather than with another line's breaks.
 export function transcriptFor(text: string, original: Line[] | null): Line[] {
   if (original && text === transcriptText(original)) {
     return original
   }
   const stored = original ?? []
-  const byKey = (key: (l: Line) => string) => {
-    const lists = new Map<string, number[]>()
-    stored.forEach((l, i) => {
-      const k = key(l)
-      const list = lists.get(k)
-      if (list) {
-        list.push(i)
-      } else {
-        lists.set(k, [i])
-      }
-    })
-    return lists
-  }
-  const sameTime = byKey((l) => `${l.at} ${flatLine(l.text)}`)
-  const sameWords = byKey((l) => flatLine(l.text))
+  const flat = stored.map((l) => flatLine(l.text))
   const used = new Set<number>()
+  const sameTime = new Map<string, number[]>()
+  stored.forEach((l, i) => {
+    const k = `${l.at} ${flat[i]}`
+    sameTime.set(k, [...(sameTime.get(k) ?? []), i])
+  })
   const rows = parseTranscript(text)
-  const exact = rows.map((row) => {
+  const texts: (string | null)[] = rows.map((row) => {
     const i = sameTime.get(`${row.at} ${row.text}`)?.find((j) => !used.has(j))
     if (i === undefined) {
       return null
@@ -120,20 +112,33 @@ export function transcriptFor(text: string, original: Line[] | null): Line[] {
     used.add(i)
     return stored[i]!.text
   })
-  return rows.map((row, k) => {
-    if (exact[k] !== null) {
-      return { ...row, text: exact[k]! }
-    }
-    let best: number | undefined
-    for (const j of sameWords.get(row.text) ?? []) {
-      if (!used.has(j) && (best === undefined || Math.abs(stored[j]!.at - row.at) < Math.abs(stored[best]!.at - row.at))) {
-        best = j
+  const leftByWords = new Map<string, number[]>()
+  stored.forEach((_, i) => {
+    if (!used.has(i)) {
+      const list = leftByWords.get(flat[i]!)
+      if (list) {
+        list.push(i)
+      } else {
+        leftByWords.set(flat[i]!, [i])
       }
     }
-    if (best === undefined) {
-      return row
-    }
-    used.add(best)
-    return { ...row, text: stored[best]!.text }
   })
+  const wanting = new Map<string, number[]>()
+  rows.forEach((row, k) => {
+    if (texts[k] === null) {
+      const list = wanting.get(row.text)
+      if (list) {
+        list.push(k)
+      } else {
+        wanting.set(row.text, [k])
+      }
+    }
+  })
+  for (const [words, ks] of wanting) {
+    const left = leftByWords.get(words) ?? []
+    if (left.length === ks.length) {
+      ks.forEach((k, n) => (texts[k] = stored[left[n]!]!.text))
+    }
+  }
+  return rows.map((row, k) => ({ ...row, text: texts[k] ?? row.text }))
 }

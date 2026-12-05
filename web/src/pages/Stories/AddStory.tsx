@@ -275,9 +275,14 @@ function Guide({ story }: { story?: Story }) {
         if ('teller_id' in changed) {
           changed.consent_confirmed = fields.consent_confirmed
         }
-        // Nothing to send: no request, so the revision isn't moved on for anyone else editing it.
+        // Nothing to send: no change, so the revision isn't moved on for anyone else editing it; still, a story someone
+        // has changed meanwhile is said so, as a save would.
         if (Object.keys(changed).length === 0 && !(status && status !== savedStatus.current)) {
-          return storyQuery(savedId).queryFn({})
+          const now = await queryClient.fetchQuery({ ...storyQuery(savedId), staleTime: 0 })
+          if (revision.current !== null && now.revision !== revision.current) {
+            throw new ApiError(409, 'conflict', 'story changed: someone has changed it since')
+          }
+          return now
         }
         const updated = await updateStory(savedId, {
           ...changed,

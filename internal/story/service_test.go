@@ -103,7 +103,7 @@ func TestCreateAndGet(t *testing.T) {
 			created, err := f.svc.Create(t.Context(), f.member, tt.in)
 			require.NoError(t, err)
 
-			tt.want.ID, tt.want.CreatedBy, tt.want.CreatedAt, tt.want.Revision = created.ID, &f.member.UserID, created.CreatedAt, created.Revision
+			tt.want.ID, tt.want.CreatedBy, tt.want.CreatedAt, tt.want.Revision = created.ID, &f.member.UserID, created.CreatedAt, 1
 			assert.Equal(t, tt.want, created)
 			got, err := f.svc.Get(t.Context(), f.member, created.ID)
 			require.NoError(t, err)
@@ -685,6 +685,19 @@ func TestConsentIsntNewlyConfirmedForATellerRemovedFromTheTree(t *testing.T) {
 	require.NoError(t, err)
 
 	_, err = f.svc.Update(t.Context(), f.member, story.ID, Patch{ConsentConfirmed: family.Opt[bool]{Set: true, Value: true}})
+
+	require.ErrorIs(t, err, ErrInvalidStory)
+}
+
+func TestADraftWhoseTellerLeftTheTreeIsntShared(t *testing.T) {
+	f := newFixture(t)
+	jr := f.person(t, "Jean-Robert", "Pluviose")
+	story, err := f.svc.Create(t.Context(), f.member, Input{Title: "Brooklyn", TellerID: &jr, ConsentConfirmed: true})
+	require.NoError(t, err)
+	_, err = f.pool.Exec(t.Context(), `UPDATE persons SET deleted_at = now() WHERE id = $1`, jr)
+	require.NoError(t, err)
+
+	_, err = f.svc.Update(t.Context(), f.member, story.ID, Patch{Status: family.Opt[string]{Set: true, Value: "published"}})
 
 	require.ErrorIs(t, err, ErrInvalidStory)
 }

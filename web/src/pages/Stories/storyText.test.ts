@@ -96,6 +96,18 @@ describe('transcriptFor', () => {
       want: [{ at: 61, text: 'Verse one Verse two' }],
     },
     {
+      name: 'repeated lines shifted past each other keep theirs in order',
+      transcript: [
+        { at: 0, text: 'Nou\nprale.' },
+        { at: 10, text: 'Nou prale.' },
+      ],
+      text: '0:06 Nou prale.\n0:16 Nou prale.',
+      want: [
+        { at: 6, text: 'Nou\nprale.' },
+        { at: 16, text: 'Nou prale.' },
+      ],
+    },
+    {
       name: 'a new line is as typed',
       transcript: [{ at: 0, text: 'Old.' }],
       text: '0:00 Old.\n0:30 New.',
