@@ -110,6 +110,7 @@ type DirectoryEntry struct {
 	ID         uuid.UUID
 	FirstName  string
 	LastName   *string
+	Nickname   *string
 	Side       *string
 	HasAccount bool
 	Listing
@@ -138,7 +139,7 @@ func (s *Service) Directory(ctx context.Context, viewer family.Viewer, query str
 		}
 		entries = make([]DirectoryEntry, 0, len(people))
 		for _, p := range people {
-			entries = append(entries, DirectoryEntry{ID: p.ID, FirstName: p.FirstName, LastName: p.LastName, Side: p.Side, HasAccount: p.HasAccount, Listing: listings[p.ID]})
+			entries = append(entries, DirectoryEntry{ID: p.ID, FirstName: p.FirstName, LastName: p.LastName, Nickname: p.Nickname, Side: p.Side, HasAccount: p.HasAccount, Listing: listings[p.ID]})
 		}
 		return nil
 	})

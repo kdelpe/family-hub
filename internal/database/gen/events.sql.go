@@ -97,7 +97,7 @@ func (q *Queries) GetEvent(ctx context.Context, id uuid.UUID) (GetEventRow, erro
 }
 
 const listEventPeople = `-- name: ListEventPeople :many
-SELECT ep.event_id, p.id, p.first_name, p.last_name
+SELECT ep.event_id, p.id, p.first_name, p.last_name, p.nickname
 FROM event_persons ep
 JOIN persons p ON p.id = ep.person_id AND p.deleted_at IS NULL
 WHERE ep.event_id = ANY($1::uuid[])
@@ -109,6 +109,7 @@ type ListEventPeopleRow struct {
 	ID        uuid.UUID
 	FirstName string
 	LastName  *string
+	Nickname  *string
 }
 
 // Names only, never dates or contacts (§10); people deleted from the tree drop out.
@@ -126,6 +127,7 @@ func (q *Queries) ListEventPeople(ctx context.Context, eventIds []uuid.UUID) ([]
 			&i.ID,
 			&i.FirstName,
 			&i.LastName,
+			&i.Nickname,
 		); err != nil {
 			return nil, err
 		}

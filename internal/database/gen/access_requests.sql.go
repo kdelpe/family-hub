@@ -109,7 +109,8 @@ func (q *Queries) DeleteOldDeclinedAccessRequests(ctx context.Context, batch int
 
 const listAccessRequests = `-- name: ListAccessRequests :many
 SELECT r.id, r.full_name, r.email, r.side, r.relationship, r.related_names, r.note, r.source, r.status,
-  r.reviewed_at, r.created_at, sp.id AS suggester_person_id, sp.first_name AS suggester_first_name, sp.last_name AS suggester_last_name
+  r.reviewed_at, r.created_at, sp.id AS suggester_person_id, sp.first_name AS suggester_first_name, sp.last_name AS suggester_last_name,
+  sp.nickname AS suggester_nickname
 FROM access_requests r
 LEFT JOIN users su ON su.id = r.suggested_by
 LEFT JOIN persons sp ON sp.id = su.person_id
@@ -133,6 +134,7 @@ type ListAccessRequestsRow struct {
 	SuggesterPersonID  *uuid.UUID
 	SuggesterFirstName *string
 	SuggesterLastName  *string
+	SuggesterNickname  *string
 }
 
 // The Requests queue: pending (oldest first), then the ones declined in the last 90 days, latest first, which
@@ -161,6 +163,7 @@ func (q *Queries) ListAccessRequests(ctx context.Context) ([]ListAccessRequestsR
 			&i.SuggesterPersonID,
 			&i.SuggesterFirstName,
 			&i.SuggesterLastName,
+			&i.SuggesterNickname,
 		); err != nil {
 			return nil, err
 		}
@@ -196,12 +199,12 @@ func (q *Queries) LockSuggester(ctx context.Context, userID uuid.UUID) error {
 }
 
 const matchRelatedNames = `-- name: MatchRelatedNames :many
-SELECT (n.i - 1)::int AS idx, m.id AS person_id, m.first_name, m.last_name
+SELECT (n.i - 1)::int AS idx, m.id AS person_id, m.first_name, m.last_name, m.nickname
 FROM unnest($1::text[]) WITH ORDINALITY AS n(name, i)
 JOIN LATERAL (
-  SELECT p.id, p.first_name, p.last_name FROM persons p
-  WHERE p.deleted_at IS NULL AND p.search_name % n.name
-  ORDER BY similarity(p.search_name, n.name) DESC, p.id
+  SELECT p.id, p.first_name, p.last_name, p.nickname FROM persons p
+  WHERE p.deleted_at IS NULL AND (p.search_name % n.name OR p.nickname % n.name)
+  ORDER BY greatest(similarity(p.search_name, n.name), similarity(coalesce(p.nickname, ''), n.name)) DESC, p.id
   LIMIT 1
 ) m ON true
 `
@@ -211,6 +214,7 @@ type MatchRelatedNamesRow struct {
 	PersonID  uuid.UUID
 	FirstName string
 	LastName  *string
+	Nickname  *string
 }
 
 // The closest person in the tree to each name that has one close enough (pg_trgm's % threshold), by the
@@ -230,6 +234,7 @@ func (q *Queries) MatchRelatedNames(ctx context.Context, names []string) ([]Matc
 			&i.PersonID,
 			&i.FirstName,
 			&i.LastName,
+			&i.Nickname,
 		); err != nil {
 			return nil, err
 		}

@@ -32,7 +32,7 @@ var (
 )
 
 const (
-	testPersonBody = `{"id":"01890000-0000-7000-8000-0000000000aa","first_name":"Rosa","middle_name":null,"last_name":"Pierre",
+	testPersonBody = `{"id":"01890000-0000-7000-8000-0000000000aa","first_name":"Rosa","middle_name":null,"last_name":"Pierre","nickname":null,
 		"maiden_name":null,"side":"first","birth_place":null,"gender":null,"birth_date":"--03-14","birth_date_precision":"day",
 		"death_date":null,"death_date_precision":null,"is_deceased":false,"bio":null}`
 	personNotFoundBody = `{"error":{"code":"not_found","message":"person not found"}}`
@@ -265,13 +265,16 @@ func TestUpdatePerson(t *testing.T) {
 			wantStatus: http.StatusOK, wantBody: testPersonBody},
 		{name: "a member refused by the service is forbidden", member: true, body: `{"first_name":"Rose"}`,
 			wantPatch: &family.PersonPatch{FirstName: family.Opt[string]{Set: true, Value: "Rose"}},
-			updateErr: fmt.Errorf("%w: members can change only their name, birthday and bio", family.ErrNotYourProfile), wantStatus: http.StatusForbidden,
-			wantBody: `{"error":{"code":"forbidden","message":"not allowed: members can change only their name, birthday and bio"}}`},
+			updateErr: fmt.Errorf("%w: members can change only their names, nickname, birthday and bio", family.ErrNotYourProfile), wantStatus: http.StatusForbidden,
+			wantBody: `{"error":{"code":"forbidden","message":"not allowed: members can change only their names, nickname, birthday and bio"}}`},
 		{name: "only the fields sent change; null clears", body: `{"bio":"Tells the best stories.","middle_name":null}`,
 			wantPatch: &family.PersonPatch{
 				Bio:        family.Opt[*string]{Set: true, Value: new("Tells the best stories.")},
 				MiddleName: family.Opt[*string]{Set: true},
 			}, wantStatus: http.StatusOK, wantBody: testPersonBody},
+		{name: "a nickname", body: `{"nickname":"Grann Rose"}`,
+			wantPatch:  &family.PersonPatch{Nickname: family.Opt[*string]{Set: true, Value: new("Grann Rose")}},
+			wantStatus: http.StatusOK, wantBody: testPersonBody},
 		{name: "a first name and deceased flag", body: `{"first_name":"Rose","is_deceased":true}`,
 			wantPatch: &family.PersonPatch{
 				FirstName:  family.Opt[string]{Set: true, Value: "Rose"},
@@ -628,7 +631,7 @@ func TestTree(t *testing.T) {
 		wantBody   string
 	}{
 		{name: "people and links", tree: tree, wantStatus: http.StatusOK, wantBody: `{"persons":[{"id":"01890000-0000-7000-8000-0000000000aa",
-			"first_name":"Rosa","last_name":"Pierre","side":null,"gender":null,"is_deceased":false,"bio_excerpt":"Born in Jacmel"}],
+			"first_name":"Rosa","last_name":"Pierre","nickname":null,"side":null,"gender":null,"is_deceased":false,"bio_excerpt":"Born in Jacmel"}],
 			"relationships":[
 			{"id":"01890000-0000-7000-8000-0000000000bb","type":"parent_child","subtype":"biological","ended":false,
 			 "parent_id":"01890000-0000-7000-8000-0000000000aa","child_id":"01890000-0000-7000-8000-0000000000cc"},
@@ -659,7 +662,7 @@ func TestTree(t *testing.T) {
 
 func TestAncestorsAndDescendants(t *testing.T) {
 	relatives := []family.Relative{{ID: otherPersonID, FirstName: "Jean", BirthDate: new("--03-14"), BirthDatePrecision: new("day"), Depth: 2}}
-	const relativesBody = `{"persons":[{"id":"01890000-0000-7000-8000-0000000000cc","first_name":"Jean","last_name":null,
+	const relativesBody = `{"persons":[{"id":"01890000-0000-7000-8000-0000000000cc","first_name":"Jean","last_name":null,"nickname":null,
 		"is_deceased":false,"birth_date":"--03-14","birth_date_precision":"day","depth":2}]}`
 
 	tests := []struct {

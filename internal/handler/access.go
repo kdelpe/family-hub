@@ -79,6 +79,7 @@ type relatedNameResponse struct {
 type personNameResponse struct {
 	PersonID uuid.UUID `json:"person_id"`
 	Name     string    `json:"name"`
+	Nickname *string   `json:"nickname"`
 }
 
 // Submit answers 202 whether or not the email has an account or a pending request (§5).

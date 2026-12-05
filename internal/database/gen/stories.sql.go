@@ -87,7 +87,7 @@ func (q *Queries) CreateStory(ctx context.Context, arg CreateStoryParams) (uuid.
 const getStory = `-- name: GetStory :one
 SELECT s.id, s.title, s.status, s.consent_confirmed_at, s.recorded_on, s.recorded_on_precision, s.place, s.summary,
   s.language, s.chapters, s.transcript, s.topics, s.other_people, s.featured_at, s.created_by, s.created_at, s.revision,
-  p.id AS teller_id, p.first_name AS teller_first_name, p.last_name AS teller_last_name
+  p.id AS teller_id, p.first_name AS teller_first_name, p.last_name AS teller_last_name, p.nickname AS teller_nickname
 FROM stories s
 LEFT JOIN persons p ON p.id = s.teller_person_id AND p.deleted_at IS NULL
 WHERE s.id = $1 AND s.deleted_at IS NULL
@@ -114,6 +114,7 @@ type GetStoryRow struct {
 	TellerID            *uuid.UUID
 	TellerFirstName     *string
 	TellerLastName      *string
+	TellerNickname      *string
 }
 
 // The teller is a name only, as for an event's people (§10); a teller deleted from the tree drops out.
@@ -141,6 +142,7 @@ func (q *Queries) GetStory(ctx context.Context, id uuid.UUID) (GetStoryRow, erro
 		&i.TellerID,
 		&i.TellerFirstName,
 		&i.TellerLastName,
+		&i.TellerNickname,
 	)
 	return i, err
 }
@@ -148,7 +150,7 @@ func (q *Queries) GetStory(ctx context.Context, id uuid.UUID) (GetStoryRow, erro
 const listStories = `-- name: ListStories :many
 SELECT s.id, s.title, s.status, s.consent_confirmed_at, s.recorded_on, s.recorded_on_precision, s.place, s.summary,
   s.language, '[]'::jsonb AS chapters, '[]'::jsonb AS transcript, s.topics, s.other_people, s.featured_at, s.created_by, s.created_at, s.revision,
-  p.id AS teller_id, p.first_name AS teller_first_name, p.last_name AS teller_last_name
+  p.id AS teller_id, p.first_name AS teller_first_name, p.last_name AS teller_last_name, p.nickname AS teller_nickname
 FROM stories s
 LEFT JOIN persons p ON p.id = s.teller_person_id AND p.deleted_at IS NULL
 WHERE s.deleted_at IS NULL AND s.status = $1
@@ -192,6 +194,7 @@ type ListStoriesRow struct {
 	TellerID            *uuid.UUID
 	TellerFirstName     *string
 	TellerLastName      *string
+	TellerNickname      *string
 }
 
 // Published: the story of the week first, then the latest added. Drafts: those the given user added or tells, or everyone's.
@@ -233,6 +236,7 @@ func (q *Queries) ListStories(ctx context.Context, arg ListStoriesParams) ([]Lis
 			&i.TellerID,
 			&i.TellerFirstName,
 			&i.TellerLastName,
+			&i.TellerNickname,
 		); err != nil {
 			return nil, err
 		}
@@ -245,7 +249,7 @@ func (q *Queries) ListStories(ctx context.Context, arg ListStoriesParams) ([]Lis
 }
 
 const listStoryPeople = `-- name: ListStoryPeople :many
-SELECT sp.story_id, p.id, p.first_name, p.last_name
+SELECT sp.story_id, p.id, p.first_name, p.last_name, p.nickname
 FROM story_persons sp
 JOIN persons p ON p.id = sp.person_id AND p.deleted_at IS NULL
 WHERE sp.story_id = ANY($1::uuid[])
@@ -257,6 +261,7 @@ type ListStoryPeopleRow struct {
 	ID        uuid.UUID
 	FirstName string
 	LastName  *string
+	Nickname  *string
 }
 
 func (q *Queries) ListStoryPeople(ctx context.Context, storyIds []uuid.UUID) ([]ListStoryPeopleRow, error) {
@@ -273,6 +278,7 @@ func (q *Queries) ListStoryPeople(ctx context.Context, storyIds []uuid.UUID) ([]
 			&i.ID,
 			&i.FirstName,
 			&i.LastName,
+			&i.Nickname,
 		); err != nil {
 			return nil, err
 		}

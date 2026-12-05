@@ -45,12 +45,13 @@ ORDER BY k.person_id, k.kind;
 -- The directory: every living person in the tree, for the Members book (design-notes §4.3), best matches first when searched.
 -- Search matches names only, never contact values (§5.2). The limit is a backstop well above any real family.
 -- name: DirectoryPersons :many
-SELECT p.id, p.first_name, p.last_name, p.side,
+SELECT p.id, p.first_name, p.last_name, p.nickname, p.side,
   EXISTS (SELECT 1 FROM users u WHERE u.person_id = p.id AND u.disabled_at IS NULL) AS has_account
 FROM persons p
 WHERE p.deleted_at IS NULL AND NOT p.is_deceased
-  AND (@q::text = '' OR p.search_name ILIKE '%' || @q_like::text || '%' ESCAPE '\' OR p.search_name % @q::text)
-ORDER BY CASE WHEN @q::text = '' THEN 0 ELSE similarity(p.search_name, @q::text) END DESC, lower(p.search_name), p.id
+  AND (@q::text = '' OR p.search_name ILIKE '%' || @q_like::text || '%' ESCAPE '\' OR p.search_name % @q::text
+    OR p.nickname ILIKE '%' || @q_like::text || '%' ESCAPE '\' OR p.nickname % @q::text)
+ORDER BY CASE WHEN @q::text = '' THEN 0 ELSE greatest(similarity(p.search_name, @q::text), similarity(coalesce(p.nickname, ''), @q::text)) END DESC, lower(p.search_name), p.id
 LIMIT 20000;
 
 -- name: GetContact :one

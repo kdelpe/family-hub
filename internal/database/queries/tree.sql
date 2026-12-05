@@ -1,6 +1,6 @@
 -- No dates and no contacts: the tree never shows them, so they can't leak through it (§10).
 -- name: TreePersons :many
-SELECT p.id, p.first_name, p.last_name, p.side, p.gender, p.is_deceased,
+SELECT p.id, p.first_name, p.last_name, p.nickname, p.side, p.gender, p.is_deceased,
   -- sqlc types a function result as never NULL, so no bio comes back as ''.
   coalesce(CASE WHEN length(p.bio) > 140 THEN rtrim(left(p.bio, 139), E' \t\r\n') || '…' ELSE p.bio END, '')::text AS bio_excerpt
 FROM persons p
@@ -30,7 +30,7 @@ WITH RECURSIVE anc(id, depth) AS (
   JOIN persons p ON p.id = r.person_a AND p.deleted_at IS NULL
   WHERE r.type = 'parent_child' AND r.subtype IN ('biological', 'adoptive') AND anc.depth < @max_depth::int
 )
-SELECT p.id, p.first_name, p.last_name, p.is_deceased,
+SELECT p.id, p.first_name, p.last_name, p.nickname, p.is_deceased,
   coalesce(masked_birth_date(p, @viewer_is_admin::boolean, sqlc.narg(viewer_person_id)::uuid), '')::text AS birth_date,
   p.birth_date_precision, a.depth
 FROM (SELECT id, min(depth)::int AS depth FROM anc GROUP BY id) a
@@ -50,7 +50,7 @@ WITH RECURSIVE des(id, depth) AS (
   JOIN persons p ON p.id = r.person_b AND p.deleted_at IS NULL
   WHERE r.type = 'parent_child' AND r.subtype IN ('biological', 'adoptive') AND des.depth < @max_depth::int
 )
-SELECT p.id, p.first_name, p.last_name, p.is_deceased,
+SELECT p.id, p.first_name, p.last_name, p.nickname, p.is_deceased,
   coalesce(masked_birth_date(p, @viewer_is_admin::boolean, sqlc.narg(viewer_person_id)::uuid), '')::text AS birth_date,
   p.birth_date_precision, d.depth
 FROM (SELECT id, min(depth)::int AS depth FROM des GROUP BY id) d
@@ -78,14 +78,14 @@ LIMIT 1;
 -- name: BirthdaysOn :many
 -- Living people whose birthday ("MM-DD") is one of the given days. Only the month and day leave the database,
 -- never the year (§5.3).
-SELECT id, first_name, last_name, to_char(birth_date, 'MM-DD')::text AS month_day
+SELECT id, first_name, last_name, nickname, to_char(birth_date, 'MM-DD')::text AS month_day
 FROM persons
 WHERE deleted_at IS NULL AND NOT is_deceased AND birth_date_precision = 'day'
   AND to_char(birth_date, 'MM-DD') = ANY(@month_days::text[]);
 
 -- name: AddedSince :many
 -- Not the viewer: their own arrival isn't news to them.
-SELECT id, first_name, last_name, created_at
+SELECT id, first_name, last_name, nickname, created_at
 FROM persons
 WHERE deleted_at IS NULL AND created_at >= @since AND id IS DISTINCT FROM sqlc.narg(viewer_person_id)::uuid
 ORDER BY created_at DESC, id DESC

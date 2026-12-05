@@ -85,7 +85,7 @@ func (q *Queries) EmailTaken(ctx context.Context, email string) (bool, error) {
 
 const getAccount = `-- name: GetAccount :one
 SELECT u.id, u.email, u.role, u.disabled_at, u.last_login_at, u.created_at,
-  (u.password_hash IS NOT NULL)::boolean AS set_up, u.person_id, coalesce(p.first_name, '')::text AS person_first_name, p.last_name AS person_last_name,
+  (u.password_hash IS NOT NULL)::boolean AS set_up, u.person_id, coalesce(p.first_name, '')::text AS person_first_name, p.last_name AS person_last_name, p.nickname AS person_nickname,
   (count(t.id) > 0)::boolean AS has_invite, coalesce(max(t.expires_at), u.created_at)::timestamptz AS invite_expires_at
 FROM users u
 LEFT JOIN auth_tokens t ON t.user_id = u.id AND t.purpose = 'invite' AND t.consumed_at IS NULL
@@ -105,6 +105,7 @@ type GetAccountRow struct {
 	PersonID        *uuid.UUID
 	PersonFirstName string
 	PersonLastName  *string
+	PersonNickname  *string
 	HasInvite       bool
 	InviteExpiresAt time.Time
 }
@@ -123,6 +124,7 @@ func (q *Queries) GetAccount(ctx context.Context, id uuid.UUID) (GetAccountRow, 
 		&i.PersonID,
 		&i.PersonFirstName,
 		&i.PersonLastName,
+		&i.PersonNickname,
 		&i.HasInvite,
 		&i.InviteExpiresAt,
 	)
@@ -243,7 +245,7 @@ func (q *Queries) GetUserPersonID(ctx context.Context, id uuid.UUID) (*uuid.UUID
 
 const listUsers = `-- name: ListUsers :many
 SELECT u.id, u.email, u.role, u.disabled_at, u.last_login_at, u.created_at,
-  (u.password_hash IS NOT NULL)::boolean AS set_up, u.person_id, coalesce(p.first_name, '')::text AS person_first_name, p.last_name AS person_last_name,
+  (u.password_hash IS NOT NULL)::boolean AS set_up, u.person_id, coalesce(p.first_name, '')::text AS person_first_name, p.last_name AS person_last_name, p.nickname AS person_nickname,
   -- sqlc can't type a nullable max(), so has_invite says whether invite_expires_at is real.
   (count(t.id) > 0)::boolean AS has_invite, coalesce(max(t.expires_at), u.created_at)::timestamptz AS invite_expires_at
 FROM users u
@@ -272,6 +274,7 @@ type ListUsersRow struct {
 	PersonID        *uuid.UUID
 	PersonFirstName string
 	PersonLastName  *string
+	PersonNickname  *string
 	HasInvite       bool
 	InviteExpiresAt time.Time
 }
@@ -296,6 +299,7 @@ func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUse
 			&i.PersonID,
 			&i.PersonFirstName,
 			&i.PersonLastName,
+			&i.PersonNickname,
 			&i.HasInvite,
 			&i.InviteExpiresAt,
 		); err != nil {

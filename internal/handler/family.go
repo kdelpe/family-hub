@@ -49,6 +49,7 @@ type personResponse struct {
 	FirstName          string    `json:"first_name"`
 	MiddleName         *string   `json:"middle_name"`
 	LastName           *string   `json:"last_name"`
+	Nickname           *string   `json:"nickname"`
 	MaidenName         *string   `json:"maiden_name"`
 	Side               *string   `json:"side"`
 	BirthPlace         *string   `json:"birth_place"`
@@ -69,6 +70,7 @@ type createPersonRequest struct {
 	FirstName          string  `json:"first_name"`
 	MiddleName         *string `json:"middle_name"`
 	LastName           *string `json:"last_name"`
+	Nickname           *string `json:"nickname"`
 	MaidenName         *string `json:"maiden_name"`
 	Side               *string `json:"side"`
 	BirthPlace         *string `json:"birth_place"`
@@ -85,6 +87,7 @@ type updatePersonRequest struct {
 	FirstName          required[string]  `json:"first_name"`
 	MiddleName         optional[*string] `json:"middle_name"`
 	LastName           optional[*string] `json:"last_name"`
+	Nickname           optional[*string] `json:"nickname"`
 	MaidenName         optional[*string] `json:"maiden_name"`
 	Side               optional[*string] `json:"side"`
 	BirthPlace         optional[*string] `json:"birth_place"`
@@ -177,6 +180,7 @@ type treePersonResponse struct {
 	ID         uuid.UUID `json:"id"`
 	FirstName  string    `json:"first_name"`
 	LastName   *string   `json:"last_name"`
+	Nickname   *string   `json:"nickname"`
 	Side       *string   `json:"side"`
 	Gender     *string   `json:"gender"`
 	IsDeceased bool      `json:"is_deceased"`
@@ -202,6 +206,7 @@ type relativeResponse struct {
 	ID                 uuid.UUID `json:"id"`
 	FirstName          string    `json:"first_name"`
 	LastName           *string   `json:"last_name"`
+	Nickname           *string   `json:"nickname"`
 	IsDeceased         bool      `json:"is_deceased"`
 	BirthDate          *string   `json:"birth_date"`
 	BirthDatePrecision *string   `json:"birth_date_precision"`
@@ -321,8 +326,8 @@ func (f *Family) UpdatePerson(w http.ResponseWriter, r *http.Request) {
 	}
 	patch := family.PersonPatch{
 		FirstName: family.Opt[string](req.FirstName), MiddleName: family.Opt[*string](req.MiddleName),
-		LastName: family.Opt[*string](req.LastName), MaidenName: family.Opt[*string](req.MaidenName),
-		Side: family.Opt[*string](req.Side), BirthPlace: family.Opt[*string](req.BirthPlace), Gender: family.Opt[*string](req.Gender),
+		LastName: family.Opt[*string](req.LastName), Nickname: family.Opt[*string](req.Nickname),
+		MaidenName: family.Opt[*string](req.MaidenName), Side: family.Opt[*string](req.Side), BirthPlace: family.Opt[*string](req.BirthPlace), Gender: family.Opt[*string](req.Gender),
 		BirthDate: family.Opt[*string](req.BirthDate), BirthDatePrecision: family.Opt[*string](req.BirthDatePrecision),
 		DeathDate: family.Opt[*string](req.DeathDate), DeathDatePrecision: family.Opt[*string](req.DeathDatePrecision),
 		IsDeceased: family.Opt[bool](req.IsDeceased), Bio: family.Opt[*string](req.Bio),

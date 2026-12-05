@@ -62,6 +62,7 @@ type Person struct {
 	ID        uuid.UUID
 	FirstName string
 	LastName  *string
+	Nickname  *string
 }
 
 // Input is a whole event as an admin enters it; a date and its precision are given together or not at all.
@@ -267,7 +268,7 @@ func withPeople(ctx context.Context, q *gen.Queries, events []Event) error {
 	}
 	for _, row := range rows {
 		e := &events[at[row.EventID]]
-		e.People = append(e.People, Person{ID: row.ID, FirstName: row.FirstName, LastName: row.LastName})
+		e.People = append(e.People, Person{ID: row.ID, FirstName: row.FirstName, LastName: row.LastName, Nickname: row.Nickname})
 	}
 	return nil
 }

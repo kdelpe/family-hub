@@ -86,7 +86,7 @@ func (q *Queries) GetMyRequestStatus(ctx context.Context, arg GetMyRequestStatus
 }
 
 const listRequestsFor = `-- name: ListRequestsFor :many
-SELECT r.id, r.kind, r.status, r.created_at, r.decided_at, p.id AS requester_person_id, p.first_name, p.last_name
+SELECT r.id, r.kind, r.status, r.created_at, r.decided_at, p.id AS requester_person_id, p.first_name, p.last_name, p.nickname
 FROM contact_requests r
 JOIN users u ON u.id = r.requester_id AND u.disabled_at IS NULL
 JOIN persons p ON p.id = u.person_id AND p.deleted_at IS NULL
@@ -103,6 +103,7 @@ type ListRequestsForRow struct {
 	RequesterPersonID uuid.UUID
 	FirstName         string
 	LastName          *string
+	Nickname          *string
 }
 
 // Requests for one person's details, from people who can still sign in: pending first, then the shares.
@@ -124,6 +125,7 @@ func (q *Queries) ListRequestsFor(ctx context.Context, personID uuid.UUID) ([]Li
 			&i.RequesterPersonID,
 			&i.FirstName,
 			&i.LastName,
+			&i.Nickname,
 		); err != nil {
 			return nil, err
 		}

@@ -17,7 +17,7 @@ INSERT INTO contact_requests (requester_id, person_id, kind) VALUES (@requester_
 
 -- Requests for one person's details, from people who can still sign in: pending first, then the shares.
 -- name: ListRequestsFor :many
-SELECT r.id, r.kind, r.status, r.created_at, r.decided_at, p.id AS requester_person_id, p.first_name, p.last_name
+SELECT r.id, r.kind, r.status, r.created_at, r.decided_at, p.id AS requester_person_id, p.first_name, p.last_name, p.nickname
 FROM contact_requests r
 JOIN users u ON u.id = r.requester_id AND u.disabled_at IS NULL
 JOIN persons p ON p.id = u.person_id AND p.deleted_at IS NULL
