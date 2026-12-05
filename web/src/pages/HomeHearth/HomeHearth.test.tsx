@@ -10,7 +10,7 @@ import { personKeys } from '../../api/persons'
 import { type Story, storyKeys } from '../../api/stories'
 import { treeKeys } from '../../api/tree'
 import { useMotionPaused } from '../../lib/motion'
-import { HomeHearth } from './HomeHearth'
+import { fadeOut, HomeHearth } from './HomeHearth'
 
 const fridayEvening = new Date('2026-11-20T18:30')
 
@@ -207,7 +207,7 @@ describe('HomeHearth', () => {
 
       expect(names()).toEqual(['Ana Pluviose', 'Bea Pluviose', 'Cal Pluviose'])
       expect(screen.queryByRole('button', { name: 'See more' })).toBeNull()
-      act(() => vi.advanceTimersByTime(8000))
+      act(() => vi.advanceTimersByTime(8000 + fadeOut))
       expect(names()).toEqual(['Dov Pluviose', 'Eli Pluviose', 'Ana Pluviose'])
     })
 

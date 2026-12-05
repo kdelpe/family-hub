@@ -82,6 +82,7 @@ function Card<T>({
   title,
   more,
   turn,
+  leaving = false,
   className,
   query,
   items,
@@ -92,6 +93,7 @@ function Card<T>({
   title: string
   more?: string
   turn?: number
+  leaving?: boolean
   className?: string
   query: UseQueryResult<Home>
   items: T[] | undefined
@@ -117,7 +119,11 @@ function Card<T>({
     body = <p className={styles.muted}>{empty}</p>
   } else {
     body = (
-      <div ref={rows} key={turn} className={turn ? `${styles.rows} ${styles.turned}` : styles.rows}>
+      <div
+        ref={rows}
+        key={turn}
+        className={[styles.rows, turn && styles.turned, leaving && styles.leaving].filter(Boolean).join(' ')}
+      >
         {(open ? items : items.slice(0, shownAtFirst)).map(children)}
       </div>
     )
@@ -171,6 +177,8 @@ function BirthdayRow({ birthday, soonest, viewerId }: { birthday: Birthday; soon
 }
 
 const turnEvery = 8000
+// How long the three shown take to fade out before the next three come in.
+export const fadeOut = 450
 
 // Three at a time; when there are more, the next three every 8 seconds, round again, except while the pointer or
 // focus is on the card or motion is paused.
@@ -184,14 +192,26 @@ function Newcomers({ query, viewerId, now }: { query: UseQueryResult<Home>; view
   const [paused] = useMotionPaused()
   const [held, setHeld] = useState(false)
   const [turn, setTurn] = useState(0)
+  const [leaving, setLeaving] = useState(false)
   const count = newcomers?.length ?? 0
   const turns = count > shownAtFirst && !paused && !held
   useEffect(() => {
     if (!turns) {
       return
     }
-    const timer = setInterval(() => setTurn((t) => t + 1), turnEvery)
-    return () => clearInterval(timer)
+    let swap: ReturnType<typeof setTimeout> | undefined
+    const timer = setInterval(() => {
+      setLeaving(true)
+      swap = setTimeout(() => {
+        setTurn((t) => t + 1)
+        setLeaving(false)
+      }, fadeOut)
+    }, turnEvery)
+    return () => {
+      clearInterval(timer)
+      clearTimeout(swap)
+      setLeaving(false)
+    }
   }, [turns])
   const shown =
     newcomers && count > shownAtFirst
@@ -213,6 +233,7 @@ function Newcomers({ query, viewerId, now }: { query: UseQueryResult<Home>; view
         id="home-new"
         title="New in the tree"
         turn={turn}
+        leaving={leaving}
         className={styles.second}
         query={query}
         empty="Nobody added to the tree in the last month."
