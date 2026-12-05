@@ -1,8 +1,9 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query'
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type FocusEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 
 import { type Birthday, type Home, homeQuery, type Newcomer } from '../../api/home'
+import { publishedStoriesQuery } from '../../api/stories'
 import { addedOn, inDays, monthAndDay } from '../../lib/dates'
 import { greeting } from '../../lib/dayPart'
 import { errorMessage } from '../../lib/errorMessage'
@@ -11,10 +12,11 @@ import { fullName, initials } from '../../lib/names'
 import { useRelations } from '../../lib/useRelations'
 import { useSignedIn } from '../../lib/useSignedIn'
 import { PersonHoverCard } from '../../components/PersonHoverCard/PersonHoverCard'
+import { StoryOfTheWeek } from '../Stories/StoryOfTheWeek'
 import styles from './HomeHearth.module.css'
 
-// Home (design-notes §4.1): the hero, Coming up and New in the family. On this day and Story of the week wait for
-// photos and stories (Phase 5).
+// Home (design-notes §4.1): the greeting, the Story of the week, Coming up and New in the tree. On this day waits
+// for photos (Phase 5).
 export function HomeHearth({ now = new Date() }: { now?: Date }) {
   const { user, person } = useSignedIn()
   const hello = greeting(now)
@@ -23,6 +25,9 @@ export function HomeHearth({ now = new Date() }: { now?: Date }) {
   const [stillAtStart] = useState(paused)
   const home = useQuery(homeQuery)
   const next = home.data?.birthdays[0]
+  const stories = useQuery(publishedStoriesQuery)
+  // Left out when none is featured or the list fails: Home is then as before.
+  const featured = stories.data?.find((s) => s.featured)
 
   return (
     <main className={styles.page}>
@@ -32,20 +37,23 @@ export function HomeHearth({ now = new Date() }: { now?: Date }) {
         <h1 className={styles.title}>{person ? `${hello}, ${person.first_name}` : hello}</h1>
         {next && <BirthdayLine birthday={next} viewerId={user?.person_id ?? null} />}
       </section>
-      <div className={styles.cards}>
-        <Card
-          id="home-coming-up"
-          title="Coming up"
-          more="See all"
-          className={styles.first}
-          query={home}
-          empty="No birthdays in the next two weeks."
-          items={home.data?.birthdays}
-        >
-          {(b, i) => <BirthdayRow key={b.id} birthday={b} soonest={i === 0} viewerId={user?.person_id ?? null} />}
-        </Card>
-        <Newcomers query={home} viewerId={user?.person_id ?? null} now={now} />
-      </div>
+      {/* The cards wait for it, so it doesn't push them down as they rise in. */}
+      {featured && <StoryOfTheWeek story={featured} onHome still={stillAtStart} className={styles.story} />}
+      {!stories.isPending && (
+        <div className={styles.cards}>
+          <Card
+            id="home-coming-up"
+            title="Coming up"
+              className={styles.first}
+            query={home}
+            empty="No birthdays in the next two weeks."
+            items={home.data?.birthdays}
+          >
+            {(b) => <BirthdayRow key={b.id} birthday={b} soonest={b === next} viewerId={user?.person_id ?? null} />}
+          </Card>
+          <Newcomers query={home} viewerId={user?.person_id ?? null} now={now} />
+        </div>
+      )}
     </main>
   )
 }
@@ -65,13 +73,74 @@ function BirthdayLine({ birthday: b, viewerId }: { birthday: Birthday; viewerId:
   )
 }
 
-const shownAtFirst = 3
+const perPage = 3
+const turnEvery = 4000
+// How long the rows shown take to fade out before the next ones come in.
+export const fadeOut = 300
 
-// A card with its title, and the button that shows the rest of its rows beside it.
+// Three rows at a time; when there are more, the next three every 4 seconds, then the first again, except while the
+// pointer or keyboard focus is on the card, motion is paused, or its pager's pause button is pressed. The pager also
+// moves by hand.
+function useTurns(count: number) {
+  const [paused] = useMotionPaused()
+  // Held apart: a pointer leaving mustn't restart it while a link in the card still has focus.
+  const [pointerIn, setPointerIn] = useState(false)
+  const [focusIn, setFocusIn] = useState(false)
+  const [page, setPage] = useState(0)
+  const [moves, setMoves] = useState(0)
+  const [leaving, setLeaving] = useState(false)
+  const [stopped, setStopped] = useState(false)
+  const pages = Math.max(1, Math.ceil(count / perPage))
+  const swap = useRef<ReturnType<typeof setTimeout>>(undefined)
+  // An automatic swap still fading out when a hold starts is called off, so the rows under the reader stay.
+  const autoSwap = useRef(false)
+  const go = useCallback(
+    (by: number, auto = false) => {
+      clearTimeout(swap.current)
+      autoSwap.current = auto
+      setLeaving(true)
+      swap.current = setTimeout(() => {
+        autoSwap.current = false
+        setPage((p) => (((p + by) % pages) + pages) % pages)
+        setMoves((m) => m + 1)
+        setLeaving(false)
+      }, fadeOut)
+    },
+    [pages],
+  )
+  const turns = pages > 1 && !paused && !stopped && !pointerIn && !focusIn
+  useEffect(() => {
+    if (!turns) {
+      return
+    }
+    const timer = setInterval(() => go(1, true), turnEvery)
+    return () => {
+      clearInterval(timer)
+      if (autoSwap.current) {
+        clearTimeout(swap.current)
+        autoSwap.current = false
+        setLeaving(false)
+      }
+    }
+  }, [turns, go])
+  useEffect(() => () => clearTimeout(swap.current), [])
+  const hold = {
+    onPointerEnter: () => setPointerIn(true),
+    onPointerLeave: () => setPointerIn(false),
+    onFocus: () => setFocusIn(true),
+    onBlur: (event: FocusEvent<HTMLElement>) => {
+      if (!event.currentTarget.contains(event.relatedTarget)) {
+        setFocusIn(false)
+      }
+    },
+  }
+  return { page: page % pages, pages, moves, leaving, hold, go, stopped: stopped || paused, setStopped }
+}
+
+// A card with its title and three of its rows at a time.
 function Card<T>({
   id,
   title,
-  more,
   className,
   query,
   items,
@@ -80,22 +149,60 @@ function Card<T>({
 }: {
   id: string
   title: string
-  more: string
   className?: string
   query: UseQueryResult<Home>
   items: T[] | undefined
   empty: string
-  children: (item: T, index: number) => ReactNode
+  children: (item: T) => ReactNode
 }) {
-  const [open, setOpen] = useState(false)
+  const { page, pages, moves, leaving, hold, go, stopped, setStopped } = useTurns(items?.length ?? 0)
+  const shown = items?.slice(page * perPage, page * perPage + perPage)
   const rows = useRef<HTMLDivElement>(null)
-  const byKeyboard = useRef(false)
-  // The button is gone once pressed, so keyboard focus moves on to the first row it showed.
-  useEffect(() => {
-    if (open && byKeyboard.current) {
-      rows.current?.children[shownAtFirst]?.querySelector('a')?.focus()
+  const [fullHeight, setFullHeight] = useState<number>()
+  const full = shown?.length === perPage
+  // From the rows themselves, not the box (which the kept height stretches), and again when the card's width changes.
+  const measure = useCallback(() => {
+    const first = rows.current?.firstElementChild
+    const last = rows.current?.lastElementChild
+    if (first && last) {
+      setFullHeight(last.getBoundingClientRect().bottom - first.getBoundingClientRect().top)
     }
-  }, [open])
+  }, [])
+  useLayoutEffect(() => {
+    if (full) {
+      measure()
+    }
+  }, [full, moves, measure])
+  // On a short page, a hidden copy of the first three rows is laid out just long enough to be measured at the new width.
+  const sizer = useRef<HTMLDivElement>(null)
+  const [sizingWidth, setSizingWidth] = useState<number>()
+  useLayoutEffect(() => {
+    const first = sizer.current?.firstElementChild
+    const last = sizer.current?.lastElementChild
+    if (sizingWidth !== undefined && first && last) {
+      setFullHeight(last.getBoundingClientRect().bottom - first.getBoundingClientRect().top)
+      setSizingWidth(undefined)
+    }
+  }, [sizingWidth])
+  useEffect(() => {
+    const box = rows.current?.parentElement
+    if (!box || typeof ResizeObserver === 'undefined' || pages < 2) {
+      return
+    }
+    let width = box.clientWidth
+    const observer = new ResizeObserver(() => {
+      if (box.clientWidth !== width) {
+        width = box.clientWidth
+        if (rows.current?.childElementCount === perPage) {
+          measure()
+        } else {
+          setSizingWidth(rows.current?.clientWidth)
+        }
+      }
+    })
+    observer.observe(box)
+    return () => observer.disconnect()
+  }, [pages, measure])
 
   let body: ReactNode
   if (query.isError && !items) {
@@ -106,29 +213,52 @@ function Card<T>({
     body = <p className={styles.muted}>{empty}</p>
   } else {
     body = (
-      <div ref={rows} className={styles.rows}>
-        {(open ? items : items.slice(0, shownAtFirst)).map(children)}
+      <div
+        key={moves}
+        ref={rows}
+        // A page of one or two keeps the height of three, so the card doesn't change size as it turns.
+        style={{ minHeight: fullHeight }}
+        className={[styles.rows, moves > 0 && styles.turned, leaving && styles.leaving].filter(Boolean).join(' ')}>
+        {shown!.map(children)}
       </div>
     )
   }
+  if (sizingWidth !== undefined && items && items.length > perPage) {
+    body = (
+      <>
+        <div ref={sizer} aria-hidden="true" inert className={`${styles.rows} ${styles.sizer}`} style={{ width: sizingWidth }}>
+          {items.slice(0, perPage).map(children)}
+        </div>
+        {body}
+      </>
+    )
+  }
   return (
-    <section aria-labelledby={id} className={`${styles.card} ${className ?? ''}`}>
+    <section aria-labelledby={id} className={`${styles.card} ${className ?? ''}`} {...hold}>
       <div className={styles.cardHead}>
         <h2 id={id} className={styles.cardTitle}>
           {title}
         </h2>
-        {!open && items && items.length > shownAtFirst && (
-          <button
-            type="button"
-            onClick={(event) => {
-              // detail is 0 for a keyboard press; a mouse click keeps focus where it is.
-              byKeyboard.current = event.detail === 0
-              setOpen(true)
-            }}
-            className={styles.more}
-          >
-            {more}
-          </button>
+        {pages > 1 && (
+          <div className={styles.pager}>
+            <button type="button" aria-label={`${title}: previous`} onClick={() => go(-1)} className={styles.pageButton}>
+              <span aria-hidden="true">‹</span>
+            </button>
+            <span className={styles.pageCount}>
+              {page + 1} of {pages}
+            </span>
+            <button type="button" aria-label={`${title}: next`} onClick={() => go(1)} className={styles.pageButton}>
+              <span aria-hidden="true">›</span>
+            </button>
+            <button
+              type="button"
+              aria-label={stopped ? `${title}: play` : `${title}: pause`}
+              onClick={() => setStopped(!stopped)}
+              className={styles.pageButton}
+            >
+              <span aria-hidden="true" className={stopped ? styles.playIcon : styles.pauseIcon} />
+            </button>
+          </div>
         )}
       </div>
       {body}
@@ -169,11 +299,10 @@ function Newcomers({ query, viewerId, now }: { query: UseQueryResult<Home>; view
   return (
     <Card
       id="home-new"
-      title="New in the family"
-      more="See more"
+      title="New in the tree"
       className={styles.second}
       query={query}
-      empty="Nobody new in the last month."
+      empty="Nobody added to the tree in the last month."
       items={ready ? newcomers : undefined}
     >
       {(n: Newcomer) => {

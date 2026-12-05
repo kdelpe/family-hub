@@ -2,14 +2,15 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { authKeys } from '../../api/auth'
 import { type Home, homeKeys } from '../../api/home'
 import { personKeys } from '../../api/persons'
+import { type Story, storyKeys } from '../../api/stories'
 import { treeKeys } from '../../api/tree'
 import { useMotionPaused } from '../../lib/motion'
-import { HomeHearth } from './HomeHearth'
+import { fadeOut, HomeHearth } from './HomeHearth'
 
 const fridayEvening = new Date('2026-11-20T18:30')
 
@@ -30,12 +31,13 @@ const tree = {
   ],
 }
 
-function renderHome(personId: string | null, home: Omit<Home, 'counts'> & Partial<Home> = nothing) {
+function renderHome(personId: string | null, home: Omit<Home, 'counts'> & Partial<Home> = nothing, stories: Story[] = []) {
   const client = new QueryClient()
   client.setQueryData(authKeys.me, { id: 'u1', email: 'maya.pluviose@example.com', role: 'admin', person_id: personId })
   client.setQueryData(personKeys.one('p1'), { id: 'p1', first_name: 'Maya', last_name: 'Pluviose' })
   client.setQueryData(homeKeys.all, { counts, ...home })
   client.setQueryData(treeKeys.all, tree)
+  client.setQueryData(storyKeys.published, stories)
   render(
     <QueryClientProvider client={client}>
       <RouterProvider router={createMemoryRouter([{ path: '/', element: <HomeHearth now={fridayEvening} /> }])} />
@@ -43,7 +45,52 @@ function renderHome(personId: string | null, home: Omit<Home, 'counts'> & Partia
   )
 }
 
+const story = (featured: boolean): Story => ({
+  id: 'brooklyn',
+  title: 'How we came to Brooklyn',
+  status: 'published',
+  consent_confirmed: true,
+  teller: { id: 'gma', first_name: 'Rose', last_name: 'Pluviose' },
+  recorded_on: '2026-10-01',
+  recorded_on_precision: 'month',
+  place: null,
+  summary: 'We landed at JFK in January with one suitcase between us.',
+  language: 'en',
+  topics: [],
+  people: [],
+  other_people: [],
+  featured,
+  created_by: null,
+  created_at: '2026-11-26T10:00:00Z',
+  revision: '1-ab',
+})
+
 describe('HomeHearth', () => {
+  it('shows the Story of the week, its summary, and ways to it and the rest', () => {
+    renderHome('p1', nothing, [story(true)])
+
+    const screenOf = within(screen.getByRole('region', { name: 'Story of the week' }))
+    expect(screenOf.getByRole('heading', { name: 'How we came to Brooklyn' })).toBeInTheDocument()
+    expect(screenOf.getByText('We landed at JFK in January with one suitcase between us.')).toBeInTheDocument()
+    expect(screenOf.getByRole('link', { name: 'Watch the story' })).toHaveAttribute('href', '/stories/brooklyn')
+    expect(screenOf.getByRole('link', { name: 'More stories ›' })).toHaveAttribute('href', '/stories')
+  })
+
+  it('shows a Story of the week with no teller or summary as just its title and when', () => {
+    renderHome('p1', nothing, [{ ...story(true), teller: null, summary: null }])
+
+    const screenOf = within(screen.getByRole('region', { name: 'Story of the week' }))
+    expect(screenOf.queryByText(/^Told by/)).not.toBeInTheDocument()
+    expect(screenOf.getByText('Recorded October 2026')).toBeInTheDocument()
+    expect(screenOf.queryByText(/JFK/)).not.toBeInTheDocument()
+  })
+
+  it('leaves the Story of the week out when none is featured', () => {
+    renderHome('p1', nothing, [story(false)])
+
+    expect(screen.queryByRole('region', { name: 'Story of the week' })).not.toBeInTheDocument()
+  })
+
   it('greets the viewer by name for the time of day', () => {
     renderHome('p1')
 
@@ -69,23 +116,30 @@ describe('HomeHearth', () => {
     expect(card.getByRole('link', { name: 'Nadège’s birthday' })).toHaveAttribute('href', '/people/nadege')
     expect(card.getByText('Today')).toBeInTheDocument()
     expect(card.getByText('In 4 days')).toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: 'New in the family' })).getByText('Nobody new in the last month.')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'New in the tree' })).getByText('Nobody added to the tree in the last month.')).toBeInTheDocument()
   })
 
-  it('shows three birthdays, then the rest on See all', () => {
-    const names = ['Ana', 'Bruno', 'Carla', 'Didier', 'Elise']
-    renderHome('p1', {
-      newcomers: [],
-      birthdays: names.map((first_name, i) => ({ id: first_name, first_name, last_name: null, on: `2026-11-2${i}`, in_days: i })),
-    })
-    const card = within(screen.getByRole('region', { name: 'Coming up' }))
-    expect(card.getAllByRole('link').map((a) => a.textContent)).toEqual(['Ana’s birthday', 'Bruno’s birthday', 'Carla’s birthday'])
+  it('shows three birthdays at a time, in date order, then the next ones, and keeps the soonest marked', () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const names = ['Ana', 'Bruno', 'Carla', 'Didier', 'Elise']
+      renderHome('p1', {
+        newcomers: [],
+        birthdays: names.map((first_name, i) => ({ id: first_name, first_name, last_name: null, on: `2026-11-2${i}`, in_days: i })),
+      })
+      const card = within(screen.getByRole('region', { name: 'Coming up' }))
+      const shown = () => card.getAllByRole('link').map((a) => a.textContent)
+      expect(shown()).toEqual(['Ana’s birthday', 'Bruno’s birthday', 'Carla’s birthday'])
+      expect(card.queryByRole('button', { name: 'See all' })).toBeNull()
 
-    fireEvent.click(card.getByRole('button', { name: 'See all' }), { detail: 0 })
+      act(() => vi.advanceTimersByTime(4000 + fadeOut))
+      expect(shown()).toEqual(['Didier’s birthday', 'Elise’s birthday'])
 
-    expect(card.getAllByRole('link')).toHaveLength(5)
-    expect(card.getByRole('link', { name: 'Didier’s birthday' })).toHaveFocus()
-    expect(card.queryByRole('button', { name: 'See all' })).not.toBeInTheDocument()
+      act(() => vi.advanceTimersByTime(4000 + fadeOut))
+      expect(shown()).toEqual(['Ana’s birthday', 'Bruno’s birthday', 'Carla’s birthday'])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it.each([
@@ -132,10 +186,122 @@ describe('HomeHearth', () => {
       ],
     })
 
-    const card = within(screen.getByRole('region', { name: 'New in the family' }))
+    const card = within(screen.getByRole('region', { name: 'New in the tree' }))
     expect(card.getByRole('link', { name: 'Naomie Désir' })).toHaveAttribute('href', '/people/naomie')
     expect(await card.findByText('Cousin · added Tuesday')).toBeInTheDocument()
     expect(card.getByText('Added today')).toBeInTheDocument()
+  })
+
+  describe('with more than three newcomers', () => {
+    const five = ['Ana', 'Bea', 'Cal', 'Dov', 'Eli'].map((first, i) => ({
+      id: `n${i}`,
+      first_name: first,
+      last_name: 'Pluviose',
+      added_at: new Date(`2026-11-1${i}T12:00`).toISOString(),
+    }))
+    const names = () =>
+      within(screen.getByRole('region', { name: 'New in the tree' }))
+        .getAllByRole('link')
+        .map((a) => a.textContent)
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('shows three at a time, with no See more, then the next ones', () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      renderHome(null, { birthdays: [], newcomers: five })
+
+      expect(names()).toEqual(['Ana Pluviose', 'Bea Pluviose', 'Cal Pluviose'])
+      expect(screen.queryByRole('button', { name: 'See more' })).toBeNull()
+      act(() => vi.advanceTimersByTime(4000 + fadeOut))
+      expect(names()).toEqual(['Dov Pluviose', 'Eli Pluviose'])
+    })
+
+    it('holds still while pointed at', () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      renderHome(null, { birthdays: [], newcomers: five })
+
+      fireEvent.pointerEnter(screen.getByRole('region', { name: 'New in the tree' }))
+      act(() => vi.advanceTimersByTime(16000))
+
+      expect(names()).toEqual(['Ana Pluviose', 'Bea Pluviose', 'Cal Pluviose'])
+    })
+
+    it('holds still while a link in it has focus, even once the pointer leaves', () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      renderHome(null, { birthdays: [], newcomers: five })
+      const card = screen.getByRole('region', { name: 'New in the tree' })
+
+      act(() => within(card).getByRole('link', { name: 'Ana Pluviose' }).focus())
+      fireEvent.pointerEnter(card)
+      fireEvent.pointerLeave(card)
+      act(() => vi.advanceTimersByTime(16000))
+
+      expect(names()).toEqual(['Ana Pluviose', 'Bea Pluviose', 'Cal Pluviose'])
+    })
+
+    it('stops with its pause button, and goes again with play', () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      renderHome(null, { birthdays: [], newcomers: five })
+      const card = within(screen.getByRole('region', { name: 'New in the tree' }))
+
+      fireEvent.click(card.getByRole('button', { name: 'New in the tree: pause' }))
+      fireEvent.blur(card.getByRole('button', { name: 'New in the tree: play' }))
+      act(() => vi.advanceTimersByTime(16000))
+      expect(names()).toEqual(['Ana Pluviose', 'Bea Pluviose', 'Cal Pluviose'])
+
+      fireEvent.click(card.getByRole('button', { name: 'New in the tree: play' }))
+      act(() => vi.advanceTimersByTime(4000 + fadeOut))
+      expect(names()).toEqual(['Dov Pluviose', 'Eli Pluviose'])
+    })
+
+    it('keeps the rows shown when pointed at while they fade out', () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      renderHome(null, { birthdays: [], newcomers: five })
+
+      act(() => vi.advanceTimersByTime(4000))
+      fireEvent.pointerEnter(screen.getByRole('region', { name: 'New in the tree' }))
+      act(() => vi.advanceTimersByTime(fadeOut * 2))
+
+      expect(names()).toEqual(['Ana Pluviose', 'Bea Pluviose', 'Cal Pluviose'])
+    })
+
+    it('pages by hand, back and forth, and says which page it shows', () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      renderHome(null, { birthdays: [], newcomers: five })
+      const card = within(screen.getByRole('region', { name: 'New in the tree' }))
+      expect(card.getByText('1 of 2')).toBeInTheDocument()
+
+      fireEvent.click(card.getByRole('button', { name: 'New in the tree: next' }))
+      act(() => vi.advanceTimersByTime(fadeOut))
+      expect(names()).toEqual(['Dov Pluviose', 'Eli Pluviose'])
+      expect(card.getByText('2 of 2')).toBeInTheDocument()
+
+      fireEvent.click(card.getByRole('button', { name: 'New in the tree: previous' }))
+      act(() => vi.advanceTimersByTime(fadeOut))
+      expect(names()).toEqual(['Ana Pluviose', 'Bea Pluviose', 'Cal Pluviose'])
+    })
+
+    it('holds still when motion is paused', () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      let setPaused: (paused: boolean) => void = () => {}
+      function Pause() {
+        setPaused = useMotionPaused()[1]
+        return null
+      }
+      render(<Pause />)
+      act(() => setPaused(true))
+      try {
+        renderHome(null, { birthdays: [], newcomers: five })
+
+        act(() => vi.advanceTimersByTime(16000))
+
+        expect(names()).toEqual(['Ana Pluviose', 'Bea Pluviose', 'Cal Pluviose'])
+      } finally {
+        act(() => setPaused(false))
+      }
+    })
   })
 
   it('shows a card for a name pointed at, with links to their profile and their place in the tree', async () => {

@@ -6,13 +6,11 @@ import { draftStoriesQuery, publishedStoriesQuery, searchStoriesQuery, type Stor
 import { MenuIcon } from '../../components/MenuIcon/MenuIcon'
 import { errorMessage } from '../../lib/errorMessage'
 import { fullName } from '../../lib/names'
-import { useRelations } from '../../lib/useRelations'
 import { useSignedIn } from '../../lib/useSignedIn'
 import { Portrait } from './Portrait'
+import { Still, StoryOfTheWeek } from './StoryOfTheWeek'
 import styles from './Stories.module.css'
-import { pick, recorded, stories, topicOrder, yourRelation } from './storyText'
-
-const stills = [styles.v1, styles.v2, styles.v3, styles.v4, styles.v5, styles.v6]
+import { recorded, stories, topicOrder } from './storyText'
 
 // Stories (design-notes §4.6).
 export function Stories() {
@@ -94,7 +92,7 @@ export function Stories() {
         <p role="alert">{errorMessage(published.error)}</p>
       ) : (
         <>
-          {featured && <Featured story={featured} />}
+          {featured && <StoryOfTheWeek story={featured} />}
           {tellers.length > 0 && (
             <section aria-labelledby="storytellers">
               <h2 id="storytellers" className={styles.secLabel}>
@@ -175,42 +173,6 @@ export function Stories() {
   )
 }
 
-function Featured({ story }: { story: Story }) {
-  const { user } = useSignedIn()
-  const { relations } = useRelations(user?.person_id ?? null, story.teller !== null)
-  const relation = story.teller ? relations?.get(story.teller.id) : undefined
-  const when = recorded(story)
-  const about = [relation && yourRelation(relation), when && `recorded ${when}`]
-    .filter(Boolean)
-    .join(' · ')
-  const aboutLine = about && about.charAt(0).toUpperCase() + about.slice(1)
-  return (
-    <section aria-label="Story of the week" className={styles.hero}>
-      <Still story={story} />
-      <div className={styles.heroText}>
-        <span className={styles.kick}>Story of the week</span>
-        <h2>{story.title}</h2>
-        {story.teller ? (
-          <div className={styles.by}>
-            <Portrait person={story.teller} small />
-            <span>
-              <b>Told by {fullName(story.teller)}</b>
-              {aboutLine && <small>{aboutLine}</small>}
-            </span>
-          </div>
-        ) : (
-          aboutLine && <p>{aboutLine}</p>
-        )}
-        {story.summary && <p>{story.summary}</p>}
-        <Link to={`/stories/${story.id}`} className={styles.watch}>
-          <PlayIcon />
-          Watch the story
-        </Link>
-      </div>
-    </section>
-  )
-}
-
 function Print({ story, editable = false }: { story: Story; editable?: boolean }) {
   const when = recorded(story)
   const who = [story.teller && fullName(story.teller), when].filter(Boolean).join(' · ')
@@ -231,26 +193,5 @@ function Print({ story, editable = false }: { story: Story; editable?: boolean }
         </Link>
       )}
     </li>
-  )
-}
-
-function Still({ story }: { story: Story }) {
-  return (
-    <span className={`${styles.still} ${pick(stills, story.id)}`}>
-      <span aria-hidden="true" className={styles.play}>
-        <i>
-          <PlayIcon />
-        </i>
-      </span>
-      {story.status === 'draft' && <span className={styles.draftChip}>Draft</span>}
-    </span>
-  )
-}
-
-function PlayIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <path d="M7 4.5v15l13-7.5z" />
-    </svg>
   )
 }
