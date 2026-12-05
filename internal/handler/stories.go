@@ -100,6 +100,8 @@ type updateStoryRequest struct {
 	Topics              optional[[]string]        `json:"topics"`
 	PersonIDs           optional[[]uuid.UUID]     `json:"person_ids"`
 	OtherPeople         optional[[]string]        `json:"other_people"`
+	IfTellerID          optional[*uuid.UUID]      `json:"if_teller_id"`
+	IfStatus            required[string]          `json:"if_status"`
 }
 
 // List takes ?teller_id=&topic=&q=, and ?status=draft for drafts instead of published stories.
@@ -187,6 +189,7 @@ func (s *Stories) Update(w http.ResponseWriter, r *http.Request) {
 		Chapters: family.Opt[[]story.Chapter](req.Chapters), Transcript: family.Opt[[]story.Line](req.Transcript),
 		Topics: family.Opt[[]string](req.Topics), PersonIDs: family.Opt[[]uuid.UUID](req.PersonIDs),
 		OtherPeople: family.Opt[[]string](req.OtherPeople),
+		IfTellerID:  family.Opt[*uuid.UUID](req.IfTellerID), IfStatus: family.Opt[string](req.IfStatus),
 	}
 	update := s.svc.Update
 	if !viewer.IsAdmin {
@@ -234,6 +237,8 @@ func (s *Stories) fail(w http.ResponseWriter, r *http.Request, err error, what s
 		httpx.Error(w, http.StatusNotFound, "not_found", err.Error())
 	case errors.Is(err, story.ErrNotAllowed):
 		httpx.Error(w, http.StatusForbidden, "forbidden", err.Error())
+	case errors.Is(err, story.ErrChanged):
+		httpx.Error(w, http.StatusConflict, "conflict", err.Error())
 	case errors.Is(err, auth.ErrBusy):
 		busy(w)
 	default:

@@ -79,7 +79,8 @@ export type StoryFields = {
 // Admins only for now; a new story starts as a draft.
 export const createStory = (body: StoryFields) => api<Story>('POST', '/stories', { body })
 
-export const updateStory = (id: string, body: Partial<StoryFields> & { status?: Story['status'] }) =>
+// if_teller_id and if_status: apply only if the story still has them, else 409, as someone has changed it since.
+export const updateStory = (id: string, body: Partial<StoryFields> & { status?: Story['status']; if_teller_id?: string | null; if_status?: Story['status'] }) =>
   api<Story>('PATCH', `/stories/${encodeURIComponent(id)}`, { body })
 
 // The storyteller's own change: back to a draft, consent withdrawn, so it isn't shared again without asking them.

@@ -48,6 +48,7 @@ var (
 	ErrStoryNotFound = errors.New("story not found")
 	ErrInvalidStory  = errors.New("invalid story")
 	ErrNotAllowed    = errors.New("not allowed")
+	ErrChanged       = errors.New("story changed")
 )
 
 // A month or year is stored as its first day, as for people's dates.
@@ -138,6 +139,10 @@ type Patch struct {
 	Topics              family.Opt[[]string]
 	PersonIDs           family.Opt[[]uuid.UUID]
 	OtherPeople         family.Opt[[]string]
+	// Preconditions, checked under the story's lock: the change applies only if the story still has this teller and
+	// status, so an edit made against what someone else has since changed is refused rather than applied.
+	IfTellerID family.Opt[*uuid.UUID]
+	IfStatus   family.Opt[string]
 }
 
 // Filter narrows a list; Drafts lists drafts instead of published stories.
@@ -276,6 +281,12 @@ func (s *Service) update(ctx context.Context, viewer family.Viewer, id uuid.UUID
 		row, err := lock(ctx, q, viewer, id, may)
 		if err != nil {
 			return err
+		}
+		if patch.IfTellerID.Set && !sameID(patch.IfTellerID.Value, row.TellerPersonID) {
+			return fmt.Errorf("%w: someone has changed its storyteller", ErrChanged)
+		}
+		if patch.IfStatus.Set && patch.IfStatus.Value != row.Status {
+			return fmt.Errorf("%w: someone has shared it or taken it back to a draft", ErrChanged)
 		}
 		current, err := toInput(row)
 		if err != nil {
@@ -455,6 +466,10 @@ func (p Patch) OnlyHides() bool {
 		}
 	}
 	return true
+}
+
+func sameID(a, b *uuid.UUID) bool {
+	return (a == nil && b == nil) || (a != nil && b != nil && *a == *b)
 }
 
 func canEdit(viewer family.Viewer, createdBy *uuid.UUID) bool {

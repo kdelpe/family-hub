@@ -215,7 +215,7 @@ describe('AddStory', () => {
     expect(await screen.findByRole('heading', { name: 'Saved as a draft' })).toBeInTheDocument()
     expect(sent('POST')).toEqual([])
     // Only what changed: a teller, a tagged person or a transcript line the form can't show exactly isn't resent.
-    expect(sent('PATCH')).toEqual([{ url: '/api/stories/brooklyn', body: { title: 'How we came to Flatbush' } }])
+    expect(sent('PATCH')).toEqual([{ url: '/api/stories/brooklyn', body: { title: 'How we came to Flatbush', if_status: 'draft' } }])
   })
 
   it('sends the date with its precision, even when only one changed', async () => {
@@ -227,7 +227,7 @@ describe('AddStory', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save as draft' }))
 
     expect(await screen.findByRole('heading', { name: 'Saved as a draft' })).toBeInTheDocument()
-    expect(sent('PATCH')[0]!.body).toEqual({ recorded_on: '1965', recorded_on_precision: 'circa' })
+    expect(sent('PATCH')[0]!.body).toEqual({ recorded_on: '1965', recorded_on_precision: 'circa', if_status: 'draft' })
   })
 
   it('keeps the breaks in a line left as it was', async () => {
@@ -237,15 +237,33 @@ describe('AddStory', () => {
     fireEvent.click(screen.getByRole('button', { name: /Transcript/ }))
     const box = screen.getByRole('textbox', { name: 'Transcript' })
     expect(box).toHaveValue('0:00 Verse one Verse two\n1:00 Typo hree.')
-    fireEvent.change(box, { target: { value: '0:00 Verse one Verse two\n1:00 Typo three.' } })
+    // The first line's time corrected too: its words, and so its breaks, are the same.
+    fireEvent.change(box, { target: { value: '0:02 Verse one Verse two\n1:00 Typo three.' } })
 
     fireEvent.click(screen.getByRole('button', { name: 'Save as draft' }))
 
     expect(await screen.findByRole('heading', { name: 'Saved as a draft' })).toBeInTheDocument()
     expect(sent('PATCH')[0]!.body.transcript).toEqual([
-      { at: 0, text: 'Verse one\nVerse two' },
+      { at: 2, text: 'Verse one\nVerse two' },
       { at: 60, text: 'Typo three.' },
     ])
+  })
+
+  it('says when someone else has changed the story meanwhile', async () => {
+    renderGuide('/stories/brooklyn/edit', 'admin', [draft])
+    await screen.findByRole('button', { name: /Jean-Robert Pluviose/ })
+    fetch.mockImplementation(async (url, init) =>
+      init?.method === 'PATCH'
+        ? Response.json({ error: { code: 'conflict', message: 'story changed: someone has shared it or taken it back to a draft' } }, { status: 409 })
+        : Response.json(url.includes('?') || url === '/api/stories' ? { stories: [] } : draft),
+    )
+    fireEvent.click(screen.getByRole('button', { name: /Details/ }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Flatbush' } })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save as draft' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Someone has changed this story since you opened it.')
+    expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('Flatbush')
   })
 
   it('saves changes to a shared story without taking it back to a draft', async () => {

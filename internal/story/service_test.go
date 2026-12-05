@@ -633,6 +633,42 @@ func TestANewTellerMustConsentAgain(t *testing.T) {
 	}
 }
 
+func TestAChangeMadeAgainstAnOldCopyIsRefused(t *testing.T) {
+	f := newFixture(t)
+	jr, nad := f.person(t, "Jean-Robert", "Pluviose"), f.person(t, "Nadège", "Pluviose")
+	title := family.Opt[string]{Set: true, Value: "Flatbush"}
+
+	tests := []struct {
+		name    string
+		patch   Patch
+		wantErr error
+	}{
+		{name: "the teller still the same", patch: Patch{Title: title, IfTellerID: family.Opt[*uuid.UUID]{Set: true, Value: &jr}}},
+		{name: "the teller since changed", patch: Patch{Title: title, IfTellerID: family.Opt[*uuid.UUID]{Set: true, Value: &nad}}, wantErr: ErrChanged},
+		{name: "expected to have no teller", patch: Patch{Title: title, IfTellerID: family.Opt[*uuid.UUID]{Set: true}}, wantErr: ErrChanged},
+		{name: "the status still the same", patch: Patch{Title: title, IfStatus: family.Opt[string]{Set: true, Value: "published"}}},
+		{name: "the status since changed", patch: Patch{Title: title, IfStatus: family.Opt[string]{Set: true, Value: "draft"}}, wantErr: ErrChanged},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			story := f.publish(t, f.member, Input{Title: "Brooklyn", TellerID: &jr, ConsentConfirmed: true})
+
+			got, err := f.svc.Update(t.Context(), f.member, story.ID, tt.patch)
+
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				unchanged, err := f.svc.Get(t.Context(), f.member, story.ID)
+				require.NoError(t, err)
+				assert.Equal(t, "Brooklyn", unchanged.Title)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, "Flatbush", got.Title)
+		})
+	}
+}
+
 func TestATellerWhoCanEditStillWithdrawsConsentByHiding(t *testing.T) {
 	f := newFixture(t)
 	grandma := f.person(t, "Marie-Claire", "Pluviose")

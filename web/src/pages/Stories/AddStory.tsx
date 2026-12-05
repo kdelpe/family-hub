@@ -94,9 +94,28 @@ function chaptersOf(chapters: Form['chapters']) {
   return { valid, bad: bad < 0 ? -1 : chapters.indexOf(filled[bad]!) }
 }
 
+// The transcript to save. A box left as it was sends it back exactly as stored; edited, each row with an original's
+// words takes that original's text, breaks and all, whatever its time now, one original per row in order.
+function transcriptFor(form: Form, story: Story | undefined): Line[] {
+  const original = story?.transcript ?? []
+  if (story && form.text === transcriptText(original)) {
+    return original
+  }
+  const kept = new Map<string, { texts: string[]; next: number }>()
+  for (const l of original) {
+    const entry = kept.get(flatLine(l.text)) ?? { texts: [], next: 0 }
+    entry.texts.push(l.text)
+    kept.set(flatLine(l.text), entry)
+  }
+  return parseTranscript(form.text).map((l) => {
+    const entry = kept.get(l.text)
+    return { ...l, text: entry && entry.next < entry.texts.length ? entry.texts[entry.next++]! : l.text }
+  })
+}
+
 // What stops it saving, with the step to fix it on; null when it can be saved.
 // sharing: it will be shared once saved. tellerGone: it was shared, and its storyteller has since left the tree.
-function problemWith(form: Form, sharing: boolean, tellerGone: boolean): { step: number; text: string } | null {
+function problemWith(form: Form, story: Story | undefined, sharing: boolean, tellerGone: boolean): { step: number; text: string } | null {
   if (form.title.trim() === '') {
     return { step: 1, text: 'Give the story a title on Details.' }
   }
@@ -109,7 +128,8 @@ function problemWith(form: Form, sharing: boolean, tellerGone: boolean): { step:
   if (long >= 0) {
     return { step: 2, text: `Line ${long + 1} of the transcript is over 5,000 characters. Break it into shorter lines on Transcript.` }
   }
-  const lines = parseTranscript(form.text)
+  // Counted as it will be sent, with any breaks a line keeps.
+  const lines = transcriptFor(form, story)
   if (lines.reduce((n, l) => n + chars(l.text), 0) > 300000) {
     return { step: 2, text: 'The transcript is over 300,000 characters. Split it into two stories.' }
   }
@@ -259,23 +279,7 @@ function Guide({ story }: { story?: Story }) {
   const save = useMutation({
     mutationFn: async (status?: Story['status']) => {
       const fields = fieldsOf(form)
-      // A box left as it was sends the transcript back exactly as stored. Edited, each row the same as an original
-      // (same time and words) takes that original's text, breaks and all, one original per row in order.
-      if (story && form.text === transcriptText(story.transcript ?? [])) {
-        fields.transcript = story.transcript ?? []
-      } else if (story) {
-        const kept = new Map<string, { texts: string[]; next: number }>()
-        for (const l of story.transcript ?? []) {
-          const key = `${l.at} ${flatLine(l.text)}`
-          const entry = kept.get(key) ?? { texts: [], next: 0 }
-          entry.texts.push(l.text)
-          kept.set(key, entry)
-        }
-        fields.transcript = fields.transcript.map((l) => {
-          const entry = kept.get(`${l.at} ${l.text}`)
-          return { ...l, text: entry && entry.next < entry.texts.length ? entry.texts[entry.next++]! : l.text }
-        })
-      }
+      fields.transcript = transcriptFor(form, story)
       if (savedId && saved.current) {
         const was = saved.current
         const changed: Partial<StoryFields> = Object.fromEntries(Object.entries(fields).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(was[k as keyof StoryFields])))
@@ -288,7 +292,14 @@ function Guide({ story }: { story?: Story }) {
         if ('teller_id' in changed) {
           changed.consent_confirmed = fields.consent_confirmed
         }
-        const updated = await updateStory(savedId, { ...changed, ...(status && status !== savedStatus.current && { status }) })
+        const updated = await updateStory(savedId, {
+          ...changed,
+          ...(status && status !== savedStatus.current && { status }),
+          // Refused if someone else has since shared it or taken it back to a draft, or, when confirming consent,
+          // changed who's telling it: the edit was made against what this guide showed.
+          if_status: savedStatus.current,
+          ...('consent_confirmed' in changed && !('teller_id' in changed) && { if_teller_id: was.teller_id }),
+        })
         saved.current = fields
         savedStatus.current = updated.status
         return updated
@@ -317,7 +328,7 @@ function Guide({ story }: { story?: Story }) {
     },
   })
   const trySave = (status?: Story['status']) => {
-    const problem = problemWith(form, (status ?? story?.status) === 'published', story?.status === 'published' && !story.teller)
+    const problem = problemWith(form, story, (status ?? story?.status) === 'published', story?.status === 'published' && !story.teller)
     if (problem) {
       go(problem.step)
       setTried(problem.text)
@@ -384,7 +395,13 @@ function Guide({ story }: { story?: Story }) {
           {step === 2 && <TranscriptStep form={form} set={set} />}
           {step === 3 && <ShareStep form={form} set={set} first={first} shared={wasShared} />}
         </div>
-        {save.isError && <p role="alert">{refusedMessage(save.error)}</p>}
+        {save.isError && (
+          <p role="alert">
+            {save.error instanceof ApiError && save.error.status === 409
+              ? 'Someone has changed this story since you opened it. Copy anything you want to keep, then reload the page to see their changes.'
+              : refusedMessage(save.error)}
+          </p>
+        )}
         <div className={styles.foot}>
           <button type="button" disabled={step === 0 || save.isPending} onClick={() => go(step - 1)} className={styles.quiet}>
             ‹ Back
