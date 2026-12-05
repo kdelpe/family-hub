@@ -76,3 +76,12 @@ WHERE sp.story_id = @story_id AND p.id = sp.person_id AND p.deleted_at IS NULL;
 
 -- name: AddStoryPeople :exec
 INSERT INTO story_persons (story_id, person_id) SELECT @story_id, unnest(@person_ids::uuid[]);
+
+-- Everyone in the story, teller too, held against removal or restore until commit, so its revision stays as checked.
+-- name: LockStoryPersons :many
+SELECT p.id, (p.deleted_at IS NULL)::bool AS live,
+  EXISTS (SELECT 1 FROM story_persons sp WHERE sp.story_id = @story_id AND sp.person_id = p.id)::bool AS tagged
+FROM persons p
+WHERE p.id = sqlc.narg(teller_id)::uuid OR p.id IN (SELECT person_id FROM story_persons WHERE story_id = @story_id)
+ORDER BY p.id
+FOR SHARE;

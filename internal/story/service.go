@@ -286,18 +286,24 @@ func (s *Service) update(ctx context.Context, viewer family.Viewer, id uuid.UUID
 		if err != nil {
 			return err
 		}
-		if patch.IfRevision.Set {
-			people, err := q.ListStoryPeople(ctx, []uuid.UUID{id})
-			if err != nil {
-				return fmt.Errorf("list story people: %w", err)
+		// Who of the tree is in it, held so no one is removed or restored before commit: the revision and the teller
+		// checks below stay true.
+		held, err := q.LockStoryPersons(ctx, gen.LockStoryPersonsParams{TellerID: row.TellerPersonID, StoryID: id})
+		if err != nil {
+			return fmt.Errorf("lock story persons: %w", err)
+		}
+		row.LiveTellerID = nil
+		var live []uuid.UUID
+		for _, p := range held {
+			if p.Live && p.Tagged {
+				live = append(live, p.ID)
 			}
-			ids := make([]uuid.UUID, len(people))
-			for i, p := range people {
-				ids[i] = p.ID
+			if p.Live && row.TellerPersonID != nil && p.ID == *row.TellerPersonID {
+				row.LiveTellerID = &p.ID
 			}
-			if patch.IfRevision.Value != revision(row.Revision, row.LiveTellerID, ids) {
-				return fmt.Errorf("%w: someone has changed it since", ErrChanged)
-			}
+		}
+		if patch.IfRevision.Set && patch.IfRevision.Value != revision(row.Revision, row.LiveTellerID, live) {
+			return fmt.Errorf("%w: someone has changed it since", ErrChanged)
 		}
 		current, err := toInput(row)
 		if err != nil {

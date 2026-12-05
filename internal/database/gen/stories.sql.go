@@ -351,6 +351,47 @@ func (q *Queries) LockStoryOfTheWeek(ctx context.Context) error {
 	return err
 }
 
+const lockStoryPersons = `-- name: LockStoryPersons :many
+SELECT p.id, (p.deleted_at IS NULL)::bool AS live,
+  EXISTS (SELECT 1 FROM story_persons sp WHERE sp.story_id = $1 AND sp.person_id = p.id)::bool AS tagged
+FROM persons p
+WHERE p.id = $2::uuid OR p.id IN (SELECT person_id FROM story_persons WHERE story_id = $1)
+ORDER BY p.id
+FOR SHARE
+`
+
+type LockStoryPersonsParams struct {
+	StoryID  uuid.UUID
+	TellerID *uuid.UUID
+}
+
+type LockStoryPersonsRow struct {
+	ID     uuid.UUID
+	Live   bool
+	Tagged bool
+}
+
+// Everyone in the story, teller too, held against removal or restore until commit, so its revision stays as checked.
+func (q *Queries) LockStoryPersons(ctx context.Context, arg LockStoryPersonsParams) ([]LockStoryPersonsRow, error) {
+	rows, err := q.db.Query(ctx, lockStoryPersons, arg.StoryID, arg.TellerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LockStoryPersonsRow
+	for rows.Next() {
+		var i LockStoryPersonsRow
+		if err := rows.Scan(&i.ID, &i.Live, &i.Tagged); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const softDeleteStory = `-- name: SoftDeleteStory :exec
 UPDATE stories SET deleted_at = now(), featured_at = NULL, updated_at = now() WHERE id = $1
 `

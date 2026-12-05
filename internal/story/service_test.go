@@ -106,6 +106,7 @@ func TestCreateAndGet(t *testing.T) {
 			require.NoError(t, err)
 
 			tt.want.ID, tt.want.CreatedBy, tt.want.CreatedAt, tt.want.Revision, tt.want.edits = created.ID, &f.member.UserID, created.CreatedAt, created.Revision, 1
+			assert.Regexp(t, `^1-[0-9a-f]+$`, created.Revision)
 			assert.Equal(t, tt.want, created)
 			got, err := f.svc.Get(t.Context(), f.member, created.ID)
 			require.NoError(t, err)
