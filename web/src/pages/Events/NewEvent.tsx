@@ -2,48 +2,21 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, m, useIsPresent } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 
-import { createEvent, createEventKey, type DatePrecision, eventKeys, type NewEvent as NewEventBody } from '../../api/events'
+import { createEvent, createEventKey, eventKeys, type NewEvent as NewEventBody } from '../../api/events'
+import { dateOf, emptyDate } from '../../components/DateWithPrecision/dateDraft'
+import { DateWithPrecision } from '../../components/DateWithPrecision/DateWithPrecision'
 import { refusedMessage } from '../../lib/errorMessage'
 import { useMotionPaused, useReducedMotion } from '../../lib/motion'
 import styles from './Events.module.css'
 
-const precisions: { id: DatePrecision; label: string }[] = [
-  { id: 'day', label: 'Exact day' },
-  { id: 'month', label: 'Month' },
-  { id: 'year', label: 'Year' },
-  { id: 'circa', label: 'About' },
-]
-
 const savedHold = 700
-
-const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
-
-// dayUnfinished: the date picker holds part of a date, which it reports as an empty value.
-type Draft = { precision: DatePrecision; day: string; dayUnfinished: boolean; month: string; year: string }
-
-// The date as the API takes it, null when none was given, or 'invalid' when what's typed isn't one yet.
-function dateOf({ precision, day, dayUnfinished, month, year }: Draft): string | null | 'invalid' {
-  if (precision === 'day') {
-    return dayUnfinished ? 'invalid' : day || null
-  }
-  if (year === '' && (precision !== 'month' || month === '')) {
-    return null
-  }
-  if (!/^\d{4}$/.test(year) || year === '0000') {
-    return 'invalid'
-  }
-  if (precision === 'month') {
-    return month ? `${year}-${month}` : 'invalid'
-  }
-  return year
-}
 
 // The + New event panel (design-notes §4.5): admins only, inline above the timeline.
 export function NewEvent({ onClose, onSaved }: { onClose: () => void; onSaved: (title: string) => void }) {
   const queryClient = useQueryClient()
   const [title, setTitle] = useState('')
   const [place, setPlace] = useState('')
-  const [draft, setDraft] = useState<Draft>({ precision: 'day', day: '', dayUnfinished: false, month: '', year: '' })
+  const [draft, setDraft] = useState(emptyDate)
   const [story, setStory] = useState('')
   const first = useRef<HTMLInputElement>(null)
 
@@ -124,83 +97,7 @@ export function NewEvent({ onClose, onSaved }: { onClose: () => void; onSaved: (
             <input id="ev-place" type="text" value={place} onChange={(e) => setPlace(e.target.value)} maxLength={200} className={styles.input} />
           </div>
         </div>
-        <fieldset className={styles.when}>
-          <legend className={styles.label}>When?</legend>
-          <div className={styles.whenRow}>
-            <div role="group" aria-label="How exact is the date?" className={styles.switch}>
-              {precisions.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  aria-pressed={draft.precision === p.id}
-                  // Switching away drops a half-typed day the picker never reported, so its flag goes too.
-                onClick={() => setDraft((d) => ({ ...d, precision: p.id, dayUnfinished: d.precision === p.id && d.dayUnfinished }))}
-                  className={styles.switchOption}
-                >
-                  {draft.precision === p.id && (
-                    <m.span layoutId="event-precision" className={styles.switchPill} transition={{ type: 'spring', stiffness: 420, damping: 34 }} />
-                  )}
-                  <span className={styles.switchLabel}>{p.label}</span>
-                </button>
-              ))}
-            </div>
-            {draft.precision === 'day' ? (
-              <input
-                type="date"
-                aria-label="Date"
-                value={draft.day}
-                onChange={(e) => setDraft((d) => ({ ...d, day: e.target.value, dayUnfinished: e.target.validity.badInput }))}
-              // A half-typed date fires no change event, only input.
-              onInput={(e) => {
-                const { value, validity } = e.currentTarget
-                setDraft((d) => ({ ...d, day: value, dayUnfinished: validity.badInput }))
-              }}
-              aria-invalid={date === 'invalid'}
-              aria-describedby={date === 'invalid' ? 'ev-date-hint' : undefined}
-                className={`${styles.input} ${styles.dateInput}`}
-              />
-            ) : (
-              <>
-                {draft.precision === 'month' && (
-                  <select
-                    aria-label="Month"
-                    value={draft.month}
-                    onChange={(e) => setDraft((d) => ({ ...d, month: e.target.value }))}
-                    className={`${styles.input} ${styles.monthInput}`}
-                  >
-                    <option value="">Month</option>
-                    {months.map((m, i) => (
-                      <option key={m} value={String(i + 1).padStart(2, '0')}>
-                        {m}
-                      </option>
-                    ))}
-                  </select>
-                )}
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  aria-label={draft.precision === 'circa' ? 'About which year' : 'Year'}
-                  placeholder={draft.precision === 'circa' ? 'e.g. 1965' : 'Year'}
-                  maxLength={4}
-                  value={draft.year}
-                  onChange={(e) => setDraft((d) => ({ ...d, year: e.target.value.replace(/\D/g, '') }))}
-                  aria-invalid={date === 'invalid'}
-                  aria-describedby={date === 'invalid' ? 'ev-date-hint' : undefined}
-                  className={`${styles.input} ${styles.yearInput}`}
-                />
-              </>
-            )}
-          </div>
-          {date === 'invalid' && (
-            <span id="ev-date-hint" className={styles.hint}>
-              {draft.precision === 'day'
-              ? 'Finish the date, or clear it.'
-              : draft.precision === 'month' && draft.month === ''
-                ? 'Pick the month too.'
-                : 'Write the year with four digits, like 1965.'}
-            </span>
-          )}
-      </fieldset>
+        <DateWithPrecision id="ev-date" legend="When?" draft={draft} onChange={setDraft} />
       <div className={styles.field}>
         <label htmlFor="ev-text" className={styles.label}>
           Tell the story <span className={styles.optional}>(optional)</span>

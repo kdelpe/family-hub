@@ -560,87 +560,11 @@
   resize: vertical;
 }
 
-.when {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.when > legend {
-  margin-bottom: 8px;
-}
-
-.whenRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.switch {
-  display: flex;
-  padding: 4px;
-  border-radius: 22px;
-  background: var(--nav-active);
-}
-
-.switchOption {
-  position: relative;
-  height: 36px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 18px;
-  background: transparent;
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text);
-  cursor: pointer;
-}
-
-.switchPill {
-  position: absolute;
-  inset: 0;
-  border-radius: 18px;
-  background: var(--surface);
-}
-
-.switchLabel {
-  position: relative;
-}
-
-.dateInput,
-.monthInput {
-  height: 44px;
-  width: 200px;
-}
-
-.yearInput {
-  height: 44px;
-  width: 120px;
-}
-
-.hint {
-  font-size: 14px;
-  color: var(--muted);
-}
-
 /* Every small control here still takes a 44px tap (§1.3), without looking bigger. */
-.close::after,
-.switchOption::after {
+.close::after {
   content: '';
   position: absolute;
-}
-
-.close::after {
   inset: -2px;
-}
-
-.switchOption::after {
-  inset: -4px 0;
 }
 
 .actions {
