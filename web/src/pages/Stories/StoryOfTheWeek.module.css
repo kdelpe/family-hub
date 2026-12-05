@@ -135,7 +135,6 @@
 }
 
 .watch {
-  margin-top: 16px;
   height: 46px;
   padding: 0 22px;
   display: inline-flex;
@@ -162,6 +161,7 @@
 }
 
 .actions {
+  margin-top: 16px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -169,7 +169,6 @@
 }
 
 .more {
-  margin-top: 16px;
   color: #f3ede2;
   font-weight: 600;
   text-decoration: none;

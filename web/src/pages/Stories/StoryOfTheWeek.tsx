@@ -11,7 +11,17 @@ import styles from './StoryOfTheWeek.module.css'
 const stills = [styles.v1, styles.v2, styles.v3, styles.v4, styles.v5, styles.v6]
 
 // The featured story as a dark screen (look A); on Home its summary is set larger, with a way to the rest.
-export function StoryOfTheWeek({ story, onHome = false, className }: { story: Story; onHome?: boolean; className?: string }) {
+export function StoryOfTheWeek({
+  story,
+  onHome = false,
+  className,
+  still,
+}: {
+  story: Story
+  onHome?: boolean
+  className?: string
+  still?: boolean
+}) {
   const { user } = useSignedIn()
   const { relations } = useRelations(user?.person_id ?? null, story.teller !== null)
   const relation = story.teller ? relations?.get(story.teller.id) : undefined
@@ -21,7 +31,7 @@ export function StoryOfTheWeek({ story, onHome = false, className }: { story: St
     .join(' · ')
   const aboutLine = about && about.charAt(0).toUpperCase() + about.slice(1)
   return (
-    <section aria-label="Story of the week" className={`${styles.hero} ${className ?? ''}`}>
+    <section aria-label="Story of the week" data-still={still || undefined} className={[styles.hero, className].filter(Boolean).join(' ')}>
       <Still story={story} />
       <div className={styles.heroText}>
         <span className={styles.kick}>Story of the week</span>

@@ -47,6 +47,10 @@
   animation: rise 0.6s ease-out 0.15s both;
 }
 
+.story[data-still] {
+  animation: none;
+}
+
 @keyframes rise {
   from {
     opacity: 0;

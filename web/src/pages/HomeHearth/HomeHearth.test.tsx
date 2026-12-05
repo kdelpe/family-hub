@@ -76,6 +76,15 @@ describe('HomeHearth', () => {
     expect(screenOf.getByRole('link', { name: 'More stories ›' })).toHaveAttribute('href', '/stories')
   })
 
+  it('shows a Story of the week with no teller or summary as just its title and when', () => {
+    renderHome('p1', nothing, [{ ...story(true), teller: null, summary: null }])
+
+    const screenOf = within(screen.getByRole('region', { name: 'Story of the week' }))
+    expect(screenOf.queryByText(/^Told by/)).not.toBeInTheDocument()
+    expect(screenOf.getByText('Recorded October 2026')).toBeInTheDocument()
+    expect(screenOf.queryByText(/JFK/)).not.toBeInTheDocument()
+  })
+
   it('leaves the Story of the week out when none is featured', () => {
     renderHome('p1', nothing, [story(false)])
 

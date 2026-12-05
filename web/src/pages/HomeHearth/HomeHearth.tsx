@@ -25,8 +25,9 @@ export function HomeHearth({ now = new Date() }: { now?: Date }) {
   const [stillAtStart] = useState(paused)
   const home = useQuery(homeQuery)
   const next = home.data?.birthdays[0]
-  // Left out until it loads, or when none is featured: Home is then as before.
-  const featured = useQuery(publishedStoriesQuery).data?.find((s) => s.featured)
+  const stories = useQuery(publishedStoriesQuery)
+  // Left out when none is featured or the list fails: Home is then as before.
+  const featured = stories.data?.find((s) => s.featured)
 
   return (
     <main className={styles.page}>
@@ -36,21 +37,24 @@ export function HomeHearth({ now = new Date() }: { now?: Date }) {
         <h1 className={styles.title}>{person ? `${hello}, ${person.first_name}` : hello}</h1>
         {next && <BirthdayLine birthday={next} viewerId={user?.person_id ?? null} />}
       </section>
-      {featured && <StoryOfTheWeek story={featured} onHome className={styles.story} />}
-      <div className={styles.cards}>
-        <Card
-          id="home-coming-up"
-          title="Coming up"
-          more="See all"
-          className={styles.first}
-          query={home}
-          empty="No birthdays in the next two weeks."
-          items={home.data?.birthdays}
-        >
-          {(b, i) => <BirthdayRow key={b.id} birthday={b} soonest={i === 0} viewerId={user?.person_id ?? null} />}
-        </Card>
-        <Newcomers query={home} viewerId={user?.person_id ?? null} now={now} />
-      </div>
+      {/* The cards wait for it, so it doesn't push them down as they rise in. */}
+      {featured && <StoryOfTheWeek story={featured} onHome still={stillAtStart} className={styles.story} />}
+      {!stories.isPending && (
+        <div className={styles.cards}>
+          <Card
+            id="home-coming-up"
+            title="Coming up"
+            more="See all"
+            className={styles.first}
+            query={home}
+            empty="No birthdays in the next two weeks."
+            items={home.data?.birthdays}
+          >
+            {(b, i) => <BirthdayRow key={b.id} birthday={b} soonest={i === 0} viewerId={user?.person_id ?? null} />}
+          </Card>
+          <Newcomers query={home} viewerId={user?.person_id ?? null} now={now} />
+        </div>
+      )}
     </main>
   )
 }

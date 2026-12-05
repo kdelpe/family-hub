@@ -12,7 +12,6 @@ import { Still, StoryOfTheWeek } from './StoryOfTheWeek'
 import styles from './Stories.module.css'
 import { recorded, stories, topicOrder } from './storyText'
 
-
 // Stories (design-notes §4.6).
 export function Stories() {
   const published = useQuery(publishedStoriesQuery)
