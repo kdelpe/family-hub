@@ -39,7 +39,7 @@ Warm, archival, calm. Parchment ground, cream cards, one deep green accent, a se
 | `--border` | `#E2D9C8` | Card and panel borders |
 | `--divider` | `#EFE8DA` | Lines inside cards |
 | `--chip` | `#F1EADC` | Tags, name chips, "set aside" notes |
-| `--accent-tint` | `#E6EEE9` | Selected states, "your household", success notes, logo circle |
+| `--accent-tint` | `#E6EEE9` | Selected states, "your household", success notes |
 | `--input-border` | `#CFC4AF` | Inputs and secondary buttons |
 | `--line` | `#B8AC94` | Tree connector lines, ground line, dashed outlines |
 | `--avatar` | `#D9CDB5` | Initials circles (main) |
@@ -90,7 +90,7 @@ White text only ever sits on `--accent` (buttons, the focus avatar).
 
 ### 2.1 Left menu (signed-in pages)
 
-- Top: logo mark (92px circle, tree glyph, drawn in the cover's gold; 48px on the rail) **centered above** "Pluviose" (Fraunces 26px/600) and "FAMILY HUB" (13px small caps). The whole block links to Home.
+- Top: logo mark (92px, the Lakay mark in the cover's gold; 48px on the rail) **centered above** "Pluviose" (Fraunces 26px/600) and "FAMILY HUB" (13px small caps). The whole block links to Home.
 - Items, in order: **Home · Family tree · Members · Events · Stories**. My profile moved to the account picture (below; owner's call, 2026-11-21).
 - **Admin** section (admins only), under a thin divider and small "ADMIN" label: **Members & invites**.
 - **Account picture** (owner's pick A of three, 2026-11-21, like Reddit's): your initials in a 40px accent circle at the top right of every signed-in page, in a row of its own so it never sits on a page's top cards (owner's call): the row overlaps the page's top padding, moving pages down 32px (`--account-bar`), which the tree and the Members book take off their window-sized height. Requests waiting for an answer (architecture §5.2) show as a count in a `--notice` dot on it, read out as *"Your account, 2 requests waiting"*; it rereads the count every minute. A click opens a **floating sheet** (owner's pick C, 2026-11-25): frosted, 24px corners, inset 12px from the window's edges, sliding in from the right over a scrim. Your picture, name and **View my profile ›**; then rows with an icon and a › on rounded cards under small headings: *Family* (**Requests**, its count in a `--notice` badge; **Suggest a relative**) and *Account* (**Change password**); **Sign out** in `--notice` on its own card at the foot. The admin drawer floats the same way. Esc or a click on the scrim closes it back onto the picture; Tab stays inside. Suggest a relative and Change password open the **Account** page (`/account`). Since 2026-11-25 it's built like the sheet (owner's pick A): your picture (in a gold ring), name and email at the top, then frosted panels under small labels, one row per setting with hairlines between: *Sign-in* (**Email**, shown only; **Password** · *Set* · **Change ›**) and *Family* (**Know someone who should be here?** with its line and **Suggest ›**). Each form opens inside its row; its behavior is unchanged.
@@ -114,7 +114,7 @@ White text only ever sits on `--accent` (buttons, the focus avatar).
 
 ### 2.2 Logo
 
-Placeholder until a real logo exists: circle `#E6EEE9` with a `#2F5D50` outline, a small tree (trunk, two branches, top bud in green, two side leaves in `#8A6F4A`). Keep it simple and swappable.
+**Lakay** (owner's pick A, 2026-12-05): a tree under a roof, the family home. Roof, walls and trunk are lines and the round crown is filled, all in `--accent` on paper; the two side leaves are `--logo-leaf`. On the green cover the lines and crown are `--gold` and the leaves `--gold-pale`. The browser tab (`web/public/favicon.svg`) and phone home-screen icon (`apple-touch-icon.png`, 180px) show the cover version on a green tile.
 
 ### 2.3 Person cards
 
@@ -148,7 +148,7 @@ Primary: pill, `--accent` background, white 600 text. Secondary: pill, transpare
 
 All five pages (and First setup, §3.4) share a two-column layout: **left brand panel**, **right form** (max-width 420–460px, centered, fades up 14px on load).
 
-**Brand panel** (owner's pick A, 2026-11-25): the menu's **green cover** (`--accent` to `--cover-deep`, a thin gold double frame), so signing in opens the same book. Top to bottom, all centered: the logo on the cover (gold ring) + name stacked, the name in `--on-cover-current` and *Family Hub* in `--gold-pale` · the animated tree (§6.1) filling the middle, drawn in gold with buds that show on green (`--cover-tree-*`, `--cover-hill-*`, `--cover-leaf-1…7`) · tagline in Fraunces 26px, breaking after "stories,": *"A private home for our family's stories, / photos and history."* · proverb in italic `--on-cover-soft`: *"Sa w plante, se li w rekòlte." — What you plant is what you harvest.*
+**Brand panel** (owner's pick A, 2026-11-25): the menu's **green cover** (`--accent` to `--cover-deep`, a thin gold double frame), so signing in opens the same book. Top to bottom, all centered: the logo on the cover (in gold) + name stacked, the name in `--on-cover-current` and *Family Hub* in `--gold-pale` · the animated tree (§6.1) filling the middle, drawn in gold with buds that show on green (`--cover-tree-*`, `--cover-hill-*`, `--cover-leaf-1…7`) · tagline in Fraunces 26px, breaking after "stories,": *"A private home for our family's stories, / photos and history."* · proverb in italic `--on-cover-soft`: *"Sa w plante, se li w rekòlte." — What you plant is what you harvest.*
 
 **The form side** gets the sky band and its dots, as every signed-in page has (§2.1).
 
