@@ -7,7 +7,7 @@ One server runs everything with Docker Compose: Caddy (HTTPS), the app and Postg
 1. **Create the server** in Lightsail: Linux/Unix, OS only, **Ubuntu 24.04 LTS**, the **$12 plan with IPv4**, in the project's Region (the only one it can use; AWS Settings shows it).
    - Networking: attach a **static IP**, and add a firewall rule for **HTTPS (TCP 443)** and one for **UDP 443**. SSH (22) and HTTP (80) are open by default; Caddy needs 80 to get its certificate.
    - Turn on **automatic snapshots**: these are the backups (see [Backups](#backups)).
-2. **Point the domain at it:** in Cloudflare DNS, an `A` record for the site's name (e.g. `family.example.com`) to the static IP, set to **DNS only** (grey cloud), so Caddy can get its certificate.
+2. **Point the domain at it:** in Cloudflare DNS, an `A` record for the site's name (e.g. `family.example.com`) to the static IP, and another for `www` (which Caddy redirects to the bare name), both **DNS only** (grey cloud), so Caddy can get their certificates.
 3. **Set up mail** with Amazon SES, in the same Region as the server (see [Mail](#mail-amazon-ses)). AWS reviews the production-access request by hand, so start it early.
 4. **Install Docker** on the server, from Docker's own apt repository (docs.docker.com/engine/install/ubuntu), then `sudo usermod -aG docker ubuntu` and sign in again. Ubuntu installs security updates by itself (`unattended-upgrades`).
 5. **Let the server pull the app.** The image is private on GitHub's registry. Make a GitHub token (classic) with only the `read:packages` scope, then on the server:
@@ -45,7 +45,7 @@ First take a manual snapshot (see [Backups](#backups)), named after the version 
 docker compose pull app && docker compose up -d --wait
 ```
 
-The app runs any new database migrations as it starts. If the new version misbehaves, create a server from that snapshot (below), add the firewall rules and turn on automatic snapshots as in first-deploy step 1 (a new server copies neither), then move the static IP to it.
+The app runs any new database migrations as it starts. When a change touches `Caddyfile`, copy the new one to `~/family-hub` and run `docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile`: no downtime. If the new version misbehaves, create a server from that snapshot (below), add the firewall rules and turn on automatic snapshots as in first-deploy step 1 (a new server copies neither), then move the static IP to it.
 
 ## Checking on it
 
