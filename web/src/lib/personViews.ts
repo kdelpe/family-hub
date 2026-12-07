@@ -5,16 +5,14 @@ import { directoryKeys } from '../api/contacts'
 import { eventKeys } from '../api/events'
 import { familyKeys } from '../api/family'
 import { homeKeys } from '../api/home'
-import { personKeys } from '../api/persons'
 import { storyKeys } from '../api/stories'
 import { treeKeys } from '../api/tree'
 
-// Every read that shows a person's name or dates, after one of them changed. The person's own read too:
-// one that left before the save mustn't land after it.
-export function refreshPersonViews(queryClient: QueryClient, id: string) {
+// Every read that shows people's names or dates, after one changed. Each person read too: one that left
+// before the save mustn't land after it.
+export function refreshPersonViews(queryClient: QueryClient) {
   for (const queryKey of [
-    personKeys.one(id),
-    personKeys.some([]),
+    ['persons'],
     treeKeys.all,
     directoryKeys.all,
     familyKeys.summary,

@@ -8,7 +8,7 @@ import type { DatePrecision } from '../../api/events'
 import { type Person, type PersonChanges, personKeys, updatePerson } from '../../api/persons'
 import { type DateDraft, dateDraft, dateHint, dateOf, precisions } from '../../components/DateWithPrecision/dateDraft'
 import { months } from '../../lib/dates'
-import { errorMessage } from '../../lib/errorMessage'
+import { refusedMessage } from '../../lib/errorMessage'
 import { useMotionPaused, useReducedMotion } from '../../lib/motion'
 import { refreshPersonViews } from '../../lib/personViews'
 import sheet from './AddRelative.module.css'
@@ -56,6 +56,7 @@ export function EditDetails({ person: shown, onClose }: { person: Person; onClos
     death_date_precision: deathDate && deathDate !== 'invalid' ? died.precision : null,
     bio: bio.trim() || null,
   }
+  const diedTooEarly = after.birth_date !== null && after.death_date !== null && endsBefore(after.death_date, after.birth_date)
   const changes = Object.fromEntries(
     Object.entries(after).filter(([key, value]) => value !== person[key as keyof Person]),
   ) as PersonChanges
@@ -82,11 +83,11 @@ export function EditDetails({ person: shown, onClose }: { person: Person; onClos
     mutationFn: () => updatePerson(person.id, changes),
     onMutate: sessionGeneration,
     onSuccess: (updated, _, since) => {
-      if (!sameSession(since)) {
-        return
+      // Saved either way; only the cache waits for a session that is still the same.
+      if (sameSession(since)) {
+        queryClient.setQueryData<Person>(personKeys.one(person.id), updated)
+        refreshPersonViews(queryClient)
       }
-      queryClient.setQueryData<Person>(personKeys.one(person.id), updated)
-      refreshPersonViews(queryClient, person.id)
       dismiss(true)
     },
     onError: onSessionEnded(queryClient),
@@ -102,9 +103,13 @@ export function EditDetails({ person: shown, onClose }: { person: Person; onClos
       document.getElementById('ed-first')?.focus()
       return
     }
-    if (birthDate === 'invalid' || deathDate === 'invalid') {
-      // Its hint is linked to the field, so moving there reads it out.
-      document.getElementById(birthDate === 'invalid' ? 'ed-born' : 'ed-died')?.focus()
+    // Its hint is linked to the field, so moving there reads it out.
+    if (birthDate === 'invalid') {
+      document.getElementById(fieldToFix('ed-born', born))?.focus()
+      return
+    }
+    if (deathDate === 'invalid' || diedTooEarly) {
+      document.getElementById(fieldToFix('ed-died', died))?.focus()
       return
     }
     if (Object.keys(changes).length === 0) {
@@ -234,7 +239,14 @@ export function EditDetails({ person: shown, onClose }: { person: Person; onClos
                   chosen={deceased ? 'passed' : 'living'}
                   onChoose={(id) => setDeceased(id === 'passed')}
                 />
-                {deceased && <DateRow id="ed-died" label="Date of death" optional draft={died} onChange={setDied} />}
+                {deceased && <DateRow
+                    id="ed-died"
+                    label="Date of death"
+                    optional
+                    draft={died}
+                    onChange={setDied}
+                    problem={diedTooEarly ? 'The date of death can’t be before the birthday.' : null}
+                  />}
               </Part>
 
               <Part title="About">
@@ -248,7 +260,7 @@ export function EditDetails({ person: shown, onClose }: { person: Person; onClos
 
               {save.error && (
                 <p role="alert" className={sheet.problem}>
-                  {errorMessage(save.error)}
+                  {refusedMessage(save.error)}
                 </p>
               )}
               <div className={styles.foot}>
@@ -311,11 +323,37 @@ function Choices<T extends string>({
   )
 }
 
-function DateRow({ id, label, optional = false, draft, onChange }: { id: string; label: string; optional?: boolean; draft: DateDraft; onChange: (d: DateDraft) => void }) {
-  const date = dateOf(draft)
+// Dates as the API sends them ("1948-02-02", "1948-02", "1948") compare as text, to the shorter one's length.
+function endsBefore(later: string, earlier: string): boolean {
+  const n = Math.min(later.length, earlier.length)
+  return later.slice(0, n) < earlier.slice(0, n)
+}
+
+const monthMissing = (draft: DateDraft) => draft.precision === 'month' && draft.month === ''
+
+// The control to fix: the month when it's missing, else the date or year.
+const fieldToFix = (id: string, draft: DateDraft) => (monthMissing(draft) && dateOf(draft) === 'invalid' ? `${id}-month` : id)
+
+function DateRow({
+  id,
+  label,
+  optional = false,
+  draft,
+  onChange,
+  problem = null,
+}: {
+  id: string
+  label: string
+  optional?: boolean
+  draft: DateDraft
+  onChange: (d: DateDraft) => void
+  problem?: string | null
+}) {
   const hint = `${id}-hint`
-  const invalid = date === 'invalid'
-  const described = invalid ? hint : undefined
+  const message = dateOf(draft) === 'invalid' ? dateHint(draft) : problem
+  const monthBad = message !== null && monthMissing(draft)
+  const invalid = message !== null && !monthBad
+  const described = message ? hint : undefined
   return (
     <div className={styles.grid}>
       <div className={styles.field}>
@@ -339,7 +377,10 @@ function DateRow({ id, label, optional = false, draft, onChange }: { id: string;
           <div className={styles.dateParts}>
             {draft.precision === 'month' && (
               <select
+                id={`${id}-month`}
                 aria-label={`${label}: month`}
+                aria-invalid={monthBad}
+                aria-describedby={monthBad ? hint : undefined}
                 value={draft.month}
                 onChange={(e) => onChange({ ...draft, month: e.target.value })}
                 className={styles.input}
@@ -366,9 +407,9 @@ function DateRow({ id, label, optional = false, draft, onChange }: { id: string;
             />
           </div>
         )}
-        {invalid && (
+        {message && (
           <span id={hint} className={styles.error}>
-            {dateHint(draft)}
+            {message}
           </span>
         )}
       </div>

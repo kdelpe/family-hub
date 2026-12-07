@@ -27,7 +27,12 @@ export function PersonProfile() {
   const isAdmin = user?.role === 'admin'
   // Up here, not in Family: Undo stays while the admin opens the new person's profile to check it.
   const [added, setAdded] = useState<Added | null>(null)
-  const [editing, setEditing] = useState(false)
+  // Whose sheet is open: leaving for another profile mustn't open it there.
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const editing = editingId === id
+  if (editingId !== null && editingId !== id) {
+    setEditingId(null)
+  }
   const editButton = useRef<HTMLButtonElement>(null)
   // After the sheet's cleanup has lifted inert from the page, or the focus call would be ignored.
   const sheetClosed = useRef(false)
@@ -121,7 +126,7 @@ export function PersonProfile() {
               Center the tree on {p.first_name}
             </Link>
             {isAdmin && (
-              <button ref={editButton} type="button" className={`pill ${styles.edit}`} onClick={() => setEditing(true)}>
+              <button ref={editButton} type="button" className={`pill ${styles.edit}`} onClick={() => setEditingId(p.id)}>
                 Edit details
               </button>
             )}
@@ -164,7 +169,7 @@ export function PersonProfile() {
           person={p}
           onClose={() => {
             sheetClosed.current = true
-            setEditing(false)
+            setEditingId(null)
           }}
         />
       )}

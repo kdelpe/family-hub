@@ -191,7 +191,7 @@ function Details({ person }: { person: Person }) {
         personKeys.one(person.id),
         (old) => old && { ...old, first_name, last_name, birth_date, birth_date_precision },
       )
-      refreshPersonViews(queryClient, person.id)
+      refreshPersonViews(queryClient)
       setEditing(false)
     },
     onError: onSessionEnded(queryClient),

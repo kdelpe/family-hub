@@ -789,4 +789,49 @@ describe('Edit details', () => {
     expect(within(sheet).getByLabelText('Date of death (optional)')).toHaveFocus()
     expect(fetch.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(false)
   })
+
+  it('won’t send a death before the birthday, and says what the server refused', async () => {
+    const fetch = renderPage({
+      role: 'admin',
+      answers: {
+        'GET /api/persons/nadege': { status: 200, body: rose },
+        'PATCH /api/persons/nadege': {
+          status: 400,
+          body: { error: { code: 'validation_error', message: 'invalid person: the nickname is longer than 100 characters' } },
+        },
+      },
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit details' }))
+    const sheet = screen.getByRole('dialog')
+
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Passed away' }))
+    fireEvent.change(within(sheet).getAllByLabelText('How sure')[1]!, { target: { value: 'year' } })
+    fireEvent.change(within(sheet).getByLabelText('Date of death (optional)'), { target: { value: '1940' } })
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }))
+
+    expect(within(sheet).getByText('The date of death can’t be before the birthday.')).toBeInTheDocument()
+    expect(within(sheet).getByLabelText('Date of death (optional)')).toHaveFocus()
+    expect(fetch.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(false)
+
+    fireEvent.change(within(sheet).getByLabelText('Date of death (optional)'), { target: { value: '2019' } })
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }))
+
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent('The nickname is longer than 100 characters.')
+  })
+
+  it('points at the month when it’s missing', async () => {
+    renderPage({ role: 'admin', answers: { 'GET /api/persons/nadege': { status: 200, body: rose } } })
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit details' }))
+    const sheet = screen.getByRole('dialog')
+
+    fireEvent.change(within(sheet).getAllByLabelText('How sure')[0]!, { target: { value: 'month' } })
+    expect(within(sheet).getByLabelText('Birthday: month')).toHaveValue('02')
+    fireEvent.change(within(sheet).getByLabelText('Birthday: month'), { target: { value: '' } })
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }))
+
+    const month = within(sheet).getByLabelText('Birthday: month')
+    expect(month).toHaveFocus()
+    expect(month).toHaveAttribute('aria-invalid', 'true')
+    expect(month).toHaveAccessibleDescription('Pick the month too.')
+  })
 })
