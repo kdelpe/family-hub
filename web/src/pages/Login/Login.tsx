@@ -1,26 +1,36 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { type FormEvent, useState } from 'react'
+import { type FormEvent, useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 
 import { login, startSession } from '../../api/auth'
 import { ApiError } from '../../api/client'
 import { PasswordInput } from '../../components/PasswordInput/PasswordInput'
 import { errorMessage } from '../../lib/errorMessage'
+import { signInNotice, signInNoticeText } from '../../lib/signInNotice'
 import page from '../../styles/signInForm.module.css'
 import styles from './Login.module.css'
 
 export function Login() {
-  const [email, setEmail] = useState('')
+  const { state } = useLocation()
+  const notice = signInNotice(state)
+  const [email, setEmail] = useState(notice?.email ?? '')
   const [password, setPassword] = useState('')
   const navigate = useNavigate()
-  const from = returnPath(useLocation().state)
+  const from = returnPath(state)
+  const noticeShown = notice !== null
+  // Their email is already filled in, so the cursor waits where they type next.
+  useEffect(() => {
+    if (noticeShown) {
+      document.getElementById('si-pw')?.focus()
+    }
+  }, [noticeShown])
   const queryClient = useQueryClient()
   const signIn = useMutation({
     mutationFn: () => login(email, password),
     // The answer is who's signed in, so the shell needn't ask again.
-    onSuccess: (user) => {
+    onSuccess: ({ first_sign_in, ...user }) => {
       startSession(queryClient, user)
-      void navigate(from, { replace: true })
+      void navigate(first_sign_in ? '/setup' : from, { replace: true })
     },
   })
 
@@ -48,6 +58,12 @@ export function Login() {
       <main className={page.main}>
         <form className={page.form} onSubmit={onSubmit}>
           <h1 className={page.title}>Sign in</h1>
+          {notice && (
+            // Read out with the password box, where the cursor lands: a message already there on arrival isn't announced.
+            <p id="si-notice" className={styles.notice}>
+              {signInNoticeText[notice.notice]}
+            </p>
+          )}
 
           <div className={page.field}>
             <label htmlFor="si-email" className={page.label}>
@@ -79,6 +95,7 @@ export function Login() {
             <PasswordInput
               id="si-pw"
               autoComplete="current-password"
+              describedBy={notice ? 'si-notice' : undefined}
               readOnly={signIn.isPending}
               value={password}
               onChange={(value) => {

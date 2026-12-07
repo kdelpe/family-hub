@@ -245,14 +245,14 @@ describe('MyProfile', () => {
     expect(screen.getAllByRole('switch')).toHaveLength(2)
   })
 
-  it('changes the password, and says when the current one is wrong', async () => {
+  it('changes the password, checks the confirmation, then sends you to sign in again', async () => {
     const answers: Record<string, Answer> = {
       'POST /api/auth/password/change': {
         status: 400,
         body: { error: { code: 'wrong_password', message: 'current password is incorrect' } },
       },
     }
-    const { fetch } = renderPage(answers, {}, maya, <Account />)
+    const { fetch, client } = renderPage(answers, {}, maya, <Account />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Change password' }))
     const savePassword = () => within(screen.getByRole('form', { name: 'Change password' })).getByRole('button', { name: 'Save' })
@@ -263,13 +263,19 @@ describe('MyProfile', () => {
     expect(sent(fetch, 'POST', '/api/auth/password/change')).toBeUndefined()
 
     fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'a long new phrase' } })
+    fireEvent.change(screen.getByLabelText('Confirm new password'), { target: { value: 'a long new phrse' } })
+    fireEvent.click(savePassword())
+    expect(screen.getByText(/The passwords don’t match/)).toBeInTheDocument()
+    expect(sent(fetch, 'POST', '/api/auth/password/change')).toBeUndefined()
+
+    fireEvent.change(screen.getByLabelText('Confirm new password'), { target: { value: 'a long new phrase' } })
     fireEvent.click(savePassword())
     expect(await screen.findByText('That’s not your current password.')).toBeInTheDocument()
 
     answers['POST /api/auth/password/change'] = { status: 204 }
     fireEvent.click(savePassword())
-    expect(await screen.findByText('Password changed. You’re signed out on your other devices.')).toBeInTheDocument()
-    expect(screen.queryByLabelText('Current password')).not.toBeInTheDocument()
+    expect(await screen.findByText('Sign in page')).toBeInTheDocument()
+    expect(client.getQueryData(personKeys.one('maya'))).toBeUndefined()
   })
 
   it('signs out from the account menu and forgets everything fetched', async () => {

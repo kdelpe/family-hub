@@ -32,15 +32,16 @@ function stubLogin(answer?: Answer) {
   return fetch
 }
 
-function renderLogin(from?: unknown) {
+function renderLogin(from?: unknown, state?: object) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const router = createMemoryRouter(
     [
       { path: '/auth/login', element: <Login /> },
       { path: '/', element: <p>Home page</p> },
       { path: '/tree', element: <p>Tree page</p> },
+      { path: '/setup', element: <p>Setup page</p> },
     ],
-    { initialEntries: [{ pathname: '/auth/login', state: from === undefined ? null : { from } }] },
+    { initialEntries: [{ pathname: '/auth/login', state: state ?? (from === undefined ? null : { from }) }] },
   )
   render(
     <QueryClientProvider client={client}>
@@ -67,6 +68,26 @@ describe('Login', () => {
 
     expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Request access' })).toHaveAttribute('href', '/auth/request-access')
+  })
+
+  it.each([
+    { notice: 'changed', says: 'Password changed. You’re signed out everywhere, so sign in again with your new password.' },
+    { notice: 'reset', says: 'Your new password is saved. Sign in with it.' },
+  ])('after a password was set ($notice), says so and fills in the email', ({ notice, says }) => {
+    stubLogin()
+    renderLogin(undefined, { notice, email: user.email })
+
+    expect(screen.getByLabelText('Password')).toHaveAccessibleDescription(says)
+    expect(screen.getByLabelText('Email')).toHaveValue(user.email)
+    expect(screen.getByLabelText('Password')).toHaveFocus()
+  })
+
+  it('ignores a notice it doesn’t know', () => {
+    stubLogin()
+    renderLogin(undefined, { notice: 'other', email: user.email })
+
+    expect(screen.getByLabelText('Password')).not.toHaveAccessibleDescription()
+    expect(screen.getByLabelText('Email')).toHaveValue('')
   })
 
   it('shows and hides the password', () => {
@@ -105,6 +126,16 @@ describe('Login', () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: user.email, password: 'kafe-ak-pen-patat' }),
     })
+  })
+
+  it('sends a first sign-in to first-time setup, wherever they came from, and keeps the flag out of the cache', async () => {
+    stubLogin({ status: 200, body: { ...user, first_sign_in: true } })
+    const client = renderLogin('/tree')
+
+    signIn()
+
+    expect(await screen.findByText('Setup page')).toBeInTheDocument()
+    expect(client.getQueryData(authKeys.me)).toEqual(user)
   })
 
   it('drops what was cached for whoever signed in before', async () => {

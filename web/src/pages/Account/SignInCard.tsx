@@ -1,19 +1,20 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useState } from 'react'
+import { useNavigate } from 'react-router'
 
-import { changePassword, onSessionEnded, sessionGeneration } from '../../api/auth'
+import { changePassword, endSession, onSessionEnded, sessionGeneration } from '../../api/auth'
 import { ApiError } from '../../api/client'
 import { PasswordInput } from '../../components/PasswordInput/PasswordInput'
 import { PasswordStrength } from '../../components/PasswordStrength/PasswordStrength'
 import { errorMessage } from '../../lib/errorMessage'
 import { lengthRefusal, passwordRule } from '../../lib/passwordStrength'
+import { passwordsDiffer, type SignInNotice } from '../../lib/signInNotice'
 import { signInKey, useSignInBusy } from '../../lib/useSignOut'
 import styles from '../MyProfile/MyProfile.module.css'
 import sheet from './Account.module.css'
 
 export function SignInCard({ email }: { email: string }) {
   const [changing, setChanging] = useState(false)
-  const [changed, setChanged] = useState(false)
 
   return (
     <section aria-labelledby="mp-signin">
@@ -33,39 +34,30 @@ export function SignInCard({ email }: { email: string }) {
             <span className={sheet.rowText}>Set</span>
           </div>
           {changing ? (
-            <PasswordForm
-              email={email}
-              onDone={(done) => {
-                setChanging(false)
-                setChanged(done)
-              }}
-            />
+            <PasswordForm email={email} onCancel={() => setChanging(false)} />
           ) : (
             <button
               type="button"
               aria-label="Change password"
-              onClick={() => {
-                setChanged(false)
-                setChanging(true)
-              }}
+              onClick={() => setChanging(true)}
               className={sheet.rowAction}
             >
               Change ›
             </button>
           )}
-          <span role="status" className={`${styles.small} ${sheet.rowStatus}`}>
-            {changed && 'Password changed. You’re signed out on your other devices.'}
-          </span>
         </div>
       </div>
     </section>
   )
 }
 
-function PasswordForm({ email, onDone }: { email: string; onDone: (changed: boolean) => void }) {
+function PasswordForm({ email, onCancel }: { email: string; onCancel: () => void }) {
   const queryClient = useQueryClient()
+  const navigate = useNavigate()
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const [differ, setDiffer] = useState(false)
   const [refusedHere, setRefusedHere] = useState<string | null>(null)
   // Checked here: an empty try would still use up one of the few the server allows.
   const [noCurrent, setNoCurrent] = useState(false)
@@ -76,7 +68,12 @@ function PasswordForm({ email, onDone }: { email: string; onDone: (changed: bool
     mutationKey: signInKey,
     mutationFn: () => changePassword(current, next),
     onMutate: sessionGeneration,
-    onSuccess: () => onDone(true),
+    // Every session ended, this one too. Off this page first, so the shell isn't left to refetch with it.
+    onSuccess: async () => {
+      const notice: SignInNotice = { notice: 'changed', email }
+      await navigate('/auth/login', { replace: true, state: notice })
+      endSession(queryClient)
+    },
     onError: onSessionEnded(queryClient),
   })
 
@@ -89,7 +86,9 @@ function PasswordForm({ email, onDone }: { email: string; onDone: (changed: bool
     const refused = lengthRefusal(next)
     setNoCurrent(current === '')
     setRefusedHere(refused)
-    if (current === '' || refused) {
+    const mismatch = !refused && confirm !== next
+    setDiffer(mismatch)
+    if (current === '' || refused || mismatch) {
       save.reset()
       return
     }
@@ -139,7 +138,10 @@ function PasswordForm({ email, onDone }: { email: string; onDone: (changed: bool
           autoComplete="new-password"
           value={next}
           readOnly={save.isPending}
-          onChange={setNext}
+          onChange={(value) => {
+            setNext(value)
+            setDiffer(false)
+          }}
           invalid={newRule !== null}
           describedBy={newRule ? 'mp-new-error' : undefined}
         />
@@ -150,6 +152,29 @@ function PasswordForm({ email, onDone }: { email: string; onDone: (changed: bool
           </span>
         )}
       </div>
+      <div className={styles.field}>
+        <label htmlFor="mp-confirm" className={styles.label}>
+          Confirm new password
+        </label>
+        <PasswordInput
+          id="mp-confirm"
+          autoComplete="new-password"
+          value={confirm}
+          readOnly={save.isPending}
+          onChange={(value) => {
+            setConfirm(value)
+            setDiffer(false)
+          }}
+          invalid={differ}
+          describedBy={differ ? 'mp-confirm-error' : undefined}
+        />
+        {differ && (
+          <span key={attempt} id="mp-confirm-error" role="alert" className={styles.fieldError}>
+            {passwordsDiffer}
+          </span>
+        )}
+      </div>
+      <p className={styles.small}>You’ll be signed out everywhere, this device too, and sign in again with the new password.</p>
       {other && (
         <p role="alert" className={styles.formError}>
           {other}
@@ -161,7 +186,7 @@ function PasswordForm({ email, onDone }: { email: string; onDone: (changed: bool
         </button>
         <button
           type="button"
-          onClick={() => !save.isPending && onDone(false)}
+          onClick={() => !save.isPending && onCancel()}
           aria-disabled={save.isPending || undefined}
           className={`pill ${styles.cancel}`}
         >

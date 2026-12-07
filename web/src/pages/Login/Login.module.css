@@ -16,3 +16,12 @@
 .strong {
   font-weight: 600;
 }
+
+.notice {
+  margin: -6px 0 0;
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: var(--accent-tint);
+  color: var(--text);
+  line-height: 1.45;
+}

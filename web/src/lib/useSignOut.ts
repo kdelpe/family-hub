@@ -4,8 +4,7 @@ import { useNavigate } from 'react-router'
 import { endSession, logout } from '../api/auth'
 import { ApiError } from '../api/client'
 
-// Shared by sign-out and a password change: one at a time, since a change answering after sign-out would set a
-// fresh cookie and sign them back in.
+// Shared by sign-out and a password change, which both end the session and go to Sign in: one at a time.
 export const signInKey = ['sign-in'] as const
 
 export const useSignInBusy = () => useIsMutating({ mutationKey: signInKey }) > 0
