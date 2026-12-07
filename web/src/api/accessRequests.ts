@@ -3,7 +3,12 @@ import { api } from './client'
 export type FamilySide = 'first' | 'second' | 'married_in'
 
 export type AccessRequest = {
-  full_name: string
+  first_name: string
+  middle_name: string
+  last_name: string
+  nickname: string
+  // YYYY-MM-DD; required from someone asking for themselves, optional in a member's suggestion.
+  birth_date: string
   email: string
   side: FamilySide | null
   relationship: string
@@ -30,7 +35,10 @@ export const relationships = [
   'other relative',
 ]
 
-export type Suggestion = Pick<AccessRequest, 'full_name' | 'email' | 'related_names' | 'note'> & {
+export type Suggestion = Pick<
+  AccessRequest,
+  'first_name' | 'middle_name' | 'last_name' | 'nickname' | 'birth_date' | 'email' | 'related_names' | 'note'
+> & {
   relationship: string | null
   // Who it was filled in as: refused with a 409 if an admin has relinked the login since.
   person_id: string

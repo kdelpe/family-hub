@@ -2,6 +2,7 @@ import { useMutation, useQueryClient, type UseQueryResult } from '@tanstack/reac
 
 import { type AccessRequestItem, adminKeys, declineRequest, reopenRequest } from '../../api/admin'
 import { ApiError } from '../../api/client'
+import { bornOn } from '../../lib/dates'
 import { errorMessage } from '../../lib/errorMessage'
 import { sideLabel } from '../../lib/familySides'
 import styles from './ManageAccess.module.css'
@@ -81,8 +82,12 @@ function Request({
         <div className={styles.requestHead}>
           <h2 id={`ar-${request.id}`} className={styles.stepTitle}>
             {request.full_name}
+            {request.nickname && <span className={styles.nickname}> “{request.nickname}”</span>}
           </h2>
-          <span className={styles.small}>{request.email}</span>
+          <span className={styles.small}>
+            {request.birth_date && <>Born {bornOn(request.birth_date, 'day')} · </>}
+            {request.email}
+          </span>
         </div>
         <div className={styles.chips}>
           {request.side && <span className={styles.chip}>{sideLabel(request.side)}</span>}

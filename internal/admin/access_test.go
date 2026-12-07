@@ -23,44 +23,68 @@ import (
 )
 
 func TestNormalizeRequest(t *testing.T) {
+	ask := func(edit func(*AccessRequestInput)) AccessRequestInput {
+		in := AccessRequestInput{FirstName: "Darline", LastName: "Monestime", BirthDate: new("1990-03-14"), Email: "darline@example.com"}
+		if edit != nil {
+			edit(&in)
+		}
+		return in
+	}
+	tomorrow, later := time.Now().AddDate(0, 0, 1).Format(time.DateOnly), time.Now().AddDate(0, 0, 3).Format(time.DateOnly)
 	tests := []struct {
-		name    string
-		in      AccessRequestInput
-		want    AccessRequestInput
-		wantErr string
+		name         string
+		in           AccessRequestInput
+		needBirthday bool
+		want         AccessRequestInput
+		wantFull     string
+		wantErr      string
 	}{
-		{name: "trimmed, blank names dropped, blank note none",
-			in: AccessRequestInput{FullName: " Darline Monestime ", Email: " Darline@Example.com ", Side: new("second"), Relationship: new("daughter"),
-				RelatedNames: []string{" Frantz Monestime ", "  "}, Note: new("  ")},
-			want: AccessRequestInput{FullName: "Darline Monestime", Email: "darline@example.com", Side: new("second"), Relationship: new("daughter"),
-				RelatedNames: []string{"Frantz Monestime"}}},
-		{name: "only a name and email", in: AccessRequestInput{FullName: "Darline", Email: "darline@example.com"},
-			want: AccessRequestInput{FullName: "Darline", Email: "darline@example.com", RelatedNames: []string{}}},
-		{name: "a note over lines", in: AccessRequestInput{FullName: "Darline", Email: "darline@example.com", Note: new("Hi\nthere")},
-			want: AccessRequestInput{FullName: "Darline", Email: "darline@example.com", RelatedNames: []string{}, Note: new("Hi\nthere")}},
+		{name: "trimmed; blank names, middle name, nickname and note dropped",
+			in: AccessRequestInput{FirstName: " Darline ", MiddleName: new("  "), LastName: " Monestime ", Nickname: new(" "), BirthDate: new(" 1990-03-14 "),
+				Email: " Darline@Example.com ", Side: new("second"), Relationship: new("daughter"), RelatedNames: []string{" Frantz Monestime ", "  "}, Note: new("  ")},
+			needBirthday: true,
+			want: AccessRequestInput{FirstName: "Darline", LastName: "Monestime", BirthDate: new("1990-03-14"), Email: "darline@example.com",
+				Side: new("second"), Relationship: new("daughter"), RelatedNames: []string{"Frantz Monestime"}},
+			wantFull: "Darline Monestime"},
+		{name: "every name", in: ask(func(in *AccessRequestInput) { in.MiddleName, in.Nickname = new("Rose"), new("Dede") }),
+			want: AccessRequestInput{FirstName: "Darline", MiddleName: new("Rose"), LastName: "Monestime", Nickname: new("Dede"), BirthDate: new("1990-03-14"),
+				Email: "darline@example.com", RelatedNames: []string{}},
+			wantFull: "Darline Rose Monestime"},
+		{name: "a suggestion without a birthday", in: ask(func(in *AccessRequestInput) { in.BirthDate = nil }),
+			want: AccessRequestInput{FirstName: "Darline", LastName: "Monestime", Email: "darline@example.com", RelatedNames: []string{}}, wantFull: "Darline Monestime"},
+		{name: "a birthday tomorrow somewhere else", in: ask(func(in *AccessRequestInput) { in.BirthDate = &tomorrow }), needBirthday: true,
+			want:     AccessRequestInput{FirstName: "Darline", LastName: "Monestime", BirthDate: &tomorrow, Email: "darline@example.com", RelatedNames: []string{}},
+			wantFull: "Darline Monestime"},
+		{name: "a note over lines, with a tab and Windows line ends", in: ask(func(in *AccessRequestInput) { in.Note = new("Hi\tthere\r\nyou") }),
+			want: AccessRequestInput{FirstName: "Darline", LastName: "Monestime", BirthDate: new("1990-03-14"), Email: "darline@example.com",
+				RelatedNames: []string{}, Note: new("Hi\tthere\nyou")},
+			wantFull: "Darline Monestime"},
 
-		{name: "a bad email", in: AccessRequestInput{FullName: "Darline", Email: "darline"}, wantErr: "the email must be"},
-		{name: "no name", in: AccessRequestInput{FullName: " ", Email: "darline@example.com"}, wantErr: "the full name must be"},
-		{name: "a name over two lines", in: AccessRequestInput{FullName: "Dar\nline", Email: "darline@example.com"}, wantErr: "the full name must be"},
-		{name: "a name too long", in: AccessRequestInput{FullName: strings.Repeat("a", maxRequestName+1), Email: "darline@example.com"}, wantErr: "the full name must be"},
-		{name: "a side that isn't one", in: AccessRequestInput{FullName: "Darline", Email: "darline@example.com", Side: new("both")}, wantErr: "side must be"},
-		{name: "a relationship off the list", in: AccessRequestInput{FullName: "Darline", Email: "darline@example.com", Relationship: new("friend")},
-			wantErr: "relationship must be"},
-		{name: "five names", in: AccessRequestInput{FullName: "Darline", Email: "darline@example.com", RelatedNames: []string{"a", "b", "c", "d", "e"}},
-			wantErr: "at most 4 names"},
-		{name: "a related name with a tab", in: AccessRequestInput{FullName: "Darline", Email: "darline@example.com", RelatedNames: []string{"a\tb"}},
-			wantErr: "each name must be"},
-		{name: "a note with a tab and Windows line ends", in: AccessRequestInput{FullName: "Darline", Email: "darline@example.com", Note: new("a\tb\r\nc")},
-			want: AccessRequestInput{FullName: "Darline", Email: "darline@example.com", RelatedNames: []string{}, Note: new("a\tb\nc")}},
-		{name: "a NUL in the note", in: AccessRequestInput{FullName: "Darline", Email: "darline@example.com", Note: new("a\x00b")},
-			wantErr: "the note contains a character"},
-		{name: "a note too long", in: AccessRequestInput{FullName: "Darline", Email: "darline@example.com", Note: new(strings.Repeat("a", maxRequestNote+1))},
-			wantErr: "the note must be"},
+		{name: "a bad email", in: ask(func(in *AccessRequestInput) { in.Email = "darline" }), wantErr: "the email must be"},
+		{name: "no first name", in: ask(func(in *AccessRequestInput) { in.FirstName = " " }), wantErr: "the first name must be"},
+		{name: "no last name", in: ask(func(in *AccessRequestInput) { in.LastName = "" }), wantErr: "the last name must be"},
+		{name: "a first name over two lines", in: ask(func(in *AccessRequestInput) { in.FirstName = "Dar\nline" }), wantErr: "the first name must be"},
+		{name: "a last name too long", in: ask(func(in *AccessRequestInput) { in.LastName = strings.Repeat("a", maxPersonName+1) }),
+			wantErr: "the last name must be"},
+		{name: "a middle name with a tab", in: ask(func(in *AccessRequestInput) { in.MiddleName = new("a\tb") }), wantErr: "the middle name must be"},
+		{name: "a nickname too long", in: ask(func(in *AccessRequestInput) { in.Nickname = new(strings.Repeat("a", maxPersonName+1)) }),
+			wantErr: "the nickname must be"},
+		{name: "no birthday", in: ask(func(in *AccessRequestInput) { in.BirthDate = nil }), needBirthday: true, wantErr: "a birthday is required"},
+		{name: "a blank birthday", in: ask(func(in *AccessRequestInput) { in.BirthDate = new(" ") }), needBirthday: true, wantErr: "a birthday is required"},
+		{name: "a birthday that isn't a date", in: ask(func(in *AccessRequestInput) { in.BirthDate = new("1990-02-30") }), wantErr: "a date like"},
+		{name: "a birthday in a few days", in: ask(func(in *AccessRequestInput) { in.BirthDate = &later }), wantErr: "can't be in the future"},
+		{name: "a birthday before 1900", in: ask(func(in *AccessRequestInput) { in.BirthDate = new("1899-12-31") }), wantErr: "1900 or later"},
+		{name: "a side that isn't one", in: ask(func(in *AccessRequestInput) { in.Side = new("both") }), wantErr: "side must be"},
+		{name: "a relationship off the list", in: ask(func(in *AccessRequestInput) { in.Relationship = new("friend") }), wantErr: "relationship must be"},
+		{name: "five names", in: ask(func(in *AccessRequestInput) { in.RelatedNames = []string{"a", "b", "c", "d", "e"} }), wantErr: "at most 4 names"},
+		{name: "a related name with a tab", in: ask(func(in *AccessRequestInput) { in.RelatedNames = []string{"a\tb"} }), wantErr: "each name must be"},
+		{name: "a NUL in the note", in: ask(func(in *AccessRequestInput) { in.Note = new("a\x00b") }), wantErr: "the note contains a character"},
+		{name: "a note too long", in: ask(func(in *AccessRequestInput) { in.Note = new(strings.Repeat("a", maxRequestNote+1)) }), wantErr: "the note must be"},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := normalizeRequest(tt.in)
+			got, err := normalizeRequest(tt.in, tt.needBirthday)
 
 			if tt.wantErr != "" {
 				require.ErrorIs(t, err, ErrInvalidAccessRequest)
@@ -68,18 +92,41 @@ func TestNormalizeRequest(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
-			assert.Equal(t, tt.want, got)
+			assert.Equal(t, tt.want, got.AccessRequestInput)
+			assert.Equal(t, tt.wantFull, got.params("self", nil).FullName)
 		})
 	}
+}
+
+func TestTheQueueShowsEachNameAndTheBirthday(t *testing.T) {
+	pool := testdb.MigratedPool(t, database.MigrateUp)
+	svc := NewAccessRequests(pool)
+	require.NoError(t, svc.Submit(t.Context(), AccessRequestInput{FirstName: "Nadège", MiddleName: new("Rose"), LastName: "Pluviose",
+		Nickname: new("Dede"), BirthDate: new("1990-03-14"), Email: "nadege@example.com"}))
+	_, err := pool.Exec(t.Context(), `INSERT INTO access_requests (full_name, email, source) VALUES ('Older Request', 'older@example.com', 'self')`)
+	require.NoError(t, err)
+
+	requests, err := svc.List(t.Context())
+
+	require.NoError(t, err)
+	require.Len(t, requests, 2)
+	got := requests[0]
+	assert.Equal(t, "Nadège Rose Pluviose", got.FullName)
+	assert.Equal(t, []*string{new("Nadège"), new("Rose"), new("Pluviose"), new("Dede"), new("1990-03-14")},
+		[]*string{got.FirstName, got.MiddleName, got.LastName, got.Nickname, got.BirthDate})
+	older := requests[1]
+	assert.Equal(t, "Older Request", older.FullName, "a request from before keeps its one name")
+	assert.Nil(t, older.FirstName)
+	assert.Nil(t, older.BirthDate)
 }
 
 func TestSubmitStoresOnePendingRequestPerEmail(t *testing.T) {
 	pool := testdb.MigratedPool(t, database.MigrateUp)
 	svc := NewAccessRequests(pool)
-	first := AccessRequestInput{FullName: "Darline Monestime", Email: "darline@example.com", RelatedNames: []string{"Frantz Monestime"}}
+	first := AccessRequestInput{FirstName: "Darline", LastName: "Monestime", BirthDate: new("1990-03-14"), Email: "darline@example.com", RelatedNames: []string{"Frantz Monestime"}}
 
 	require.NoError(t, svc.Submit(t.Context(), first))
-	require.NoError(t, svc.Submit(t.Context(), AccessRequestInput{FullName: "Someone Else", Email: "DARLINE@example.com"}))
+	require.NoError(t, svc.Submit(t.Context(), AccessRequestInput{FirstName: "Someone", LastName: "Else", BirthDate: new("1990-03-14"), Email: "DARLINE@example.com"}))
 
 	requests, err := svc.List(t.Context())
 	require.NoError(t, err)
@@ -93,12 +140,12 @@ func TestRepeatsDontSpendTheAddressBudget(t *testing.T) {
 	svc := NewAccessRequests(pool)
 	admin := insertUser(t, pool, "admin@example.com")
 	for range accessRequestsPerEmail + 3 {
-		require.NoError(t, svc.Submit(t.Context(), AccessRequestInput{FullName: "Junk", Email: "darline@example.com"}))
+		require.NoError(t, svc.Submit(t.Context(), AccessRequestInput{FirstName: "Junk", LastName: "Pluviose", BirthDate: new("1990-03-14"), Email: "darline@example.com"}))
 	}
 	_, err := pool.Exec(t.Context(), `UPDATE access_requests SET status = 'declined', reviewed_by = $1, reviewed_at = now()`, admin)
 	require.NoError(t, err)
 
-	require.NoError(t, svc.Submit(t.Context(), AccessRequestInput{FullName: "Darline Monestime", Email: "darline@example.com"}))
+	require.NoError(t, svc.Submit(t.Context(), AccessRequestInput{FirstName: "Darline", LastName: "Monestime", BirthDate: new("1990-03-14"), Email: "darline@example.com"}))
 
 	assert.Equal(t, 1, countRows(t, pool, `SELECT count(*) FROM access_requests WHERE status = 'pending' AND full_name = 'Darline Monestime'`))
 }
@@ -125,7 +172,7 @@ func TestRepeatsThatLoseARaceGiveTheirTokenBack(t *testing.T) {
 	var wg sync.WaitGroup
 	for range repeats {
 		wg.Go(func() {
-			assert.NoError(t, svc.Submit(t.Context(), AccessRequestInput{FullName: "Repeat", Email: "darline@example.com"}))
+			assert.NoError(t, svc.Submit(t.Context(), AccessRequestInput{FirstName: "Repeat", LastName: "Pluviose", BirthDate: new("1990-03-14"), Email: "darline@example.com"}))
 		})
 	}
 	// Only waits on this test's transaction: other packages' tests share the database.
@@ -140,7 +187,7 @@ func TestRepeatsThatLoseARaceGiveTheirTokenBack(t *testing.T) {
 	for range accessRequestsPerEmail {
 		_, err := pool.Exec(t.Context(), `UPDATE access_requests SET status = 'declined', reviewed_by = $1, reviewed_at = now() WHERE status = 'pending'`, admin)
 		require.NoError(t, err)
-		require.NoError(t, svc.Submit(t.Context(), AccessRequestInput{FullName: "Darline Monestime", Email: "darline@example.com"}))
+		require.NoError(t, svc.Submit(t.Context(), AccessRequestInput{FirstName: "Darline", LastName: "Monestime", BirthDate: new("1990-03-14"), Email: "darline@example.com"}))
 	}
 
 	assert.Equal(t, accessRequestsPerEmail, countRows(t, pool, `SELECT count(*) FROM access_requests WHERE full_name = 'Darline Monestime'`),
@@ -153,7 +200,7 @@ func TestSubmitStopsAfterFiveAnHourPerEmail(t *testing.T) {
 	admin := insertUser(t, pool, "admin@example.com")
 
 	for range accessRequestsPerEmail + 1 {
-		require.NoError(t, svc.Submit(t.Context(), AccessRequestInput{FullName: "Darline", Email: "darline@example.com"}))
+		require.NoError(t, svc.Submit(t.Context(), AccessRequestInput{FirstName: "Darline", LastName: "Pluviose", BirthDate: new("1990-03-14"), Email: "darline@example.com"}))
 		// Declined each time, so the next one isn't just dropped as a repeat.
 		_, err := pool.Exec(t.Context(), `UPDATE access_requests SET status = 'declined', reviewed_by = $1, reviewed_at = now() WHERE status = 'pending'`, admin)
 		require.NoError(t, err)
@@ -221,7 +268,7 @@ func TestDeclineAndReopen(t *testing.T) {
 	pool := testdb.MigratedPool(t, database.MigrateUp)
 	svc := NewAccessRequests(pool)
 	admin := insertUser(t, pool, "admin@example.com")
-	require.NoError(t, svc.Submit(t.Context(), AccessRequestInput{FullName: "Darline", Email: "darline@example.com"}))
+	require.NoError(t, svc.Submit(t.Context(), AccessRequestInput{FirstName: "Darline", LastName: "Pluviose", BirthDate: new("1990-03-14"), Email: "darline@example.com"}))
 	requests, err := svc.List(t.Context())
 	require.NoError(t, err)
 	id := requests[0].ID
@@ -238,7 +285,7 @@ func TestDeclineAndReopen(t *testing.T) {
 		{name: "reopened", do: func() error { return svc.Reopen(t.Context(), id) }},
 		{name: "declined again", do: func() error { return svc.Decline(t.Context(), admin, id) }},
 		{name: "a new request meanwhile", do: func() error {
-			return svc.Submit(t.Context(), AccessRequestInput{FullName: "Darline again", Email: "darline@example.com"})
+			return svc.Submit(t.Context(), AccessRequestInput{FirstName: "Darline", LastName: "again", BirthDate: new("1990-03-14"), Email: "darline@example.com"})
 		}},
 		{name: "reopening while another is pending", do: func() error { return svc.Reopen(t.Context(), id) }, wantErr: ErrAccessRequestState},
 	}
@@ -343,13 +390,13 @@ func TestSuggest(t *testing.T) {
 	stanley := insertNamedPerson(t, pool, "Stanley", "Jean-Louis")
 	var member uuid.UUID
 	require.NoError(t, pool.QueryRow(t.Context(), `INSERT INTO users (email, role, person_id) VALUES ('stanley@example.com', 'member', $1) RETURNING id`, stanley).Scan(&member))
-	kervens := AccessRequestInput{FullName: "Kervens Pluviose", Email: "kervens@example.com", Relationship: new("cousin")}
+	kervens := AccessRequestInput{FirstName: "Kervens", LastName: "Pluviose", BirthDate: new("1990-03-14"), Email: "kervens@example.com", Relationship: new("cousin")}
 
 	var unlinked uuid.UUID
 	require.NoError(t, pool.QueryRow(t.Context(), `INSERT INTO users (email, role) VALUES ('unlinked@example.com', 'member') RETURNING id`).Scan(&unlinked))
 	require.ErrorIs(t, svc.Suggest(t.Context(), unlinked, stanley, kervens), ErrNotLinked, "a login linked to nobody can't suggest")
-	require.NoError(t, svc.Submit(t.Context(), AccessRequestInput{FullName: "Pending", Email: "pending@example.com"}))
-	require.ErrorIs(t, svc.Suggest(t.Context(), unlinked, stanley, AccessRequestInput{FullName: "Pending", Email: "pending@example.com"}), ErrNotLinked,
+	require.NoError(t, svc.Submit(t.Context(), AccessRequestInput{FirstName: "Pending", LastName: "Pluviose", BirthDate: new("1990-03-14"), Email: "pending@example.com"}))
+	require.ErrorIs(t, svc.Suggest(t.Context(), unlinked, stanley, AccessRequestInput{FirstName: "Pending", LastName: "Pluviose", BirthDate: new("1990-03-14"), Email: "pending@example.com"}), ErrNotLinked,
 		"the same answer for an email with a pending request, so it can't tell which have one")
 	_, err := pool.Exec(t.Context(), `DELETE FROM access_requests`)
 	require.NoError(t, err)
@@ -359,12 +406,12 @@ func TestSuggest(t *testing.T) {
 	_, err = pool.Exec(t.Context(), `UPDATE persons SET deleted_at = now() WHERE id = $1`, gone)
 	require.NoError(t, err)
 	require.ErrorIs(t, svc.Suggest(t.Context(), goneLogin, gone, kervens), ErrNotLinked, "nor one linked to someone deleted")
-	require.ErrorIs(t, svc.Suggest(t.Context(), member, stanley, AccessRequestInput{FullName: "Kervens", Email: "nope"}), ErrInvalidAccessRequest)
+	require.ErrorIs(t, svc.Suggest(t.Context(), member, stanley, AccessRequestInput{FirstName: "Kervens", LastName: "Pluviose", BirthDate: new("1990-03-14"), Email: "nope"}), ErrInvalidAccessRequest)
 	require.ErrorIs(t, svc.Suggest(t.Context(), member, gone, kervens), ErrRelinked, "nor one made as someone the login was linked to before")
 	require.NoError(t, svc.Suggest(t.Context(), member, stanley, kervens))
-	require.NoError(t, svc.Submit(t.Context(), AccessRequestInput{FullName: "Someone else", Email: "kervens@example.com"}), "a stranger's repeat is dropped")
+	require.NoError(t, svc.Submit(t.Context(), AccessRequestInput{FirstName: "Someone", LastName: "else", BirthDate: new("1990-03-14"), Email: "kervens@example.com"}), "a stranger's repeat is dropped")
 
-	require.NoError(t, svc.Suggest(t.Context(), member, stanley, AccessRequestInput{FullName: "Kervens again", Email: "kervens@example.com"}),
+	require.NoError(t, svc.Suggest(t.Context(), member, stanley, AccessRequestInput{FirstName: "Kervens", LastName: "again", BirthDate: new("1990-03-14"), Email: "kervens@example.com"}),
 		"a member's repeat is dropped too")
 
 	requests, err := svc.List(t.Context())
@@ -391,7 +438,7 @@ func TestASuggestionWaitsForAnUnlinkInProgress(t *testing.T) {
 
 	done := make(chan error, 1)
 	go func() {
-		done <- svc.Suggest(t.Context(), member, stanley, AccessRequestInput{FullName: "Kervens Pluviose", Email: "kervens@example.com"})
+		done <- svc.Suggest(t.Context(), member, stanley, AccessRequestInput{FirstName: "Kervens", LastName: "Pluviose", BirthDate: new("1990-03-14"), Email: "kervens@example.com"})
 	}()
 	require.Eventually(t, func() bool {
 		var waiting int
@@ -412,7 +459,7 @@ func TestTwentySuggestionsADay(t *testing.T) {
 	require.NoError(t, pool.QueryRow(t.Context(), `INSERT INTO users (email, role, person_id) VALUES ('stanley@example.com', 'member', $1) RETURNING id`, stanley).Scan(&member))
 
 	for i := range suggestionsPerDay + 1 {
-		require.NoError(t, svc.Suggest(t.Context(), member, stanley, AccessRequestInput{FullName: "Relative", Email: fmt.Sprintf("relative%d@example.com", i)}))
+		require.NoError(t, svc.Suggest(t.Context(), member, stanley, AccessRequestInput{FirstName: "Relative", LastName: "Pluviose", BirthDate: new("1990-03-14"), Email: fmt.Sprintf("relative%d@example.com", i)}))
 	}
 
 	assert.Equal(t, suggestionsPerDay, countRows(t, pool, `SELECT count(*) FROM access_requests`), "the 21st is dropped")
@@ -444,7 +491,7 @@ func TestASuggestedInviteIsFromTheMember(t *testing.T) {
 				VALUES ('stanley@example.com', 'member', $1, 'hash', now(), CASE WHEN $2 THEN now() END) RETURNING id`,
 				stanley, tt.suggesterDisabled).Scan(&member))
 			require.NoError(t, NewAccessRequests(pool).Suggest(t.Context(), member, stanley,
-				AccessRequestInput{FullName: "Kervens Pluviose", Email: "kervens@example.com"}))
+				AccessRequestInput{FirstName: "Kervens", LastName: "Pluviose", BirthDate: new("1990-03-14"), Email: "kervens@example.com"}))
 			var request uuid.UUID
 			require.NoError(t, pool.QueryRow(t.Context(), `SELECT id FROM access_requests`).Scan(&request))
 			if tt.suggesterUnlinked {

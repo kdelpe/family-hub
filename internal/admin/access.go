@@ -28,6 +28,7 @@ const (
 	suggestionsPerDay = 20
 
 	maxRequestName  = 200
+	maxPersonName   = 100
 	maxRelatedNames = 4
 	maxRequestNote  = 2000
 )
@@ -48,9 +49,13 @@ var (
 	ErrRelinked = errors.New("your login is linked to someone else now")
 )
 
-// AccessRequestInput is the public form: someone asking for an invitation.
+// AccessRequestInput is the public form (someone asking for an invitation) or a member's suggestion.
 type AccessRequestInput struct {
-	FullName     string
+	FirstName    string
+	MiddleName   *string
+	LastName     string
+	Nickname     *string
+	BirthDate    *string // YYYY-MM-DD
 	Email        string
 	Side         *string
 	Relationship *string
@@ -60,8 +65,14 @@ type AccessRequestInput struct {
 
 // AccessRequest is one entry in the admins' Requests queue.
 type AccessRequest struct {
-	ID           uuid.UUID
-	FullName     string
+	ID       uuid.UUID
+	FullName string
+	// Empty on requests made before the form asked for each name and the birthday.
+	FirstName    *string
+	MiddleName   *string
+	LastName     *string
+	Nickname     *string
+	BirthDate    *string
 	Email        string
 	Side         *string
 	Relationship *string
@@ -99,7 +110,7 @@ func NewAccessRequests(pool *pgxpool.Pool) *AccessRequests {
 // same way: a repeat while one is pending, or an address over its limit, stores nothing. The handler drops
 // bots (the honeypot) before this.
 func (s *AccessRequests) Submit(ctx context.Context, in AccessRequestInput) error {
-	r, err := normalizeRequest(in)
+	r, err := normalizeRequest(in, true)
 	if err != nil {
 		return err
 	}
@@ -117,10 +128,7 @@ func (s *AccessRequests) Submit(ctx context.Context, in AccessRequestInput) erro
 	if ok, _ := s.perEmail.Take(key); !ok {
 		return nil
 	}
-	n, err := q.CreateAccessRequest(ctx, gen.CreateAccessRequestParams{
-		FullName: r.FullName, Email: r.Email, Side: r.Side, Relationship: r.Relationship,
-		RelatedNames: r.RelatedNames, Note: r.Note, Source: "self",
-	})
+	n, err := q.CreateAccessRequest(ctx, r.params("self", nil))
 	// Only a stored request spends the budget: a concurrent repeat that lost the race gets its token back.
 	if err != nil || n == 0 {
 		s.perEmail.Refund(key)
@@ -154,7 +162,8 @@ func (s *AccessRequests) List(ctx context.Context) ([]AccessRequest, error) {
 			names[i] = RelatedName{Name: n, Match: matches[n]}
 		}
 		r := AccessRequest{
-			ID: row.ID, FullName: row.FullName, Email: row.Email, Side: row.Side, Relationship: row.Relationship,
+			ID: row.ID, FullName: row.FullName, FirstName: row.FirstName, MiddleName: row.MiddleName, LastName: row.LastName,
+			Nickname: row.Nickname, BirthDate: formatDate(row.BirthDate), Email: row.Email, Side: row.Side, Relationship: row.Relationship,
 			RelatedNames: names, Note: row.Note, Source: row.Source, Status: row.Status, ReviewedAt: row.ReviewedAt, CreatedAt: row.CreatedAt,
 		}
 		if row.SuggesterPersonID != nil && row.SuggesterFirstName != nil {
@@ -173,7 +182,8 @@ func (s *AccessRequests) List(ctx context.Context) ([]AccessRequest, error) {
 // Past the input checks it stores nothing for a repeat while one is pending or past 20 a day (§5), and the
 // caller answers the same either way. asPerson is who the form was filled in as: a login relinked since is refused.
 func (s *AccessRequests) Suggest(ctx context.Context, userID, asPerson uuid.UUID, in AccessRequestInput) error {
-	r, err := normalizeRequest(in)
+	// A member may not know a relative's birthday; someone asking for themselves does.
+	r, err := normalizeRequest(in, false)
 	if err != nil {
 		return err
 	}
@@ -219,10 +229,7 @@ func (s *AccessRequests) Suggest(ctx context.Context, userID, asPerson uuid.UUID
 	if n >= suggestionsPerDay {
 		return nil
 	}
-	if _, err := q.CreateAccessRequest(ctx, gen.CreateAccessRequestParams{
-		FullName: r.FullName, Email: r.Email, Side: r.Side, Relationship: r.Relationship,
-		RelatedNames: r.RelatedNames, Note: r.Note, Source: "member_suggestion", SuggestedBy: &userID,
-	}); err != nil {
+	if _, err := q.CreateAccessRequest(ctx, r.params("member_suggestion", &userID)); err != nil {
 		return fmt.Errorf("create suggestion: %w", err)
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -322,14 +329,54 @@ func matchNames(ctx context.Context, q *gen.Queries, rows []gen.ListAccessReques
 	return matches, nil
 }
 
-func normalizeRequest(in AccessRequestInput) (AccessRequestInput, error) {
-	r := AccessRequestInput{Email: auth.NormalizeEmail(in.Email), Side: in.Side, Relationship: in.Relationship}
+// request is a checked AccessRequestInput.
+type request struct {
+	AccessRequestInput
+	birthDate *time.Time
+}
+
+func (r request) params(source string, suggestedBy *uuid.UUID) gen.CreateAccessRequestParams {
+	full := strings.Join(slices.DeleteFunc([]string{r.FirstName, deref(r.MiddleName), r.LastName}, func(s string) bool { return s == "" }), " ")
+	return gen.CreateAccessRequestParams{
+		FullName: full, FirstName: &r.FirstName, MiddleName: r.MiddleName, LastName: &r.LastName, Nickname: r.Nickname,
+		BirthDate: r.birthDate, Email: r.Email, Side: r.Side, Relationship: r.Relationship, RelatedNames: r.RelatedNames,
+		Note: r.Note, Source: source, SuggestedBy: suggestedBy,
+	}
+}
+
+func normalizeRequest(in AccessRequestInput, needBirthday bool) (request, error) {
+	r := request{AccessRequestInput: AccessRequestInput{Email: auth.NormalizeEmail(in.Email), Side: in.Side, Relationship: in.Relationship}}
 	if !auth.ValidEmail(r.Email) {
 		return r, invalidRequest("the email must be an address like name@example.com")
 	}
 	var ok bool
-	if r.FullName, ok = formLine(in.FullName, maxRequestName); !ok || r.FullName == "" {
-		return r, invalidRequest(fmt.Sprintf("the full name must be one line of 1 to %d characters", maxRequestName))
+	if r.FirstName, ok = formLine(in.FirstName, maxPersonName); !ok || r.FirstName == "" {
+		return r, invalidRequest(fmt.Sprintf("the first name must be one line of 1 to %d characters", maxPersonName))
+	}
+	if r.LastName, ok = formLine(in.LastName, maxPersonName); !ok || r.LastName == "" {
+		return r, invalidRequest(fmt.Sprintf("the last name must be one line of 1 to %d characters", maxPersonName))
+	}
+	if r.MiddleName, ok = optionalLine(in.MiddleName, maxPersonName); !ok {
+		return r, invalidRequest(fmt.Sprintf("the middle name must be one line of at most %d characters", maxPersonName))
+	}
+	if r.Nickname, ok = optionalLine(in.Nickname, maxPersonName); !ok {
+		return r, invalidRequest(fmt.Sprintf("the nickname must be one line of at most %d characters", maxPersonName))
+	}
+	if in.BirthDate != nil && strings.TrimSpace(*in.BirthDate) != "" {
+		born, err := time.Parse(time.DateOnly, strings.TrimSpace(*in.BirthDate))
+		if err != nil {
+			return r, invalidRequest("the birthday must be a date like 1990-03-14")
+		}
+		// A day of grace: it can already be tomorrow where they are (as for a person's birthday).
+		if born.After(time.Now().AddDate(0, 0, 1)) {
+			return r, invalidRequest("the birthday can't be in the future")
+		}
+		if born.Year() < 1900 {
+			return r, invalidRequest("the birthday must be in 1900 or later")
+		}
+		r.birthDate, r.BirthDate = &born, new(born.Format(time.DateOnly))
+	} else if needBirthday {
+		return r, invalidRequest("a birthday is required")
 	}
 	if r.Side != nil && !slices.Contains([]string{"first", "second", "married_in"}, *r.Side) {
 		return r, invalidRequest("side must be first, second or married_in")
@@ -365,6 +412,32 @@ func normalizeRequest(in AccessRequestInput) (AccessRequestInput, error) {
 		}
 	}
 	return r, nil
+}
+
+// optionalLine is formLine for a field that may be left out; blank becomes nil.
+func optionalLine(s *string, limit int) (*string, bool) {
+	if s == nil {
+		return nil, true
+	}
+	line, ok := formLine(*s, limit)
+	if !ok || line == "" {
+		return nil, ok
+	}
+	return &line, true
+}
+
+func formatDate(d *time.Time) *string {
+	if d == nil {
+		return nil
+	}
+	return new(d.Format(time.DateOnly))
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }
 
 // formLine trims s and reports whether it's valid text of at most limit characters on one line.

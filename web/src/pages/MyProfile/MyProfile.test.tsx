@@ -515,7 +515,7 @@ describe('MyProfile', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Yes, don’t share' }))
     await screen.findByText('Not shared. Darline won’t be told.')
     fireEvent.click(screen.getByRole('button', { name: 'Suggest a relative' }))
-    fireEvent.change(screen.getByLabelText('Their full name'), { target: { value: 'Darline Monestime' } })
+    fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Darline' } })
     client.setQueryData(personKeys.one('fritz'), { ...maya, id: 'fritz', first_name: 'Fritz' })
 
     act(() => client.setQueryData(authKeys.me, { id: 'u', email: 'maya@example.com', role: 'member', person_id: 'fritz' }))

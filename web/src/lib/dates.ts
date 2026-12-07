@@ -1,6 +1,6 @@
 import type { Person } from '../api/persons'
 
-const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+export const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
 // "Birthday November 19" (or "Nov 19" short) from a masked date; null when there's no month to show.
 export function birthday(masked: string | null, style: 'long' | 'short' = 'long'): string | null {

@@ -12,6 +12,11 @@
   gap: 26px;
 }
 
+/* Request access's steps get a wider card, and the brand bar follows it. */
+.page:has(main[data-card='wide']) {
+  --card-width: 560px;
+}
+
 /* The sky band every signed-in page has, with its dots (as in AppShell). */
 .page::before,
 .page::after {

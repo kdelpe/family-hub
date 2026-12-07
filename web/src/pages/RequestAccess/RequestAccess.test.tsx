@@ -21,125 +21,180 @@ function renderPage(answer: () => Promise<Response> = () => Promise.resolve(new 
   return fetch
 }
 
-function type(label: string, value: string) {
-  fireEvent.change(screen.getByLabelText(label), { target: { value } })
+const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
+const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+const proceed = () => click('Continue')
+
+function aboutYou() {
+  type('First name', ' Nadège ')
+  type('Last name', 'Pluviose')
+  type('Month', '3')
+  type('Day', '14')
+  type('Year', '1990')
+  proceed()
 }
 
-function fillRequired() {
-  type('Your full name', '  Darline Monestime ')
-  type('Email', 'darline.monestime@example.com')
+function throughToReview() {
+  aboutYou()
+  proceed()
+  type('Email', 'nadege@example.com')
+  proceed()
 }
 
-const send = () => fireEvent.click(screen.getByRole('button', { name: 'Send my request' }))
+const sentBody = (fetch: ReturnType<typeof vi.fn>) => JSON.parse((fetch.mock.calls[0]![1] as RequestInit).body as string) as Record<string, unknown>
 
 afterEach(() => {
   vi.unstubAllGlobals()
 })
 
 describe('RequestAccess', () => {
-  it('sends the request and thanks the person by first name', async () => {
+  it('asks one screen at a time and sends everything, thanking them by nickname', async () => {
     const fetch = renderPage()
-    fillRequired()
-    fireEvent.click(screen.getByRole('radio', { name: 'Pluviose family' }))
-    fireEvent.change(screen.getByLabelText('Relationship'), { target: { value: 'son' } })
-    type('Their full name', ' Frantz Monestime ')
-    type('Anything else? (optional)', 'Cousin Maya told me about the site.')
+    type('First name', ' Nadège ')
+    type('Last name', 'Pluviose')
+    click('+ Add a middle name or nickname')
+    expect(screen.getByLabelText('Middle name (optional)')).toHaveFocus()
+    type('Middle name (optional)', 'Rose')
+    type('Nickname (optional)', 'Dede')
+    type('Month', '3')
+    type('Day', '14')
+    type('Year', '1990')
+    proceed()
 
-    send()
+    expect(screen.getByRole('heading', { name: 'Who are you related to?' })).toBeInTheDocument()
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuetext', 'Step 2 of 4')
+    click('son')
+    type('of', ' Jean-Robert Pluviose ')
+    proceed()
 
-    expect(await screen.findByRole('heading', { name: 'Thank you, Darline' })).toHaveFocus()
-    expect(fetch).toHaveBeenCalledWith('/api/access-requests', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        full_name: 'Darline Monestime',
-        email: 'darline.monestime@example.com',
-        side: 'first',
-        relationship: 'son',
-        related_names: ['Frantz Monestime'],
-        note: 'Cousin Maya told me about the site.',
-        website: '',
-      }),
+    type('Email', 'nadege@example.com')
+    type('Anything else the admins should know? (optional)', 'Cousin Maya told me.')
+    proceed()
+
+    expect(screen.getByRole('heading', { name: 'Does this look right?' })).toBeInTheDocument()
+    expect(screen.getByText('Nadège Rose Pluviose “Dede”')).toBeInTheDocument()
+    expect(screen.getByText('March 14, 1990')).toBeInTheDocument()
+    expect(screen.getByText('Son of Jean-Robert Pluviose')).toBeInTheDocument()
+    click('Send my request')
+
+    expect(await screen.findByRole('heading', { name: 'Thank you, Dede' })).toHaveFocus()
+    expect(fetch).toHaveBeenCalledWith('/api/access-requests', expect.objectContaining({ method: 'POST' }))
+    expect(sentBody(fetch)).toEqual({
+      first_name: 'Nadège',
+      middle_name: 'Rose',
+      last_name: 'Pluviose',
+      nickname: 'Dede',
+      birth_date: '1990-03-14',
+      email: 'nadege@example.com',
+      side: 'first',
+      relationship: 'son',
+      related_names: ['Jean-Robert Pluviose'],
+      note: 'Cousin Maya told me.',
+      website: '',
     })
+  })
+
+  it('counts a wife, husband or partner as married in, and sends no name when none is given', async () => {
+    const fetch = renderPage()
+    aboutYou()
+    click('wife, husband or partner')
+    proceed()
+    type('Email', 'nadege@example.com')
+    proceed()
+    expect(screen.getByText('Wife, husband or partner')).toBeInTheDocument()
+
+    click('Send my request')
+
+    await screen.findByRole('heading', { name: 'Thank you, Nadège' })
+    expect(sentBody(fetch)).toMatchObject({ side: 'married_in', relationship: 'wife, husband or partner', related_names: [] })
+  })
+
+  it.each([
+    { name: 'no first name', first: '  ', day: '14', year: '1990', alert: 'Add your first name.', focus: 'First name' },
+    { name: 'no birthday', first: 'Nadège', day: '', year: '', alert: 'Add the month, day and year of your birthday.', focus: 'Day' },
+    { name: 'a day that month never has', first: 'Nadège', day: '31', year: '1990', alert: 'That date doesn’t exist.', focus: 'Day' },
+    { name: 'no year', first: 'Nadège', day: '14', year: '', alert: 'Add the month, day and year of your birthday.', focus: 'Year' },
+    { name: 'a year that isn’t a number', first: 'Nadège', day: '14', year: 'abcd', alert: 'Enter the year with four digits, 1900 or later.', focus: 'Year' },
+    { name: 'a year before 1900', first: 'Nadège', day: '14', year: '1899', alert: 'Enter the year with four digits, 1900 or later.', focus: 'Year' },
+    { name: 'a birthday years ahead', first: 'Nadège', day: '14', year: '2999', alert: 'Pick a date that isn’t in the future.', focus: 'Year' },
+  ])('stays on About you with $name', ({ first, day, year, alert, focus }) => {
+    renderPage()
+    type('First name', first)
+    type('Last name', 'Pluviose')
+    type('Month', first.trim() ? '2' : '3')
+    type('Day', day)
+    type('Year', year)
+
+    proceed()
+
+    expect(screen.getByRole('alert')).toHaveTextContent(alert)
+    expect(screen.getByLabelText(focus)).toHaveFocus()
+    expect(screen.getByRole('heading', { name: 'About you' })).toBeInTheDocument()
+  })
+
+  it('wants an email that looks like one', () => {
+    renderPage()
+    aboutYou()
+    proceed()
+    type('Email', 'nadege')
+
+    proceed()
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter an email like you@example.com.')
+  })
+
+  it('keeps answers going back, and returns to the review after an edit', () => {
+    renderPage()
+    throughToReview()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit name' }))
+    expect(screen.getByLabelText('First name')).toHaveValue(' Nadège ')
+    type('First name', 'Nadia')
+    proceed()
+
+    expect(screen.getByRole('heading', { name: 'Does this look right?' })).toBeInTheDocument()
+    expect(screen.getByText('Nadia Pluviose')).toBeInTheDocument()
+    click('Back')
+    expect(screen.getByLabelText('Email')).toHaveValue('nadege@example.com')
   })
 
   it('sends what a bot puts in the hidden website field, so the server can drop it', async () => {
     const fetch = renderPage()
-    fillRequired()
     const trap = document.getElementById('ra-website')!
     expect(trap.closest('[aria-hidden="true"]')).not.toBeNull()
     expect(trap).toHaveAttribute('tabindex', '-1')
-
     fireEvent.change(trap, { target: { value: 'https://spam.example.com' } })
-    send()
+    throughToReview()
 
-    await screen.findByRole('heading', { name: 'Thank you, Darline' })
-    expect(fetch).toHaveBeenCalledWith(
-      '/api/access-requests',
-      expect.objectContaining({ body: expect.stringContaining('"website":"https://spam.example.com"') }),
+    click('Send my request')
+
+    await screen.findByRole('heading', { name: 'Thank you, Nadège' })
+    expect(sentBody(fetch)).toMatchObject({ website: 'https://spam.example.com' })
+  })
+
+  it('shows the server’s reason and clears it on the next move', async () => {
+    renderPage(() =>
+      Promise.resolve(Response.json({ error: { code: 'validation_error', message: 'invalid access request: a birthday is required' } }, { status: 400 })),
     )
-  })
+    throughToReview()
 
-  it('offers the family or married in as one choice', () => {
-    renderPage()
-    const pluviose = screen.getByRole('radio', { name: 'Pluviose family' })
-    const married = screen.getByRole('radio', { name: 'Married into the family' })
+    click('Send my request')
 
-    fireEvent.click(pluviose)
-    expect(pluviose).toBeChecked()
-
-    fireEvent.click(married)
-    expect(pluviose).not.toBeChecked()
-    expect(married).toBeChecked()
-  })
-
-  it('adds name fields up to four, focusing each new one', () => {
-    renderPage()
-    expect(screen.getAllByPlaceholderText('Their full name')).toHaveLength(2)
-
-    fireEvent.click(screen.getByRole('button', { name: '+ Add another name' }))
-    fireEvent.click(screen.getByRole('button', { name: '+ Add another name' }))
-
-    expect(screen.getAllByPlaceholderText('Their full name')).toHaveLength(4)
-    expect(screen.getAllByPlaceholderText('Their full name')[3]).toHaveFocus()
-    expect(screen.queryByRole('button', { name: '+ Add another name' })).not.toBeInTheDocument()
-  })
-
-  it('asks for a name made of more than spaces before sending', () => {
-    const fetch = renderPage()
-    type('Your full name', '   ')
-    type('Email', 'darline.monestime@example.com')
-
-    send()
-
-    expect(screen.getByRole('alert')).toHaveTextContent('Enter your full name.')
-    expect(screen.getByLabelText('Your full name')).toHaveFocus()
-    expect(fetch).not.toHaveBeenCalled()
-  })
-
-  it('shows a failed send and clears the message on the next edit', async () => {
-    renderPage(() => Promise.resolve(Response.json({ error: { code: 'rate_limited', message: 'x' } }, { status: 429 })))
-    fillRequired()
-
-    send()
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('Too many tries.')
-    type('Email', 'darline@example.com')
+    expect(await screen.findByRole('alert')).toHaveTextContent('A birthday is required.')
+    click('Back')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  it('sends once and locks the form while sending', async () => {
+  it('sends once and holds the screen while sending', async () => {
     const fetch = renderPage(() => new Promise<Response>(() => {}))
-    fillRequired()
+    throughToReview()
 
-    send()
+    click('Send my request')
     fireEvent.click(await screen.findByRole('button', { name: 'Sending…' }))
-    // A second send would reach fetch a tick later, so give it one.
+    click('Back')
     await new Promise((resolve) => setTimeout(resolve, 0))
 
     expect(fetch).toHaveBeenCalledTimes(1)
-    expect(screen.getByLabelText('Email')).toHaveAttribute('readonly')
-    fireEvent.click(screen.getByRole('radio', { name: 'Pluviose family' }))
-    expect(screen.getByRole('radio', { name: 'Pluviose family' })).not.toBeChecked()
+    expect(screen.getByRole('heading', { name: 'Does this look right?' })).toBeInTheDocument()
   })
 })

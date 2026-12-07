@@ -38,18 +38,51 @@ afterEach(() => {
 })
 
 describe('SuggestCard', () => {
-  it.each<{ name: string; fields: Record<string, string>; body: object }>([
+  it.each<{ name: string; fields: Record<string, string>; body: object; thanks: string }>([
     {
       name: 'everything filled in, related to you by default',
-      fields: { 'Their full name': ' Darline Monestime ', 'Their email': 'darline@example.com', Relationship: 'cousin', 'Anything else? (optional)': 'Lives in Montréal.' },
-      body: { full_name: 'Darline Monestime', email: 'darline@example.com', relationship: 'cousin', related_names: ['Maya Pluviose'], note: 'Lives in Montréal.', person_id: 'maya' },
+      fields: {
+        'First name': ' Darline ',
+        'Middle name (optional)': 'Rose',
+        'Last name': 'Monestime',
+        'Nickname (optional)': ' Dada ',
+        'Their birthday (optional)': '1990-03-14',
+        'Their email': 'darline@example.com',
+        Relationship: 'cousin',
+        'Anything else? (optional)': 'Lives in Montréal.',
+      },
+      body: {
+        first_name: 'Darline',
+        middle_name: 'Rose',
+        last_name: 'Monestime',
+        nickname: 'Dada',
+        birth_date: '1990-03-14',
+        email: 'darline@example.com',
+        relationship: 'cousin',
+        related_names: ['Maya Pluviose'],
+        note: 'Lives in Montréal.',
+        person_id: 'maya',
+      },
+      thanks: 'Dada',
     },
     {
       name: 'only a name and an email',
-      fields: { 'Their full name': 'Darline Monestime', 'Their email': 'darline@example.com', 'Related to': ' ' },
-      body: { full_name: 'Darline Monestime', email: 'darline@example.com', relationship: null, related_names: [], note: '', person_id: 'maya' },
+      fields: { 'First name': 'Darline', 'Last name': 'Monestime', 'Their email': 'darline@example.com', 'Related to': ' ' },
+      body: {
+        first_name: 'Darline',
+        middle_name: '',
+        last_name: 'Monestime',
+        nickname: '',
+        birth_date: '',
+        email: 'darline@example.com',
+        relationship: null,
+        related_names: [],
+        note: '',
+        person_id: 'maya',
+      },
+      thanks: 'Darline',
     },
-  ])('sends a suggestion with $name, then thanks you', async ({ fields, body }) => {
+  ])('sends a suggestion with $name, then thanks you', async ({ fields, body, thanks }) => {
     const { fetch } = renderCard({ 'POST /api/me/suggestions': { status: 202, body: {} } })
     expect(
       screen.getByText('Suggest a relative and an admin will take a look. If they approve, your relative gets an invitation by email.'),
@@ -61,7 +94,7 @@ describe('SuggestCard', () => {
     fireEvent.click(form().getByRole('button', { name: 'Send suggestion' }))
 
     expect(
-      await screen.findByText('Thanks. An admin will take a look, and if they approve, Darline gets an invitation by email.'),
+      await screen.findByText(`Thanks. An admin will take a look, and if they approve, ${thanks} gets an invitation by email.`),
     ).toBeInTheDocument()
     expect(suggested(fetch)).toBe(JSON.stringify(body))
     expect(screen.queryByRole('form')).not.toBeInTheDocument()
@@ -70,25 +103,31 @@ describe('SuggestCard', () => {
   it('opens a fresh form for someone else', async () => {
     renderCard({ 'POST /api/me/suggestions': { status: 202, body: {} } })
     fireEvent.click(screen.getByRole('button', { name: 'Suggest a relative' }))
-    fill({ 'Their full name': 'Darline Monestime', 'Their email': 'darline@example.com' })
+    fill({ 'First name': 'Darline', 'Last name': 'Monestime', 'Their email': 'darline@example.com' })
     fireEvent.click(form().getByRole('button', { name: 'Send suggestion' }))
 
     fireEvent.click(await screen.findByRole('button', { name: 'Suggest someone else' }))
 
-    expect(form().getByLabelText('Their full name')).toHaveValue('')
+    expect(form().getByLabelText('First name')).toHaveValue('')
     expect(screen.queryByText(/Thanks/)).not.toBeInTheDocument()
   })
 
   it.each([
     {
-      name: 'a blank name is caught before sending',
-      fields: { 'Their full name': '  ', 'Their email': 'darline@example.com' },
+      name: 'a blank first name is caught before sending',
+      fields: { 'First name': '  ', 'Last name': 'Monestime', 'Their email': 'darline@example.com' },
       answer: undefined,
-      says: 'Enter their full name.',
+      says: 'Enter their first name.',
+    },
+    {
+      name: 'a missing last name is caught before sending',
+      fields: { 'First name': 'Darline', 'Last name': ' ', 'Their email': 'darline@example.com' },
+      answer: undefined,
+      says: 'Enter their last name.',
     },
     {
       name: 'the server’s refusal is shown in its own words',
-      fields: { 'Their full name': 'Darline Monestime', 'Their email': 'darline@' },
+      fields: { 'First name': 'Darline', 'Last name': 'Monestime', 'Their email': 'darline@' },
       answer: {
         status: 400,
         body: { error: { code: 'validation_error', message: 'invalid access request: the email must be an address like name@example.com' } },
@@ -97,7 +136,7 @@ describe('SuggestCard', () => {
     },
     {
       name: 'a login relinked meanwhile is told to refresh',
-      fields: { 'Their full name': 'Darline Monestime', 'Their email': 'darline@example.com' },
+      fields: { 'First name': 'Darline', 'Last name': 'Monestime', 'Their email': 'darline@example.com' },
       answer: { status: 409, body: { error: { code: 'conflict', message: 'your login is linked to someone else now' } } },
       says: 'Your login is now linked to someone else in the tree.',
     },
@@ -112,10 +151,25 @@ describe('SuggestCard', () => {
     expect(suggested(fetch) !== undefined).toBe(answer !== undefined)
   })
 
+  it('catches a half-typed birthday instead of dropping it', () => {
+    const { fetch } = renderCard({ 'POST /api/me/suggestions': { status: 202, body: {} } })
+    fireEvent.click(screen.getByRole('button', { name: 'Suggest a relative' }))
+    fill({ 'First name': 'Darline', 'Last name': 'Monestime', 'Their email': 'darline@example.com' })
+    const born = form().getByLabelText('Their birthday (optional)')
+    Object.defineProperty(born, 'validity', { value: { badInput: true } })
+    fireEvent.input(born)
+
+    fireEvent.click(form().getByRole('button', { name: 'Send suggestion' }))
+
+    expect(form().getByRole('alert')).toHaveTextContent('Finish their birthday, or clear it.')
+    expect(born).toHaveFocus()
+    expect(suggested(fetch)).toBeUndefined()
+  })
+
   it('cancels without sending', () => {
     const { fetch } = renderCard()
     fireEvent.click(screen.getByRole('button', { name: 'Suggest a relative' }))
-    fill({ 'Their full name': 'Darline Monestime' })
+    fill({ 'First name': 'Darline' })
 
     fireEvent.click(form().getByRole('button', { name: 'Cancel' }))
 
@@ -127,8 +181,8 @@ describe('SuggestCard', () => {
   it('moves keyboard focus into the form, then to the thank-you line once sent', async () => {
     renderCard({ 'POST /api/me/suggestions': { status: 202, body: {} } })
     fireEvent.click(screen.getByRole('button', { name: 'Suggest a relative' }))
-    expect(form().getByLabelText('Their full name')).toHaveFocus()
-    fill({ 'Their full name': 'Darline Monestime', 'Their email': 'darline@example.com' })
+    expect(form().getByLabelText('First name')).toHaveFocus()
+    fill({ 'First name': 'Darline', 'Last name': 'Monestime', 'Their email': 'darline@example.com' })
 
     fireEvent.click(form().getByRole('button', { name: 'Send suggestion' }))
 

@@ -551,3 +551,8 @@
   font-size: 14px;
   color: var(--muted);
 }
+
+.nickname {
+  font-weight: 400;
+  color: var(--muted);
+}

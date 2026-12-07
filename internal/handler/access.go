@@ -32,7 +32,11 @@ func NewAccess(svc AccessService) *Access {
 // accessForm is what someone asking, or a member suggesting a relative, fills in. A member's is the whole body:
 // they're signed in, so it has no honeypot.
 type accessForm struct {
-	FullName     string   `json:"full_name"`
+	FirstName    string   `json:"first_name"`
+	MiddleName   *string  `json:"middle_name"`
+	LastName     string   `json:"last_name"`
+	Nickname     *string  `json:"nickname"`
+	BirthDate    *string  `json:"birth_date"`
 	Email        string   `json:"email"`
 	Side         *string  `json:"side"`
 	Relationship *string  `json:"relationship"`
@@ -59,6 +63,11 @@ type accessRequestsResponse struct {
 type accessRequestResponse struct {
 	ID           uuid.UUID             `json:"id"`
 	FullName     string                `json:"full_name"`
+	FirstName    *string               `json:"first_name"`
+	MiddleName   *string               `json:"middle_name"`
+	LastName     *string               `json:"last_name"`
+	Nickname     *string               `json:"nickname"`
+	BirthDate    *string               `json:"birth_date"`
 	Email        string                `json:"email"`
 	Side         *string               `json:"side"`
 	Relationship *string               `json:"relationship"`
@@ -134,7 +143,8 @@ func (a *Access) List(w http.ResponseWriter, r *http.Request) {
 			names = append(names, relatedNameResponse{Name: n.Name, Match: (*personNameResponse)(n.Match)})
 		}
 		resp.Requests = append(resp.Requests, accessRequestResponse{
-			ID: req.ID, FullName: req.FullName, Email: req.Email, Side: req.Side, Relationship: req.Relationship,
+			ID: req.ID, FullName: req.FullName, FirstName: req.FirstName, MiddleName: req.MiddleName, LastName: req.LastName,
+			Nickname: req.Nickname, BirthDate: req.BirthDate, Email: req.Email, Side: req.Side, Relationship: req.Relationship,
 			RelatedNames: names, Note: req.Note, Source: req.Source, SuggestedBy: (*personNameResponse)(req.SuggestedBy),
 			Status: req.Status, ReviewedAt: req.ReviewedAt, CreatedAt: req.CreatedAt,
 		})

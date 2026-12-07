@@ -25,6 +25,11 @@ type AccessRequest struct {
 	ReviewedAt    *time.Time
 	InvitedUserID *uuid.UUID
 	CreatedAt     time.Time
+	FirstName     *string
+	MiddleName    *string
+	LastName      *string
+	Nickname      *string
+	BirthDate     *time.Time
 }
 
 type AuthToken struct {

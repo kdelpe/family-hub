@@ -40,13 +40,20 @@ func (q *Queries) ApproveAccessRequest(ctx context.Context, arg ApproveAccessReq
 }
 
 const createAccessRequest = `-- name: CreateAccessRequest :execrows
-INSERT INTO access_requests (full_name, email, side, relationship, related_names, note, source, suggested_by)
-VALUES ($1, $2, $3, $4, $5::text[], $6, $7, $8)
+INSERT INTO access_requests (full_name, first_name, middle_name, last_name, nickname, birth_date, email, side,
+  relationship, related_names, note, source, suggested_by)
+VALUES ($1, $2, $3, $4, $5, $6, $7,
+  $8, $9, $10::text[], $11, $12, $13)
 ON CONFLICT (email) WHERE status = 'pending' DO NOTHING
 `
 
 type CreateAccessRequestParams struct {
 	FullName     string
+	FirstName    *string
+	MiddleName   *string
+	LastName     *string
+	Nickname     *string
+	BirthDate    *time.Time
 	Email        string
 	Side         *string
 	Relationship *string
@@ -60,6 +67,11 @@ type CreateAccessRequestParams struct {
 func (q *Queries) CreateAccessRequest(ctx context.Context, arg CreateAccessRequestParams) (int64, error) {
 	result, err := q.db.Exec(ctx, createAccessRequest,
 		arg.FullName,
+		arg.FirstName,
+		arg.MiddleName,
+		arg.LastName,
+		arg.Nickname,
+		arg.BirthDate,
 		arg.Email,
 		arg.Side,
 		arg.Relationship,
@@ -108,7 +120,7 @@ func (q *Queries) DeleteOldDeclinedAccessRequests(ctx context.Context, batch int
 }
 
 const listAccessRequests = `-- name: ListAccessRequests :many
-SELECT r.id, r.full_name, r.email, r.side, r.relationship, r.related_names, r.note, r.source, r.status,
+SELECT r.id, r.full_name, r.first_name, r.middle_name, r.last_name, r.nickname, r.birth_date, r.email, r.side, r.relationship, r.related_names, r.note, r.source, r.status,
   r.reviewed_at, r.created_at, sp.id AS suggester_person_id, sp.first_name AS suggester_first_name, sp.last_name AS suggester_last_name,
   sp.nickname AS suggester_nickname
 FROM access_requests r
@@ -122,6 +134,11 @@ LIMIT 500
 type ListAccessRequestsRow struct {
 	ID                 uuid.UUID
 	FullName           string
+	FirstName          *string
+	MiddleName         *string
+	LastName           *string
+	Nickname           *string
+	BirthDate          *time.Time
 	Email              string
 	Side               *string
 	Relationship       *string
@@ -151,6 +168,11 @@ func (q *Queries) ListAccessRequests(ctx context.Context) ([]ListAccessRequestsR
 		if err := rows.Scan(
 			&i.ID,
 			&i.FullName,
+			&i.FirstName,
+			&i.MiddleName,
+			&i.LastName,
+			&i.Nickname,
+			&i.BirthDate,
 			&i.Email,
 			&i.Side,
 			&i.Relationship,
