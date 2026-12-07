@@ -13,12 +13,6 @@
   font-weight: 600;
 }
 
-.nickname {
-  font-family: var(--font-serif);
-  font-size: 19px;
-  color: var(--text-2);
-}
-
 .back {
   text-align: center;
   color: var(--accent);

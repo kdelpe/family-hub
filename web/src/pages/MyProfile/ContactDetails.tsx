@@ -20,8 +20,8 @@ import { formatPhone } from '../../lib/phone'
 import { useContactSaved } from '../../lib/useContactSaved'
 import styles from './MyProfile.module.css'
 
-// Your own on My profile; anyone's for an admin managing their profile, where firstName names them.
-export function ContactDetails({ owner, firstName }: { owner: ContactOwner; firstName?: string }) {
+// Your own on My profile; anyone's on an admin's Manage profile. hint says who decides what's shared.
+export function ContactDetails({ owner, hint }: { owner: ContactOwner; hint: string }) {
   const contacts = useQuery(editableContactsQuery(owner))
   const [adding, setAdding] = useState(false)
   // Each open editor stands alone, so opening another never closes one mid-save.
@@ -43,11 +43,7 @@ export function ContactDetails({ owner, firstName }: { owner: ContactOwner; firs
         <h2 id="mp-contact" className={styles.cardTitle}>
           Contact details
         </h2>
-        <span className={styles.muted}>
-          {owner.mine
-            ? 'Nothing is shared until you turn it on.'
-            : `What you add starts hidden. Turn it on only once ${firstName} says it’s OK.`}
-        </span>
+        <span className={styles.muted}>{hint}</span>
       </div>
       {(contacts.isPending || contacts.error instanceof RelinkedError) && <p className={styles.muted}>Loading…</p>}
       {contacts.isError && !(contacts.error instanceof RelinkedError) && <p role="alert">{errorMessage(contacts.error)}</p>}

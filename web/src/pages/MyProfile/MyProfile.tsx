@@ -26,8 +26,8 @@ export function MyProfile() {
         {person ? (
           // Keyed by person: if an admin relinks the login, nothing typed for one person may be saved to another.
           <Fragment key={person.id}>
-            <StoryCard person={person} mine label="Your story" details={<Details person={person} />} />
-            <ContactDetails owner={{ personId: person.id, mine: true }} />
+            <StoryCard person={person} label="Your story" details={<Details person={person} />} />
+            <ContactDetails owner={{ personId: person.id, mine: true }} hint="Nothing is shared until you turn it on." />
           </Fragment>
         ) : !personSettled ? (
           // Briefly, after an admin relinks the login: who it's linked to now is still loading.
@@ -54,8 +54,8 @@ export function MyProfile() {
   )
 }
 
-// Your own (mine), or anyone's for an admin, who saves it through the admin edit.
-export function StoryCard({ person, mine, label, details }: { person: Person; mine: boolean; label: string; details: ReactNode }) {
+// Your own, or anyone's on an admin's Manage profile.
+export function StoryCard({ person, label, details }: { person: Person; label: string; details: ReactNode }) {
   const queryClient = useQueryClient()
   const [draft, setDraft] = useState<string | null>(null)
   const [justSaved, setJustSaved] = useState(false)
@@ -63,7 +63,7 @@ export function StoryCard({ person, mine, label, details }: { person: Person; mi
   const text = draft ?? person.bio ?? ''
   const changed = draft !== null && draft.trim() !== saved
   const save = useMutation({
-    mutationFn: () => (mine ? updateOwnProfile : updatePerson)(person.id, { bio: text.trim() || null }),
+    mutationFn: () => updatePerson(person.id, { bio: text.trim() || null }),
     onMutate: sessionGeneration,
     onSuccess: (updated, _, since) => {
       if (!sameSession(since)) {
@@ -71,8 +71,7 @@ export function StoryCard({ person, mine, label, details }: { person: Person; mi
       }
       // Only the story: a details save answering out of order mustn't be undone by this one.
       queryClient.setQueryData<Person>(personKeys.one(person.id), (old) => old && { ...old, bio: updated.bio })
-      // A read that left before this save mustn't land after it: fetch what was committed.
-      void queryClient.invalidateQueries({ queryKey: personKeys.one(person.id) })
+      refreshPersonViews(queryClient)
       setDraft(null)
       setJustSaved(true)
     },
@@ -149,12 +148,32 @@ const today = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-export const cameraIcon = (
+const cameraIcon = (
   <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24">
     <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
     <circle cx="12" cy="13" r="3.5" />
   </svg>
 )
+
+// The photo, name and birthday at the top of a profile card; children is its edit control.
+export function Who({ person, onEdit, children }: { person: Person; onEdit: () => void; children: ReactNode }) {
+  const born = bornOn(person.birth_date, person.birth_date_precision)
+  return (
+    <div className={styles.who}>
+      {/* A pointer shortcut to the edit control, so keyboards and screen readers meet one control, not two. */}
+      <button type="button" onClick={onEdit} tabIndex={-1} aria-hidden="true" className={styles.avatarButton}>
+        <span className={styles.avatar}>{initials(person)}</span>
+        <span className={styles.camera}>{cameraIcon}</span>
+      </button>
+      <div className={styles.whoWords}>
+        <span className={styles.name}>{fullName(person)}</span>
+        {person.nickname && <span className={styles.nickname}>“{person.nickname}”</span>}
+        <span className={styles.muted}>{born ? `Born ${born}` : 'No birthday yet'}</span>
+        {children}
+      </div>
+    </div>
+  )
+}
 
 // Name and birthday are each person's to fix: admins can't know every birthday (architecture §4).
 function Details({ person }: { person: Person }) {
@@ -229,20 +248,11 @@ function Details({ person }: { person: Person }) {
 
   if (!editing) {
     return (
-      <div className={styles.who}>
-        {/* A pointer shortcut to the Edit link, so keyboards and screen readers meet one control, not two. */}
-        <button type="button" onClick={open} tabIndex={-1} aria-hidden="true" className={styles.avatarButton}>
-          <span className={styles.avatar}>{initials(person)}</span>
-          <span className={styles.camera}>{cameraIcon}</span>
+      <Who person={person} onEdit={open}>
+        <button type="button" onClick={open} aria-label="Edit your name, birthday and photo" className={styles.edit}>
+          Edit
         </button>
-        <div className={styles.whoWords}>
-          <span className={styles.name}>{fullName(person)}</span>
-          <span className={styles.muted}>{born ? `Born ${born}` : 'No birthday yet'}</span>
-          <button type="button" onClick={open} aria-label="Edit your name, birthday and photo" className={styles.edit}>
-            Edit
-          </button>
-        </div>
-      </div>
+      </Who>
     )
   }
 

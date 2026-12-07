@@ -110,12 +110,30 @@ describe('ManageProfile', () => {
       members: [{ id: 'u2', email: 'nadege@example.com', role: 'member', person: { id: 'nadege', first_name: 'Nadège', last_name: 'Pluviose' }, status: 'active', invite_expires_at: null }] as Member[],
       want: 'She can change this too, on her own My profile.',
     },
+    {
+      name: 'a login turned off',
+      members: [{ id: 'u2', email: 'nadege@example.com', role: 'member', person: { id: 'nadege', first_name: 'Nadège', last_name: 'Pluviose' }, status: 'disabled', invite_expires_at: null }] as Member[],
+      want: 'Nadège’s login is turned off, so admins keep it up to date.',
+    },
+    { name: 'a failed check', members: [] as Member[], usersFail: true, want: 'We couldn’t check whether Nadège has a login.' },
     { name: 'someone who has passed away', members: [] as Member[], deceased: true, want: 'Admins keep Nadège’s profile up to date.' },
-  ])('says who keeps it up to date: $name', async ({ members, deceased = false, want }) => {
-    renderPage({ members, answers: { 'GET /api/persons/nadege': { status: 200, body: { ...rose, is_deceased: deceased } } } })
+  ])('says who keeps it up to date: $name', async ({ members, deceased = false, usersFail = false, want }) => {
+    renderPage({
+      members,
+      answers: {
+        'GET /api/persons/nadege': { status: 200, body: { ...rose, is_deceased: deceased } },
+        ...(usersFail && { 'GET /api/admin/users?limit=100': { status: 500 } }),
+      },
+    })
 
     const note = await screen.findByRole('note')
     await waitFor(() => expect(note).toHaveTextContent(want))
+  })
+
+  it('asks no consent for the contacts of someone who has passed away', async () => {
+    renderPage({ answers: { 'GET /api/persons/nadege': { status: 200, body: { ...rose, is_deceased: true } } } })
+
+    expect(await screen.findByText('What you add starts hidden.')).toBeInTheDocument()
   })
 
   it('saves their story and contacts through the admin routes', async () => {
