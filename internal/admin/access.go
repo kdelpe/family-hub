@@ -368,8 +368,11 @@ func normalizeRequest(in AccessRequestInput, needBirthday bool) (request, error)
 			return r, invalidRequest("the birthday must be a date like 1990-03-14")
 		}
 		// A day of grace: it can already be tomorrow where they are (as for a person's birthday).
-		if born.After(time.Now().AddDate(0, 0, 1)) || born.Year() < 1900 {
-			return r, invalidRequest("the birthday must be a real date, not in the future")
+		if born.After(time.Now().AddDate(0, 0, 1)) {
+			return r, invalidRequest("the birthday can't be in the future")
+		}
+		if born.Year() < 1900 {
+			return r, invalidRequest("the birthday must be in 1900 or later")
 		}
 		r.birthDate, r.BirthDate = &born, new(born.Format(time.DateOnly))
 	} else if needBirthday {
