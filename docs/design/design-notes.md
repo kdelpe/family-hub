@@ -34,7 +34,7 @@ Warm, archival, calm. Parchment ground, cream cards, one deep green accent, a se
 | `--bg` | `#F6F1E7` | Page ground |
 | `--surface` | `#FFFDF8` | Cards, inputs, panels |
 | `--surface-soft` | `#FBF7EF` | Soft panels (tree area, household boxes, textareas) |
-| `--brand-panel` | `#EFE7D8` | Hover on account-menu and admin-drawer items and the drawer buttons (the sign-in panel is the green cover since 2026-11-25) |
+| `--brand-panel` | `#EFE7D8` | Hover on account-menu and admin-drawer items and the drawer buttons |
 | `--nav-active` | `#E9E0CF` | Current menu item, segmented control track |
 | `--border` | `#E2D9C8` | Card and panel borders |
 | `--divider` | `#EFE8DA` | Lines inside cards |
@@ -146,21 +146,20 @@ Primary: pill, `--accent` background, white 600 text. Secondary: pill, transpare
 
 ## 3. Before signing in (in this order)
 
-All five pages (and First setup, §3.4) share a two-column layout: **left brand panel**, **right form** (max-width 420–460px, centered, fades up 14px on load).
+All five pages (and First setup, §3.4) share one layout (owner's call, 2026-12-05, replacing the green cover of 2026-11-25): they should look like the signed-in site, not a separate book cover.
 
-**Brand panel** (owner's pick A, 2026-11-25): the menu's **green cover** (`--accent` to `--cover-deep`, a thin gold double frame), so signing in opens the same book. Top to bottom, all centered: the logo on the cover (in gold) + name stacked, the name in `--on-cover-current` and *Family Hub* in `--gold-pale` · the animated tree (§6.1) filling the middle, drawn in gold with buds that show on green (`--cover-tree-*`, `--cover-hill-*`, `--cover-leaf-1…7`) · tagline in Fraunces 26px, breaking after "stories,": *"A private home for our family's stories, / photos and history."* · proverb in italic `--on-cover-soft`: *"Sa w plante, se li w rekòlte." — What you plant is what you harvest.*
-
-**The form side** gets the sky band and its dots, as every signed-in page has (§2.1).
-
-**Under 960px**, where the two stack, the cover shrinks to a green bar over the form: the logo and name in a row, no tree or words, so the form starts on the first screen.
+- **Background:** the sky band and its dots, as every signed-in page has (§2.1). No green panel.
+- **Brand bar** on top, as wide as the card: the logo in `--accent` (34px) beside *Pluviose* (Fraunces 20px) over *FAMILY HUB* (10px, tracked, `--muted`). On every page but Sign in and First setup, a **Sign in** link sits at its right; pages have no "← Back to sign in" link at the top of their own.
+- **One white card** (`--surface`, 22px radius, soft shadow, max-width 480px, centered, fades up on load) holds the page: heading in Fraunces 30px, then the form.
+- **Proverb** at the foot of the page, italic `--muted`: *"Sa w plante, se li w rekòlte." What you plant is what you harvest.*
+- On phones the card takes the full width less a 16px gutter, with tighter padding.
+- The checked-in mockups for these pages (`docs/design/pages/Login.dc.html` and the others) still show the green cover; the prototype the owner approved on 2026-12-05 replaces them: https://claude.ai/artifact/TnaARsoc9sjtQK8NUtYjN4
 
 ### 3.1 Sign in
-- Heading **"Lakay se lakay"** (`lang="ht"`), subline *"There's no place like home."*
+- Heading **"Sign in"**, nothing under it (owner, 2026-12-05: shorter is better).
 - Email; Password with **Show / Hide**; "Forgot password?" link beside the password label.
-- **Sign in** (primary), then centered: *"First time here? **Request access**"*.
-- Small centered line: *"Already invited? Use the link in your invitation email."*
-- No separate "New here?" box: the line under Sign in is the only Request access entry point.
-- Never say "Welcome back" (we don't know who's visiting). Optional later: "Welcome back" only if this device has signed in before (a localStorage flag, no name stored).
+- **Sign in** (primary). Under the card, centered: *"New to the family hub? **Request access**"*, the only Request access entry point.
+- Never say "Welcome back" (we don't know who's visiting).
 
 ### 3.2 Request access
 - Intro: *"Tell us a little about yourself and an admin will take a look. If they approve, you'll get an invitation by email."* (No family surnames, since in-laws and married relatives may not carry them.)
@@ -420,7 +419,8 @@ Wording rule everywhere: say **"admin"**, not "family admin".
 
 Everything here is decorative; with reduced motion, show the final frame without animation.
 
-### 6.1 Sign-in tree (all five pre-login pages)
+### 6.1 Sign-in tree (retired)
+Removed with the green cover on 2026-12-05 (§3); kept here for the drawing trick the tree page reuses.
 Generated once (seeded, deterministic) and embedded as inline SVG:
 - **Shape:** trunk 235 units from the ground, recursive branching to 6 levels (2 splits, sometimes 3 near the trunk), spread 23°→19° per level, each branch 70–80% of its parent, slight random bend, angles pulled 22% toward vertical so the crown is taller than wide. Stroke widths 7.5 → 1.4; round caps. ~136 branches.
 - **Leaves (~116):** at most forks, part-way along some branches, and every tip; radius 7–16; palette in §1.1.
@@ -443,7 +443,7 @@ Generated once (seeded, deterministic) and embedded as inline SVG:
 - No looping motion anywhere else.
 
 ### 6.4 Pausing the motion
-The swaying, the leaf colour cycle, and the Home photo/caption cycle run longer than 5 seconds beside other content, so each tree gets a **Pause motion / Play motion** text button (a real `<button>` whose text says what it will do, so no `aria-pressed`, 13px `--muted` under the tree or its caption, 44px tall hit area). Pausing freezes everything as it is (portraits stay on their initials) and stops the photo cycle; it's one choice for the whole site, remembered for the session. With reduced motion there is nothing to pause, so the button is hidden. (WCAG 2.2.2.) **Exception, owner's choice (2026-11-14):** the sign-in tree on the five pre-login pages has no pause button, as in their mockups. **Owner's choice (2026-11-21):** neither has the family tree page, for more room; its portraits follow the choice made on Home, and reduced motion still stops them. **Owner's choice (2026-11-22):** nor does the Home tree, whose leaves now sway; it follows reduced motion and a choice already made elsewhere. The Members book has none either, as drawn: its sheen, cover lift, peeking corner and portrait fades follow the same choice (§4.3).
+The swaying, the leaf colour cycle, and the Home photo/caption cycle run longer than 5 seconds beside other content, so each tree gets a **Pause motion / Play motion** text button (a real `<button>` whose text says what it will do, so no `aria-pressed`, 13px `--muted` under the tree or its caption, 44px tall hit area). Pausing freezes everything as it is (portraits stay on their initials) and stops the photo cycle; it's one choice for the whole site, remembered for the session. With reduced motion there is nothing to pause, so the button is hidden. (WCAG 2.2.2.) **Owner's choice (2026-11-21):** neither has the family tree page, for more room; its portraits follow the choice made on Home, and reduced motion still stops them. **Owner's choice (2026-11-22):** nor does the Home tree, whose leaves now sway; it follows reduced motion and a choice already made elsewhere. The Members book has none either, as drawn: its sheen, cover lift, peeking corner and portrait fades follow the same choice (§4.3).
 
 ---
 

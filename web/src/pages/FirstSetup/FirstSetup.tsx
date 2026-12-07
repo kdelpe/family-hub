@@ -31,8 +31,8 @@ export function FirstSetup() {
   return (
     <>
       <title>Getting started — Pluviose Family Hub</title>
-      <main className={`${page.main} ${page.tallMain}`}>
-        <div className={`${page.form} ${styles.column}`}>
+      <main className={page.main}>
+        <div className={page.form}>
           {person ? (
             // Keyed by person: if an admin relinks the login, nothing typed for one person goes to another.
             <Steps key={person.id} person={person} />
@@ -120,7 +120,7 @@ function Steps({ person }: { person: Person }) {
 
       {step === 0 && (
         <section aria-labelledby="fs-h0" className={`${styles.step} ${styles.about}`}>
-          <h1 ref={heading} id="fs-h0" tabIndex={-1} className={`${page.title} ${styles.title}`}>
+          <h1 ref={heading} id="fs-h0" tabIndex={-1} className={page.title}>
             Let the family see who you are
           </h1>
           <div className={styles.photoRow}>
@@ -158,7 +158,7 @@ function Steps({ person }: { person: Person }) {
 
       {step === 1 && (
         <section aria-labelledby="fs-h1" className={`${styles.step} ${styles.reach}`}>
-          <h1 ref={heading} id="fs-h1" tabIndex={-1} className={`${page.title} ${styles.title}`}>
+          <h1 ref={heading} id="fs-h1" tabIndex={-1} className={page.title}>
             How can family reach you?
           </h1>
           <p className={styles.text}>
@@ -171,7 +171,7 @@ function Steps({ person }: { person: Person }) {
 
       {step === 2 && (
         <section aria-labelledby="fs-h2" className={`${styles.step} ${styles.place}`}>
-          <h1 ref={heading} id="fs-h2" tabIndex={-1} className={`${page.title} ${styles.title}`}>
+          <h1 ref={heading} id="fs-h2" tabIndex={-1} className={page.title}>
             Here’s your place in the family
           </h1>
           <Place person={person} />

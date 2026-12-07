@@ -31,9 +31,6 @@ export function ForgotPassword() {
       <title>Forgot password — Pluviose Family Hub</title>
       <main className={page.main}>
         <div className={page.form}>
-          <Link to="/auth/login" className={page.backLink}>
-            <span aria-hidden="true">← </span>Back to sign in
-          </Link>
           {send.isSuccess ? (
             <div role="status" className={page.sentCard}>
               <div className={page.sentIcon}>
@@ -41,7 +38,7 @@ export function ForgotPassword() {
                   <path d="M3 6 H21 V18 H3 Z M3 6 L12 13 L21 6" className={page.sentIconLine} strokeWidth="2" />
                 </svg>
               </div>
-              <h1 ref={sentHeading} tabIndex={-1} className={`${page.title} ${page.sentTitle}`}>
+              <h1 ref={sentHeading} tabIndex={-1} className={page.title}>
                 Check your email
               </h1>
               <p className={page.sentText}>
@@ -57,7 +54,7 @@ export function ForgotPassword() {
           ) : (
             <form className={styles.request} onSubmit={onSubmit}>
               <div className={page.heading}>
-                <h1 className={`${page.title} ${styles.title}`}>Forgot your password?</h1>
+                <h1 className={page.title}>Forgot your password?</h1>
                 <span className={styles.intro}>Enter your email and we’ll send you a link to choose a new password.</span>
               </div>
               <div className={page.field}>
