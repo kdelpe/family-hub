@@ -66,8 +66,8 @@ func TestAuthenticateRefusesBadTokens(t *testing.T) {
 		{name: "not base64url", token: "not a token!"},
 		{name: "wrong length", token: token[:20]},
 		{name: "unknown", token: strings.Repeat("A", len(token))},
-		{name: "idle for 30 days", token: token, setup: `UPDATE sessions SET last_seen_at = now() - interval '720 hours 1 second'`},
-		{name: "past the 180-day cap", token: token, setup: `UPDATE sessions SET expires_at = now()`},
+		{name: "idle for 7 days", token: token, setup: `UPDATE sessions SET last_seen_at = now() - interval '168 hours 1 second'`},
+		{name: "past the 30-day cap", token: token, setup: `UPDATE sessions SET expires_at = now()`},
 		{name: "disabled user", token: token, setup: `UPDATE users SET disabled_at = now()`},
 	}
 
