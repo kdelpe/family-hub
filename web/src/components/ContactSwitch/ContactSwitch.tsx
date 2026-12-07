@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 
 import { sameSession, sessionGeneration } from '../../api/auth'
-import { type ContactMethod, kindOf, updateMyContact } from '../../api/contacts'
+import { type ContactMethod, type ContactOwner, kindOf, updateContact } from '../../api/contacts'
 import { refusedMessage } from '../../lib/errorMessage'
 import { useContactSaved } from '../../lib/useContactSaved'
 import styles from './ContactSwitch.module.css'
@@ -9,27 +9,27 @@ import styles from './ContactSwitch.module.css'
 // Lets other controls wait while a switch saves (useIsMutating): one row's, or with no id, any row's.
 export const contactSwitchKey = (contactId?: string) => (contactId ? (['contact-switch', contactId] as const) : (['contact-switch'] as const))
 
-const statuses = { hidden: 'Only me', on_request: 'Family can ask', family: 'Visible to family' }
+const statuses = { on_request: 'Family can ask', family: 'Visible to family' }
 
-// One of your own contact rows: "Only me", or on for the family. A phone, WhatsApp or address is then only
-// asked for, never shown (§5.2). Saves as soon as it's flipped. My profile and First setup share it.
+// A contact row off ("Only me", or "Hidden" when an admin edits someone else's) or on for the family. A phone,
+// WhatsApp or address is then only asked for, never shown (§5.2). Saves as soon as it's flipped.
 export function ContactSwitch({
-  personId,
+  owner,
   contact,
   labelledBy,
   size = 'regular',
 }: {
-  personId: string
+  owner: ContactOwner
   contact: ContactMethod
   labelledBy: string
   // First setup's mockup draws it a little tighter than My profile's.
   size?: 'regular' | 'small'
 }) {
-  const { saved, onError } = useContactSaved(personId)
+  const { saved, onError } = useContactSaved(owner)
   const on = contact.visibility !== 'hidden'
   const toggle = useMutation({
     mutationKey: contactSwitchKey(contact.id),
-    mutationFn: () => updateMyContact(contact.id, { visibility: on ? 'hidden' : kindOf(contact) ? 'on_request' : 'family' }),
+    mutationFn: () => updateContact(owner, contact.id, { visibility: on ? 'hidden' : kindOf(contact) ? 'on_request' : 'family' }),
     onMutate: sessionGeneration,
     onSuccess: (row, _, since) => sameSession(since) && saved((rows) => rows.map((r) => (r.id === row.id ? row : r))),
     onError,
@@ -52,7 +52,7 @@ export function ContactSwitch({
           <span className={styles.knob} />
         </span>
         <span id={statusId} className={styles.status}>
-          {statuses[contact.visibility]}
+          {contact.visibility === 'hidden' ? (owner.mine ? 'Only me' : 'Hidden') : statuses[contact.visibility]}
         </span>
       </button>
       {toggle.isError && (

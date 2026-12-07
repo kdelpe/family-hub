@@ -2,14 +2,15 @@ import { useIsMutating, useMutation, useQuery } from '@tanstack/react-query'
 import { type FormEvent, useId, useState } from 'react'
 
 import {
-  addMyContact,
+  addContact,
   type ContactMethod,
-  myContactsQuery,
+  type ContactOwner,
+  editableContactsQuery,
   type NewContact,
   NotYoursError,
   RelinkedError,
-  removeMyContact,
-  updateMyContact,
+  removeContact,
+  updateContact,
 } from '../../api/contacts'
 import { sameSession, sessionGeneration } from '../../api/auth'
 import { ContactSwitch, contactSwitchKey } from '../../components/ContactSwitch/ContactSwitch'
@@ -19,8 +20,9 @@ import { formatPhone } from '../../lib/phone'
 import { useContactSaved } from '../../lib/useContactSaved'
 import styles from './MyProfile.module.css'
 
-export function ContactDetails({ personId }: { personId: string }) {
-  const contacts = useQuery(myContactsQuery(personId))
+// Your own on My profile; anyone's for an admin managing their profile, where firstName names them.
+export function ContactDetails({ owner, firstName }: { owner: ContactOwner; firstName?: string }) {
+  const contacts = useQuery(editableContactsQuery(owner))
   const [adding, setAdding] = useState(false)
   // Each open editor stands alone, so opening another never closes one mid-save.
   const [editing, setEditing] = useState<ReadonlySet<string>>(new Set())
@@ -41,19 +43,23 @@ export function ContactDetails({ personId }: { personId: string }) {
         <h2 id="mp-contact" className={styles.cardTitle}>
           Contact details
         </h2>
-        <span className={styles.muted}>Nothing is shared until you turn it on.</span>
+        <span className={styles.muted}>
+          {owner.mine
+            ? 'Nothing is shared until you turn it on.'
+            : `What you add starts hidden. Turn it on only once ${firstName} says it’s OK.`}
+        </span>
       </div>
       {(contacts.isPending || contacts.error instanceof RelinkedError) && <p className={styles.muted}>Loading…</p>}
       {contacts.isError && !(contacts.error instanceof RelinkedError) && <p role="alert">{errorMessage(contacts.error)}</p>}
       {(contacts.data && !(contacts.error instanceof NotYoursError) ? [...contacts.data].sort(byType) : []).map((c) =>
         editing.has(c.id) ? (
-          <ContactForm key={c.id} personId={personId} contact={c} onDone={() => edit(c.id, false)} />
+          <ContactForm key={c.id} owner={owner} contact={c} onDone={() => edit(c.id, false)} />
         ) : (
-          <ContactRow key={c.id} personId={personId} contact={c} onEdit={() => edit(c.id, true)} />
+          <ContactRow key={c.id} owner={owner} contact={c} onEdit={() => edit(c.id, true)} />
         ),
       )}
       {adding ? (
-        <ContactForm personId={personId} onDone={() => setAdding(false)} />
+        <ContactForm owner={owner} onDone={() => setAdding(false)} />
       ) : (
         contacts.isSuccess && (
           <button type="button" onClick={() => setAdding(true)} className={`pill ${styles.add}`}>
@@ -65,7 +71,7 @@ export function ContactDetails({ personId }: { personId: string }) {
   )
 }
 
-function ContactRow({ personId, contact, onEdit }: { personId: string; contact: ContactMethod; onEdit: () => void }) {
+function ContactRow({ owner, contact, onEdit }: { owner: ContactOwner; contact: ContactMethod; onEdit: () => void }) {
   const id = useId()
   // Not while the switch saves: the two answers would race to update this row.
   const switching = useIsMutating({ mutationKey: contactSwitchKey(contact.id) }) > 0
@@ -89,14 +95,14 @@ function ContactRow({ personId, contact, onEdit }: { personId: string; contact: 
         </span>
         <span className={styles.contactValue}>{contact.value}</span>
       </div>
-      <ContactSwitch personId={personId} contact={contact} labelledBy={`${id}-label`} />
+      <ContactSwitch owner={owner} contact={contact} labelledBy={`${id}-label`} />
     </div>
   )
 }
 
-function ContactForm({ personId, contact, onDone }: { personId: string; contact?: ContactMethod; onDone: () => void }) {
+function ContactForm({ owner, contact, onDone }: { owner: ContactOwner; contact?: ContactMethod; onDone: () => void }) {
   const id = useId()
-  const { saved, onError } = useContactSaved(personId)
+  const { saved, onError } = useContactSaved(owner)
   const [typeId, setTypeId] = useState(contact ? (typeOf(contact)?.id ?? 'other-kind') : 'phone')
   const [label, setLabel] = useState(contact?.label ?? '')
   const [value, setValue] = useState(contact?.value ?? '')
@@ -109,11 +115,11 @@ function ContactForm({ personId, contact, onDone }: { personId: string; contact?
     mutationFn: () => {
       const fields = { label: label.trim() || null, value }
       if (contact) {
-        return updateMyContact(contact.id, fields)
+        return updateContact(owner, contact.id, fields)
       }
-      // New rows start as "Only me" (design-notes §5, rule 6).
+      // New rows start hidden (design-notes §5, rule 6), an admin's for someone else too (architecture §5.2).
       const row: NewContact = { kind: type.kind, platform: type.platform, visibility: 'hidden', ...fields }
-      return addMyContact(row)
+      return addContact(owner, row)
     },
     onMutate: sessionGeneration,
     onSuccess: (row, _, since) => {
@@ -125,7 +131,7 @@ function ContactForm({ personId, contact, onDone }: { personId: string; contact?
     onError,
   })
   const remove = useMutation({
-    mutationFn: () => removeMyContact(contact!.id),
+    mutationFn: () => removeContact(owner, contact!.id),
     onMutate: sessionGeneration,
     onSuccess: (_, __, since) => {
       if (sameSession(since)) {

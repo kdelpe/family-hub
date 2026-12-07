@@ -1,9 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { type FormEvent, Fragment, useState } from 'react'
+import { type FormEvent, Fragment, type ReactNode, useState } from 'react'
 import { Link } from 'react-router'
 
 import { onSessionEnded, sameSession, sessionGeneration } from '../../api/auth'
-import { type Person, personKeys, updateOwnProfile } from '../../api/persons'
+import { type Person, personKeys, updateOwnProfile, updatePerson } from '../../api/persons'
 import { bornOn } from '../../lib/dates'
 import { refusedMessage } from '../../lib/errorMessage'
 import { fullName, initials } from '../../lib/names'
@@ -26,8 +26,8 @@ export function MyProfile() {
         {person ? (
           // Keyed by person: if an admin relinks the login, nothing typed for one person may be saved to another.
           <Fragment key={person.id}>
-            <StoryCard person={person} />
-            <ContactDetails personId={person.id} />
+            <StoryCard person={person} mine label="Your story" details={<Details person={person} />} />
+            <ContactDetails owner={{ personId: person.id, mine: true }} />
           </Fragment>
         ) : !personSettled ? (
           // Briefly, after an admin relinks the login: who it's linked to now is still loading.
@@ -54,7 +54,8 @@ export function MyProfile() {
   )
 }
 
-function StoryCard({ person }: { person: Person }) {
+// Your own (mine), or anyone's for an admin, who saves it through the admin edit.
+export function StoryCard({ person, mine, label, details }: { person: Person; mine: boolean; label: string; details: ReactNode }) {
   const queryClient = useQueryClient()
   const [draft, setDraft] = useState<string | null>(null)
   const [justSaved, setJustSaved] = useState(false)
@@ -62,7 +63,7 @@ function StoryCard({ person }: { person: Person }) {
   const text = draft ?? person.bio ?? ''
   const changed = draft !== null && draft.trim() !== saved
   const save = useMutation({
-    mutationFn: () => updateOwnProfile(person.id, { bio: text.trim() || null }),
+    mutationFn: () => (mine ? updateOwnProfile : updatePerson)(person.id, { bio: text.trim() || null }),
     onMutate: sessionGeneration,
     onSuccess: (updated, _, since) => {
       if (!sameSession(since)) {
@@ -87,10 +88,10 @@ function StoryCard({ person }: { person: Person }) {
 
   return (
     <section aria-label="Photo and story" className={styles.card}>
-      <Details person={person} />
+      {details}
       <form className={styles.story} onSubmit={onSubmit}>
         <label htmlFor="mp-bio" className={styles.label}>
-          Your story
+          {label}
         </label>
         <textarea
           id="mp-bio"
@@ -148,7 +149,7 @@ const today = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-const cameraIcon = (
+export const cameraIcon = (
   <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24">
     <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
     <circle cx="12" cy="13" r="3.5" />
