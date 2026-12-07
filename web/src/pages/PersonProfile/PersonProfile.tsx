@@ -12,10 +12,11 @@ import { birthday, lifespan, year } from '../../lib/dates'
 import { errorMessage } from '../../lib/errorMessage'
 import { familyGroups } from '../../lib/familyGroups'
 import { familyLinks, type FamilyLinks } from '../../lib/familyLinks'
-import { fullName, initials } from '../../lib/names'
+import { fullName, fullNameWithMiddle, initials } from '../../lib/names'
 import { gendered, relationsTo } from '../../lib/relation'
 import { useSignedIn } from '../../lib/useSignedIn'
 import { AddRelative, addLabel } from './AddRelative'
+import { EditDetails } from './EditDetails'
 import styles from './PersonProfile.module.css'
 
 // A full profile (design-notes §4.9). Photos and moments join it with media and events (Phase 5).
@@ -26,6 +27,16 @@ export function PersonProfile() {
   const isAdmin = user?.role === 'admin'
   // Up here, not in Family: Undo stays while the admin opens the new person's profile to check it.
   const [added, setAdded] = useState<Added | null>(null)
+  const [editing, setEditing] = useState(false)
+  const editButton = useRef<HTMLButtonElement>(null)
+  // After the sheet's cleanup has lifted inert from the page, or the focus call would be ignored.
+  const sheetClosed = useRef(false)
+  useEffect(() => {
+    if (!editing && sheetClosed.current) {
+      sheetClosed.current = false
+      editButton.current?.focus()
+    }
+  }, [editing])
   const queryClient = useQueryClient()
   const undo = useMutation({
     mutationFn: ({ added, isNew }: Added) => undoRelative(added, isNew),
@@ -100,14 +111,20 @@ export function PersonProfile() {
         <div className={styles.words}>
           {relation && <span className={styles.relation}>{relation}</span>}
           <h1 id="pp-name" className={styles.name}>
-            {name}
+            {fullNameWithMiddle(p)}
           </h1>
+          {p.nickname && <span className={styles.nickname}>“{p.nickname}”</span>}
           {facts.length > 0 && <span className={styles.facts}>{facts.join(' · ')}</span>}
           {p.bio && <p className={styles.bio}>{p.bio}</p>}
           <div className={styles.actions}>
             <Link to={`/tree?person=${encodeURIComponent(p.id)}`} className={`pill ${styles.center}`}>
               Center the tree on {p.first_name}
             </Link>
+            {isAdmin && (
+              <button ref={editButton} type="button" className={`pill ${styles.edit}`} onClick={() => setEditing(true)}>
+                Edit details
+              </button>
+            )}
             {/* Only after a fetch that worked: a failed refresh mustn't keep showing a share taken back since. */}
             {contacts.isSuccess && (
               <Reach
@@ -138,6 +155,16 @@ export function PersonProfile() {
           onAdded={(next) => {
             undo.reset()
             setAdded(next)
+          }}
+        />
+      )}
+      {editing && (
+        <EditDetails
+          key={p.id}
+          person={p}
+          onClose={() => {
+            sheetClosed.current = true
+            setEditing(false)
           }}
         />
       )}

@@ -16,9 +16,12 @@ import { MyProfile } from './MyProfile'
 const maya: Person = {
   id: 'maya',
   first_name: 'Maya',
+  middle_name: null,
   last_name: 'Pluviose',
+  nickname: null,
   maiden_name: null,
   birth_place: null,
+  gender: 'female',
   birth_date: '1978-06-06',
   birth_date_precision: 'day',
   death_date: null,

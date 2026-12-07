@@ -40,6 +40,8 @@ const tree: Tree = {
 
 const full = (id: string, over: Partial<Person> = {}): Person => ({
   ...slim(id, tree.persons.find((p) => p.id === id)!.first_name, null),
+  middle_name: null,
+  nickname: null,
   maiden_name: null,
   birth_place: null,
   birth_date: null,
@@ -715,5 +717,76 @@ describe('PersonProfile adding a relative', () => {
     pick('Cancel')
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     await waitFor(() => expect(screen.getByRole('button', { name: 'Add a parent' })).toHaveFocus())
+  })
+})
+
+describe('Edit details', () => {
+  const rose = full('nadege', {
+    first_name: 'Nadège',
+    middle_name: 'Marie',
+    last_name: 'Pluviose',
+    nickname: 'Grann',
+    birth_date: '1948-02-02',
+    birth_date_precision: 'day',
+    gender: 'female',
+  })
+
+  it('shows the middle name and nickname in the header, and no Edit details for members', async () => {
+    renderPage({ answers: { 'GET /api/persons/nadege': { status: 200, body: rose } } })
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Nadège Marie Pluviose' })).toBeInTheDocument()
+    expect(screen.getByText('“Grann”')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Edit details' })).not.toBeInTheDocument()
+  })
+
+  it('sends only what changed, then shows it and puts focus back', async () => {
+    const fetch = renderPage({
+      role: 'admin',
+      answers: {
+        'GET /api/persons/nadege': [
+          { status: 200, body: rose },
+          { status: 200, body: { ...rose, nickname: 'Ti Nad', gender: 'unknown' } },
+        ],
+        'PATCH /api/persons/nadege': { status: 200, body: { ...rose, nickname: 'Ti Nad', gender: 'unknown' } },
+      },
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit details' }))
+    const sheet = screen.getByRole('dialog', { name: 'Edit Nadège’s details' })
+
+    expect(within(sheet).getByLabelText('Middle name (optional)')).toHaveValue('Marie')
+    expect(within(sheet).getByLabelText('Birthday')).toHaveValue('1948-02-02')
+    expect(within(sheet).getByRole('button', { name: 'Female' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.change(within(sheet).getByLabelText('Nickname (optional)'), { target: { value: ' Ti Nad ' } })
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Not known' }))
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    const patch = fetch.mock.calls.find(([, init]) => init?.method === 'PATCH')!
+    expect(JSON.parse(patch[1]!.body as string)).toEqual({ nickname: 'Ti Nad', gender: 'unknown' })
+    expect(await screen.findByText('“Ti Nad”')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit details' })).toHaveFocus())
+  })
+
+  it('asks for a date of death once passed away, and needs a first name', async () => {
+    const fetch = renderPage({ role: 'admin', answers: { 'GET /api/persons/nadege': { status: 200, body: rose } } })
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit details' }))
+    const sheet = screen.getByRole('dialog')
+
+    expect(within(sheet).queryByLabelText('Date of death (optional)')).not.toBeInTheDocument()
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Passed away' }))
+    fireEvent.change(within(sheet).getAllByLabelText('How sure')[1]!, { target: { value: 'year' } })
+    fireEvent.change(within(sheet).getByLabelText('Date of death (optional)'), { target: { value: '201' } })
+    expect(within(sheet).getByText('Write the year with four digits, like 1965.')).toBeInTheDocument()
+
+    fireEvent.change(within(sheet).getByLabelText('First name'), { target: { value: '  ' } })
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }))
+
+    expect(within(sheet).getByRole('alert')).toHaveTextContent('Write their first name.')
+    expect(within(sheet).getByLabelText('First name')).toHaveFocus()
+
+    fireEvent.change(within(sheet).getByLabelText('First name'), { target: { value: 'Nadège' } })
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }))
+    expect(within(sheet).getByLabelText('Date of death (optional)')).toHaveFocus()
+    expect(fetch.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(false)
   })
 })

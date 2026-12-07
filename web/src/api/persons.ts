@@ -1,13 +1,16 @@
 import { api } from './client'
 
-// The fields the pages use so far; the API also sends middle_name, side and gender (architecture §4).
+// The fields the pages use so far; the API also sends side (architecture §4).
 // A birth date masked by the server (§5.2): "1960-11-19", "1960-11", "1960", or "--11-19" / "--11" without the year.
 export type Person = {
   id: string
   first_name: string
+  middle_name: string | null
   last_name: string | null
+  nickname: string | null
   maiden_name: string | null
   birth_place: string | null
+  gender: 'male' | 'female' | 'other' | 'unknown' | null
   birth_date: string | null
   birth_date_precision: 'day' | 'month' | 'year' | 'circa' | null
   death_date: string | null
@@ -46,3 +49,9 @@ export const updateOwnProfile = (
   id: string,
   fields: Partial<Pick<Person, 'first_name' | 'last_name' | 'birth_date' | 'birth_date_precision' | 'bio'>>,
 ) => api<Person>('PATCH', `/persons/${encodeURIComponent(id)}`, { body: fields })
+
+export type PersonChanges = Partial<Omit<Person, 'id'>>
+
+// Admins may change anything about anyone; null clears a field.
+export const updatePerson = (id: string, changes: PersonChanges) =>
+  api<Person>('PATCH', `/persons/${encodeURIComponent(id)}`, { body: changes })
