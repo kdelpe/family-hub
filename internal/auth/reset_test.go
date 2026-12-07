@@ -63,7 +63,7 @@ func TestResetsRequest(t *testing.T) {
 			assert.Equal(t, testEmail, sent.To)
 			assert.Equal(t, "Reset your family hub password", sent.Subject)
 			assert.Contains(t, sent.Body, "It works for 30 minutes.")
-			_, user, err := svc.SetPasswordWithToken(t.Context(), SetPasswordInput{Token: linkToken(t, sent.Body), Password: newPassword})
+			user, err := svc.SetPasswordWithToken(t.Context(), SetPasswordInput{Token: linkToken(t, sent.Body), Password: newPassword})
 			require.NoError(t, err, "the emailed link sets the password")
 			assert.Equal(t, userID, user.ID)
 		})
@@ -87,7 +87,7 @@ func TestResetsRequestKeepsEarlierLinksAndLimitsPerEmail(t *testing.T) {
 
 	assert.Equal(t, resetsPerEmail, count(t, pool, `SELECT count(*) FROM auth_tokens`), "the request over the limit sends nothing")
 	require.Len(t, bodies, resetsPerEmail)
-	_, _, err := svc.SetPasswordWithToken(t.Context(), SetPasswordInput{Token: linkToken(t, <-bodies), Password: newPassword})
+	_, err := svc.SetPasswordWithToken(t.Context(), SetPasswordInput{Token: linkToken(t, <-bodies), Password: newPassword})
 	assert.NoError(t, err, "a newer request doesn't cancel the first link")
 }
 

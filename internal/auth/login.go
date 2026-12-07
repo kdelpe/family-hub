@@ -34,6 +34,8 @@ type User struct {
 	Role  string
 	// PersonID is who the login is in the tree; nil until an admin links them (§5.1).
 	PersonID *uuid.UUID
+	// FirstSignIn is set by Login only: the first one ever goes on to first-time setup.
+	FirstSignIn bool
 }
 
 const (
@@ -213,7 +215,8 @@ func (s *Service) login(ctx context.Context, email string, in LoginInput) (strin
 		locked.PasswordChangedAt == nil || !locked.PasswordChangedAt.Equal(*found.PasswordChangedAt):
 		return "", User{}, errCredentialsChanged
 	}
-	if err := qtx.RecordLogin(ctx, gen.RecordLoginParams{ID: found.ID, NewPasswordHash: newHash}); err != nil {
+	first, err := qtx.RecordLogin(ctx, gen.RecordLoginParams{ID: found.ID, NewPasswordHash: newHash})
+	if err != nil {
 		return "", User{}, fmt.Errorf("record login: %w", err)
 	}
 	sessions := NewSessions(tx)
@@ -227,7 +230,7 @@ func (s *Service) login(ctx context.Context, email string, in LoginInput) (strin
 	if err := tx.Commit(ctx); err != nil {
 		return "", User{}, fmt.Errorf("commit login: %w", err)
 	}
-	return token, User{ID: found.ID, Email: locked.Email, Role: locked.Role, PersonID: locked.PersonID}, nil
+	return token, User{ID: found.ID, Email: locked.Email, Role: locked.Role, PersonID: locked.PersonID, FirstSignIn: first}, nil
 }
 
 // lockUser takes the row lock that every credential change and new session waits on (§5).

@@ -13,9 +13,9 @@ import (
 
 type AuthService interface {
 	Login(ctx context.Context, in auth.LoginInput) (string, auth.User, error)
-	SetPasswordWithToken(ctx context.Context, in auth.SetPasswordInput) (string, auth.User, error)
+	SetPasswordWithToken(ctx context.Context, in auth.SetPasswordInput) (auth.User, error)
 	PreviewLink(ctx context.Context, token string) (auth.LinkPreview, error)
-	ChangePassword(ctx context.Context, in auth.ChangePasswordInput) (string, error)
+	ChangePassword(ctx context.Context, in auth.ChangePasswordInput) error
 	Logout(ctx context.Context, token string) error
 	User(ctx context.Context, id uuid.UUID) (auth.User, error)
 }
@@ -69,6 +69,8 @@ type userResponse struct {
 	Email    string     `json:"email"`
 	Role     string     `json:"role"`
 	PersonID *uuid.UUID `json:"person_id"`
+	// Only login sets it.
+	FirstSignIn bool `json:"first_sign_in,omitempty"`
 }
 
 func (a *Auth) Login(w http.ResponseWriter, r *http.Request) {
@@ -108,19 +110,19 @@ func (a *Auth) ForgotPassword(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusAccepted)
 }
 
-// ResetPassword uses an invite or password-reset link's token to set the password and sign in.
+// ResetPassword uses an invite or password-reset link's token to set the password; the person signs in next.
 func (a *Auth) ResetPassword(w http.ResponseWriter, r *http.Request) {
 	var req resetPasswordRequest
 	if !httpx.DecodeJSON(w, r, &req) {
 		return
 	}
-	in := auth.SetPasswordInput{Token: req.Token, Password: req.Password, UserAgent: r.UserAgent(), ReplacesToken: a.cookieToken(r)}
-	token, user, err := a.svc.SetPasswordWithToken(r.Context(), in)
+	in := auth.SetPasswordInput{Token: req.Token, Password: req.Password, ReplacesToken: a.cookieToken(r)}
+	_, err := a.svc.SetPasswordWithToken(r.Context(), in)
 	refused := passwordRefusedCode(err)
 	switch {
 	case err == nil:
-		a.cookie.set(w, token)
-		httpx.JSON(w, http.StatusOK, toUserResponse(user))
+		a.cookie.clear(w)
+		w.WriteHeader(http.StatusNoContent)
 	case clientGone(r):
 	case errors.Is(err, auth.ErrInvalidToken):
 		invalidToken(w)
@@ -153,7 +155,7 @@ func (a *Auth) PreviewLink(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// ChangePassword answers with a new session cookie: every old session, this one included, is gone.
+// ChangePassword signs out every session, this one included; the person signs in again with the new password.
 func (a *Auth) ChangePassword(w http.ResponseWriter, r *http.Request) {
 	session, ok := CurrentSession(r.Context())
 	if !ok {
@@ -165,15 +167,14 @@ func (a *Auth) ChangePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	in := auth.ChangePasswordInput{
-		UserID: session.UserID, SessionToken: a.cookieToken(r), CurrentPassword: req.CurrentPassword, NewPassword: req.NewPassword, UserAgent: r.UserAgent(),
+		UserID: session.UserID, SessionToken: a.cookieToken(r), CurrentPassword: req.CurrentPassword, NewPassword: req.NewPassword,
 	}
-	token, err := a.svc.ChangePassword(r.Context(), in)
+	err := a.svc.ChangePassword(r.Context(), in)
 	refused := passwordRefusedCode(err)
 	var limited *auth.RateLimitedError
 	switch {
 	case err == nil:
-		// Even for a client that just left: its old session is gone either way.
-		a.cookie.set(w, token)
+		a.cookie.clear(w)
 		w.WriteHeader(http.StatusNoContent)
 	case clientGone(r):
 	case errors.As(err, &limited):

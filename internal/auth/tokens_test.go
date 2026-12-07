@@ -52,24 +52,22 @@ func TestSetPasswordWithToken(t *testing.T) {
 			}
 			before := passwordState(t, pool)
 
-			session, user, err := svc.SetPasswordWithToken(t.Context(), SetPasswordInput{Token: token, Password: password, UserAgent: "test"})
+			user, err := svc.SetPasswordWithToken(t.Context(), SetPasswordInput{Token: token, Password: password})
 
 			if tt.wantErr != nil {
 				require.ErrorIs(t, err, tt.wantErr)
 				assert.Equal(t, before, passwordState(t, pool))
 				assert.Equal(t, 0, count(t, pool, `SELECT count(*) FROM sessions`))
 				if tt.linkStillWorks {
-					_, _, err = svc.SetPasswordWithToken(t.Context(), SetPasswordInput{Token: token, Password: newPassword})
+					_, err = svc.SetPasswordWithToken(t.Context(), SetPasswordInput{Token: token, Password: newPassword})
 					assert.NoError(t, err)
 				}
 				return
 			}
 			require.NoError(t, err)
 			assert.Equal(t, User{ID: userID, Email: testEmail, Role: "member"}, user)
-			got, err := NewSessions(pool).Authenticate(t.Context(), session)
-			require.NoError(t, err)
-			assert.Equal(t, userID, got.UserID)
-			assert.Equal(t, 1, count(t, pool, `SELECT count(*) FROM users WHERE last_login_at IS NOT NULL`))
+			assert.Zero(t, count(t, pool, `SELECT count(*) FROM sessions`), "no session: they sign in next")
+			assert.Zero(t, count(t, pool, `SELECT count(*) FROM users WHERE last_login_at IS NOT NULL`), "setting a password isn't signing in")
 			_, _, err = svc.Login(t.Context(), LoginInput{Email: testEmail, Password: newPassword})
 			assert.NoError(t, err)
 		})
@@ -80,10 +78,10 @@ func TestSetPasswordWithTokenWorksOnce(t *testing.T) {
 	svc, pool, userID := withTestUser(t)
 	token, err := insertToken(t, pool, userID, purposePasswordReset)
 	require.NoError(t, err)
-	_, _, err = svc.SetPasswordWithToken(t.Context(), SetPasswordInput{Token: token, Password: newPassword})
+	_, err = svc.SetPasswordWithToken(t.Context(), SetPasswordInput{Token: token, Password: newPassword})
 	require.NoError(t, err)
 
-	_, _, err = svc.SetPasswordWithToken(t.Context(), SetPasswordInput{Token: token, Password: "another fine password"})
+	_, err = svc.SetPasswordWithToken(t.Context(), SetPasswordInput{Token: token, Password: "another fine password"})
 
 	assert.ErrorIs(t, err, ErrInvalidToken)
 	_, _, err = svc.Login(t.Context(), LoginInput{Email: testEmail, Password: newPassword})
@@ -101,16 +99,13 @@ func TestSetPasswordWithTokenRevokesOtherCredentials(t *testing.T) {
 	token, err := insertToken(t, pool, userID, purposePasswordReset)
 	require.NoError(t, err)
 
-	newSession, _, err := svc.SetPasswordWithToken(t.Context(), SetPasswordInput{Token: token, Password: newPassword})
+	_, err = svc.SetPasswordWithToken(t.Context(), SetPasswordInput{Token: token, Password: newPassword})
 	require.NoError(t, err)
 
-	sessions := NewSessions(pool)
-	_, err = sessions.Authenticate(t.Context(), oldSession)
+	_, err = NewSessions(pool).Authenticate(t.Context(), oldSession)
 	assert.ErrorIs(t, err, ErrNoSession)
-	_, err = sessions.Authenticate(t.Context(), newSession)
-	assert.NoError(t, err)
 	for _, other := range []string{otherReset, invite} {
-		_, _, err = svc.SetPasswordWithToken(t.Context(), SetPasswordInput{Token: other, Password: "another fine password"})
+		_, err = svc.SetPasswordWithToken(t.Context(), SetPasswordInput{Token: other, Password: "another fine password"})
 		assert.ErrorIs(t, err, ErrInvalidToken)
 	}
 	_, _, err = svc.Login(t.Context(), LoginInput{Email: testEmail, Password: testPassword})
@@ -126,7 +121,7 @@ func TestSetPasswordWithTokenEndsTheSessionItReplaces(t *testing.T) {
 	token, err := insertToken(t, pool, userID, purposeInvite)
 	require.NoError(t, err)
 
-	_, _, err = svc.SetPasswordWithToken(t.Context(), SetPasswordInput{Token: token, Password: newPassword, ReplacesToken: othersSession})
+	_, err = svc.SetPasswordWithToken(t.Context(), SetPasswordInput{Token: token, Password: newPassword, ReplacesToken: othersSession})
 
 	require.NoError(t, err)
 	_, err = NewSessions(pool).Authenticate(t.Context(), othersSession)
@@ -141,14 +136,14 @@ func TestSetPasswordWithTokenIsAllOrNothing(t *testing.T) {
 	require.NoError(t, err)
 	_, _, err = svc.Login(t.Context(), LoginInput{Email: testEmail, Password: testPassword})
 	require.NoError(t, err)
-	// The new session is the last write, so every earlier one has to roll back.
+	// Signing the sessions out comes last, so every earlier write has to roll back.
 	_, err = pool.Exec(t.Context(), `
 		CREATE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'refused'; END $$;
-		CREATE TRIGGER refuse_sessions BEFORE INSERT ON sessions FOR EACH ROW EXECUTE FUNCTION refuse();`)
+		CREATE TRIGGER refuse_sessions BEFORE DELETE ON sessions FOR EACH ROW EXECUTE FUNCTION refuse();`)
 	require.NoError(t, err)
 	before := passwordState(t, pool)
 
-	_, _, err = svc.SetPasswordWithToken(t.Context(), SetPasswordInput{Token: token, Password: newPassword})
+	_, err = svc.SetPasswordWithToken(t.Context(), SetPasswordInput{Token: token, Password: newPassword})
 
 	require.Error(t, err)
 	assert.Equal(t, before, passwordState(t, pool))
@@ -156,7 +151,7 @@ func TestSetPasswordWithTokenIsAllOrNothing(t *testing.T) {
 	assert.Equal(t, 2, count(t, pool, `SELECT count(*) FROM auth_tokens`))
 	_, err = pool.Exec(t.Context(), `DROP TRIGGER refuse_sessions ON sessions`)
 	require.NoError(t, err)
-	_, _, err = svc.SetPasswordWithToken(t.Context(), SetPasswordInput{Token: token, Password: newPassword})
+	_, err = svc.SetPasswordWithToken(t.Context(), SetPasswordInput{Token: token, Password: newPassword})
 	assert.NoError(t, err, "the link is still usable")
 }
 
@@ -168,7 +163,7 @@ func TestSetPasswordWithTokenConcurrently(t *testing.T) {
 	errs := make(chan error, 4)
 	for range cap(errs) {
 		go func() {
-			_, _, err := svc.SetPasswordWithToken(t.Context(), SetPasswordInput{Token: token, Password: newPassword})
+			_, err := svc.SetPasswordWithToken(t.Context(), SetPasswordInput{Token: token, Password: newPassword})
 			errs <- err
 		}()
 	}
@@ -182,7 +177,7 @@ func TestSetPasswordWithTokenConcurrently(t *testing.T) {
 	}
 
 	assert.Equal(t, 1, succeeded)
-	assert.Equal(t, 1, count(t, pool, `SELECT count(*) FROM sessions`))
+	assert.Zero(t, count(t, pool, `SELECT count(*) FROM sessions`))
 }
 
 func TestSetPasswordWithTokenRefusedWhenAChangeWinsTheLock(t *testing.T) {
@@ -211,7 +206,7 @@ func TestSetPasswordWithTokenRefusedWhenAChangeWinsTheLock(t *testing.T) {
 
 			done := make(chan error, 1)
 			go func() {
-				_, _, err := svc.SetPasswordWithToken(t.Context(), SetPasswordInput{Token: token, Password: newPassword})
+				_, err := svc.SetPasswordWithToken(t.Context(), SetPasswordInput{Token: token, Password: newPassword})
 				done <- err
 			}()
 			require.Eventually(t, func() bool {
@@ -251,11 +246,11 @@ func TestSetPasswordWithTokenIsBusyWhileARowStaysLocked(t *testing.T) {
 			_, err = holder.Exec(t.Context(), tt.hold)
 			require.NoError(t, err)
 
-			_, _, err = svc.SetPasswordWithToken(t.Context(), SetPasswordInput{Token: token, Password: newPassword})
+			_, err = svc.SetPasswordWithToken(t.Context(), SetPasswordInput{Token: token, Password: newPassword})
 
 			assert.ErrorIs(t, err, ErrBusy)
 			require.NoError(t, holder.Rollback(t.Context()))
-			_, _, err = svc.SetPasswordWithToken(t.Context(), SetPasswordInput{Token: token, Password: newPassword})
+			_, err = svc.SetPasswordWithToken(t.Context(), SetPasswordInput{Token: token, Password: newPassword})
 			assert.NoError(t, err, "a busy refusal leaves the link usable")
 		})
 	}
@@ -288,7 +283,7 @@ func TestCreateInvite(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, 1, count(t, pool, `SELECT count(*) FROM auth_tokens WHERE purpose = 'invite' AND expires_at BETWEEN now() + interval '7 days' - interval '1 minute' AND now() + interval '7 days'`))
-	_, _, err = svc.SetPasswordWithToken(t.Context(), SetPasswordInput{Token: invite, Password: newPassword})
+	_, err = svc.SetPasswordWithToken(t.Context(), SetPasswordInput{Token: invite, Password: newPassword})
 	assert.NoError(t, err)
 }
 
@@ -350,7 +345,7 @@ func TestPreviewLink(t *testing.T) {
 			}
 			require.NoError(t, err)
 			assert.Equal(t, tt.want, got)
-			_, _, err = svc.SetPasswordWithToken(t.Context(), SetPasswordInput{Token: token, Password: newPassword})
+			_, err = svc.SetPasswordWithToken(t.Context(), SetPasswordInput{Token: token, Password: newPassword})
 			assert.NoError(t, err, "previewing doesn't use the link")
 		})
 	}

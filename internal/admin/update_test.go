@@ -113,7 +113,7 @@ func TestUpdate(t *testing.T) {
 			assert.Equal(t, inviteSubject, sent.Subject)
 			require.NotNil(t, got.InviteExpiresAt)
 			assert.Equal(t, "|", credentials(t, pool, id), "the old password is gone")
-			_, user, err := auth.NewService(pool, auth.NewHasher()).SetPasswordWithToken(t.Context(), auth.SetPasswordInput{Token: inviteToken(t, sent.Body), Password: testPassword})
+			user, err := auth.NewService(pool, auth.NewHasher()).SetPasswordWithToken(t.Context(), auth.SetPasswordInput{Token: inviteToken(t, sent.Body), Password: testPassword})
 			require.NoError(t, err, "the new address's invite sets a password")
 			assert.Equal(t, tt.wantEmail, user.Email)
 		})
