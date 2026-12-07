@@ -101,7 +101,7 @@ describe('RequestAccess', () => {
     proceed()
     type('Email', 'nadege@example.com')
     proceed()
-    expect(screen.getByText('Not given')).toBeInTheDocument()
+    expect(screen.getByText('Wife, husband or partner')).toBeInTheDocument()
 
     click('Send my request')
 
@@ -114,6 +114,7 @@ describe('RequestAccess', () => {
     { name: 'no birthday', first: 'Nadège', day: '', year: '', alert: 'Add the month, day and year of your birthday.', focus: 'Day' },
     { name: 'a day that month never has', first: 'Nadège', day: '31', year: '1990', alert: 'That date doesn’t exist.', focus: 'Day' },
     { name: 'no year', first: 'Nadège', day: '14', year: '', alert: 'Add the month, day and year of your birthday.', focus: 'Year' },
+    { name: 'a year that isn’t a number', first: 'Nadège', day: '14', year: 'abcd', alert: 'Enter the year with four digits, 1900 or later.', focus: 'Year' },
     { name: 'a year before 1900', first: 'Nadège', day: '14', year: '1899', alert: 'Enter the year with four digits, 1900 or later.', focus: 'Year' },
     { name: 'a birthday years ahead', first: 'Nadège', day: '14', year: '2999', alert: 'Pick a date that isn’t in the future.', focus: 'Year' },
   ])('stays on About you with $name', ({ first, day, year, alert, focus }) => {

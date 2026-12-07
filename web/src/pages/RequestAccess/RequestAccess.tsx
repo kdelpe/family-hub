@@ -47,12 +47,13 @@ function birthday(a: Answers): { date: string } | { problem: string; field: stri
     return { problem: 'Add the month, day and year of your birthday.', field: !a.month ? 'ra-month' : !day ? 'ra-day' : 'ra-year' }
   }
   const [m, d, y] = [Number(a.month), Number(day), Number(year)]
+  // The year first: a bad one makes any date invalid and would point at the day.
+  if (!/^\d{4}$/.test(year) || y < 1900) {
+    return { problem: 'Enter the year with four digits, 1900 or later.', field: 'ra-year' }
+  }
   const date = new Date(y, m - 1, d)
   if (!/^\d{1,2}$/.test(day) || date.getMonth() !== m - 1) {
     return { problem: 'That date doesn’t exist. Check the day.', field: 'ra-day' }
-  }
-  if (!/^\d{4}$/.test(year) || y < 1900) {
-    return { problem: 'Enter the year with four digits, 1900 or later.', field: 'ra-year' }
   }
   // Their own today: the server allows a day more, for time zones ahead of it.
   if (date > new Date()) {
@@ -363,7 +364,7 @@ export function RequestAccess() {
                 />
                 <Row
                   label="Related to"
-                  value={answers.relative.trim() ? `${answers.relationship.charAt(0).toUpperCase()}${answers.relationship.slice(1)} of ${answers.relative.trim()}` : ''}
+                  value={`${answers.relationship.charAt(0).toUpperCase()}${answers.relationship.slice(1)}${answers.relative.trim() ? ` of ${answers.relative.trim()}` : ''}`}
                   onEdit={() => edit('related')}
                 />
                 <Row label="Email" value={answers.email.trim()} onEdit={() => edit('email')} />
