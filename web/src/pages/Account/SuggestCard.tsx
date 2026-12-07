@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { type FormEvent, useEffect, useId, useRef, useState } from 'react'
+import { type FormEvent, type Ref, useEffect, useId, useRef, useState } from 'react'
 
 import { relationships, suggestRelative } from '../../api/accessRequests'
 import { authKeys, onSessionEnded, sameSession, sessionGeneration } from '../../api/auth'
@@ -86,17 +86,28 @@ function SuggestForm({
   // Straight to the first field, so the keyboard isn't left on the button the form replaced.
   useEffect(() => nameRef.current?.focus(), [])
   const queryClient = useQueryClient()
-  const [fullName, setFullName] = useState('')
+  const [first, setFirst] = useState('')
+  const [middle, setMiddle] = useState('')
+  const [last, setLast] = useState('')
+  const [nickname, setNickname] = useState('')
+  const [birthday, setBirthday] = useState('')
+  // A half-typed date reads as '' and would be dropped without a word.
+  const [birthdayUnfinished, setBirthdayUnfinished] = useState(false)
+  const [birthdayProblem, setBirthdayProblem] = useState(false)
   const [email, setEmail] = useState('')
   const [relationship, setRelationship] = useState('')
   // Most people suggest their own relatives; the admins' queue then finds this name in the tree.
   const [relatedTo, setRelatedTo] = useState(yourName)
   const [note, setNote] = useState('')
-  const [noName, setNoName] = useState(false)
+  const [missing, setMissing] = useState<'first' | 'last' | null>(null)
   const send = useMutation({
     mutationFn: () =>
       suggestRelative({
-        full_name: fullName.trim(),
+        first_name: first.trim(),
+        middle_name: middle.trim(),
+        last_name: last.trim(),
+        nickname: nickname.trim(),
+        birth_date: birthday,
         email: email.trim(),
         relationship: relationship || null,
         related_names: relatedTo.trim() ? [relatedTo.trim()] : [],
@@ -106,7 +117,7 @@ function SuggestForm({
     onMutate: sessionGeneration,
     onSuccess: (_, __, since) => {
       if (sameSession(since)) {
-        onDone(fullName.trim().split(/\s+/)[0] ?? fullName.trim())
+        onDone(nickname.trim() || first.trim())
       }
     },
     onError: (error, variables, since) => {
@@ -124,10 +135,17 @@ function SuggestForm({
       return
     }
     // The server refuses a blank name too, but in its own words.
-    const blank = fullName.trim() === ''
-    setNoName(blank)
-    if (blank) {
+    const gap = first.trim() === '' ? 'first' : last.trim() === '' ? 'last' : null
+    setMissing(gap)
+    if (gap) {
       send.reset()
+      document.getElementById(`${id}-${gap}`)?.focus()
+      return
+    }
+    setBirthdayProblem(birthdayUnfinished)
+    if (birthdayUnfinished) {
+      send.reset()
+      document.getElementById(`${id}-birthday`)?.focus()
       return
     }
     send.mutate()
@@ -136,29 +154,39 @@ function SuggestForm({
   return (
     // noValidate: the server's message says what's wrong with an email more plainly than the browser's bubble.
     <form noValidate aria-label="Suggest a relative" className={styles.suggestForm} onSubmit={onSubmit}>
+      <div className={styles.nameFields}>
+        <NameField id={`${id}-first`} label="First name" value={first} onChange={setFirst} ref={nameRef} readOnly={send.isPending}
+          error={missing === 'first' ? 'Enter their first name.' : null} clear={() => setMissing(null)} />
+        <NameField id={`${id}-last`} label="Last name" value={last} onChange={setLast} readOnly={send.isPending}
+          error={missing === 'last' ? 'Enter their last name.' : null} clear={() => setMissing(null)} />
+        <NameField id={`${id}-middle`} label="Middle name" optional value={middle} onChange={setMiddle} readOnly={send.isPending} />
+        <NameField id={`${id}-nickname`} label="Nickname" optional value={nickname} onChange={setNickname} readOnly={send.isPending} />
+      </div>
       <div className={styles.field}>
-        <label htmlFor={`${id}-name`} className={styles.label}>
-          Their full name
+        <label htmlFor={`${id}-birthday`} className={styles.label}>
+          Their birthday <span className={styles.optional}>(optional)</span>
         </label>
         <input
-          ref={nameRef}
-          id={`${id}-name`}
-          type="text"
-          // Someone else's details: the browser would fill in yours.
+          id={`${id}-birthday`}
+          type="date"
           autoComplete="off"
           readOnly={send.isPending}
-          value={fullName}
+          value={birthday}
+          min="1900-01-01"
+          max={localToday()}
           onChange={(e) => {
-            setFullName(e.target.value)
-            setNoName(false)
+            setBirthday(e.target.value)
+            setBirthdayUnfinished(e.target.validity.badInput)
+            setBirthdayProblem(false)
           }}
-          aria-invalid={noName || undefined}
-          aria-describedby={noName ? `${id}-name-error` : undefined}
-          className={styles.input}
+          onInput={(e) => setBirthdayUnfinished(e.currentTarget.validity.badInput)}
+          aria-invalid={birthdayProblem || undefined}
+          aria-describedby={birthdayProblem ? `${id}-birthday-error` : undefined}
+          className={`${styles.input} ${styles.date}`}
         />
-        {noName && (
-          <span id={`${id}-name-error`} role="alert" className={styles.fieldError}>
-            Enter their full name.
+        {birthdayProblem && (
+          <span id={`${id}-birthday-error`} role="alert" className={styles.fieldError}>
+            Finish their birthday, or clear it.
           </span>
         )}
       </div>
@@ -249,4 +277,61 @@ function SuggestForm({
       </div>
     </form>
   )
+}
+
+function NameField({
+  ref,
+  id,
+  label,
+  value,
+  onChange,
+  readOnly,
+  optional,
+  error,
+  clear,
+}: {
+  ref?: Ref<HTMLInputElement>
+  id: string
+  label: string
+  value: string
+  onChange: (value: string) => void
+  readOnly: boolean
+  optional?: boolean
+  error?: string | null
+  clear?: () => void
+}) {
+  return (
+    <div className={styles.field}>
+      <label htmlFor={id} className={styles.label}>
+        {label}
+        {optional && <span className={styles.optional}> (optional)</span>}
+      </label>
+      <input
+        ref={ref}
+        id={id}
+        type="text"
+        // Someone else's details: the browser would fill in yours.
+        autoComplete="off"
+        readOnly={readOnly}
+        value={value}
+        onChange={(e) => {
+          onChange(e.target.value)
+          clear?.()
+        }}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
+        className={styles.input}
+      />
+      {error && (
+        <span id={`${id}-error`} role="alert" className={styles.fieldError}>
+          {error}
+        </span>
+      )}
+    </div>
+  )
+}
+
+function localToday() {
+  const now = new Date()
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
 }

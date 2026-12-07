@@ -1,118 +1,90 @@
-.request {
+/* The thin progress bar runs along the card's top edge. */
+.card {
+  position: relative;
+  overflow: hidden;
+}
+
+.progress {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  background: var(--divider);
+}
+
+.progress span {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: var(--accent);
+  transition: width 0.35s ease;
+}
+
+.step {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 20px;
+  animation: slide 0.3s ease both;
 }
 
-.heading {
-  gap: 8px;
+.back {
+  animation-name: slideBack;
 }
 
-.intro {
-  margin: 0;
+@keyframes slide {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes slideBack {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.count {
+  margin-bottom: -12px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.sub {
+  margin: -8px 0 0;
   color: var(--text-2);
   line-height: 1.5;
 }
 
-.group {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.sideLegend {
-  padding: 0;
-  margin-bottom: 10px;
-}
-
-.relatedLegend {
-  padding: 0;
-  margin-bottom: 4px;
-}
-
-.sides {
+.two {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: 16px 12px;
 }
 
-.side {
-  min-height: 48px;
-  padding: 8px 12px;
-  border: 1px solid var(--input-border);
-  border-radius: 12px;
-  background: var(--surface);
-  font: inherit;
-  font-size: 15px;
-  color: var(--text);
-  display: flex;
-  align-items: center;
-  position: relative;
-  cursor: pointer;
+@media (width < 520px) {
+  .two {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
-.side:has(:focus-visible) {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-/* One pixel less padding for the thicker border, so the choice doesn't shift the text. */
-.side:has(:checked) {
-  padding: 7px 11px;
-  border: 2px solid var(--accent);
-  background: var(--accent-tint);
-}
-
-.sentence {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-/* Lets each "and" and name input wrap as items of the sentence. */
-.name {
-  display: contents;
-}
-
-.words {
-  color: var(--text-2);
-}
-
-.select,
-.nameInput,
-.note {
-  border: 1px solid var(--input-border);
-  border-radius: 12px;
-  background: var(--surface);
-  font: inherit;
-  color: var(--text);
-}
-
-.select {
-  height: 48px;
-  padding: 0 12px;
-}
-
-.nameInput {
-  flex: 1 1 170px;
-  min-width: 0;
-  height: 48px;
-  padding: 0 14px;
-}
-
-.note {
-  padding: 12px 16px;
-  resize: vertical;
-}
-
-.addName {
+.reveal,
+.edit {
   align-self: flex-start;
   min-height: 44px;
-  padding: 0 4px;
+  margin-block: -12px;
+  padding: 0 2px;
   border: 0;
   background: transparent;
   font: inherit;
@@ -121,10 +93,163 @@
   cursor: pointer;
 }
 
-.select:focus-visible,
-.nameInput:focus-visible,
+.birthday {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.birthday legend {
+  padding: 0;
+  margin-bottom: 8px;
+}
+
+.date {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 0.8fr) minmax(0, 1fr);
+  gap: 10px;
+}
+
+.date select,
+.date input {
+  min-width: 0;
+  width: 100%;
+}
+
+.related {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--divider);
+  border-radius: 16px;
+  background: var(--bg);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  min-height: 40px;
+  padding: 0 15px;
+  border: 1px solid var(--input-border);
+  border-radius: 999px;
+  background: var(--surface);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.chip[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.note {
+  padding: 12px 16px;
+  border: 1px solid var(--input-border);
+  border-radius: 12px;
+  background: var(--surface);
+  font: inherit;
+  color: var(--text);
+  resize: vertical;
+}
+
+.summary {
+  margin: 0;
+  border: 1px solid var(--divider);
+  border-radius: 16px;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+}
+
+.row + .row {
+  border-top: 1px solid var(--divider);
+}
+
+.row > div {
+  min-width: 0;
+}
+
+.key {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.value {
+  margin: 2px 0 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.edit {
+  align-self: center;
+  margin-block: 0;
+  flex: none;
+}
+
+.privacy {
+  margin: 0;
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: var(--accent-tint);
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  color: var(--text-2);
+  font-size: 15px;
+}
+
+.privacy svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent);
+}
+
+.actions {
+  display: flex;
+  gap: 10px;
+}
+
+.next {
+  flex: 1;
+}
+
+.backButton {
+  height: 52px;
+  padding: 0 24px;
+  border: 1px solid var(--input-border);
+  border-radius: 26px;
+  background: transparent;
+  font: inherit;
+  font-weight: 600;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.reveal:focus-visible,
+.edit:focus-visible,
+.chip:focus-visible,
 .note:focus-visible,
-.addName:focus-visible {
+.backButton:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
