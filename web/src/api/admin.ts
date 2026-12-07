@@ -21,11 +21,16 @@ export type InviteInput = {
   access_request_id?: string
 }
 
-type PersonName = { person_id: string; name: string }
+type PersonName = { person_id: string; name: string; nickname: string | null }
 
 export type AccessRequestItem = {
   id: string
   full_name: string
+  // Null on requests made before the form asked for each name and the birthday.
+  first_name: string | null
+  last_name: string | null
+  nickname: string | null
+  birth_date: string | null
   email: string
   side: FamilySide | null
   relationship: string | null

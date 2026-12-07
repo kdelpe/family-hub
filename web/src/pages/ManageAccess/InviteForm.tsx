@@ -54,9 +54,11 @@ export function InviteForm({ members, approval }: { members: UseQueryResult<Memb
       const r = approval.request
       setGeneration((g) => g + 1)
       setRequest(r)
-      setQuery(r.full_name)
+      // The tree's names are first and last only, so a middle name would match nobody.
+      const name = r.first_name && r.last_name ? `${r.first_name} ${r.last_name}` : r.full_name
+      setQuery(name)
       setPersonId(null)
-      setPickName(r.full_name)
+      setPickName(name)
       setEmail(r.email)
       setRole('member')
       setPickedFrom(r.suggested_by?.person_id ?? null)
@@ -365,7 +367,7 @@ function sendersFor(
     (m) => m.status === 'active' && m.person && m.person.id === approving?.suggested_by?.person_id,
   )?.person
   if (suggester && approving && suggester.id !== me?.id) {
-    add(suggester, `Suggested ${approving.full_name.split(' ')[0]}`)
+    add(suggester, `Suggested ${approving.first_name ?? approving.full_name.split(' ')[0]}`)
   }
   if (me) {
     add(me, 'You')

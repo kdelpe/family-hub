@@ -39,11 +39,15 @@ const members: Member[] = [
 const accessRequest = (over: Partial<AccessRequestItem>): AccessRequestItem => ({
   id: 'ar-kervens',
   full_name: 'Kervens Pluviose',
+  first_name: null,
+  last_name: null,
+  nickname: null,
+  birth_date: null,
   email: 'kervens.p@example.com',
   side: 'first',
   relationship: 'son',
   related_names: [
-    { name: 'Fritz Pluviose', match: { person_id: 'p-fritz', name: 'Fritz Pluviose' } },
+    { name: 'Fritz Pluviose', match: { person_id: 'p-fritz', name: 'Fritz Pluviose', nickname: null } },
     { name: 'Fabiene Pluvios', match: null },
   ],
   note: 'Fritz told me about the site.',
@@ -60,9 +64,11 @@ const requests: AccessRequestItem[] = [
   accessRequest({
     id: 'ar-wesner',
     full_name: 'Wesner Jean-Louis',
+    nickname: 'Wes',
+    birth_date: '1985-07-02',
     email: 'wesner.jl@example.com',
     source: 'member_suggestion',
-    suggested_by: { person_id: 'p-fritz', name: 'Fritz Pluviose' },
+    suggested_by: { person_id: 'p-fritz', name: 'Fritz Pluviose', nickname: null },
     note: null,
     related_names: [],
   }),
@@ -200,6 +206,9 @@ describe('ManageAccess', () => {
     expect(first).toHaveTextContent('Son of Fabiene PluviosNot found — check spelling')
     expect(first).toHaveTextContent('“Fritz told me about the site.”')
     const [, suggested, declined] = screen.getAllByRole('article')
+    expect(suggested).toHaveTextContent('Wesner Jean-Louis “Wes”')
+    expect(suggested).toHaveTextContent('Born July 2, 1985 · wesner.jl@example.com')
+    expect(first).not.toHaveTextContent('Born')
     expect(suggested).toHaveTextContent('Suggested by Fritz Pluviose')
     expect(suggested).toHaveTextContent(/Suggested (today|yesterday|\d+ days ago)/)
     expect(within(declined!).getByRole('button', { name: 'Undo' })).toBeInTheDocument()
@@ -231,6 +240,24 @@ describe('ManageAccess', () => {
     fireEvent.click(within(await screen.findByRole('article', { name: 'Rose Monestime' })).getByRole('button', { name: 'Undo' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('This request changed meanwhile, or a newer one from this email is waiting. Reload the page.')
+  })
+
+  it('picks the person in the tree for a request that gave a middle name', async () => {
+    stubApi({
+      ...listAnswers,
+      'GET /api/admin/access-requests': {
+        status: 200,
+        body: { requests: [accessRequest({ full_name: 'Kervens Jude Pluviose', first_name: 'Kervens', last_name: 'Pluviose' })] },
+      },
+    })
+    renderPage()
+    await screen.findByRole('tab', { name: 'Everyone (4)' })
+
+    fireEvent.click(
+      within(screen.getByRole('article', { name: 'Kervens Jude Pluviose' })).getByRole('button', { name: 'Approve & invite' }),
+    )
+
+    expect(screen.getByText('Selected')).toBeInTheDocument()
   })
 
   it('approves a request through the invite form, filled in for them', async () => {
@@ -289,7 +316,7 @@ describe('ManageAccess', () => {
       ...listAnswers,
       'GET /api/admin/access-requests': {
         status: 200,
-        body: { requests: [accessRequest({ source: 'member_suggestion', suggested_by: { person_id: 'p-maya', name: 'Maya Pluviose' } })] },
+        body: { requests: [accessRequest({ source: 'member_suggestion', suggested_by: { person_id: 'p-maya', name: 'Maya Pluviose', nickname: null } })] },
       },
     })
     renderPage()
