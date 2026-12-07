@@ -381,10 +381,12 @@ func (q *Queries) LockUserLink(ctx context.Context, id uuid.UUID) (*uuid.UUID, e
 	return person_id, err
 }
 
-const recordLogin = `-- name: RecordLogin :exec
-UPDATE users
-SET last_login_at = now(), password_hash = coalesce($1, password_hash)
-WHERE id = $2
+const recordLogin = `-- name: RecordLogin :one
+UPDATE users u
+SET last_login_at = now(), password_hash = coalesce($1, u.password_hash)
+FROM users before
+WHERE u.id = $2 AND before.id = u.id
+RETURNING (before.last_login_at IS NULL)::boolean AS first_sign_in
 `
 
 type RecordLoginParams struct {
@@ -392,9 +394,12 @@ type RecordLoginParams struct {
 	ID              uuid.UUID
 }
 
-func (q *Queries) RecordLogin(ctx context.Context, arg RecordLoginParams) error {
-	_, err := q.db.Exec(ctx, recordLogin, arg.NewPasswordHash, arg.ID)
-	return err
+// Answers whether this is their first sign-in ever (the joined row is the one before the update).
+func (q *Queries) RecordLogin(ctx context.Context, arg RecordLoginParams) (bool, error) {
+	row := q.db.QueryRow(ctx, recordLogin, arg.NewPasswordHash, arg.ID)
+	var first_sign_in bool
+	err := row.Scan(&first_sign_in)
+	return first_sign_in, err
 }
 
 const setPassword = `-- name: SetPassword :exec
@@ -408,20 +413,6 @@ type SetPasswordParams struct {
 
 func (q *Queries) SetPassword(ctx context.Context, arg SetPasswordParams) error {
 	_, err := q.db.Exec(ctx, setPassword, arg.PasswordHash, arg.ID)
-	return err
-}
-
-const setPasswordAndRecordLogin = `-- name: SetPasswordAndRecordLogin :exec
-UPDATE users SET password_hash = $1::text, password_changed_at = clock_timestamp(), last_login_at = clock_timestamp() WHERE id = $2
-`
-
-type SetPasswordAndRecordLoginParams struct {
-	PasswordHash string
-	ID           uuid.UUID
-}
-
-func (q *Queries) SetPasswordAndRecordLogin(ctx context.Context, arg SetPasswordAndRecordLoginParams) error {
-	_, err := q.db.Exec(ctx, setPasswordAndRecordLogin, arg.PasswordHash, arg.ID)
 	return err
 }
 

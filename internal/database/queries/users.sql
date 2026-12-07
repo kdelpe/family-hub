@@ -9,10 +9,13 @@ SELECT person_id FROM users WHERE id = @id FOR SHARE;
 SELECT email, role, password_changed_at, disabled_at, (password_hash IS NOT NULL)::boolean AS set_up, person_id
 FROM users WHERE id = @id FOR UPDATE;
 
--- name: RecordLogin :exec
-UPDATE users
-SET last_login_at = now(), password_hash = coalesce(sqlc.narg(new_password_hash), password_hash)
-WHERE id = @id;
+-- name: RecordLogin :one
+-- Answers whether this is their first sign-in ever (the joined row is the one before the update).
+UPDATE users u
+SET last_login_at = now(), password_hash = coalesce(sqlc.narg(new_password_hash), u.password_hash)
+FROM users before
+WHERE u.id = @id AND before.id = u.id
+RETURNING (before.last_login_at IS NULL)::boolean AS first_sign_in;
 
 -- name: GetUser :one
 SELECT id, email, role, person_id FROM users WHERE id = @id;
@@ -23,9 +26,6 @@ VALUES (@email, 'admin', @password_hash::text, now());
 
 -- name: EmailTaken :one
 SELECT EXISTS (SELECT 1 FROM users WHERE email = @email);
-
--- name: SetPasswordAndRecordLogin :exec
-UPDATE users SET password_hash = @password_hash::text, password_changed_at = clock_timestamp(), last_login_at = clock_timestamp() WHERE id = @id;
 
 -- name: CreateInvitedUser :one
 INSERT INTO users (email, role, person_id) VALUES (@email, @role, @person_id) RETURNING id;

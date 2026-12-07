@@ -8,6 +8,8 @@ export type User = {
   role: 'admin' | 'member'
   // Who they are in the tree; null until an admin links them.
   person_id: string | null
+  // Only a sign-in sets it: the first one ever goes on to first-time setup.
+  first_sign_in?: boolean
 }
 
 export type LinkPreview = {
@@ -110,11 +112,12 @@ export const forgotPassword = (email: string) =>
 export const previewLink = (token: string, { signal }: { signal?: AbortSignal } = {}) =>
   api<LinkPreview>('POST', '/auth/invite/preview', { body: { token }, signal })
 
+// Signs this browser out too: they sign in next with the new password.
 export const setPassword = (token: string, password: string) =>
-  api<User>('POST', '/auth/password/reset', { body: { token, password } })
+  api<void>('POST', '/auth/password/reset', { body: { token, password } })
 
 export const logout = () => api<void>('POST', '/auth/logout')
 
-// Signs out every other session too; this one gets a new cookie.
+// Signs out every session, this one included: they sign in again with the new password.
 export const changePassword = (currentPassword: string, newPassword: string) =>
   api<void>('POST', '/auth/password/change', { body: { current_password: currentPassword, new_password: newPassword } })

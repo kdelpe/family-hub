@@ -58,13 +58,26 @@ func TestLogin(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
-			assert.Equal(t, User{ID: userID, Email: testEmail, Role: "member"}, user)
+			assert.Equal(t, User{ID: userID, Email: testEmail, Role: "member", FirstSignIn: true}, user)
 			session, err := NewSessions(pool).Authenticate(t.Context(), token)
 			require.NoError(t, err)
 			assert.Equal(t, userID, session.UserID)
 			assert.Equal(t, 1, count(t, pool, `SELECT count(*) FROM users WHERE last_login_at IS NOT NULL`))
 		})
 	}
+}
+
+func TestOnlyTheFirstLoginIsTheFirstSignIn(t *testing.T) {
+	svc, _, _ := withTestUser(t)
+	in := LoginInput{Email: testEmail, Password: testPassword}
+
+	_, first, err := svc.Login(t.Context(), in)
+	require.NoError(t, err)
+	_, second, err := svc.Login(t.Context(), in)
+	require.NoError(t, err)
+
+	assert.True(t, first.FirstSignIn)
+	assert.False(t, second.FirstSignIn)
 }
 
 func TestLoginRehashesOutdatedParameters(t *testing.T) {

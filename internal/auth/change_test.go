@@ -57,7 +57,7 @@ func TestChangePassword(t *testing.T) {
 				token = ""
 			}
 
-			fresh, err := svc.ChangePassword(t.Context(), ChangePasswordInput{UserID: userID, SessionToken: token, CurrentPassword: tt.current, NewPassword: tt.newPassword})
+			err = svc.ChangePassword(t.Context(), ChangePasswordInput{UserID: userID, SessionToken: token, CurrentPassword: tt.current, NewPassword: tt.newPassword})
 
 			if tt.wantErr != nil {
 				require.ErrorIs(t, err, tt.wantErr)
@@ -71,15 +71,12 @@ func TestChangePassword(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
-			_, _, err = svc.Login(t.Context(), LoginInput{Email: testEmail, Password: newPassword, ClientIP: "192.0.2.1"})
-			assert.NoError(t, err, "the new password signs in")
+			assert.Zero(t, count(t, pool, `SELECT count(*) FROM sessions`), "every device is signed out, this one too")
 			_, err = sessions.Authenticate(t.Context(), this)
 			assert.ErrorIs(t, err, ErrNoSession, "the old token is out, even on this device, in case it was copied")
-			got, err := sessions.Authenticate(t.Context(), fresh)
-			require.NoError(t, err, "this device carries on with the new session")
-			assert.Equal(t, userID, got.UserID)
-			assert.Equal(t, 2, count(t, pool, `SELECT count(*) FROM sessions`), "the new one and the login's; the other device is out")
 			assert.Zero(t, count(t, pool, `SELECT count(*) FROM auth_tokens`), "emailed links stop working")
+			_, _, err = svc.Login(t.Context(), LoginInput{Email: testEmail, Password: newPassword, ClientIP: "192.0.2.1"})
+			assert.NoError(t, err, "the new password signs in")
 		})
 	}
 }
@@ -102,10 +99,10 @@ func TestChangePasswordLimitsWrongAttemptsPerSession(t *testing.T) {
 			session, err := NewSessions(pool).Create(t.Context(), userID, "test")
 			require.NoError(t, err)
 			// A refused new password isn't a wrong guess, so it costs nothing.
-			_, err = svc.ChangePassword(t.Context(), ChangePasswordInput{UserID: userID, SessionToken: session, CurrentPassword: testPassword, NewPassword: "short"})
+			err = svc.ChangePassword(t.Context(), ChangePasswordInput{UserID: userID, SessionToken: session, CurrentPassword: testPassword, NewPassword: "short"})
 			require.ErrorIs(t, err, ErrPasswordTooShort)
 			for range tt.wrong {
-				_, err := svc.ChangePassword(t.Context(), ChangePasswordInput{UserID: userID, SessionToken: session, CurrentPassword: "wrong", NewPassword: newPassword})
+				err := svc.ChangePassword(t.Context(), ChangePasswordInput{UserID: userID, SessionToken: session, CurrentPassword: "wrong", NewPassword: newPassword})
 				require.ErrorIs(t, err, ErrInvalidCredentials)
 			}
 
@@ -114,7 +111,7 @@ func TestChangePasswordLimitsWrongAttemptsPerSession(t *testing.T) {
 				require.NoError(t, err)
 			}
 
-			_, err = svc.ChangePassword(t.Context(), ChangePasswordInput{UserID: userID, SessionToken: session, CurrentPassword: testPassword, NewPassword: newPassword})
+			err = svc.ChangePassword(t.Context(), ChangePasswordInput{UserID: userID, SessionToken: session, CurrentPassword: testPassword, NewPassword: newPassword})
 
 			if !tt.wantErr {
 				assert.NoError(t, err)
@@ -149,7 +146,7 @@ func TestChangePasswordRefusedWhenAChangeWinsTheLock(t *testing.T) {
 
 			done := make(chan error, 1)
 			go func() {
-				_, err := svc.ChangePassword(t.Context(), ChangePasswordInput{UserID: userID, SessionToken: session, CurrentPassword: testPassword, NewPassword: newPassword})
+				err := svc.ChangePassword(t.Context(), ChangePasswordInput{UserID: userID, SessionToken: session, CurrentPassword: testPassword, NewPassword: newPassword})
 				done <- err
 			}()
 			require.Eventually(t, func() bool {
@@ -180,7 +177,7 @@ func TestChangePasswordRefusedWhenALogoutWinsTheSessionLock(t *testing.T) {
 
 	done := make(chan error, 1)
 	go func() {
-		_, err := svc.ChangePassword(t.Context(), ChangePasswordInput{UserID: userID, SessionToken: session, CurrentPassword: testPassword, NewPassword: newPassword})
+		err := svc.ChangePassword(t.Context(), ChangePasswordInput{UserID: userID, SessionToken: session, CurrentPassword: testPassword, NewPassword: newPassword})
 		done <- err
 	}()
 	require.Eventually(t, func() bool {
@@ -224,7 +221,7 @@ func TestChangePasswordRejectsSessionExpiredDuringLogoutWait(t *testing.T) {
 
 			done := make(chan error, 1)
 			go func() {
-				_, err := svc.ChangePassword(t.Context(), ChangePasswordInput{UserID: userID, SessionToken: session, CurrentPassword: tt.currentPassword, NewPassword: newPassword})
+				err := svc.ChangePassword(t.Context(), ChangePasswordInput{UserID: userID, SessionToken: session, CurrentPassword: tt.currentPassword, NewPassword: newPassword})
 				done <- err
 			}()
 			require.Eventually(t, func() bool {
@@ -262,7 +259,7 @@ func TestChangePasswordWrongPasswordWaitsForReset(t *testing.T) {
 
 	done := make(chan error, 1)
 	go func() {
-		_, err := svc.ChangePassword(t.Context(), ChangePasswordInput{UserID: userID, SessionToken: session, CurrentPassword: "wrong", NewPassword: newPassword})
+		err := svc.ChangePassword(t.Context(), ChangePasswordInput{UserID: userID, SessionToken: session, CurrentPassword: "wrong", NewPassword: newPassword})
 		done <- err
 	}()
 	require.Eventually(t, func() bool {
@@ -286,17 +283,16 @@ func TestChangePasswordIsAllOrNothing(t *testing.T) {
 	require.NoError(t, err)
 	link, err := insertToken(t, pool, userID, purposePasswordReset)
 	require.NoError(t, err)
-	// The new session is the last write, so every earlier one has to roll back.
+	// Signing the sessions out comes last, so every earlier write has to roll back.
 	_, err = pool.Exec(t.Context(), `
 		CREATE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'refused'; END $$;
-		CREATE TRIGGER refuse_sessions BEFORE INSERT ON sessions FOR EACH ROW EXECUTE FUNCTION refuse();`)
+		CREATE TRIGGER refuse_sessions BEFORE DELETE ON sessions FOR EACH ROW EXECUTE FUNCTION refuse();`)
 	require.NoError(t, err)
 	before := passwordState(t, pool)
 
-	fresh, err := svc.ChangePassword(t.Context(), ChangePasswordInput{UserID: userID, SessionToken: this, CurrentPassword: testPassword, NewPassword: newPassword})
+	err = svc.ChangePassword(t.Context(), ChangePasswordInput{UserID: userID, SessionToken: this, CurrentPassword: testPassword, NewPassword: newPassword})
 
 	require.Error(t, err)
-	assert.Empty(t, fresh)
 	assert.Equal(t, before, passwordState(t, pool), "the old password still works")
 	for _, token := range []string{this, other} {
 		_, err := sessions.Authenticate(t.Context(), token)
@@ -304,7 +300,7 @@ func TestChangePasswordIsAllOrNothing(t *testing.T) {
 	}
 	_, err = pool.Exec(t.Context(), `DROP TRIGGER refuse_sessions ON sessions`)
 	require.NoError(t, err)
-	_, _, err = svc.SetPasswordWithToken(t.Context(), SetPasswordInput{Token: link, Password: newPassword})
+	_, err = svc.SetPasswordWithToken(t.Context(), SetPasswordInput{Token: link, Password: newPassword})
 	assert.NoError(t, err, "the emailed link still works")
 }
 

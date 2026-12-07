@@ -84,7 +84,7 @@ func TestSendReset(t *testing.T) {
 			}
 			assert.Equal(t, wantOld, countFor(t, pool, `SELECT count(*) FROM auth_tokens WHERE user_id = $1 AND token_hash = 'old invite'`, id), "earlier links stay valid")
 			assert.Equal(t, 1, countFor(t, pool, `SELECT count(*) FROM sessions WHERE user_id = $1`, id), "nobody is signed out")
-			_, user, err := auth.NewService(pool, auth.NewHasher()).SetPasswordWithToken(t.Context(), auth.SetPasswordInput{Token: inviteToken(t, sent.Body), Password: testPassword})
+			user, err := auth.NewService(pool, auth.NewHasher()).SetPasswordWithToken(t.Context(), auth.SetPasswordInput{Token: inviteToken(t, sent.Body), Password: testPassword})
 			require.NoError(t, err, "the emailed link sets a password")
 			assert.Equal(t, id, user.ID)
 		})

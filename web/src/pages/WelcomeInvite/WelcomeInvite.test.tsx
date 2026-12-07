@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { authKeys, followSessionChanges, type LinkPreview } from '../../api/auth'
 import { createQueryClient } from '../../api/queryClient'
+import { Login } from '../Login/Login'
 import { WelcomeInvite } from './WelcomeInvite'
 
 const invite: LinkPreview = {
@@ -18,15 +19,17 @@ const reset: LinkPreview = { ...invite, purpose: 'password_reset', invitee_first
 const invalidToken = () => Response.json({ error: { code: 'invalid_token', message: 'x' } }, { status: 400 })
 const user = { id: '01890000-0000-7000-8000-000000000001', email: invite.invitee_email, role: 'member' }
 
-type Answers = { preview?: Response; reset?: Response }
+type Answers = { preview?: Response; reset?: Response; login?: Response }
 
 function renderPage(answers: Answers, url = '/auth/set-password#t=link-token') {
   const fetch = vi.fn((path: string) => {
     switch (path) {
       case '/api/auth/invite/preview':
         return Promise.resolve(answers.preview ?? Response.json(invite))
+      case '/api/auth/password/reset':
+        return Promise.resolve(answers.reset ?? new Response(null, { status: 204 }))
       default:
-        return Promise.resolve(answers.reset ?? Response.json(user))
+        return Promise.resolve(answers.login ?? Response.json(user))
     }
   })
   vi.stubGlobal('fetch', fetch)
@@ -34,6 +37,7 @@ function renderPage(answers: Answers, url = '/auth/set-password#t=link-token') {
   const router = createMemoryRouter(
     [
       { path: '/auth/set-password', element: <WelcomeInvite /> },
+      { path: '/auth/login', element: <Login /> },
       { path: '/setup', element: <p>Setup page</p> },
       { path: '/', element: <p>Home page</p> },
     ],
@@ -47,8 +51,9 @@ function renderPage(answers: Answers, url = '/auth/set-password#t=link-token') {
   return { fetch, router, client }
 }
 
-function choose(password: string) {
+function choose(password: string, confirm = password) {
   fireEvent.change(screen.getByLabelText('New password'), { target: { value: password } })
+  fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: confirm } })
 }
 
 afterEach(() => {
@@ -114,10 +119,10 @@ describe('WelcomeInvite', () => {
     renderPage({})
     await screen.findByLabelText('New password')
     choose('kafe')
-    fireEvent.click(screen.getByRole('button', { name: 'Set password and continue' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save password' }))
     const first = screen.getByRole('alert')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Set password and continue' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save password' }))
 
     expect(screen.getByRole('alert')).not.toBe(first)
   })
@@ -146,7 +151,7 @@ describe('WelcomeInvite', () => {
     await screen.findByLabelText('New password')
 
     choose(password)
-    fireEvent.click(screen.getByRole('button', { name: 'Set password and continue' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save password' }))
 
     expect(screen.getByRole('alert')).toHaveTextContent(rule)
     expect(screen.getByText(rule)).toHaveAttribute('id', 'wi-pw-error')
@@ -159,32 +164,69 @@ describe('WelcomeInvite', () => {
     await screen.findByLabelText('New password')
 
     choose('password123')
-    fireEvent.click(screen.getByRole('button', { name: 'Set password and continue' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save password' }))
 
     expect(await screen.findByText('That password is too common — try a short phrase.')).toBeInTheDocument()
     expect(screen.getByLabelText('New password')).toHaveAttribute('aria-invalid', 'true')
   })
 
   it.each([
-    { name: 'an invitee goes on to setup', preview: invite, button: 'Set password and continue', next: 'Setup page' },
-    { name: 'a reset goes home', preview: reset, button: 'Set password and sign in', next: 'Home page' },
-  ])('$name', async ({ preview, button, next }) => {
-    const { fetch, client } = renderPage({ preview: Response.json(preview) })
+    {
+      name: 'an invitee signs in for the first time, then goes on to setup',
+      preview: invite,
+      firstSignIn: true,
+      says: 'Your password is set. Sign in to finish setting up your account.',
+      next: 'Setup page',
+    },
+    {
+      name: 'a reset signs in, then goes home',
+      preview: reset,
+      firstSignIn: false,
+      says: 'Your new password is saved. Sign in with it.',
+      next: 'Home page',
+    },
+  ])('$name', async ({ preview, firstSignIn, says, next }) => {
+    const { fetch, client } = renderPage({
+      preview: Response.json(preview),
+      login: Response.json({ ...user, first_sign_in: firstSignIn || undefined }),
+    })
     await screen.findByLabelText('New password')
     // Left by whoever used this browser before.
     client.setQueryData(['persons', 'nadege'], { cached: true })
+    client.setQueryData(authKeys.me, { ...user, id: 'someone-before' })
 
     choose('mango tree on rue sainte-anne')
-    fireEvent.click(screen.getByRole('button', { name: button }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save password' }))
 
-    expect(await screen.findByText(next)).toBeInTheDocument()
+    expect(await screen.findByText(says)).toBeInTheDocument()
+    expect(screen.getByLabelText('Password')).toHaveAccessibleDescription(says)
     expect(fetch).toHaveBeenCalledWith('/api/auth/password/reset', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ token: 'link-token', password: 'mango tree on rue sainte-anne' }),
     })
     expect(client.getQueryData(['persons', 'nadege'])).toBeUndefined()
-    expect(client.getQueryData(authKeys.me)).toEqual(user)
+    expect(client.getQueryData(authKeys.me)).toBeUndefined()
+    expect(screen.getByLabelText('Email')).toHaveValue(invite.invitee_email)
+    expect(screen.getByLabelText('Password')).toHaveFocus()
+
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'mango tree on rue sainte-anne' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    expect(await screen.findByText(next)).toBeInTheDocument()
+  })
+
+  it('asks for the same password twice before saving', async () => {
+    const { fetch } = renderPage({})
+    await screen.findByLabelText('New password')
+
+    choose('mango tree on rue sainte-anne', 'mango tree on rue sainte-ann')
+    fireEvent.click(screen.getByRole('button', { name: 'Save password' }))
+
+    expect(screen.getByRole('alert')).toHaveTextContent('The passwords don’t match.')
+    expect(screen.getByLabelText('Confirm password')).toHaveFocus()
+    expect(screen.getByLabelText('Confirm password')).toHaveAttribute('aria-invalid', 'true')
+    expect(fetch).not.toHaveBeenCalledWith('/api/auth/password/reset', expect.anything())
   })
 
   it('explains a link that stopped working while the page was open', async () => {
@@ -192,7 +234,7 @@ describe('WelcomeInvite', () => {
     await screen.findByLabelText('New password')
 
     choose('mango tree on rue sainte-anne')
-    fireEvent.click(screen.getByRole('button', { name: 'Set password and continue' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save password' }))
 
     expect(await screen.findByRole('heading', { name: 'This link doesn’t work anymore' })).toHaveFocus()
     expect(document.title).toBe('This link doesn’t work anymore — Pluviose Family Hub')

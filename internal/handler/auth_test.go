@@ -34,7 +34,10 @@ func TestLogin(t *testing.T) {
 		wantStatus  int
 		wantBody    string
 		wantCookie  bool
+		firstTime   bool
 	}{
+		{name: "signed in for the first time", body: `{"email":"test@example.com","password":"pw"}`, wantLogin: true, firstTime: true, wantStatus: http.StatusOK,
+			wantBody: strings.TrimSuffix(testUserBody, "}") + `,"first_sign_in":true}`, wantCookie: true},
 		{name: "signed in", body: `{"email":"test@example.com","password":"pw"}`, wantLogin: true, wantStatus: http.StatusOK, wantBody: testUserBody, wantCookie: true},
 		{name: "replaces the session of an old cookie", body: `{"email":"test@example.com","password":"pw"}`, wantLogin: true, oldCookie: true, wantStatus: http.StatusOK, wantBody: testUserBody, wantCookie: true},
 		{name: "invalid credentials", body: `{"email":"test@example.com","password":"pw"}`, wantLogin: true, loginErr: auth.ErrInvalidCredentials, wantStatus: http.StatusUnauthorized,
@@ -63,7 +66,9 @@ func TestLogin(t *testing.T) {
 				if tt.oldCookie {
 					in.ReplacesToken = "old"
 				}
-				svc.EXPECT().Login(mock.Anything, in).Return("tok", testUser, tt.loginErr)
+				user := testUser
+				user.FirstSignIn = tt.firstTime
+				svc.EXPECT().Login(mock.Anything, in).Return("tok", user, tt.loginErr)
 			}
 			req := httptest.NewRequest(http.MethodPost, "/api/auth/login", strings.NewReader(tt.body))
 			req.Header.Set("Content-Type", "application/json; charset=utf-8")
@@ -112,8 +117,8 @@ func TestResetPassword(t *testing.T) {
 		wantStatus int
 		wantBody   string
 	}{
-		{name: "password set", body: body, wantCall: true, wantStatus: http.StatusOK, wantBody: testUserBody},
-		{name: "replaces the session of an old cookie", body: body, wantCall: true, oldCookie: true, wantStatus: http.StatusOK, wantBody: testUserBody},
+		{name: "password set", body: body, wantCall: true, wantStatus: http.StatusNoContent},
+		{name: "signs out the session of an old cookie", body: body, wantCall: true, oldCookie: true, wantStatus: http.StatusNoContent},
 		{name: "invalid token", body: body, wantCall: true, svcErr: auth.ErrInvalidToken, wantStatus: http.StatusBadRequest,
 			wantBody: `{"error":{"code":"invalid_token","message":"this link is invalid, used or expired; ask for a new one"}}`},
 		{name: "password too short", body: body, wantCall: true, svcErr: auth.ErrPasswordTooShort, wantStatus: http.StatusBadRequest,
@@ -133,11 +138,11 @@ func TestResetPassword(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			svc := mocks.NewAuthService(t)
 			if tt.wantCall {
-				in := auth.SetPasswordInput{Token: "link-token", Password: "purple staple orbit", UserAgent: "test-agent"}
+				in := auth.SetPasswordInput{Token: "link-token", Password: "purple staple orbit"}
 				if tt.oldCookie {
 					in.ReplacesToken = "old"
 				}
-				svc.EXPECT().SetPasswordWithToken(mock.Anything, in).Return("tok", testUser, tt.svcErr)
+				svc.EXPECT().SetPasswordWithToken(mock.Anything, in).Return(testUser, tt.svcErr)
 			}
 			req := httptest.NewRequest(http.MethodPost, "/api/auth/password/reset", strings.NewReader(tt.body))
 			req.Header.Set("Content-Type", "application/json")
@@ -150,15 +155,16 @@ func TestResetPassword(t *testing.T) {
 			handler.NewAuth(svc, nil, handler.NewSessionCookie(true)).ResetPassword(rec, req)
 
 			assert.Equal(t, tt.wantStatus, rec.Code)
-			assert.JSONEq(t, tt.wantBody, rec.Body.String())
 			cookies := rec.Result().Cookies()
-			if tt.wantStatus != http.StatusOK {
+			if tt.wantStatus != http.StatusNoContent {
+				assert.JSONEq(t, tt.wantBody, rec.Body.String())
 				assert.Empty(t, cookies)
 				return
 			}
-			require.Len(t, cookies, 1)
+			assert.Empty(t, rec.Body.String())
+			require.Len(t, cookies, 1, "this browser is signed out: they sign in next")
 			assert.Equal(t, "__Host-fh_session", cookies[0].Name)
-			assert.Equal(t, "tok", cookies[0].Value)
+			assert.Negative(t, cookies[0].MaxAge)
 		})
 	}
 }
@@ -353,8 +359,8 @@ func TestChangePassword(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			svc := mocks.NewAuthService(t)
 			if tt.wantChange {
-				in := auth.ChangePasswordInput{UserID: testUser.ID, SessionToken: "tok", CurrentPassword: "old pw", NewPassword: "new pw", UserAgent: "test-agent"}
-				svc.EXPECT().ChangePassword(mock.Anything, in).Return("fresh", tt.changeErr)
+				in := auth.ChangePasswordInput{UserID: testUser.ID, SessionToken: "tok", CurrentPassword: "old pw", NewPassword: "new pw"}
+				svc.EXPECT().ChangePassword(mock.Anything, in).Return(tt.changeErr)
 			}
 			req := httptest.NewRequest(http.MethodPost, "/api/auth/password/change", strings.NewReader(tt.body))
 			req.Header.Set("Content-Type", "application/json")
@@ -375,8 +381,8 @@ func TestChangePassword(t *testing.T) {
 			cookies := rec.Result().Cookies()
 			if tt.wantBody == "" {
 				assert.Empty(t, rec.Body.String())
-				require.Len(t, cookies, 1, "the new session replaces the old cookie")
-				assert.Equal(t, "fresh", cookies[0].Value)
+				require.Len(t, cookies, 1, "this browser is signed out too: they sign in again")
+				assert.Negative(t, cookies[0].MaxAge)
 				return
 			}
 			assert.Empty(t, cookies)

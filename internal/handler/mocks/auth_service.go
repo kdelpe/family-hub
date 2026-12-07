@@ -49,29 +49,20 @@ func (_m *AuthService) EXPECT() *AuthService_Expecter {
 }
 
 // ChangePassword provides a mock function for the type AuthService
-func (_mock *AuthService) ChangePassword(ctx context.Context, in auth.ChangePasswordInput) (string, error) {
+func (_mock *AuthService) ChangePassword(ctx context.Context, in auth.ChangePasswordInput) error {
 	ret := _mock.Called(ctx, in)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ChangePassword")
 	}
 
-	var r0 string
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, auth.ChangePasswordInput) (string, error)); ok {
-		return returnFunc(ctx, in)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, auth.ChangePasswordInput) string); ok {
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, auth.ChangePasswordInput) error); ok {
 		r0 = returnFunc(ctx, in)
 	} else {
-		r0 = ret.Get(0).(string)
+		r0 = ret.Error(0)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, auth.ChangePasswordInput) error); ok {
-		r1 = returnFunc(ctx, in)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
+	return r0
 }
 
 // AuthService_ChangePassword_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ChangePassword'
@@ -104,12 +95,12 @@ func (_c *AuthService_ChangePassword_Call) Run(run func(ctx context.Context, in 
 	return _c
 }
 
-func (_c *AuthService_ChangePassword_Call) Return(s string, err error) *AuthService_ChangePassword_Call {
-	_c.Call.Return(s, err)
+func (_c *AuthService_ChangePassword_Call) Return(err error) *AuthService_ChangePassword_Call {
+	_c.Call.Return(err)
 	return _c
 }
 
-func (_c *AuthService_ChangePassword_Call) RunAndReturn(run func(ctx context.Context, in auth.ChangePasswordInput) (string, error)) *AuthService_ChangePassword_Call {
+func (_c *AuthService_ChangePassword_Call) RunAndReturn(run func(ctx context.Context, in auth.ChangePasswordInput) error) *AuthService_ChangePassword_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -310,35 +301,29 @@ func (_c *AuthService_PreviewLink_Call) RunAndReturn(run func(ctx context.Contex
 }
 
 // SetPasswordWithToken provides a mock function for the type AuthService
-func (_mock *AuthService) SetPasswordWithToken(ctx context.Context, in auth.SetPasswordInput) (string, auth.User, error) {
+func (_mock *AuthService) SetPasswordWithToken(ctx context.Context, in auth.SetPasswordInput) (auth.User, error) {
 	ret := _mock.Called(ctx, in)
 
 	if len(ret) == 0 {
 		panic("no return value specified for SetPasswordWithToken")
 	}
 
-	var r0 string
-	var r1 auth.User
-	var r2 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, auth.SetPasswordInput) (string, auth.User, error)); ok {
+	var r0 auth.User
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, auth.SetPasswordInput) (auth.User, error)); ok {
 		return returnFunc(ctx, in)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, auth.SetPasswordInput) string); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, auth.SetPasswordInput) auth.User); ok {
 		r0 = returnFunc(ctx, in)
 	} else {
-		r0 = ret.Get(0).(string)
+		r0 = ret.Get(0).(auth.User)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, auth.SetPasswordInput) auth.User); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, auth.SetPasswordInput) error); ok {
 		r1 = returnFunc(ctx, in)
 	} else {
-		r1 = ret.Get(1).(auth.User)
+		r1 = ret.Error(1)
 	}
-	if returnFunc, ok := ret.Get(2).(func(context.Context, auth.SetPasswordInput) error); ok {
-		r2 = returnFunc(ctx, in)
-	} else {
-		r2 = ret.Error(2)
-	}
-	return r0, r1, r2
+	return r0, r1
 }
 
 // AuthService_SetPasswordWithToken_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetPasswordWithToken'
@@ -371,12 +356,12 @@ func (_c *AuthService_SetPasswordWithToken_Call) Run(run func(ctx context.Contex
 	return _c
 }
 
-func (_c *AuthService_SetPasswordWithToken_Call) Return(s string, user auth.User, err error) *AuthService_SetPasswordWithToken_Call {
-	_c.Call.Return(s, user, err)
+func (_c *AuthService_SetPasswordWithToken_Call) Return(user auth.User, err error) *AuthService_SetPasswordWithToken_Call {
+	_c.Call.Return(user, err)
 	return _c
 }
 
-func (_c *AuthService_SetPasswordWithToken_Call) RunAndReturn(run func(ctx context.Context, in auth.SetPasswordInput) (string, auth.User, error)) *AuthService_SetPasswordWithToken_Call {
+func (_c *AuthService_SetPasswordWithToken_Call) RunAndReturn(run func(ctx context.Context, in auth.SetPasswordInput) (auth.User, error)) *AuthService_SetPasswordWithToken_Call {
 	_c.Call.Return(run)
 	return _c
 }

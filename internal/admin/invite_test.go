@@ -113,7 +113,7 @@ func TestInvite(t *testing.T) {
 			assert.Contains(t, sent.Body, "This link works for 7 days.")
 			token := inviteToken(t, sent.Body)
 
-			_, signedIn, err := auth.NewService(pool, auth.NewHasher()).SetPasswordWithToken(t.Context(), auth.SetPasswordInput{Token: token, Password: testPassword})
+			signedIn, err := auth.NewService(pool, auth.NewHasher()).SetPasswordWithToken(t.Context(), auth.SetPasswordInput{Token: token, Password: testPassword})
 
 			require.NoError(t, err, "the emailed link sets the password")
 			assert.Equal(t, user, signedIn)

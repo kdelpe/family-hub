@@ -15,28 +15,27 @@ import (
 
 type ChangePasswordInput struct {
 	UserID uuid.UUID
-	// This device's session; it is replaced by the returned one.
+	// This device's session; it is signed out with the rest.
 	SessionToken    string
 	CurrentPassword string
 	NewPassword     string
-	UserAgent       string
 }
 
 // ChangePassword needs the current password even with a session, which may be old or stolen (§5).
-// It signs out every session, a stolen copy of this one included, and returns a new one for this device.
-func (s *Service) ChangePassword(ctx context.Context, in ChangePasswordInput) (string, error) {
+// It signs out every session, this one and a stolen copy included: they sign in again with the new password.
+func (s *Service) ChangePassword(ctx context.Context, in ChangePasswordInput) error {
 	idHash := sessionHash(in.SessionToken)
 	if idHash == nil {
-		return "", ErrNoSession
+		return ErrNoSession
 	}
 	// Per session, not per user: a stolen cookie's guesses mustn't lock the owner out of the fix.
 	key := string(idHash)
 	// Taken before the slow verify, so parallel guesses can't all pass an unspent limit.
 	if ok, wait := s.failuresBySession.Take(key); !ok {
-		return "", &RateLimitedError{RetryAfter: wait}
+		return &RateLimitedError{RetryAfter: wait}
 	}
 	session := gen.SessionActiveParams{IDHash: idHash, UserID: in.UserID, IdleTimeout: sessionIdleTimeout}
-	token, err := s.changePassword(ctx, in, session)
+	err := s.changePassword(ctx, in, session)
 	err = BusyIfContended(err)
 	if errors.Is(err, ErrInvalidCredentials) {
 		// Serialize with resets and logout before deciding this was only a wrong password.
@@ -51,7 +50,7 @@ func (s *Service) ChangePassword(ctx context.Context, in ChangePasswordInput) (s
 	if errors.Is(err, errCredentialsChanged) {
 		err = ErrNoSession
 	}
-	return token, err
+	return err
 }
 
 func (s *Service) currentSessionAfterFailedVerify(ctx context.Context, userID uuid.UUID, session gen.SessionActiveParams) error {
@@ -97,42 +96,42 @@ func samePasswordChangeTime(a, b *time.Time) bool {
 	return a.Equal(*b)
 }
 
-func (s *Service) changePassword(ctx context.Context, in ChangePasswordInput, session gen.SessionActiveParams) (string, error) {
+func (s *Service) changePassword(ctx context.Context, in ChangePasswordInput, session gen.SessionActiveParams) error {
 	found, err := gen.New(s.pool).GetUserPassword(ctx, in.UserID)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
-		return "", ErrNoSession
+		return ErrNoSession
 	case err != nil:
-		return "", fmt.Errorf("find user: %w", err)
+		return fmt.Errorf("find user: %w", err)
 	case found.DisabledAt != nil:
-		return "", ErrNoSession
+		return ErrNoSession
 	}
 	// Before any hashing, so a refused new password costs nothing.
 	if err := CheckNewPassword(in.NewPassword, found.Email); err != nil {
-		return "", err
+		return err
 	}
 	if found.PasswordHash == nil || found.PasswordChangedAt == nil {
 		// Refused like a wrong password, so the answer never shows the account has none.
-		return "", s.refuse(ctx, in.CurrentPassword)
+		return s.refuse(ctx, in.CurrentPassword)
 	}
 	ok, _, err := s.hasher.Verify(ctx, *found.PasswordHash, in.CurrentPassword)
 	switch {
 	case errors.Is(err, errMalformedHash):
 		zerolog.Ctx(ctx).Warn().Stringer("user_id", in.UserID).Msg("stored password hash is malformed")
-		return "", ErrInvalidCredentials
+		return ErrInvalidCredentials
 	case err != nil:
-		return "", err
+		return err
 	case !ok:
-		return "", ErrInvalidCredentials
+		return ErrInvalidCredentials
 	}
 	hash, err := s.hasher.Hash(ctx, in.NewPassword)
 	if err != nil {
-		return "", err
+		return err
 	}
 
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
-		return "", fmt.Errorf("begin change password: %w", err)
+		return fmt.Errorf("begin change password: %w", err)
 	}
 	defer func() { _ = tx.Rollback(context.Background()) }()
 	qtx := gen.New(tx)
@@ -140,38 +139,34 @@ func (s *Service) changePassword(ctx context.Context, in ChangePasswordInput, se
 	locked, err := s.lockUser(ctx, tx, qtx, in.UserID)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
-		return "", ErrNoSession
+		return ErrNoSession
 	case err != nil:
-		return "", err
+		return err
 	case locked.DisabledAt != nil:
-		return "", ErrNoSession
+		return ErrNoSession
 	case locked.Email != found.Email || locked.PasswordChangedAt == nil || !locked.PasswordChangedAt.Equal(*found.PasswordChangedAt):
-		return "", errCredentialsChanged
+		return errCredentialsChanged
 	}
 	// Signed out or expired since the session gate.
 	if err := activeOrNoSession(qtx.LockActiveSession(ctx, gen.LockActiveSessionParams(session))); err != nil {
-		return "", err
+		return err
 	}
 	if err := activeOrNoSession(qtx.SessionActive(ctx, session)); err != nil {
-		return "", err
+		return err
 	}
 	if err := qtx.SetPassword(ctx, gen.SetPasswordParams{ID: in.UserID, PasswordHash: hash}); err != nil {
-		return "", fmt.Errorf("set password: %w", err)
+		return fmt.Errorf("set password: %w", err)
 	}
 	if err := qtx.DeleteUserTokens(ctx, in.UserID); err != nil {
-		return "", fmt.Errorf("delete tokens: %w", err)
+		return fmt.Errorf("delete tokens: %w", err)
 	}
 	if err := qtx.DeleteUserSessions(ctx, in.UserID); err != nil {
-		return "", fmt.Errorf("delete sessions: %w", err)
-	}
-	token, err := NewSessions(tx).Create(ctx, in.UserID, in.UserAgent)
-	if err != nil {
-		return "", err
+		return fmt.Errorf("delete sessions: %w", err)
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return "", fmt.Errorf("commit change password: %w", err)
+		return fmt.Errorf("commit change password: %w", err)
 	}
-	return token, nil
+	return nil
 }
 
 func activeOrNoSession(active bool, err error) error {

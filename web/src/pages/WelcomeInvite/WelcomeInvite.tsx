@@ -2,16 +2,18 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 
-import { authKeys, type LinkPreview, previewLink, setPassword, startSession } from '../../api/auth'
+import { authKeys, endSession, type LinkPreview, previewLink, setPassword } from '../../api/auth'
 import { ApiError } from '../../api/client'
 import { PasswordInput } from '../../components/PasswordInput/PasswordInput'
 import { PasswordStrength } from '../../components/PasswordStrength/PasswordStrength'
 import { errorMessage } from '../../lib/errorMessage'
 import { lengthRefusal, passwordRule } from '../../lib/passwordStrength'
+import { passwordsDiffer, type SignInNotice } from '../../lib/signInNotice'
 import page from '../../styles/signInForm.module.css'
 import styles from './WelcomeInvite.module.css'
 
 const passwordErrorId = 'wi-pw-error'
+const confirmErrorId = 'wi-confirm-error'
 
 // The token rides in the URL fragment (#t=…), so it never reaches server logs or a Referer header.
 function tokenFrom(hash: string): string {
@@ -87,14 +89,20 @@ function PageTitle({ children }: { children: string }) {
 function SetPassword({ token, link }: { token: string; link: LinkPreview }) {
   const invite = link.purpose === 'invite'
   const [password, setPasswordValue] = useState('')
+  const [confirm, setConfirm] = useState('')
   const [refusedHere, setRefusedHere] = useState<{ code: string; attempt: number } | null>(null)
+  const [differ, setDiffer] = useState(0)
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const save = useMutation({
     mutationFn: () => setPassword(token, password),
-    onSuccess: (user) => {
-      startSession(queryClient, user)
-      void navigate(invite ? '/setup' : '/', { replace: true })
+    // The server signed this browser out, whoever was signed in on it.
+    onSuccess: async () => {
+      const notice: SignInNotice = invite
+        ? { notice: 'invite', email: link.invitee_email }
+        : { notice: 'reset', email: link.invitee_email }
+      await navigate('/auth/login', { replace: true, state: notice })
+      endSession(queryClient)
     },
   })
 
@@ -106,6 +114,11 @@ function SetPassword({ token, link }: { token: string; link: LinkPreview }) {
     const refused = lengthRefusal(password)
     if (refused) {
       setRefusedHere({ code: refused, attempt: (refusedHere?.attempt ?? 0) + 1 })
+      return
+    }
+    if (confirm !== password) {
+      setDiffer((n) => n + 1)
+      document.getElementById('wi-confirm')?.focus()
       return
     }
     save.mutate()
@@ -158,6 +171,7 @@ function SetPassword({ token, link }: { token: string; link: LinkPreview }) {
           onChange={(value) => {
             setPasswordValue(value)
             setRefusedHere(null)
+            setDiffer(0)
             if (save.isError) {
               save.reset()
             }
@@ -174,6 +188,33 @@ function SetPassword({ token, link }: { token: string; link: LinkPreview }) {
         )}
       </div>
 
+      <div className={page.field}>
+        <label htmlFor="wi-confirm" className={page.label}>
+          Confirm password
+        </label>
+        <PasswordInput
+          id="wi-confirm"
+          autoComplete="new-password"
+          initiallyShown
+          readOnly={save.isPending}
+          value={confirm}
+          onChange={(value) => {
+            setConfirm(value)
+            setDiffer(0)
+            if (save.isError) {
+              save.reset()
+            }
+          }}
+          describedBy={differ ? confirmErrorId : undefined}
+          invalid={differ > 0}
+        />
+        {differ > 0 && (
+          <span key={differ} id={confirmErrorId} role="alert" className={styles.fieldError}>
+            {passwordsDiffer}
+          </span>
+        )}
+      </div>
+
       {otherError && (
         <p role="alert" className={page.error}>
           {otherError}
@@ -182,7 +223,7 @@ function SetPassword({ token, link }: { token: string; link: LinkPreview }) {
 
       {/* aria-disabled, not disabled: it keeps keyboard focus while saving. */}
       <button type="submit" aria-disabled={save.isPending} className={`pill ${page.primary}`}>
-        {save.isPending ? 'Saving…' : invite ? 'Set password and continue' : 'Set password and sign in'}
+        {save.isPending ? 'Saving…' : 'Save password'}
       </button>
 
       <span className={styles.note}>
