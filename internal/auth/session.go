@@ -18,8 +18,9 @@ import (
 )
 
 const (
-	SessionLifetime    = 180 * 24 * time.Hour
-	sessionIdleTimeout = 30 * 24 * time.Hour
+	// Owner's call (2026-12-06): a week away, or a month however often they visit, means signing in again.
+	SessionLifetime    = 30 * 24 * time.Hour
+	sessionIdleTimeout = 7 * 24 * time.Hour
 	sessionTouchAfter  = time.Hour
 	tokenLen           = 32
 	maxUserAgentLen    = 512
