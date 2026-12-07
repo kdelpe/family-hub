@@ -3,6 +3,7 @@ package database
 import (
 	"context"
 	"crypto/rand"
+	"fmt"
 	"io/fs"
 	"net/url"
 	"os"
@@ -318,4 +319,44 @@ func (s testSchema) columnExists(t *testing.T, table, column string) bool {
 		s.name, table, column).Scan(&exists)
 	require.NoError(t, err)
 	return exists
+}
+
+func TestSessionsAreCappedAt30Days(t *testing.T) {
+	db := newTestSchema(t)
+	m, _, err := newMigrate(t.Context(), embedded, db.url)
+	require.NoError(t, err)
+	defer func() { _, _ = m.Close() }()
+	require.NoError(t, m.Migrate(14))
+
+	tests := []struct {
+		name         string
+		createdAgo   string
+		lasting      string
+		wantLifetime time.Duration
+		wantActive   bool
+	}{
+		{name: "a long expiry is capped from when it began", createdAgo: "2 days", lasting: "180 days", wantLifetime: 30 * 24 * time.Hour, wantActive: true},
+		{name: "one begun over 30 days ago expires", createdAgo: "40 days", lasting: "180 days", wantLifetime: 30 * 24 * time.Hour, wantActive: false},
+		{name: "a shorter expiry is kept", createdAgo: "1 day", lasting: "7 days", wantLifetime: 7 * 24 * time.Hour, wantActive: true},
+	}
+	db.exec(t, "INSERT INTO users (email) VALUES ('sessions@example.com')")
+	for i, tt := range tests {
+		db.exec(t, fmt.Sprintf(`INSERT INTO sessions (id_hash, user_id, created_at, expires_at)
+			SELECT '\x%02x'::bytea, id, now() - interval '%s', now() - interval '%s' + interval '%s' FROM users`, i, tt.createdAgo, tt.createdAgo, tt.lasting))
+	}
+
+	require.NoError(t, m.Migrate(15))
+
+	for i, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var seconds int64
+			var active bool
+			err := db.conn.QueryRow(t.Context(), fmt.Sprintf(
+				`SELECT extract(epoch FROM expires_at - created_at)::bigint, expires_at > now() FROM %s WHERE id_hash = '\x%02x'::bytea`,
+				pgx.Identifier{db.name, "sessions"}.Sanitize(), i)).Scan(&seconds, &active)
+			require.NoError(t, err)
+			assert.Equal(t, tt.wantLifetime, time.Duration(seconds)*time.Second)
+			assert.Equal(t, tt.wantActive, active)
+		})
+	}
 }
