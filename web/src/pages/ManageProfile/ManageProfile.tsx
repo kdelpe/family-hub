@@ -33,9 +33,9 @@ export function ManageProfile() {
   if (user.person_id === id) {
     return <Navigate to="/profile" replace />
   }
-  // Only when nothing loaded: a failed refresh mustn't take away what's being typed.
-  if (person.error && !person.data) {
-    const notFound = person.error instanceof ApiError && person.error.status === 404
+  const notFound = person.error instanceof ApiError && person.error.status === 404
+  // A failed refresh mustn't take away what's being typed, unless they've been taken off the tree meanwhile.
+  if (person.error && (!person.data || notFound)) {
     return (
       <main className={myProfile.page}>
         <title>{`${notFound ? 'Not found' : 'Manage profile'} — Pluviose Family Hub`}</title>
@@ -61,11 +61,11 @@ export function ManageProfile() {
   const they = (he: string, she: string, other: string) => gendered(p.gender, he, she, other)
   const note = p.is_deceased
     ? `Admins keep ${p.first_name}’s profile up to date.`
-    : members.isError
-      ? `We couldn’t check whether ${p.first_name} has a login.`
-      : !members.data
-        ? null
-        : login === 'active'
+    : !members.data
+      ? members.isError
+        ? `We couldn’t check whether ${p.first_name} has a login.`
+        : null
+      : login === 'active'
           ? they('He can change this too, on his own My profile.', 'She can change this too, on her own My profile.', 'They can change this too, on their own My profile.')
           : login === 'disabled'
             ? `${p.first_name}’s login is turned off, so admins keep it up to date.`
@@ -86,7 +86,7 @@ export function ManageProfile() {
           {note}
         </div>
         {/* Keyed by person, so nothing typed for one is saved to the next. */}
-        <StoryCard key={p.id} person={p} label={`${p.first_name}’s story`} details={<WhoWithEdit person={p} />} />
+        <StoryCard key={p.id} person={p} mine={false} label={`${p.first_name}’s story`} details={<WhoWithEdit person={p} />} />
         <ContactDetails
           key={`contacts-${p.id}`}
           owner={{ personId: p.id, mine: false }}
@@ -118,10 +118,12 @@ function WhoWithEdit({ person }: { person: Person }) {
   }, [editing])
 
   return (
-    <Who person={person} onEdit={() => setEditing(true)}>
-      <button ref={editButton} type="button" onClick={() => setEditing(true)} className={myProfile.edit}>
-        Edit details
-      </button>
+    <>
+      <Who person={person} onEdit={() => setEditing(true)} camera={false} nickname>
+        <button ref={editButton} type="button" onClick={() => setEditing(true)} className={myProfile.edit}>
+          Edit details
+        </button>
+      </Who>
       {editing && (
         <EditDetails
           person={person}
@@ -131,6 +133,6 @@ function WhoWithEdit({ person }: { person: Person }) {
           }}
         />
       )}
-    </Who>
+    </>
   )
 }

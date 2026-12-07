@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 
 import { onSessionEnded, sameSession, sessionGeneration } from '../../api/auth'
 import { type Person, personKeys, updateOwnProfile, updatePerson } from '../../api/persons'
+import { treeKeys } from '../../api/tree'
 import { bornOn } from '../../lib/dates'
 import { refusedMessage } from '../../lib/errorMessage'
 import { fullName, initials } from '../../lib/names'
@@ -26,7 +27,7 @@ export function MyProfile() {
         {person ? (
           // Keyed by person: if an admin relinks the login, nothing typed for one person may be saved to another.
           <Fragment key={person.id}>
-            <StoryCard person={person} label="Your story" details={<Details person={person} />} />
+            <StoryCard person={person} mine label="Your story" details={<Details person={person} />} />
             <ContactDetails owner={{ personId: person.id, mine: true }} hint="Nothing is shared until you turn it on." />
           </Fragment>
         ) : !personSettled ? (
@@ -54,8 +55,8 @@ export function MyProfile() {
   )
 }
 
-// Your own, or anyone's on an admin's Manage profile.
-export function StoryCard({ person, label, details }: { person: Person; label: string; details: ReactNode }) {
+// Your own (mine), or anyone's on an admin's Manage profile.
+export function StoryCard({ person, mine, label, details }: { person: Person; mine: boolean; label: string; details: ReactNode }) {
   const queryClient = useQueryClient()
   const [draft, setDraft] = useState<string | null>(null)
   const [justSaved, setJustSaved] = useState(false)
@@ -63,7 +64,7 @@ export function StoryCard({ person, label, details }: { person: Person; label: s
   const text = draft ?? person.bio ?? ''
   const changed = draft !== null && draft.trim() !== saved
   const save = useMutation({
-    mutationFn: () => updatePerson(person.id, { bio: text.trim() || null }),
+    mutationFn: () => (mine ? updateOwnProfile : updatePerson)(person.id, { bio: text.trim() || null }),
     onMutate: sessionGeneration,
     onSuccess: (updated, _, since) => {
       if (!sameSession(since)) {
@@ -71,7 +72,10 @@ export function StoryCard({ person, label, details }: { person: Person; label: s
       }
       // Only the story: a details save answering out of order mustn't be undone by this one.
       queryClient.setQueryData<Person>(personKeys.one(person.id), (old) => old && { ...old, bio: updated.bio })
-      refreshPersonViews(queryClient)
+      // Where a story shows: profiles and the tree's excerpt. A read that left before this save mustn't land after it.
+      for (const queryKey of [['persons'], treeKeys.all]) {
+        void queryClient.invalidateQueries({ queryKey })
+      }
       setDraft(null)
       setJustSaved(true)
     },
@@ -155,19 +159,32 @@ const cameraIcon = (
   </svg>
 )
 
-// The photo, name and birthday at the top of a profile card; children is its edit control.
-export function Who({ person, onEdit, children }: { person: Person; onEdit: () => void; children: ReactNode }) {
+// The photo, name and birthday at the top of a profile card; children is its edit control. camera: the edit
+// control can change the photo too; nickname: shown in quotes under the name.
+export function Who({
+  person,
+  onEdit,
+  camera = true,
+  nickname = false,
+  children,
+}: {
+  person: Person
+  onEdit: () => void
+  camera?: boolean
+  nickname?: boolean
+  children: ReactNode
+}) {
   const born = bornOn(person.birth_date, person.birth_date_precision)
   return (
     <div className={styles.who}>
       {/* A pointer shortcut to the edit control, so keyboards and screen readers meet one control, not two. */}
       <button type="button" onClick={onEdit} tabIndex={-1} aria-hidden="true" className={styles.avatarButton}>
         <span className={styles.avatar}>{initials(person)}</span>
-        <span className={styles.camera}>{cameraIcon}</span>
+        {camera && <span className={styles.camera}>{cameraIcon}</span>}
       </button>
       <div className={styles.whoWords}>
         <span className={styles.name}>{fullName(person)}</span>
-        {person.nickname && <span className={styles.nickname}>“{person.nickname}”</span>}
+        {nickname && person.nickname && <span className={styles.nickname}>“{person.nickname}”</span>}
         <span className={styles.muted}>{born ? `Born ${born}` : 'No birthday yet'}</span>
         {children}
       </div>
