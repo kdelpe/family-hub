@@ -186,6 +186,8 @@ export function EditDetails({ person: shown, onClose }: { person: Person; onClos
                 </p>
               </div>
 
+              {/* Held still while saving: the sheet closes on success, so anything typed meanwhile would be lost. */}
+              <fieldset disabled={save.isPending} className={styles.fields}>
               <Part title="Name">
                 <div className={styles.grid}>
                   <div className={styles.field}>
@@ -257,6 +259,7 @@ export function EditDetails({ person: shown, onClose }: { person: Person; onClos
                   <textarea id="ed-bio" rows={3} value={bio} onChange={(e) => setBio(e.target.value)} className={`${styles.input} ${styles.text}`} />
                 </div>
               </Part>
+              </fieldset>
 
               {save.error && (
                 <p role="alert" className={sheet.problem}>
@@ -423,9 +426,10 @@ function DateRow({
           // Changing how sure keeps the year already written; an exact day waits for the day.
           onChange={(e) => {
             const precision = e.target.value as DatePrecision
-            const year = draft.precision === 'day' ? draft.day.slice(0, 4) : draft.year
-            const month = draft.precision === 'day' ? draft.day.slice(5, 7) : draft.month
-            onChange({ precision, day: '', dayUnfinished: precision === 'day' && year !== '', month: precision === 'month' ? month : '', year })
+            // An exact day not picked yet still holds the year and month from before, so switching back keeps them.
+            const year = draft.precision === 'day' ? draft.day.slice(0, 4) || draft.year : draft.year
+            const month = draft.precision === 'day' ? draft.day.slice(5, 7) || draft.month : draft.month
+            onChange({ precision, day: '', dayUnfinished: precision === 'day' && year !== '', month: precision === 'day' || precision === 'month' ? month : '', year })
           }}
           className={styles.input}
         >
