@@ -38,3 +38,11 @@ export function dateOf({ precision, day, dayUnfinished, month, year }: DateDraft
   }
   return year
 }
+
+// What to fix in a date dateOf calls 'invalid'.
+export const dateHint = ({ precision, month }: DateDraft) =>
+  precision === 'day'
+    ? 'Finish the date, or clear it.'
+    : precision === 'month' && month === ''
+      ? 'Pick the month too.'
+      : 'Write the year with four digits, like 1965.'

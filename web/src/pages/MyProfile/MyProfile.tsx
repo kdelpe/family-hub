@@ -2,16 +2,12 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, Fragment, useState } from 'react'
 import { Link } from 'react-router'
 
-import { adminKeys } from '../../api/admin'
 import { onSessionEnded, sameSession, sessionGeneration } from '../../api/auth'
-import { directoryKeys } from '../../api/contacts'
-import { familyKeys } from '../../api/family'
-import { homeKeys } from '../../api/home'
 import { type Person, personKeys, updateOwnProfile } from '../../api/persons'
-import { treeKeys } from '../../api/tree'
 import { bornOn } from '../../lib/dates'
 import { refusedMessage } from '../../lib/errorMessage'
 import { fullName, initials } from '../../lib/names'
+import { refreshPersonViews } from '../../lib/personViews'
 import { useSignedIn } from '../../lib/useSignedIn'
 import { ContactDetails } from './ContactDetails'
 import styles from './MyProfile.module.css'
@@ -195,18 +191,7 @@ function Details({ person }: { person: Person }) {
         personKeys.one(person.id),
         (old) => old && { ...old, first_name, last_name, birth_date, birth_date_precision },
       )
-      // This profile too (a read that left before the save mustn't land after it), and where else a name or birthday shows.
-      for (const queryKey of [
-        personKeys.one(person.id),
-        personKeys.some([]),
-        treeKeys.all,
-        directoryKeys.all,
-        familyKeys.summary,
-        adminKeys.members,
-        homeKeys.all,
-      ]) {
-        void queryClient.invalidateQueries({ queryKey })
-      }
+      refreshPersonViews(queryClient, person.id)
       setEditing(false)
     },
     onError: onSessionEnded(queryClient),
