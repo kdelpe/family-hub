@@ -179,7 +179,8 @@ export const myContactsQuery = (personId: string) => ({
 export type NewContact = Pick<ContactMethod, 'kind' | 'platform' | 'label' | 'value' | 'visibility'>
 
 // Whose rows a page edits: your own, or, for an admin, anyone's in the tree.
-export type ContactOwner = { personId: string; mine: boolean }
+// askable false: no working login, so the server refuses on_request (nobody could answer, §5.4).
+export type ContactOwner = { personId: string; mine: boolean; askable?: boolean }
 
 const rowsPath = ({ personId, mine }: ContactOwner) => (mine ? '/me/contacts' : `/persons/${encodeURIComponent(personId)}/contacts`)
 

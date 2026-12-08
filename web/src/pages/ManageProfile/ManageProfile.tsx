@@ -89,7 +89,7 @@ export function ManageProfile() {
         <StoryCard key={p.id} person={p} mine={false} label={`${p.first_name}’s story`} details={<WhoWithEdit person={p} />} />
         <ContactDetails
           key={`contacts-${p.id}`}
-          owner={{ personId: p.id, mine: false }}
+          owner={{ personId: p.id, mine: false, askable: !p.is_deceased && (members.data ? login === 'active' : undefined) }}
           hint={p.is_deceased ? 'What you add starts hidden.' : `What you add starts hidden. Turn it on only once ${p.first_name} says it’s OK.`}
         />
       </div>

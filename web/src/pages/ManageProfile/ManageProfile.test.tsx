@@ -27,6 +27,10 @@ const rose: Person = {
   bio: 'Taught third grade for thirty years.',
 }
 
+const withLogin = [
+  { id: 'u2', email: 'nadege@example.com', role: 'member', person: { id: 'nadege', first_name: 'Nadège', last_name: 'Pluviose' }, status: 'active', invite_expires_at: null },
+] as Member[]
+
 const phone: ContactMethod = {
   id: 'c1',
   kind: 'phone',
@@ -91,7 +95,7 @@ afterEach(() => {
 
 describe('ManageProfile', () => {
   it('shows their details, story and every contact, worded for them', async () => {
-    renderPage()
+    renderPage({ members: withLogin })
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Nadège’s profile' })).toBeInTheDocument()
     expect(screen.getByText('“Grann”')).toBeInTheDocument()
@@ -130,6 +134,16 @@ describe('ManageProfile', () => {
     await waitFor(() => expect(note).toHaveTextContent(want))
   })
 
+  it('won’t let a phone be asked for without a login to answer', async () => {
+    const fetch = renderPage({ members: [] })
+
+    const mobile = await screen.findByRole('switch', { name: 'Mobile' })
+    await waitFor(() => expect(mobile).toHaveAccessibleDescription('Hidden: needs a login to ask'))
+    expect(mobile).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(mobile)
+    expect(fetch.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(false)
+  })
+
   it('asks no consent for the contacts of someone who has passed away', async () => {
     renderPage({ answers: { 'GET /api/persons/nadege': { status: 200, body: { ...rose, is_deceased: true } } } })
 
@@ -138,6 +152,7 @@ describe('ManageProfile', () => {
 
   it('saves their story and contacts through the admin routes', async () => {
     const fetch = renderPage({
+      members: withLogin,
       answers: {
         'PATCH /api/persons/nadege': { status: 200, body: { ...rose, bio: 'Retired.' } },
         'PATCH /api/persons/nadege/contacts/c1': { status: 200, body: { ...phone, visibility: 'on_request' } },

@@ -27,6 +27,8 @@ export function ContactSwitch({
 }) {
   const { saved, onError } = useContactSaved(owner)
   const on = contact.visibility !== 'hidden'
+  // Turning off always works; only turning a phone, WhatsApp or address on needs someone to answer requests.
+  const cantAsk = !on && owner.askable === false && kindOf(contact) !== null
   const toggle = useMutation({
     mutationKey: contactSwitchKey(contact.id),
     mutationFn: () => updateContact(owner, contact.id, { visibility: on ? 'hidden' : kindOf(contact) ? 'on_request' : 'family' }),
@@ -44,15 +46,21 @@ export function ContactSwitch({
         aria-checked={on}
         aria-labelledby={labelledBy}
         aria-describedby={statusId}
-        aria-disabled={toggle.isPending || undefined}
-        onClick={() => !toggle.isPending && toggle.mutate()}
+        aria-disabled={toggle.isPending || cantAsk || undefined}
+        onClick={() => !toggle.isPending && !cantAsk && toggle.mutate()}
         className={size === 'small' ? `${styles.switch} ${styles.small}` : styles.switch}
       >
         <span aria-hidden="true" className={styles.track}>
           <span className={styles.knob} />
         </span>
         <span id={statusId} className={styles.status}>
-          {contact.visibility === 'hidden' ? (owner.mine ? 'Only me' : 'Hidden') : statuses[contact.visibility]}
+          {cantAsk
+            ? 'Hidden: needs a login to ask'
+            : contact.visibility === 'hidden'
+              ? owner.mine
+                ? 'Only me'
+                : 'Hidden'
+              : statuses[contact.visibility]}
         </span>
       </button>
       {toggle.isError && (
