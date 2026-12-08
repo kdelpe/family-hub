@@ -249,6 +249,23 @@ describe('Edit details', () => {
     expect(await within(sheet).findByRole('alert')).toHaveTextContent('The nickname is longer than 100 characters.')
   })
 
+  it('keeps a year-only birthday through Exact day and back', async () => {
+    const fetch = renderPage({
+      answers: { 'GET /api/persons/nadege': { status: 200, body: { ...rose, birth_date: '1948', birth_date_precision: 'year' } } },
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit details' }))
+    const sheet = screen.getByRole('dialog')
+    const sure = within(sheet).getAllByLabelText('How sure')[0]!
+
+    fireEvent.change(sure, { target: { value: 'day' } })
+    fireEvent.change(sure, { target: { value: 'year' } })
+
+    expect(within(sheet).getByLabelText('Birthday')).toHaveValue('1948')
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(fetch.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(false)
+  })
+
   it('points at the month when it’s missing', async () => {
     renderPage({ answers: { 'GET /api/persons/nadege': { status: 200, body: rose } } })
     fireEvent.click(await screen.findByRole('button', { name: 'Edit details' }))

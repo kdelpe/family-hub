@@ -59,7 +59,8 @@ export function PersonProfile() {
   )
 
   const notFound = person.error instanceof ApiError && person.error.status === 404
-  if (person.error) {
+  // A failed refresh keeps the page shown, unless they were taken off the tree.
+  if (person.error && (!person.data || notFound)) {
     return (
       <main className={styles.page}>
         <title>{`${notFound ? 'Not found' : 'Profile'} — Pluviose Family Hub`}</title>

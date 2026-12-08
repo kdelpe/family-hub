@@ -77,13 +77,30 @@
   resize: vertical;
 }
 
+.fields {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+/* Month and year wrap onto two lines where the column is too narrow for both, as on small phones. */
 .dateParts {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
-.dateParts .input:last-child {
-  flex: 0 0 96px;
+.dateParts .input {
+  flex: 1 1 96px;
+  min-width: 0;
+}
+
+.dateParts .input:last-child:not(:first-child) {
+  flex: 0 1 96px;
 }
 
 .error {
