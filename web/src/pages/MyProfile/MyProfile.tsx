@@ -1,9 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { type FormEvent, Fragment, useState } from 'react'
+import { type FormEvent, Fragment, type ReactNode, useState } from 'react'
 import { Link } from 'react-router'
 
 import { onSessionEnded, sameSession, sessionGeneration } from '../../api/auth'
-import { type Person, personKeys, updateOwnProfile } from '../../api/persons'
+import { type Person, personKeys, updateOwnProfile, updatePerson } from '../../api/persons'
+import { treeKeys } from '../../api/tree'
 import { bornOn } from '../../lib/dates'
 import { refusedMessage } from '../../lib/errorMessage'
 import { fullName, initials } from '../../lib/names'
@@ -26,8 +27,8 @@ export function MyProfile() {
         {person ? (
           // Keyed by person: if an admin relinks the login, nothing typed for one person may be saved to another.
           <Fragment key={person.id}>
-            <StoryCard person={person} />
-            <ContactDetails personId={person.id} />
+            <StoryCard person={person} mine label="Your story" details={<Details person={person} />} />
+            <ContactDetails owner={{ personId: person.id, mine: true }} hint="Nothing is shared until you turn it on." />
           </Fragment>
         ) : !personSettled ? (
           // Briefly, after an admin relinks the login: who it's linked to now is still loading.
@@ -54,7 +55,8 @@ export function MyProfile() {
   )
 }
 
-function StoryCard({ person }: { person: Person }) {
+// Your own (mine), or anyone's on an admin's Manage profile.
+export function StoryCard({ person, mine, label, details }: { person: Person; mine: boolean; label: string; details: ReactNode }) {
   const queryClient = useQueryClient()
   const [draft, setDraft] = useState<string | null>(null)
   const [justSaved, setJustSaved] = useState(false)
@@ -62,7 +64,7 @@ function StoryCard({ person }: { person: Person }) {
   const text = draft ?? person.bio ?? ''
   const changed = draft !== null && draft.trim() !== saved
   const save = useMutation({
-    mutationFn: () => updateOwnProfile(person.id, { bio: text.trim() || null }),
+    mutationFn: () => (mine ? updateOwnProfile : updatePerson)(person.id, { bio: text.trim() || null }),
     onMutate: sessionGeneration,
     onSuccess: (updated, _, since) => {
       if (!sameSession(since)) {
@@ -70,8 +72,10 @@ function StoryCard({ person }: { person: Person }) {
       }
       // Only the story: a details save answering out of order mustn't be undone by this one.
       queryClient.setQueryData<Person>(personKeys.one(person.id), (old) => old && { ...old, bio: updated.bio })
-      // A read that left before this save mustn't land after it: fetch what was committed.
-      void queryClient.invalidateQueries({ queryKey: personKeys.one(person.id) })
+      // Where a story shows: profiles and the tree's excerpt. A read that left before this save mustn't land after it.
+      for (const queryKey of [['persons'], treeKeys.all]) {
+        void queryClient.invalidateQueries({ queryKey })
+      }
       setDraft(null)
       setJustSaved(true)
     },
@@ -87,10 +91,10 @@ function StoryCard({ person }: { person: Person }) {
 
   return (
     <section aria-label="Photo and story" className={styles.card}>
-      <Details person={person} />
+      {details}
       <form className={styles.story} onSubmit={onSubmit}>
         <label htmlFor="mp-bio" className={styles.label}>
-          Your story
+          {label}
         </label>
         <textarea
           id="mp-bio"
@@ -154,6 +158,39 @@ const cameraIcon = (
     <circle cx="12" cy="13" r="3.5" />
   </svg>
 )
+
+// The photo, name and birthday at the top of a profile card; children is its edit control. camera: the edit
+// control can change the photo too; nickname: shown in quotes under the name.
+export function Who({
+  person,
+  onEdit,
+  camera = true,
+  nickname = false,
+  children,
+}: {
+  person: Person
+  onEdit: () => void
+  camera?: boolean
+  nickname?: boolean
+  children: ReactNode
+}) {
+  const born = bornOn(person.birth_date, person.birth_date_precision)
+  return (
+    <div className={styles.who}>
+      {/* A pointer shortcut to the edit control, so keyboards and screen readers meet one control, not two. */}
+      <button type="button" onClick={onEdit} tabIndex={-1} aria-hidden="true" className={styles.avatarButton}>
+        <span className={styles.avatar}>{initials(person)}</span>
+        {camera && <span className={styles.camera}>{cameraIcon}</span>}
+      </button>
+      <div className={styles.whoWords}>
+        <span className={styles.name}>{fullName(person)}</span>
+        {nickname && person.nickname && <span className={styles.nickname}>“{person.nickname}”</span>}
+        <span className={styles.muted}>{born ? `Born ${born}` : 'No birthday yet'}</span>
+        {children}
+      </div>
+    </div>
+  )
+}
 
 // Name and birthday are each person's to fix: admins can't know every birthday (architecture §4).
 function Details({ person }: { person: Person }) {
@@ -228,20 +265,11 @@ function Details({ person }: { person: Person }) {
 
   if (!editing) {
     return (
-      <div className={styles.who}>
-        {/* A pointer shortcut to the Edit link, so keyboards and screen readers meet one control, not two. */}
-        <button type="button" onClick={open} tabIndex={-1} aria-hidden="true" className={styles.avatarButton}>
-          <span className={styles.avatar}>{initials(person)}</span>
-          <span className={styles.camera}>{cameraIcon}</span>
+      <Who person={person} onEdit={open}>
+        <button type="button" onClick={open} aria-label="Edit your name, birthday and photo" className={styles.edit}>
+          Edit
         </button>
-        <div className={styles.whoWords}>
-          <span className={styles.name}>{fullName(person)}</span>
-          <span className={styles.muted}>{born ? `Born ${born}` : 'No birthday yet'}</span>
-          <button type="button" onClick={open} aria-label="Edit your name, birthday and photo" className={styles.edit}>
-            Edit
-          </button>
-        </div>
-      </div>
+      </Who>
     )
   }
 
