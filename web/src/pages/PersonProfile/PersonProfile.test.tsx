@@ -40,6 +40,8 @@ const tree: Tree = {
 
 const full = (id: string, over: Partial<Person> = {}): Person => ({
   ...slim(id, tree.persons.find((p) => p.id === id)!.first_name, null),
+  middle_name: null,
+  nickname: null,
   maiden_name: null,
   birth_place: null,
   birth_date: null,
@@ -715,5 +717,31 @@ describe('PersonProfile adding a relative', () => {
     pick('Cancel')
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     await waitFor(() => expect(screen.getByRole('button', { name: 'Add a parent' })).toHaveFocus())
+  })
+})
+
+describe('Profile header', () => {
+  const rose = full('nadege', {
+    first_name: 'Nadège',
+    middle_name: 'Marie',
+    last_name: 'Pluviose',
+    nickname: 'Grann',
+    birth_date: '1948-02-02',
+    birth_date_precision: 'day',
+    gender: 'female',
+  })
+
+  it('shows the middle name and nickname in the header, and no Manage profile for members', async () => {
+    renderPage({ answers: { 'GET /api/persons/nadege': { status: 200, body: rose } } })
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Nadège Marie Pluviose' })).toBeInTheDocument()
+    expect(screen.getByText('“Grann”')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Manage profile' })).not.toBeInTheDocument()
+  })
+
+  it('links admins to Manage profile', async () => {
+    renderPage({ role: 'admin', answers: { 'GET /api/persons/nadege': { status: 200, body: rose } } })
+
+    expect(await screen.findByRole('link', { name: 'Manage profile' })).toHaveAttribute('href', '/people/nadege/manage')
   })
 })

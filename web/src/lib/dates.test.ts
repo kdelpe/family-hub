@@ -20,8 +20,11 @@ describe('lifespan', () => {
   const person = (over: Partial<Person>): Person => ({
     id: 'p',
     first_name: 'Lucien',
+    middle_name: null,
     last_name: 'Monestime',
+    nickname: null,
     maiden_name: null,
+    gender: null,
     birth_place: null,
     birth_date: null,
     birth_date_precision: null,

@@ -37,6 +37,8 @@ export const contactKeys = {
   of: (personId: string) => ['contacts', personId] as const,
   // Whose rows too: an admin can relink a login, and /me/contacts then answers for the new person.
   mine: (personId: string) => ['contacts', 'mine', personId] as const,
+  // An admin's editable list of someone else's rows, kept apart from what their profile shows.
+  managed: (personId: string) => ['contacts', 'managed', personId] as const,
 }
 
 export const directoryKeys = {
@@ -176,9 +178,28 @@ export const myContactsQuery = (personId: string) => ({
 
 export type NewContact = Pick<ContactMethod, 'kind' | 'platform' | 'label' | 'value' | 'visibility'>
 
-export const addMyContact = (c: NewContact) => api<ContactMethod>('POST', '/me/contacts', { body: c })
+// Whose rows a page edits: your own, or, for an admin, anyone's in the tree.
+// askable false: no working login, so the server refuses on_request (nobody could answer, §5.4).
+export type ContactOwner = { personId: string; mine: boolean; askable?: boolean }
 
-export const updateMyContact = (id: string, patch: Partial<Pick<ContactMethod, 'label' | 'value' | 'visibility'>>) =>
-  api<ContactMethod>('PATCH', `/me/contacts/${encodeURIComponent(id)}`, { body: patch })
+const rowsPath = ({ personId, mine }: ContactOwner) => (mine ? '/me/contacts' : `/persons/${encodeURIComponent(personId)}/contacts`)
 
-export const removeMyContact = (id: string) => api<void>('DELETE', `/me/contacts/${encodeURIComponent(id)}`)
+export const editableKey = (owner: ContactOwner) => (owner.mine ? contactKeys.mine(owner.personId) : contactKeys.managed(owner.personId))
+
+// Admins get every row of anyone's (§5.2), so none comes back as a request stub.
+export const editableContactsQuery = (owner: ContactOwner) =>
+  owner.mine
+    ? myContactsQuery(owner.personId)
+    : {
+        queryKey: editableKey(owner),
+        queryFn: async ({ signal }: { signal?: AbortSignal }) =>
+          (await getContacts(owner.personId, { signal })).filter((c): c is ContactMethod => !isRequestable(c)),
+        gcTime: 0,
+      }
+
+export const addContact = (owner: ContactOwner, c: NewContact) => api<ContactMethod>('POST', rowsPath(owner), { body: c })
+
+export const updateContact = (owner: ContactOwner, id: string, patch: Partial<Pick<ContactMethod, 'label' | 'value' | 'visibility'>>) =>
+  api<ContactMethod>('PATCH', `${rowsPath(owner)}/${encodeURIComponent(id)}`, { body: patch })
+
+export const removeContact = (owner: ContactOwner, id: string) => api<void>('DELETE', `${rowsPath(owner)}/${encodeURIComponent(id)}`)

@@ -10,6 +10,7 @@ import { Events } from '../pages/Events/Events'
 import { HomeHearth } from '../pages/HomeHearth/HomeHearth'
 import { Login } from '../pages/Login/Login'
 import { Main } from '../pages/Main/Main'
+import { ManageProfile } from '../pages/ManageProfile/ManageProfile'
 import { ManageAccess } from '../pages/ManageAccess/ManageAccess'
 import { Members } from '../pages/Members/Members'
 import { MyProfile } from '../pages/MyProfile/MyProfile'
@@ -50,6 +51,7 @@ export const routes: RouteObject[] = [
     children: [
       ...[...menuPages, ...adminPages].map(({ path }) => ({ path, element: built[path] ?? <NotBuiltYet /> })),
       { path: '/people/:id', element: <PersonProfile /> },
+      { path: '/people/:id/manage', element: <ManageProfile /> },
       { path: '/events/:id', element: <EventPage /> },
       { path: '/stories/new', element: <AddStory /> },
       { path: '/stories/:id', element: <StoryPage /> },
