@@ -65,7 +65,14 @@ export function EditDetails({ person: shown, onClose }: { person: Person; onClos
   const [leaving, setLeaving] = useState(false)
   const closed = useRef(false)
   const fallback = useRef<ReturnType<typeof setTimeout>>(undefined)
-  useEffect(() => () => clearTimeout(fallback.current), [])
+  // Gone (Back to another profile): a late save mustn't close the next person's sheet.
+  useEffect(
+    () => () => {
+      closed.current = true
+      clearTimeout(fallback.current)
+    },
+    [],
+  )
   const finish = () => {
     if (!closed.current) {
       closed.current = true
@@ -426,9 +433,10 @@ function DateRow({
           // Changing how sure keeps the year already written; an exact day waits for the day.
           onChange={(e) => {
             const precision = e.target.value as DatePrecision
-            // An exact day not picked yet still holds the year and month from before, so switching back keeps them.
-            const year = draft.precision === 'day' ? draft.day.slice(0, 4) || draft.year : draft.year
-            const month = draft.precision === 'day' ? draft.day.slice(5, 7) || draft.month : draft.month
+            // An exact day still being picked holds the year and month from before; a cleared one holds nothing.
+            const keep = (from: string, kept: string) => (draft.day ? from : draft.dayUnfinished ? kept : '')
+            const year = draft.precision === 'day' ? keep(draft.day.slice(0, 4), draft.year) : draft.year
+            const month = draft.precision === 'day' ? keep(draft.day.slice(5, 7), draft.month) : draft.month
             onChange({ precision, day: '', dayUnfinished: precision === 'day' && year !== '', month: precision === 'day' || precision === 'month' ? month : '', year })
           }}
           className={styles.input}

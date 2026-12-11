@@ -837,6 +837,21 @@ describe('Edit details', () => {
     expect(fetch.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(false)
   })
 
+  it('keeps a cleared birthday cleared when How sure changes', async () => {
+    const fetch = renderPage({ role: 'admin', answers: { 'GET /api/persons/nadege': { status: 200, body: rose } } })
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit details' }))
+    const sheet = screen.getByRole('dialog')
+
+    fireEvent.change(within(sheet).getByLabelText('Birthday'), { target: { value: '' } })
+    fireEvent.change(within(sheet).getAllByLabelText('How sure')[0]!, { target: { value: 'year' } })
+
+    expect(within(sheet).getByLabelText('Birthday')).toHaveValue('')
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(fetch.mock.calls.find(([, init]) => init?.method === 'PATCH')?.[1]?.body).toBe(
+      JSON.stringify({ birth_date: null, birth_date_precision: null }),
+    ))
+  })
+
   it('points at the month when it’s missing', async () => {
     renderPage({ role: 'admin', answers: { 'GET /api/persons/nadege': { status: 200, body: rose } } })
     fireEvent.click(await screen.findByRole('button', { name: 'Edit details' }))
