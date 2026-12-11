@@ -66,13 +66,14 @@ export function EditDetails({ person: shown, onClose }: { person: Person; onClos
   const closed = useRef(false)
   const fallback = useRef<ReturnType<typeof setTimeout>>(undefined)
   // Gone (Back to another profile): a late save mustn't close the next person's sheet.
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    // Dev's StrictMode unmounts and remounts once on open.
+    closed.current = false
+    return () => {
       closed.current = true
       clearTimeout(fallback.current)
-    },
-    [],
-  )
+    }
+  }, [])
   const finish = () => {
     if (!closed.current) {
       closed.current = true
