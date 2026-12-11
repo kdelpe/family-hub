@@ -245,7 +245,7 @@ function Contacts({ personId }: { personId: string }) {
         </span>
         <span>{contact.value}</span>
       </div>
-      <ContactSwitch personId={personId} contact={contact} labelledBy={`fs-${contact.id}`} size="small" />
+      <ContactSwitch owner={{ personId, mine: true }} contact={contact} labelledBy={`fs-${contact.id}`} size="small" />
     </div>
   ))
 }
