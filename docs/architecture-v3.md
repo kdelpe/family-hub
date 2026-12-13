@@ -40,7 +40,7 @@ A private, invite-only, multi-generational family archive: interactive family tr
 
 | Layer | Choice | Notes |
 |---|---|---|
-| Language | Go 1.27 (`go 1.27` in `go.mod`) | 1.25 is the floor for `CrossOriginProtection` and `synctest`; `go tool` directives need ≥1.24. |
+| Language | Go 1.27 (`go 1.27.5` in `go.mod`, the latest patch) | 1.25 is the floor for `CrossOriginProtection` and `synctest`; `go tool` directives need ≥1.24. |
 | HTTP | chi v5 | stdlib `net/http` compatible |
 | Logs | zerolog | JSON on stderr; each request's logger travels in its context (`zerolog.Ctx`) |
 | DB access | pgx v5 pool + **sqlc** | Typed queries from `.sql` files; no runtime reflection. Generated types are plain Go: `uuid.UUID` (`github.com/google/uuid`), `time.Time`, `time.Duration` for intervals, and pointers for nullable columns (`sqlc.yaml` overrides) |
@@ -979,7 +979,7 @@ COPY web/ ./
 RUN npm run build
 
 # The Go version must be at least the `go` line in go.mod.
-FROM golang:1.27.4-alpine3.24 AS build
+FROM golang:1.27.5-alpine3.24 AS build
 WORKDIR /src
 RUN apk add --no-cache make
 COPY . .
