@@ -107,8 +107,8 @@ describe('HomeHearth', () => {
     renderHome('p1', {
       newcomers: [],
       birthdays: [
-        { id: 'nadege', first_name: 'Nadège', last_name: 'Pluviose', on: '2026-11-20', in_days: 0 },
-        { id: 'mack', first_name: 'Mackenson', last_name: 'Pluviose', on: '2026-11-24', in_days: 4 },
+        { id: 'nadege', first_name: 'Nadège', last_name: 'Pluviose', nickname: null, on: '2026-11-20', in_days: 0 },
+        { id: 'mack', first_name: 'Mackenson', last_name: 'Pluviose', nickname: null, on: '2026-11-24', in_days: 4 },
       ],
     })
 
@@ -125,7 +125,7 @@ describe('HomeHearth', () => {
       const names = ['Ana', 'Bruno', 'Carla', 'Didier', 'Elise']
       renderHome('p1', {
         newcomers: [],
-        birthdays: names.map((first_name, i) => ({ id: first_name, first_name, last_name: null, on: `2026-11-2${i}`, in_days: i })),
+        birthdays: names.map((first_name, i) => ({ id: first_name, first_name, last_name: null, nickname: null, on: `2026-11-2${i}`, in_days: i })),
       })
       const card = within(screen.getByRole('region', { name: 'Coming up' }))
       const shown = () => card.getAllByRole('link').map((a) => a.textContent)
@@ -151,8 +151,8 @@ describe('HomeHearth', () => {
     renderHome('p1', {
       newcomers: [],
       birthdays: [
-        { id, first_name: 'Mackenson', last_name: 'Pluviose', on: '2026-11-23', in_days },
-        { id: 'later', first_name: 'Later', last_name: null, on: '2026-11-30', in_days: 10 },
+        { id, first_name: 'Mackenson', last_name: 'Pluviose', nickname: null, on: '2026-11-23', in_days },
+        { id: 'later', first_name: 'Later', last_name: null, nickname: null, on: '2026-11-30', in_days: 10 },
       ],
     })
 
@@ -181,8 +181,8 @@ describe('HomeHearth', () => {
     renderHome('p1', {
       birthdays: [],
       newcomers: [
-        { id: 'naomie', first_name: 'Naomie', last_name: 'Désir', added_at: new Date('2026-11-17T12:00').toISOString() },
-        { id: 'far', first_name: 'Distant', last_name: 'Stranger', added_at: new Date('2026-11-20T09:00').toISOString() },
+        { id: 'naomie', first_name: 'Naomie', last_name: 'Désir', nickname: null, added_at: new Date('2026-11-17T12:00').toISOString() },
+        { id: 'far', first_name: 'Distant', last_name: 'Stranger', nickname: null, added_at: new Date('2026-11-20T09:00').toISOString() },
       ],
     })
 
@@ -197,7 +197,7 @@ describe('HomeHearth', () => {
       id: `n${i}`,
       first_name: first,
       last_name: 'Pluviose',
-      added_at: new Date(`2026-11-1${i}T12:00`).toISOString(),
+      nickname: null, added_at: new Date(`2026-11-1${i}T12:00`).toISOString(),
     }))
     const names = () =>
       within(screen.getByRole('region', { name: 'New in the tree' }))
@@ -307,7 +307,7 @@ describe('HomeHearth', () => {
   it('shows a card for a name pointed at, with links to their profile and their place in the tree', async () => {
     renderHome('p1', {
       birthdays: [],
-      newcomers: [{ id: 'naomie', first_name: 'Naomie', last_name: 'Désir', added_at: new Date('2026-11-17T12:00').toISOString() }],
+      newcomers: [{ id: 'naomie', first_name: 'Naomie', last_name: 'Désir', nickname: null, added_at: new Date('2026-11-17T12:00').toISOString() }],
     })
 
     fireEvent.pointerEnter(await screen.findByRole('link', { name: 'Naomie Désir' }), { pointerType: 'mouse' })
@@ -322,7 +322,7 @@ describe('HomeHearth', () => {
   it('doesn’t open a name’s card on keyboard focus', async () => {
     renderHome('p1', {
       birthdays: [],
-      newcomers: [{ id: 'naomie', first_name: 'Naomie', last_name: 'Désir', added_at: new Date('2026-11-17T12:00').toISOString() }],
+      newcomers: [{ id: 'naomie', first_name: 'Naomie', last_name: 'Désir', nickname: null, added_at: new Date('2026-11-17T12:00').toISOString() }],
     })
     const name = await screen.findByRole('link', { name: 'Naomie Désir' })
 

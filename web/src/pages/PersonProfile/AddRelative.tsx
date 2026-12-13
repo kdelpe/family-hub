@@ -9,7 +9,7 @@ import { type Tree, treeKeys, type TreePerson } from '../../api/tree'
 import { errorMessage } from '../../lib/errorMessage'
 import type { FamilyLinks } from '../../lib/familyLinks'
 import { useMotionPaused, useReducedMotion } from '../../lib/motion'
-import { fullName, initials, nameMatches } from '../../lib/names'
+import { fullName, initials, personMatches } from '../../lib/names'
 import { gendered } from '../../lib/relation'
 import styles from './AddRelative.module.css'
 
@@ -126,7 +126,7 @@ export function AddRelative({ tree, byId, links, person, relation, onRelation, o
   const matches = useMemo(() => {
     const found = []
     for (const p of typed ? tree.persons : []) {
-      if (p.id !== person.id && nameMatches(fullName(p), typed) && found.push(p) === 5) {
+      if (p.id !== person.id && personMatches(p, typed) && found.push(p) === 5) {
         break
       }
     }

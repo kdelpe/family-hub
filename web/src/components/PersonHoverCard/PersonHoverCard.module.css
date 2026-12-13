@@ -42,7 +42,6 @@
   font-size: 14px;
   font-weight: 600;
   color: var(--text-2);
-  overflow-wrap: anywhere;
 }
 
 .relation {

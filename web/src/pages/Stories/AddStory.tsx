@@ -10,7 +10,7 @@ import { type DateDraft, dateDraft, dateOf, emptyDate } from '../../components/D
 import { DateWithPrecision } from '../../components/DateWithPrecision/DateWithPrecision'
 import { MenuIcon } from '../../components/MenuIcon/MenuIcon'
 import { errorMessage, refusedMessage } from '../../lib/errorMessage'
-import { fullName, nameMatches } from '../../lib/names'
+import { fullName, personMatches } from '../../lib/names'
 import { useRelations } from '../../lib/useRelations'
 import { useSignedIn } from '../../lib/useSignedIn'
 import styles from './AddStory.module.css'
@@ -449,7 +449,7 @@ function StorytellerStep({ tellerId, onPick }: { tellerId: string | null; onPick
   const shown = useMemo(() => {
     const persons = tree.data?.persons ?? []
     if (find.trim()) {
-      return persons.filter((p) => nameMatches(fullName(p), find)).slice(0, 12)
+      return persons.filter((p) => personMatches(p, find)).slice(0, 12)
     }
     // Before a search: the one picked, then those who have told stories, then A–Z.
     const tellers = new Set((told.data ?? []).flatMap((s) => (s.teller ? [s.teller.id] : [])))
@@ -574,7 +574,7 @@ function PeoplePicker({ form, set, known }: { form: Form; set: (change: Change) 
   const { matches, inTree } = useMemo(() => {
     const persons = tree.data?.persons ?? []
     const exact = (p: StoryPerson) => fullName(p).toLocaleLowerCase() === lower
-    const found = typed ? persons.filter((p) => !personIds.includes(p.id) && nameMatches(fullName(p), typed)) : []
+    const found = typed ? persons.filter((p) => !personIds.includes(p.id) && personMatches(p, typed)) : []
     // Exact names first, so six suggestions never hide the one meant.
     return { matches: [...found.filter(exact), ...found.filter((p) => !exact(p))].slice(0, 6), inTree: persons.some(exact) }
   }, [tree.data, typed, lower, personIds])
