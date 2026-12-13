@@ -6,7 +6,7 @@ import { type AccessRequestItem, adminKeys, invite, type InviteInput, type Membe
 import { ApiError } from '../../api/client'
 import { type TreePerson, treeQuery } from '../../api/tree'
 import { errorMessage } from '../../lib/errorMessage'
-import { foldName, fullName, initials, personMatches } from '../../lib/names'
+import { foldName, fullName, fullNameAndNickname, initials, personMatches } from '../../lib/names'
 import { placeInTree } from '../../lib/placeInTree'
 import { useSignedIn } from '../../lib/useSignedIn'
 import styles from './ManageAccess.module.css'
@@ -168,7 +168,7 @@ export function InviteForm({ members, approval }: { members: UseQueryResult<Memb
             <div className={`${styles.personCard} ${styles.personCardOn}`}>
               <Avatar person={invitee} />
               <span className={styles.personWords}>
-                <span className={styles.strong}>{fullName(invitee)}</span>
+                <span className={styles.strong}>{fullNameAndNickname(invitee)}</span>
                 <span className={styles.small}>{placeInTree(tree.data, invitee.id)}</span>
               </span>
               <span className={styles.selected}>Selected</span>
@@ -194,7 +194,7 @@ export function InviteForm({ members, approval }: { members: UseQueryResult<Memb
                     >
                       <Avatar person={p} />
                       <span className={styles.personWords}>
-                        <span className={styles.strong}>{fullName(p)}</span>
+                        <span className={styles.strong}>{fullNameAndNickname(p)}</span>
                         <span className={styles.small}>
                           {taken ? 'Already has a login' : placeInTree(tree.data!, p.id)}
                         </span>

@@ -9,7 +9,7 @@ import { storyKeys, storyQuery, type Story } from '../../api/stories'
 import { treeKeys } from '../../api/tree'
 import { StoryPage } from './StoryPage'
 
-const jr = { id: 'jr', first_name: 'Jean-Robert', last_name: 'Pluviose' }
+const jr = { id: 'jr', first_name: 'Jean-Robert', last_name: 'Pluviose', nickname: null }
 
 const story = (over: Partial<Story>): Story => ({
   id: 'brooklyn',
@@ -33,7 +33,7 @@ const story = (over: Partial<Story>): Story => ({
     { at: 1620, text: 'I saw snow for the first time and ran out in my socks.' },
   ],
   topics: [],
-  people: [{ id: 'jo', first_name: 'Joseph', last_name: 'Pluviose' }],
+  people: [{ id: 'jo', first_name: 'Joseph', last_name: 'Pluviose', nickname: null }],
   other_people: ['Père Antoine'],
   featured: true,
   created_by: null,

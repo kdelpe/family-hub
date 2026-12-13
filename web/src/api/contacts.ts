@@ -49,6 +49,7 @@ export type DirectoryEntry = {
   id: string
   first_name: string
   last_name: string | null
+  nickname: string | null
   side: TreePerson['side']
   has_account: boolean
   contacts: Contact[]

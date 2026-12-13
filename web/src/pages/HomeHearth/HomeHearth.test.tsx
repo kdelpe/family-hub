@@ -50,7 +50,7 @@ const story = (featured: boolean): Story => ({
   title: 'How we came to Brooklyn',
   status: 'published',
   consent_confirmed: true,
-  teller: { id: 'gma', first_name: 'Rose', last_name: 'Pluviose' },
+  teller: { id: 'gma', first_name: 'Rose', last_name: 'Pluviose', nickname: null },
   recorded_on: '2026-10-01',
   recorded_on_precision: 'month',
   place: null,
@@ -181,13 +181,13 @@ describe('HomeHearth', () => {
     renderHome('p1', {
       birthdays: [],
       newcomers: [
-        { id: 'naomie', first_name: 'Naomie', last_name: 'Désir', nickname: null, added_at: new Date('2026-11-17T12:00').toISOString() },
+        { id: 'naomie', first_name: 'Naomie', last_name: 'Désir', nickname: 'Mimi', added_at: new Date('2026-11-17T12:00').toISOString() },
         { id: 'far', first_name: 'Distant', last_name: 'Stranger', nickname: null, added_at: new Date('2026-11-20T09:00').toISOString() },
       ],
     })
 
     const card = within(screen.getByRole('region', { name: 'New in the tree' }))
-    expect(card.getByRole('link', { name: 'Naomie Désir' })).toHaveAttribute('href', '/people/naomie')
+    expect(card.getByRole('link', { name: 'Naomie Désir “Mimi”' })).toHaveAttribute('href', '/people/naomie')
     expect(await card.findByText('Cousin · added Tuesday')).toBeInTheDocument()
     expect(card.getByText('Added today')).toBeInTheDocument()
   })

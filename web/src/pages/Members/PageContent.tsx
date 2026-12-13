@@ -255,7 +255,7 @@ function Head({
   paused,
   remembered = false,
 }: {
-  person: { first_name: string; last_name: string | null }
+  person: { first_name: string; last_name: string | null; nickname: string | null }
   relation: string | null
   paused: boolean
   remembered?: boolean
@@ -267,6 +267,7 @@ function Head({
         <PhotoFade person={person} paused={paused} />
       </span>
       <h2 className={styles.name}>{fullName(person)}</h2>
+      {person.nickname && <span className={styles.nickname}>“{person.nickname}”</span>}
       {relation && <span className={styles.relation}>{relation}</span>}
     </div>
   )

@@ -17,20 +17,20 @@ const member = (over: Partial<Member>): Member => ({
   id: 'u-fritz',
   email: 'fritz.p@example.com',
   role: 'member',
-  person: { id: 'p-fritz', first_name: 'Fritz', last_name: 'Pluviose' },
+  person: { id: 'p-fritz', first_name: 'Fritz', last_name: 'Pluviose', nickname: null },
   status: 'active',
   invite_expires_at: null,
   ...over,
 })
 
 const members: Member[] = [
-  member({ id: 'u-maya', email: 'maya.pluviose@example.com', role: 'admin', person: { id: 'p-maya', first_name: 'Maya', last_name: 'Pluviose' } }),
-  member({ id: 'u-nadege', email: 'nadege.p@example.com', role: 'admin', person: { id: 'p-nadege', first_name: 'Nadège', last_name: 'Pluviose' } }),
+  member({ id: 'u-maya', email: 'maya.pluviose@example.com', role: 'admin', person: { id: 'p-maya', first_name: 'Maya', last_name: 'Pluviose', nickname: null } }),
+  member({ id: 'u-nadege', email: 'nadege.p@example.com', role: 'admin', person: { id: 'p-nadege', first_name: 'Nadège', last_name: 'Pluviose', nickname: null } }),
   member({}),
   member({
     id: 'u-sabine',
     email: 'sabine.p@example.com',
-    person: { id: 'p-sabine', first_name: 'Sabine', last_name: 'Pluviose' },
+    person: { id: 'p-sabine', first_name: 'Sabine', last_name: 'Pluviose', nickname: null },
     status: 'invited',
     invite_expires_at: '2026-11-25T12:00:00Z',
   }),

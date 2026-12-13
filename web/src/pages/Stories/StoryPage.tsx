@@ -8,7 +8,7 @@ import { ApiError } from '../../api/client'
 import { hideStory, publishedStoriesQuery, storyKeys, storyQuery, type Story } from '../../api/stories'
 import { ConfirmDialog } from '../../components/ConfirmDialog/ConfirmDialog'
 import { errorMessage } from '../../lib/errorMessage'
-import { fullName } from '../../lib/names'
+import { fullNameAndNickname } from '../../lib/names'
 import { useRelations } from '../../lib/useRelations'
 import { useSignedIn } from '../../lib/useSignedIn'
 import { Portrait } from './Portrait'
@@ -135,7 +135,7 @@ function Theatre({ story }: { story: Story }) {
                 {story.people.map((p) => (
                   <li key={p.id}>
                     <Link to={`/people/${p.id}`} className={styles.chip}>
-                      {fullName(p)}
+                      {fullNameAndNickname(p)}
                     </Link>
                   </li>
                 ))}
@@ -291,7 +291,7 @@ function ToldBy({ story }: { story: Story }) {
       <Link to={`/people/${teller.id}`} className={styles.teller}>
         <Portrait person={teller} />
         <span>
-          <b>{fullName(teller)}</b>
+          <b>{fullNameAndNickname(teller)}</b>
           {about && <small>{about}</small>}
         </span>
       </Link>

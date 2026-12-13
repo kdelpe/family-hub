@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { fullName, initials, nameMatches, personMatches } from './names'
+import { fullName, fullNameAndNickname, initials, nameMatches, personMatches } from './names'
 
 describe('names', () => {
   it.each([
@@ -27,5 +27,10 @@ describe('names', () => {
     { query: 'ti marie', want: false },
   ])('matches $query against the name and nickname together: $want', ({ query, want }) => {
     expect(personMatches({ first_name: 'Jean-Robert', last_name: 'Pluviose', nickname: 'Ti Bob' }, query)).toBe(want)
+  })
+
+  it('puts the nickname in quotes after the full name, only when there is one', () => {
+    expect(fullNameAndNickname({ first_name: 'Jean-Robert', last_name: 'Pluviose', nickname: 'Ti Bob' })).toBe('Jean-Robert Pluviose “Ti Bob”')
+    expect(fullNameAndNickname({ first_name: 'Maya', last_name: null, nickname: null })).toBe('Maya')
   })
 })

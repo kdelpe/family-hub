@@ -3,7 +3,7 @@ import { useMutation, useQueryClient, type UseQueryResult } from '@tanstack/reac
 import { adminKeys, type Member, sendLink } from '../../api/admin'
 import { ApiError } from '../../api/client'
 import { errorMessage } from '../../lib/errorMessage'
-import { fullName } from '../../lib/names'
+import { fullNameAndNickname } from '../../lib/names'
 import styles from './ManageAccess.module.css'
 
 const dayMs = 24 * 60 * 60 * 1000
@@ -67,7 +67,7 @@ function Row({ member, now }: { member: Member; now: Date }) {
     onSettled: () => void queryClient.invalidateQueries({ queryKey: adminKeys.members }),
   })
   const action = member.status === 'active' ? 'Send password reset' : member.status === 'invited' ? 'Resend invitation' : null
-  const name = member.person ? fullName(member.person) : 'Not linked to anyone yet'
+  const name = member.person ? fullNameAndNickname(member.person) : 'Not linked to anyone yet'
 
   return (
     <tr>

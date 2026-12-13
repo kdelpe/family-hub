@@ -9,7 +9,7 @@ import { type Tree, treeKeys, type TreePerson } from '../../api/tree'
 import { errorMessage } from '../../lib/errorMessage'
 import type { FamilyLinks } from '../../lib/familyLinks'
 import { useMotionPaused, useReducedMotion } from '../../lib/motion'
-import { fullName, initials, personMatches } from '../../lib/names'
+import { fullName, fullNameAndNickname, initials, personMatches } from '../../lib/names'
 import { gendered } from '../../lib/relation'
 import styles from './AddRelative.module.css'
 
@@ -275,7 +275,7 @@ export function AddRelative({ tree, byId, links, person, relation, onRelation, o
               : parentNames.length > 0
                 ? `Child of ${parentNames.join(' and ')}`
                 : null
-            return choice(p.id, answer(() => setWho({ person: p })), fullName(p), sub, avatar(p), taken)
+            return choice(p.id, answer(() => setWho({ person: p })), fullNameAndNickname(p), sub, avatar(p), taken)
           })}
           {typed && (
             <li>

@@ -9,8 +9,8 @@ import { storyKeys, type Story } from '../../api/stories'
 import { treeKeys } from '../../api/tree'
 import { Stories } from './Stories'
 
-const jr = { id: 'jr', first_name: 'Jean-Robert', last_name: 'Pluviose' }
-const nadege = { id: 'nad', first_name: 'Nadège', last_name: 'Pluviose' }
+const jr = { id: 'jr', first_name: 'Jean-Robert', last_name: 'Pluviose', nickname: null }
+const nadege = { id: 'nad', first_name: 'Nadège', last_name: 'Pluviose', nickname: null }
 
 const story = (over: Partial<Story>): Story => ({
   id: 's1',

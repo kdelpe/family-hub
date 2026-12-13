@@ -6,7 +6,7 @@ export type Member = {
   id: string
   email: string
   role: 'admin' | 'member'
-  person: { id: string; first_name: string; last_name: string | null } | null
+  person: { id: string; first_name: string; last_name: string | null; nickname: string | null } | null
   status: 'active' | 'invited' | 'disabled'
   // Only for invited: the latest link's expiry; past or null means none still works.
   invite_expires_at: string | null

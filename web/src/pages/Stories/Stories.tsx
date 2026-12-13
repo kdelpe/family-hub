@@ -5,7 +5,7 @@ import { Link } from 'react-router'
 import { draftStoriesQuery, publishedStoriesQuery, searchStoriesQuery, type Story, type StoryPerson } from '../../api/stories'
 import { MenuIcon } from '../../components/MenuIcon/MenuIcon'
 import { errorMessage } from '../../lib/errorMessage'
-import { fullName } from '../../lib/names'
+import { fullName, fullNameAndNickname } from '../../lib/names'
 import { useSignedIn } from '../../lib/useSignedIn'
 import { Portrait } from './Portrait'
 import { Still, StoryOfTheWeek } from './StoryOfTheWeek'
@@ -175,7 +175,7 @@ export function Stories() {
 
 function Print({ story, editable = false }: { story: Story; editable?: boolean }) {
   const when = recorded(story)
-  const who = [story.teller && fullName(story.teller), when].filter(Boolean).join(' · ')
+  const who = [story.teller && fullNameAndNickname(story.teller), when].filter(Boolean).join(' · ')
   return (
     <li className={styles.print}>
       <Still story={story} />

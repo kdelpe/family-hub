@@ -10,7 +10,7 @@ import { type DateDraft, dateDraft, dateOf, emptyDate } from '../../components/D
 import { DateWithPrecision } from '../../components/DateWithPrecision/DateWithPrecision'
 import { MenuIcon } from '../../components/MenuIcon/MenuIcon'
 import { errorMessage, refusedMessage } from '../../lib/errorMessage'
-import { fullName, personMatches } from '../../lib/names'
+import { fullName, fullNameAndNickname, personMatches } from '../../lib/names'
 import { useRelations } from '../../lib/useRelations'
 import { useSignedIn } from '../../lib/useSignedIn'
 import styles from './AddStory.module.css'
@@ -493,7 +493,7 @@ function StorytellerStep({ tellerId, onPick }: { tellerId: string | null; onPick
               <button key={p.id} type="button" aria-pressed={p.id === tellerId} onClick={() => onPick(p.id)} className={styles.person}>
                 <Portrait person={p} small />
                 <span>
-                  <b>{fullName(p)}</b>
+                  <b>{fullNameAndNickname(p)}</b>
                   {relation && <small>{yourRelation(relation)}</small>}
                 </span>
               </button>
@@ -625,7 +625,7 @@ function PeoplePicker({ form, set, known }: { form: Form; set: (change: Change) 
           {matches.map((p) => (
             <li key={p.id}>
               <button type="button" onClick={() => add({ personIds: [...form.personIds, p.id] })}>
-                {fullName(p)}
+                {fullNameAndNickname(p)}
               </button>
             </li>
           ))}

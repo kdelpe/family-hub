@@ -20,7 +20,7 @@ const draft: Story = {
   title: 'How we came to Brooklyn',
   status: 'draft',
   consent_confirmed: false,
-  teller: { id: 'jr', first_name: 'Jean-Robert', last_name: 'Pluviose' },
+  teller: { id: 'jr', first_name: 'Jean-Robert', last_name: 'Pluviose', nickname: null },
   recorded_on: '2026-10-01',
   recorded_on_precision: 'month',
   place: 'Nadège’s kitchen',

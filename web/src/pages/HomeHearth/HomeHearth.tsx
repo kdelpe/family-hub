@@ -8,7 +8,7 @@ import { addedOn, inDays, monthAndDay } from '../../lib/dates'
 import { greeting } from '../../lib/dayPart'
 import { errorMessage } from '../../lib/errorMessage'
 import { useMotionPaused } from '../../lib/motion'
-import { fullName, initials } from '../../lib/names'
+import { fullNameAndNickname, initials } from '../../lib/names'
 import { useRelations } from '../../lib/useRelations'
 import { useSignedIn } from '../../lib/useSignedIn'
 import { PersonHoverCard } from '../../components/PersonHoverCard/PersonHoverCard'
@@ -316,7 +316,7 @@ function Newcomers({ query, viewerId, now }: { query: UseQueryResult<Home>; view
             <div className={styles.rowWords}>
               <PersonHoverCard person={n} viewerId={viewerId}>
                 <Link to={`/people/${n.id}`} className={styles.rowTitle}>
-                  {fullName(n)}
+                  {fullNameAndNickname(n)}
                 </Link>
               </PersonHoverCard>
               <span className={styles.muted}>{relation ? `${relation} · ${added}` : added[0]!.toUpperCase() + added.slice(1)}</span>
