@@ -353,6 +353,7 @@ func TestAMemberChangesOnlyTheirOwnNameBirthdayAndBio(t *testing.T) {
 		wantLast   *string
 		wantNick   *string
 		wantMiddle *string
+		wantMaiden *string
 		wantErr    error
 	}{
 		{name: "their own bio", viewer: Viewer{PersonID: &maya}, id: maya, patch: bio, wantBio: new("Tells the best stories.")},
@@ -377,7 +378,9 @@ func TestAMemberChangesOnlyTheirOwnNameBirthdayAndBio(t *testing.T) {
 		{name: "someone else's bio", viewer: Viewer{PersonID: &maya}, id: rosa, patch: bio, wantErr: ErrNotYourProfile},
 		{name: "a login linked to nobody", viewer: Viewer{}, id: maya, patch: bio, wantErr: ErrNotYourProfile},
 		{name: "their own maiden name", viewer: Viewer{PersonID: &maya}, id: maya,
-			patch: PersonPatch{Bio: bio.Bio, MaidenName: Opt[*string]{Set: true, Value: new("Jean")}}, wantErr: ErrNotYourProfile},
+			patch: PersonPatch{MaidenName: Opt[*string]{Set: true, Value: new("Monestime")}}, wantMaiden: new("Monestime")},
+		{name: "someone else's maiden name", viewer: Viewer{PersonID: &maya}, id: rosa,
+			patch: PersonPatch{MaidenName: Opt[*string]{Set: true, Value: new("Jean")}}, wantErr: ErrNotYourProfile},
 		{name: "someone else's name", viewer: Viewer{PersonID: &maya}, id: rosa,
 			patch: PersonPatch{FirstName: Opt[string]{Set: true, Value: "Rose"}}, wantErr: ErrNotYourProfile},
 
@@ -417,6 +420,9 @@ func TestAMemberChangesOnlyTheirOwnNameBirthdayAndBio(t *testing.T) {
 			}
 			if tt.patch.MiddleName.Set {
 				assert.Equal(t, tt.wantMiddle, got.MiddleName)
+			}
+			if tt.patch.MaidenName.Set {
+				assert.Equal(t, tt.wantMaiden, got.MaidenName)
 			}
 			wantFirst := "Maya"
 			if tt.patch.FirstName.Set {

@@ -483,9 +483,9 @@ JSON in/out. Errors: `{"error": {"code": "not_found", "message": "..."}}` with a
 
 **Roles.** The tree is maintained by admins only, because most family members won't be comfortable editing it.
 - `admin`: create, edit and soft-delete/restore people; create and edit relationships; manage users and their person links; edit anyone's contact info; delete any event or media.
-- `member`: read the tree and see everyone's *visible* contact info; edit **only their own linked person's** profile (names, nickname, birthday, bio, avatar) and contact methods with visibility; (once enabled) create events and upload/tag media. Both are **admin-only at first**; setting `MEMBERS_CAN_CONTRIBUTE=true` opens them to members without a code change. Members can delete their own uploads and events.
+- `member`: read the tree and see everyone's *visible* contact info; edit **only their own linked person's** profile (names, maiden name, nickname, birthday, bio, avatar) and contact methods with visibility; (once enabled) create events and upload/tag media. Both are **admin-only at first**; setting `MEMBERS_CAN_CONTRIBUTE=true` opens them to members without a code change. Members can delete their own uploads and events.
 
-Server-side checks enforce this (a member's `PATCH /api/persons/{id}` is rejected unless `id` is their own `person_id`, and then allows only their first, middle and last name, nickname, birthday and bio); the UI hiding buttons is a convenience, not the control.
+Server-side checks enforce this (a member's `PATCH /api/persons/{id}` is rejected unless `id` is their own `person_id`, and then allows only their first, middle, maiden and last name, nickname, birthday and bio); the UI hiding buttons is a convenience, not the control.
 
 **Auth column:** `session` means a signed-in user is required; `admin` additionally requires the admin role. Only the sign-in flow itself works without a session (`no session (sign-in flow)`), and none of those endpoints return family data. Health checks are reachable only from the server itself.
 

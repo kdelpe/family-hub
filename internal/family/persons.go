@@ -213,14 +213,14 @@ func insertPerson(ctx context.Context, q *gen.Queries, createdBy uuid.UUID, f fi
 	return id, nil
 }
 
-// UpdatePerson lets an admin change anything, and a member only their own names, nickname, birthday and bio (§4).
+// UpdatePerson lets an admin change anything, and a member only their own names (maiden name too), nickname, birthday and bio (§4).
 func (s *Service) UpdatePerson(ctx context.Context, viewer Viewer, id uuid.UUID, patch PersonPatch) (Person, error) {
 	if !viewer.IsAdmin {
 		if viewer.PersonID == nil || *viewer.PersonID != id {
 			return Person{}, fmt.Errorf("%w: you can change only your own profile", ErrNotYourProfile)
 		}
 		own := PersonPatch{
-			FirstName: patch.FirstName, MiddleName: patch.MiddleName, LastName: patch.LastName, Nickname: patch.Nickname,
+			FirstName: patch.FirstName, MiddleName: patch.MiddleName, LastName: patch.LastName, MaidenName: patch.MaidenName, Nickname: patch.Nickname,
 			BirthDate: patch.BirthDate, BirthDatePrecision: patch.BirthDatePrecision, Bio: patch.Bio,
 		}
 		if patch != own {
