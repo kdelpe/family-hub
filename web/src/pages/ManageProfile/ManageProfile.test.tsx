@@ -16,7 +16,7 @@ const rose: Person = {
   middle_name: 'Marie',
   last_name: 'Pluviose',
   nickname: 'Grann',
-  maiden_name: null,
+  maiden_name: 'Monestime',
   birth_place: null,
   gender: 'female',
   birth_date: '1948-02-02',
@@ -98,6 +98,7 @@ describe('ManageProfile', () => {
     renderPage({ members: withLogin })
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Nadège’s profile' })).toBeInTheDocument()
+    expect(screen.getByText('Nadège Marie Monestime Pluviose')).toBeInTheDocument()
     expect(screen.getByText('“Grann”')).toBeInTheDocument()
     expect(screen.getByText('Born February 2, 1948')).toBeInTheDocument()
     expect(screen.getByLabelText('Nadège’s story')).toHaveValue('Taught third grade for thirty years.')
