@@ -18,7 +18,7 @@ COPY --from=web /src/internal/webui/dist ./internal/webui/dist
 RUN --mount=type=cache,target=/go/pkg/mod make build-go
 
 # Phase 6 adds ffmpeg and vips here.
-FROM alpine:3.24.4
+FROM alpine:3.25.0
 RUN apk add --no-cache ca-certificates tzdata \
  && adduser -D -u 10001 app
 USER app
