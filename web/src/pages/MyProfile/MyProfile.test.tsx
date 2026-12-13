@@ -378,6 +378,7 @@ describe('MyProfile', () => {
     fireEvent.click(form.getByRole('button', { name: 'Save' }))
 
     expect(await screen.findByText('“Mimi”')).toBeInTheDocument()
+    expect(screen.getByText('Maya Rose Pluviose')).toBeInTheDocument()
     expect(sent(fetch, 'PATCH', '/api/persons/maya')?.body).toBe(JSON.stringify({ middle_name: 'Rose', nickname: 'Mimi' }))
   })
 

@@ -7,7 +7,7 @@ import { type Person, personKeys, updateOwnProfile, updatePerson } from '../../a
 import { treeKeys } from '../../api/tree'
 import { bornOn } from '../../lib/dates'
 import { refusedMessage } from '../../lib/errorMessage'
-import { fullName, initials } from '../../lib/names'
+import { fullNameWithMiddle, initials } from '../../lib/names'
 import { refreshPersonViews } from '../../lib/personViews'
 import { useSignedIn } from '../../lib/useSignedIn'
 import { ContactDetails } from './ContactDetails'
@@ -152,6 +152,9 @@ const today = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
+// The server's limit for each name (internal/family).
+const maxNameLength = 100
+
 const cameraIcon = (
   <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24">
     <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
@@ -183,7 +186,7 @@ export function Who({
         {camera && <span className={styles.camera}>{cameraIcon}</span>}
       </button>
       <div className={styles.whoWords}>
-        <span className={styles.name}>{fullName(person)}</span>
+        <span className={styles.name}>{fullNameWithMiddle(person)}</span>
         {nickname && person.nickname && <span className={styles.nickname}>“{person.nickname}”</span>}
         <span className={styles.muted}>{born ? `Born ${born}` : 'No birthday yet'}</span>
         {children}
@@ -295,6 +298,7 @@ function Details({ person }: { person: Person }) {
             </label>
             <input
               id="mp-first"
+              maxLength={maxNameLength}
               autoComplete="given-name"
               readOnly={save.isPending}
               value={first}
@@ -315,6 +319,7 @@ function Details({ person }: { person: Person }) {
             </label>
             <input
               id="mp-middle"
+              maxLength={maxNameLength}
               autoComplete="additional-name"
               readOnly={save.isPending}
               value={middle}
@@ -328,6 +333,7 @@ function Details({ person }: { person: Person }) {
             </label>
             <input
               id="mp-last"
+              maxLength={maxNameLength}
               autoComplete="family-name"
               readOnly={save.isPending}
               value={last}
@@ -341,6 +347,7 @@ function Details({ person }: { person: Person }) {
             </label>
             <input
               id="mp-nickname"
+              maxLength={maxNameLength}
               autoComplete="nickname"
               readOnly={save.isPending}
               value={nickname}

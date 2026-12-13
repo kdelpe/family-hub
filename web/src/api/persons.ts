@@ -44,7 +44,7 @@ export const getPersons = async (ids: string[], { signal }: { signal?: AbortSign
   return answers.flatMap((answer) => answer.persons)
 }
 
-// A member may change only their own name, birthday and bio (architecture §4); null clears one.
+// A member may change only their own names, nickname, birthday and bio (architecture §5.2); null clears one.
 export const updateOwnProfile = (
   id: string,
   fields: Partial<Pick<Person, 'first_name' | 'middle_name' | 'last_name' | 'nickname' | 'birth_date' | 'birth_date_precision' | 'bio'>>,
