@@ -150,6 +150,7 @@ form.who {
   font-family: var(--font-serif);
   font-size: 19px;
   color: var(--text-2);
+  overflow-wrap: anywhere;
 }
 
 .muted {
