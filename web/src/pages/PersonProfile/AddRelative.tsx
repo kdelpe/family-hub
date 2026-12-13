@@ -9,14 +9,15 @@ import { type Tree, treeKeys, type TreePerson } from '../../api/tree'
 import { errorMessage } from '../../lib/errorMessage'
 import type { FamilyLinks } from '../../lib/familyLinks'
 import { useMotionPaused, useReducedMotion } from '../../lib/motion'
-import { fullName, fullNameAndNickname, initials, personMatches } from '../../lib/names'
+import { fullName, fullNameAndNickname, initials, maxNameLength, personMatches } from '../../lib/names'
 import { gendered } from '../../lib/relation'
 import styles from './AddRelative.module.css'
 
-type Step = 'who' | 'kind' | 'other' | 'married' | 'ended' | 'shared' | 'check'
+type Step = 'who' | 'name' | 'kind' | 'other' | 'married' | 'ended' | 'shared' | 'check'
 // The whole record, so a tree refetch that drops them can't turn the pick into a nameless new person.
-type Who = { person: TreePerson } | { name: string }
-type Named = { first_name: string; last_name: string | null }
+type Who = { person: TreePerson } | 'new'
+type Named = { first_name: string; last_name: string | null; nickname?: string | null }
+type Names = { first: string; middle: string; last: string; nickname: string }
 
 const relationWord: Record<Relation, string> = { parent: 'parent', child: 'child', partner: 'partner', sibling: 'brother or sister' }
 
@@ -57,11 +58,7 @@ function refusal(error: Error) {
   return errorMessage(error)
 }
 
-// "Ana Lucia Pluviose" → first name Ana, last name Lucia Pluviose; the profile can fix it afterwards.
-const splitName = (name: string): Named => {
-  const [first, ...rest] = name.split(' ')
-  return { first_name: first ?? '', last_name: rest.join(' ') || null }
-}
+const optional = (v: string) => v.trim() || null
 
 type Props = {
   tree: Tree
@@ -89,6 +86,7 @@ export function AddRelative({ tree, byId, links, person, relation, onRelation, o
   const [at, setAt] = useState(0)
   const [query, setQuery] = useState('')
   const [who, setWho] = useState<Who | null>(null)
+  const [names, setNames] = useState<Names>({ first: '', middle: '', last: '', nickname: '' })
   const [kind, setKind] = useState<ParentKind>('biological')
   const [other, setOther] = useState<string | null>(null)
   const [married, setMarried] = useState(true)
@@ -96,10 +94,12 @@ export function AddRelative({ tree, byId, links, person, relation, onRelation, o
   const [shared, setShared] = useState<string | null>(null)
   const question = useRef<HTMLHeadingElement>(null)
   const search = useRef<HTMLInputElement>(null)
+  const firstBox = useRef<HTMLInputElement>(null)
   const queryClient = useQueryClient()
 
   const steps: Step[] = [
     'who',
+    ...(who === 'new' ? (['name'] as const) : []),
     ...(relation === 'parent' || relation === 'child' ? (['kind'] as const) : []),
     ...(relation === 'child' && partners.length > 0 ? (['other'] as const) : []),
     ...(relation === 'partner' ? (['married', 'ended'] as const) : []),
@@ -107,9 +107,9 @@ export function AddRelative({ tree, byId, links, person, relation, onRelation, o
     'check',
   ]
   const step = steps[at]
-  const relative = who && 'person' in who ? who.person : undefined
-  const theirs: Named = relative ?? splitName(who && 'name' in who ? who.name : '')
-  const theirName = fullName(theirs)
+  const relative = who && who !== 'new' ? who.person : undefined
+  const theirs: Named = relative ?? { first_name: names.first.trim(), last_name: optional(names.last), nickname: optional(names.nickname) }
+  const theirName = fullNameAndNickname(theirs)
   const gender = relative?.gender ?? null
   // A sibling's parents once linked: the ones they already have, plus the ones linked now.
   const theirParents = relative ? links.parentsOf(relative.id) : new Set<string>()
@@ -146,6 +146,8 @@ export function AddRelative({ tree, byId, links, person, relation, onRelation, o
       // With no parents recorded for a sibling, there's no search box to start in.
       const start = search.current ?? question.current
       start?.focus()
+    } else if (step === 'name') {
+      firstBox.current?.focus()
     } else {
       question.current?.focus()
     }
@@ -178,7 +180,7 @@ export function AddRelative({ tree, byId, links, person, relation, onRelation, o
     if (relative) {
       body.person_id = relative.id
     } else {
-      body.person = theirs
+      body.person = { first_name: names.first.trim(), middle_name: optional(names.middle), last_name: optional(names.last), nickname: optional(names.nickname) }
     }
     if (relation === 'parent' || relation === 'child') {
       body.subtype = kind
@@ -255,7 +257,7 @@ export function AddRelative({ tree, byId, links, person, relation, onRelation, o
     heading = `Who is ${me}’s ${relationWord[relation]}?`
     screen = (
       <>
-        <p className={styles.hint}>Search the tree, or type the full name of someone new.</p>
+        <p className={styles.hint}>Search the tree, or add someone new.</p>
         <input
           ref={search}
           type="search"
@@ -279,12 +281,12 @@ export function AddRelative({ tree, byId, links, person, relation, onRelation, o
           })}
           {typed && (
             <li>
-              <button type="button" className={`${styles.option} ${styles.newOption}`} onClick={answer(() => setWho({ name: typed }))}>
+              <button type="button" className={`${styles.option} ${styles.newOption}`} onClick={answer(() => setWho('new'))}>
                 <span aria-hidden="true" className={styles.plus}>
                   +
                 </span>
                 <span className={styles.optionWords}>
-                  <span className={styles.optionTitle}>Add “{typed}” as someone new</span>
+                  <span className={styles.optionTitle}>Add someone new</span>
                   <span className={styles.optionSub}>Birthday, photo and story can be added on their profile</span>
                 </span>
               </button>
@@ -292,6 +294,47 @@ export function AddRelative({ tree, byId, links, person, relation, onRelation, o
           )}
         </ul>
       </>
+    )
+  } else if (step === 'name') {
+    heading = 'What’s their name?'
+    const box = (key: keyof Names, label: string, isOptional = false) => (
+      <label className={styles.field}>
+        <span className={styles.label}>
+          {label}
+          {isOptional && <span className={styles.optional}> (optional)</span>}
+        </span>
+        <input
+          ref={key === 'first' ? firstBox : undefined}
+          className={`${styles.search} ${styles.nameBox}`}
+          value={names[key]}
+          onChange={(e) => setNames((was) => ({ ...was, [key]: e.target.value }))}
+          maxLength={maxNameLength}
+          autoComplete="off"
+          required={key === 'first'}
+        />
+      </label>
+    )
+    screen = (
+      <form
+        className={styles.nameForm}
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (names.first.trim()) {
+            go(1)
+          }
+        }}
+      >
+        <p className={styles.hint}>Fill in each part of the name.</p>
+        <div className={styles.nameFields}>
+          {box('first', 'First name')}
+          {box('middle', 'Middle name', true)}
+          {box('last', 'Last name')}
+          {box('nickname', 'Nickname', true)}
+        </div>
+        <button type="submit" className={`${styles.primary} ${styles.next}`} disabled={!names.first.trim()}>
+          Next
+        </button>
+      </form>
     )
   } else if (step === 'kind') {
     heading = `How is ${theirs.first_name} ${me}’s ${relation}?`
