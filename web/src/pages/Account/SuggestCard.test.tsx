@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { SuggestCard } from './SuggestCard'
@@ -186,6 +186,7 @@ describe('SuggestCard', () => {
 
     fireEvent.click(form().getByRole('button', { name: 'Send suggestion' }))
 
-    expect(await screen.findByText(/Thanks\. An admin will take a look/)).toHaveFocus()
+    // Focus moves after the line renders; a slow runner can look in between.
+    await waitFor(() => expect(screen.getByText(/Thanks\. An admin will take a look/)).toHaveFocus())
   })
 })
