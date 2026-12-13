@@ -197,7 +197,9 @@ function Details({ person }: { person: Person }) {
   const queryClient = useQueryClient()
   const [editing, setEditing] = useState(false)
   const [first, setFirst] = useState('')
+  const [middle, setMiddle] = useState('')
   const [last, setLast] = useState('')
+  const [nickname, setNickname] = useState('')
   const [date, setDate] = useState('')
   const [noFirst, setNoFirst] = useState(false)
   const [future, setFuture] = useState(false)
@@ -207,10 +209,12 @@ function Details({ person }: { person: Person }) {
   const born = bornOn(person.birth_date, person.birth_date_precision)
 
   // Only what changed: a partial date on file ("1978") stays unless a full one is picked.
-  const lastName = last.trim() || null
+  const optional = (value: string) => value.trim() || null
   const changes = {
     ...(first.trim() !== person.first_name && { first_name: first.trim() }),
-    ...(lastName !== person.last_name && { last_name: lastName }),
+    ...(optional(middle) !== person.middle_name && { middle_name: optional(middle) }),
+    ...(optional(last) !== person.last_name && { last_name: optional(last) }),
+    ...(optional(nickname) !== person.nickname && { nickname: optional(nickname) }),
     ...(date !== exactDate && date !== '' && { birth_date: date, birth_date_precision: 'day' as const }),
     // Emptying the field clears the date; a partial one shows empty, so it's kept.
     ...(date === '' && exactDate !== '' && { birth_date: null, birth_date_precision: null }),
@@ -223,10 +227,10 @@ function Details({ person }: { person: Person }) {
       if (!sameSession(since)) {
         return
       }
-      const { first_name, last_name, birth_date, birth_date_precision } = updated
+      const { first_name, middle_name, last_name, nickname, birth_date, birth_date_precision } = updated
       queryClient.setQueryData<Person>(
         personKeys.one(person.id),
-        (old) => old && { ...old, first_name, last_name, birth_date, birth_date_precision },
+        (old) => old && { ...old, first_name, middle_name, last_name, nickname, birth_date, birth_date_precision },
       )
       refreshPersonViews(queryClient)
       setEditing(false)
@@ -236,7 +240,9 @@ function Details({ person }: { person: Person }) {
 
   const open = () => {
     setFirst(person.first_name)
+    setMiddle(person.middle_name ?? '')
     setLast(person.last_name ?? '')
+    setNickname(person.nickname ?? '')
     setDate(exactDate)
     setNoFirst(false)
     setFuture(false)
@@ -265,7 +271,7 @@ function Details({ person }: { person: Person }) {
 
   if (!editing) {
     return (
-      <Who person={person} onEdit={open}>
+      <Who person={person} onEdit={open} nickname>
         <button type="button" onClick={open} aria-label="Edit your name, birthday and photo" className={styles.edit}>
           Edit
         </button>
@@ -304,6 +310,19 @@ function Details({ person }: { person: Person }) {
             )}
           </div>
           <div className={styles.field}>
+            <label htmlFor="mp-middle" className={styles.label}>
+              Middle name <span className={styles.optional}>(optional)</span>
+            </label>
+            <input
+              id="mp-middle"
+              autoComplete="additional-name"
+              readOnly={save.isPending}
+              value={middle}
+              onChange={(e) => setMiddle(e.target.value)}
+              className={styles.input}
+            />
+          </div>
+          <div className={styles.field}>
             <label htmlFor="mp-last" className={styles.label}>
               Last name
             </label>
@@ -313,6 +332,19 @@ function Details({ person }: { person: Person }) {
               readOnly={save.isPending}
               value={last}
               onChange={(e) => setLast(e.target.value)}
+              className={styles.input}
+            />
+          </div>
+          <div className={styles.field}>
+            <label htmlFor="mp-nickname" className={styles.label}>
+              Nickname <span className={styles.optional}>(optional)</span>
+            </label>
+            <input
+              id="mp-nickname"
+              autoComplete="nickname"
+              readOnly={save.isPending}
+              value={nickname}
+              onChange={(e) => setNickname(e.target.value)}
               className={styles.input}
             />
           </div>

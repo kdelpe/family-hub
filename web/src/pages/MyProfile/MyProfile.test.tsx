@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -364,6 +364,35 @@ describe('MyProfile', () => {
     expect(sent(fetch, 'PATCH', '/api/persons/maya')?.body).toBe(
       JSON.stringify({ last_name: 'Pluviose-Jean', birth_date: '1978-07-06', birth_date_precision: 'day' }),
     )
+  })
+
+  it('adds a middle name and a nickname, and shows the nickname under your name', async () => {
+    const { fetch } = renderPage({
+      'PATCH /api/persons/maya': { status: 200, body: { ...maya, middle_name: 'Rose', nickname: 'Mimi' } },
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit your name, birthday and photo' }))
+    const form = within(screen.getByRole('form', { name: 'Your details' }))
+    fireEvent.change(form.getByLabelText(/Middle name/), { target: { value: ' Rose' } })
+    fireEvent.change(form.getByLabelText(/Nickname/), { target: { value: 'Mimi' } })
+    fireEvent.click(form.getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByText('“Mimi”')).toBeInTheDocument()
+    expect(sent(fetch, 'PATCH', '/api/persons/maya')?.body).toBe(JSON.stringify({ middle_name: 'Rose', nickname: 'Mimi' }))
+  })
+
+  it('clears a nickname left blank', async () => {
+    const mimi = { ...maya, nickname: 'Mimi' }
+    const { fetch } = renderPage({ 'PATCH /api/persons/maya': { status: 200, body: maya } }, {}, mimi)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit your name, birthday and photo' }))
+    const form = within(screen.getByRole('form', { name: 'Your details' }))
+    expect(form.getByLabelText(/Nickname/)).toHaveValue('Mimi')
+    fireEvent.change(form.getByLabelText(/Nickname/), { target: { value: '  ' } })
+    fireEvent.click(form.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(screen.queryByText('“Mimi”')).not.toBeInTheDocument())
+    expect(sent(fetch, 'PATCH', '/api/persons/maya')?.body).toBe(JSON.stringify({ nickname: null }))
   })
 
   it('opens the same form from the photo', () => {
