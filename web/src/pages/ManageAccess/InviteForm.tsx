@@ -6,7 +6,7 @@ import { type AccessRequestItem, adminKeys, invite, type InviteInput, type Membe
 import { ApiError } from '../../api/client'
 import { type TreePerson, treeQuery } from '../../api/tree'
 import { errorMessage } from '../../lib/errorMessage'
-import { foldName, fullName, initials, nameMatches } from '../../lib/names'
+import { foldName, fullName, initials, personMatches } from '../../lib/names'
 import { placeInTree } from '../../lib/placeInTree'
 import { useSignedIn } from '../../lib/useSignedIn'
 import styles from './ManageAccess.module.css'
@@ -132,7 +132,7 @@ export function InviteForm({ members, approval }: { members: UseQueryResult<Memb
   const matches =
     tree.data && members.data && query.trim() !== '' && !invitee
       ? tree.data.persons
-          .filter((p) => !p.is_deceased && nameMatches(fullName(p), query))
+          .filter((p) => !p.is_deceased && personMatches(p, query))
           .sort((a, b) => fullName(a).localeCompare(fullName(b)))
           .slice(0, maxMatches)
       : []

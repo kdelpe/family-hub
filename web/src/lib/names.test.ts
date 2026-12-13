@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { fullName, initials, nameMatches } from './names'
+import { fullName, initials, nameMatches, personMatches } from './names'
 
 describe('names', () => {
   it.each([
@@ -18,5 +18,14 @@ describe('names', () => {
     expect(fullName({ first_name: 'Rose', last_name: 'Monestime' })).toBe('Rose Monestime')
     expect(fullName({ first_name: 'Rose', last_name: null })).toBe('Rose')
     expect(initials({ first_name: 'naïka', last_name: 'Jean-Louis' })).toBe('NJ')
+  })
+
+  it.each([
+    { query: 'ti bob', want: true },
+    { query: 'bob pluv', want: true },
+    { query: 'jean', want: true },
+    { query: 'ti marie', want: false },
+  ])('matches $query against the name and nickname together: $want', ({ query, want }) => {
+    expect(personMatches({ first_name: 'Jean-Robert', last_name: 'Pluviose', nickname: 'Ti Bob' }, query)).toBe(want)
   })
 })

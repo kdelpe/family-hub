@@ -11,6 +11,7 @@ import { Members } from './Members'
 
 const person = (id: string, first: string, over: Partial<TreePerson> = {}): TreePerson => ({
   id,
+  nickname: null,
   first_name: first,
   last_name: 'Pluviose',
   side: 'first',

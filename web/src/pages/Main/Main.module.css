@@ -548,6 +548,22 @@
   text-overflow: ellipsis;
 }
 
+.nickname {
+  max-width: calc(var(--card-width) - 20px);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.matchNickname {
+  font-weight: 400;
+  color: var(--muted);
+}
+
 .sub {
   font-size: 13px;
   line-height: 1.2;

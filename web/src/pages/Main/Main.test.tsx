@@ -513,6 +513,16 @@ describe('Main', () => {
     expect(screen.queryByRole('list', { name: 'Matching relatives' })).not.toBeInTheDocument()
   })
 
+  it('shows a nickname between the name and the relation, and finds people by it', () => {
+    const data = { ...tree, persons: tree.persons.map((p) => (p.id === 'jr' ? { ...p, nickname: 'Ti Bob' } : p)) }
+    renderTree('fritz', { data })
+
+    expect(cardOf('Jean-Robert')).toHaveTextContent('Jean-Robert Pluviose“Ti Bob”Father')
+    expect(cardOf('Nadège')).toHaveTextContent('Nadège PluvioseMother')
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find a relative' }), { target: { value: 'ti bo' } })
+    expect(within(screen.getByRole('list', { name: 'Matching relatives' })).getByRole('button', { name: /^Jean-Robert Pluviose\s*“Ti Bob”/ })).toBeInTheDocument()
+  })
+
   it('keeps the viewer’s relation on a former partner of someone else', () => {
     renderTree('fritz')
 

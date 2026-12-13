@@ -10,7 +10,7 @@ import { errorMessage } from '../../lib/errorMessage'
 import { familyLinks, type FamilyLinks } from '../../lib/familyLinks'
 import { focusView, type FocusView, treeChildrenOf, treeParentsOf } from '../../lib/familyView'
 import { useMotionPaused, useReducedMotion } from '../../lib/motion'
-import { fullName, initials, nameMatches } from '../../lib/names'
+import { fullName, initials, personMatches } from '../../lib/names'
 import { relationsTo } from '../../lib/relation'
 import { useSignedIn } from '../../lib/useSignedIn'
 import { MenuIcon } from '../../components/MenuIcon/MenuIcon'
@@ -185,7 +185,7 @@ function Search({
 }) {
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
-  const matches = open && query.trim() ? persons.filter((p) => nameMatches(fullName(p), query)).slice(0, maxMatches) : []
+  const matches = open && query.trim() ? persons.filter((p) => personMatches(p, query)).slice(0, maxMatches) : []
   return (
     <div
       className={styles.search}
@@ -223,7 +223,10 @@ function Search({
                   onPick(p.id)
                 }}
               >
-                <span className={styles.matchName}>{fullName(p)}</span>
+                <span className={styles.matchName}>
+                  {fullName(p)}
+                  {p.nickname && <span className={styles.matchNickname}>{` “${p.nickname}”`}</span>}
+                </span>
                 {relations.get(p.id) && <span className={styles.matchRelation}>{relations.get(p.id)}</span>}
               </button>
             </li>
@@ -1155,6 +1158,7 @@ function Person({
             <PhotoFade person={person} paused={paused} />
           </span>
           <span className={styles.name}>{fullName(person)}</span>
+          {person.nickname && <span className={styles.nickname}>“{person.nickname}”</span>}
           {sub && <span className={styles.sub}>{sub}</span>}
         </button>
         {/* Not draggable as a link, so a drag that starts on it moves the tree. */}

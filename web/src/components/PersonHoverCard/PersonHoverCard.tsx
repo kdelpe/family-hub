@@ -7,7 +7,7 @@ import { fullName, initials } from '../../lib/names'
 import { useRelations } from '../../lib/useRelations'
 import styles from './PersonHoverCard.module.css'
 
-type Named = { id: string; first_name: string; last_name: string | null }
+type Named = { id: string; first_name: string; last_name: string | null; nickname?: string | null }
 
 // Mouse only, as Radix has it: the name it wraps is still the link to their profile for touch and keyboard.
 // The viewer comes from the page, which has already read it: a card mounted per hover shouldn't read it again.
@@ -40,6 +40,7 @@ function Card({ person, viewerId }: { person: Named; viewerId: string | null }) 
         </span>
         <span className={styles.words}>
           <strong>{fullName(person)}</strong>
+          {person.nickname && <span className={styles.nickname}>“{person.nickname}”</span>}
           {relation && <span className={styles.relation}>{relation}</span>}
         </span>
       </div>
