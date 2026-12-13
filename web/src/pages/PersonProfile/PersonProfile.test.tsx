@@ -372,7 +372,7 @@ describe('PersonProfile adding a relative', () => {
     expect(cards.map((b) => [b.closest('div')!.querySelector('h3')!.textContent, b.textContent!.replace('+', '')])).toEqual(want)
   })
 
-  it('asks for each part of a new name, and moves on only with a first name', async () => {
+  it('asks for each part of a new name, keeps it from a stray Escape, and moves on only with a first name', async () => {
     renderPage({ role: 'admin' })
     await open('Add a child')
     type('Ti Paolo')
@@ -390,6 +390,10 @@ describe('PersonProfile adding a relative', () => {
     expect(sheet.getByRole('button', { name: 'Next' })).toBeDisabled()
 
     fireEvent.change(first, { target: { value: 'Jean Robert' } })
+    fireEvent.keyDown(first, { key: 'Escape' })
+    await new Promise((done) => setTimeout(done, 600))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(first).toHaveValue('Jean Robert')
     pick('Next')
     expect(sheet.getByRole('heading', { name: 'How is Jean Robert Nadège’s child?' })).toBeInTheDocument()
   })

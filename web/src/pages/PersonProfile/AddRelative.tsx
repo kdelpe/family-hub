@@ -108,8 +108,10 @@ export function AddRelative({ tree, byId, links, person, relation, onRelation, o
   ]
   const step = steps[at]
   const relative = who && who !== 'new' ? who.person : undefined
-  const theirs: Named = relative ?? { first_name: names.first.trim(), last_name: optional(names.last), nickname: optional(names.nickname) }
-  const theirName = fullNameAndNickname(theirs)
+  const newPerson = { first_name: names.first.trim(), middle_name: optional(names.middle), last_name: optional(names.last), nickname: optional(names.nickname) }
+  const theirs: Named = relative ?? newPerson
+  // Someone new shows the nickname just typed; someone in the tree reads like the pill beside them.
+  const theirName = relative ? fullName(relative) : fullNameAndNickname(newPerson)
   const gender = relative?.gender ?? null
   // A sibling's parents once linked: the ones they already have, plus the ones linked now.
   const theirParents = relative ? links.parentsOf(relative.id) : new Set<string>()
@@ -180,7 +182,7 @@ export function AddRelative({ tree, byId, links, person, relation, onRelation, o
     if (relative) {
       body.person_id = relative.id
     } else {
-      body.person = { first_name: names.first.trim(), middle_name: optional(names.middle), last_name: optional(names.last), nickname: optional(names.nickname) }
+      body.person = newPerson
     }
     if (relation === 'parent' || relation === 'child') {
       body.subtype = kind
@@ -456,6 +458,9 @@ export function AddRelative({ tree, byId, links, person, relation, onRelation, o
             if (e.target === search.current && query) {
               e.preventDefault()
               setQuery('')
+            } else if (step === 'name' && Object.values(names).some((v) => v.trim())) {
+              // Typed names aren't lost to a stray Escape; Cancel still closes.
+              e.preventDefault()
             }
           }}
         >

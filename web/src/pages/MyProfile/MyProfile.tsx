@@ -152,8 +152,6 @@ const today = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-// The server's limit for each name (internal/family).
-
 const cameraIcon = (
   <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24">
     <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
