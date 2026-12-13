@@ -379,8 +379,8 @@ func TestAMemberChangesOnlyTheirOwnNameBirthdayAndBio(t *testing.T) {
 		{name: "a login linked to nobody", viewer: Viewer{}, id: maya, patch: bio, wantErr: ErrNotYourProfile},
 		{name: "their own maiden name", viewer: Viewer{PersonID: &maya}, id: maya,
 			patch: PersonPatch{MaidenName: Opt[*string]{Set: true, Value: new("Monestime")}}, wantMaiden: new("Monestime")},
-		{name: "someone else's maiden name", viewer: Viewer{PersonID: &maya}, id: rosa,
-			patch: PersonPatch{MaidenName: Opt[*string]{Set: true, Value: new("Jean")}}, wantErr: ErrNotYourProfile},
+		{name: "their own sex, with a name they may change", viewer: Viewer{PersonID: &maya}, id: maya,
+			patch: PersonPatch{MaidenName: Opt[*string]{Set: true, Value: new("Jean")}, Gender: Opt[*string]{Set: true, Value: new("female")}}, wantErr: ErrNotYourProfile},
 		{name: "someone else's name", viewer: Viewer{PersonID: &maya}, id: rosa,
 			patch: PersonPatch{FirstName: Opt[string]{Set: true, Value: "Rose"}}, wantErr: ErrNotYourProfile},
 

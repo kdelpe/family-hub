@@ -382,7 +382,7 @@ describe('MyProfile', () => {
     expect(sent(fetch, 'PATCH', '/api/persons/maya')?.body).toBe(JSON.stringify({ middle_name: 'Rose', nickname: 'Mimi' }))
   })
 
-  it('fixes a maiden name, with the name boxes in the full name’s order', async () => {
+  it('fixes a maiden name, with the name boxes in Edit details’ order', async () => {
     const typo = { ...maya, maiden_name: 'Monestim' }
     const { fetch } = renderPage({ 'PATCH /api/persons/maya': { status: 200, body: { ...maya, maiden_name: 'Monestime' } } }, {}, typo)
 

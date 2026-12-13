@@ -224,7 +224,7 @@ func (s *Service) UpdatePerson(ctx context.Context, viewer Viewer, id uuid.UUID,
 			BirthDate: patch.BirthDate, BirthDatePrecision: patch.BirthDatePrecision, Bio: patch.Bio,
 		}
 		if patch != own {
-			return Person{}, fmt.Errorf("%w: members can change only their names, nickname, birthday and bio", ErrNotYourProfile)
+			return Person{}, fmt.Errorf("%w: members can change only their names, maiden name included, nickname, birthday and bio", ErrNotYourProfile)
 		}
 	}
 	var person Person
