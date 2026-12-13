@@ -60,6 +60,12 @@ export function EditDetails({ person: shown, onClose }: { person: Person; onClos
   const changes = Object.fromEntries(
     Object.entries(after).filter(([key, value]) => value !== person[key as keyof Person]),
   ) as PersonChanges
+  // A date and its precision go together: the server pairs one sent alone with what it has now, maybe newer.
+  for (const [date, precision] of [['birth_date', 'birth_date_precision'], ['death_date', 'death_date_precision']] as const) {
+    if (date in changes || precision in changes) {
+      Object.assign(changes, { [date]: after[date], [precision]: after[precision] })
+    }
+  }
 
   // Like Add a relative, it slides away before it closes; not while saving, so a refusal has a sheet to show on.
   const [leaving, setLeaving] = useState(false)

@@ -298,6 +298,26 @@ describe('Edit details', () => {
     )
   })
 
+  it('sends a birthday with its precision even when only the day changed', async () => {
+    const fetch = renderPage({
+      answers: {
+        'GET /api/persons/nadege': { status: 200, body: rose },
+        'PATCH /api/persons/nadege': { status: 200, body: { ...rose, birth_date: '1948-02-03' } },
+      },
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit details' }))
+    const sheet = screen.getByRole('dialog')
+
+    fireEvent.change(within(sheet).getByLabelText('Birthday'), { target: { value: '1948-02-03' } })
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }))
+
+    await waitFor(() =>
+      expect(fetch.mock.calls.find(([, init]) => init?.method === 'PATCH')?.[1]?.body).toBe(
+        JSON.stringify({ birth_date: '1948-02-03', birth_date_precision: 'day' }),
+      ),
+    )
+  })
+
   it('points at the month when it’s missing', async () => {
     renderPage({ answers: { 'GET /api/persons/nadege': { status: 200, body: rose } } })
     fireEvent.click(await screen.findByRole('button', { name: 'Edit details' }))
