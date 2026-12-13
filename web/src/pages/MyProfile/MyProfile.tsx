@@ -7,7 +7,7 @@ import { type Person, personKeys, updateOwnProfile, updatePerson } from '../../a
 import { treeKeys } from '../../api/tree'
 import { bornOn } from '../../lib/dates'
 import { refusedMessage } from '../../lib/errorMessage'
-import { fullNameWithMiddle, initials } from '../../lib/names'
+import { fullNameWithMiddle, initials, maxNameLength } from '../../lib/names'
 import { refreshPersonViews } from '../../lib/personViews'
 import { useSignedIn } from '../../lib/useSignedIn'
 import { ContactDetails } from './ContactDetails'
@@ -151,9 +151,6 @@ const today = () => {
   const d = new Date()
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
-
-// The server's limit for each name (internal/family).
-const maxNameLength = 100
 
 const cameraIcon = (
   <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24">

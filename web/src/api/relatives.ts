@@ -7,7 +7,7 @@ export type ParentKind = 'biological' | 'adoptive' | 'foster'
 export type NewRelative = {
   relation: Relation
   person_id?: string
-  person?: { first_name: string; last_name: string | null }
+  person?: { first_name: string; middle_name: string | null; last_name: string | null; nickname: string | null }
   subtype?: ParentKind | 'married' | 'partner'
   ended?: boolean
   other_parent_id?: string

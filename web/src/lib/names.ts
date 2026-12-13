@@ -17,6 +17,9 @@ export const foldName = (s: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
 
+// The server's limit for each part of a name (internal/family).
+export const maxNameLength = 100
+
 // For a name in a line of text or a list: Jean-Robert Pluviose “Ti Bob”.
 export const fullNameAndNickname = (p: { first_name: string; last_name: string | null; nickname?: string | null }) =>
   p.nickname ? `${fullName(p)} “${p.nickname}”` : fullName(p)
