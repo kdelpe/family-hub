@@ -318,6 +318,26 @@ describe('Edit details', () => {
     )
   })
 
+  it('clears the date of death along with marking them living', async () => {
+    const fetch = renderPage({
+      answers: {
+        'GET /api/persons/nadege': { status: 200, body: { ...rose, is_deceased: true } },
+        'PATCH /api/persons/nadege': { status: 200, body: rose },
+      },
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit details' }))
+    const sheet = screen.getByRole('dialog')
+
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Living' }))
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }))
+
+    await waitFor(() =>
+      expect(fetch.mock.calls.find(([, init]) => init?.method === 'PATCH')?.[1]?.body).toBe(
+        JSON.stringify({ is_deceased: false, death_date: null, death_date_precision: null }),
+      ),
+    )
+  })
+
   it('points at the month when it’s missing', async () => {
     renderPage({ answers: { 'GET /api/persons/nadege': { status: 200, body: rose } } })
     fireEvent.click(await screen.findByRole('button', { name: 'Edit details' }))
