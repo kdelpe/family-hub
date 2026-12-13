@@ -50,6 +50,11 @@ export const adminKeys = {
   requests: ['admin', 'access-requests'] as const,
 }
 
+export const membersQuery = {
+  queryKey: adminKeys.members,
+  queryFn: ({ signal }: { signal?: AbortSignal }) => listMembers({ signal }),
+}
+
 // Every page of the list: a family's members fit in a few.
 export async function listMembers({ signal }: { signal?: AbortSignal } = {}): Promise<Member[]> {
   const members: Member[] = []

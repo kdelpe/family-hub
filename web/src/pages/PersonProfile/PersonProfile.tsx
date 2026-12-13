@@ -12,7 +12,7 @@ import { birthday, lifespan, year } from '../../lib/dates'
 import { errorMessage } from '../../lib/errorMessage'
 import { familyGroups } from '../../lib/familyGroups'
 import { familyLinks, type FamilyLinks } from '../../lib/familyLinks'
-import { fullName, initials } from '../../lib/names'
+import { fullName, fullNameWithMiddle, initials } from '../../lib/names'
 import { gendered, relationsTo } from '../../lib/relation'
 import { useSignedIn } from '../../lib/useSignedIn'
 import { AddRelative, addLabel } from './AddRelative'
@@ -59,7 +59,8 @@ export function PersonProfile() {
   )
 
   const notFound = person.error instanceof ApiError && person.error.status === 404
-  if (person.error) {
+  // A failed refresh keeps the page shown, unless they were taken off the tree.
+  if (person.error && (!person.data || notFound)) {
     return (
       <main className={styles.page}>
         <title>{`${notFound ? 'Not found' : 'Profile'} — Pluviose Family Hub`}</title>
@@ -100,14 +101,20 @@ export function PersonProfile() {
         <div className={styles.words}>
           {relation && <span className={styles.relation}>{relation}</span>}
           <h1 id="pp-name" className={styles.name}>
-            {name}
+            {fullNameWithMiddle(p)}
           </h1>
+          {p.nickname && <span className={styles.nickname}>“{p.nickname}”</span>}
           {facts.length > 0 && <span className={styles.facts}>{facts.join(' · ')}</span>}
           {p.bio && <p className={styles.bio}>{p.bio}</p>}
           <div className={styles.actions}>
             <Link to={`/tree?person=${encodeURIComponent(p.id)}`} className={`pill ${styles.center}`}>
               Center the tree on {p.first_name}
             </Link>
+            {isAdmin && (
+              <Link to={`/people/${encodeURIComponent(p.id)}/manage`} className={`pill ${styles.edit}`}>
+                Manage profile
+              </Link>
+            )}
             {/* Only after a fetch that worked: a failed refresh mustn't keep showing a share taken back since. */}
             {contacts.isSuccess && (
               <Reach

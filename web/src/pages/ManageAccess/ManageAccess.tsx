@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Navigate } from 'react-router'
 
-import { type AccessRequestItem, adminKeys, listAccessRequests, listMembers } from '../../api/admin'
+import { type AccessRequestItem, adminKeys, listAccessRequests, membersQuery } from '../../api/admin'
 import { useSignedIn } from '../../lib/useSignedIn'
 import { Everyone } from './Everyone'
 import { type Approval, InviteForm } from './InviteForm'
@@ -16,11 +16,7 @@ export function ManageAccess() {
   const { user } = useSignedIn()
   const [tab, setTab] = useState<Tab>('requests')
   const [approval, setApproval] = useState<Approval | null>(null)
-  const members = useQuery({
-    queryKey: adminKeys.members,
-    queryFn: ({ signal }) => listMembers({ signal }),
-    enabled: user?.role === 'admin',
-  })
+  const members = useQuery({ ...membersQuery, enabled: user?.role === 'admin' })
   const requests = useQuery({
     queryKey: adminKeys.requests,
     queryFn: ({ signal }) => listAccessRequests({ signal }),

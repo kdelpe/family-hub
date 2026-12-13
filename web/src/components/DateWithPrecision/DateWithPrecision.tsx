@@ -1,7 +1,7 @@
 import { m } from 'motion/react'
 import type { ReactNode } from 'react'
 
-import { type DateDraft, dateOf, precisions } from './dateDraft'
+import { type DateDraft, dateHint, dateOf, precisions } from './dateDraft'
 import styles from './DateWithPrecision.module.css'
 
 const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
@@ -88,11 +88,7 @@ export function DateWithPrecision({ id, legend, draft, onChange }: { id: string;
       </div>
       {date === 'invalid' && (
         <span id={hint} className={styles.hint}>
-          {draft.precision === 'day'
-            ? 'Finish the date, or clear it.'
-            : draft.precision === 'month' && draft.month === ''
-              ? 'Pick the month too.'
-              : 'Write the year with four digits, like 1965.'}
+          {dateHint(draft)}
         </span>
       )}
     </fieldset>

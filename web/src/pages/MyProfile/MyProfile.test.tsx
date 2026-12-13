@@ -16,9 +16,12 @@ import { MyProfile } from './MyProfile'
 const maya: Person = {
   id: 'maya',
   first_name: 'Maya',
+  middle_name: null,
   last_name: 'Pluviose',
+  nickname: null,
   maiden_name: null,
   birth_place: null,
+  gender: 'female',
   birth_date: '1978-06-06',
   birth_date_precision: 'day',
   death_date: null,
@@ -234,7 +237,7 @@ describe('MyProfile', () => {
     fireEvent.change(form.getByLabelText(/Label/), { target: { value: 'Cell' } })
     fireEvent.click(form.getByRole('button', { name: 'Save' }))
     expect(await screen.findByRole('switch', { name: 'Cell' })).toBeInTheDocument()
-    expect(sent(fetch, 'PATCH', '/api/me/contacts/c3')?.body).toBe(JSON.stringify({ label: 'Cell', value: '(555) 010-7781' }))
+    expect(sent(fetch, 'PATCH', '/api/me/contacts/c3')?.body).toBe(JSON.stringify({ label: 'Cell' }))
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit Cell' }))
     form = within(screen.getByRole('form', { name: 'Edit Phone' }))
