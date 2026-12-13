@@ -23,7 +23,7 @@ export const fullNameAndNickname = (p: { first_name: string; last_name: string |
 
 // The full name and nickname as one set of words: the family may know someone as "Ti Bob", or "Bob Pluviose".
 export const personMatches = (p: { first_name: string; last_name: string | null; nickname?: string | null }, query: string) =>
-  nameMatches(p.nickname ? `${fullName(p)} ${p.nickname}` : fullName(p), query)
+  nameMatches(fullNameAndNickname(p), query)
 
 // Every word typed starts a word of the name, in any order.
 export function nameMatches(name: string, query: string): boolean {

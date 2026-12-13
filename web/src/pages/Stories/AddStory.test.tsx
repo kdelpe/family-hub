@@ -11,7 +11,7 @@ import { AddStory } from './AddStory'
 
 const person = (id: string, first_name: string, gender: string) => ({ id, first_name, last_name: 'Pluviose', side: 'first', gender, is_deceased: false, bio_excerpt: null })
 const tree = {
-  persons: [person('maya', 'Maya', 'female'), person('jr', 'Jean-Robert', 'male'), person('jo', 'Joseph', 'male')],
+  persons: [person('maya', 'Maya', 'female'), person('jr', 'Jean-Robert', 'male'), { ...person('jo', 'Joseph', 'male'), nickname: 'Tonton Jo' }],
   relationships: [{ id: 'r1', type: 'parent_child', subtype: 'biological', parent_id: 'jr', child_id: 'maya' }],
 }
 
@@ -102,8 +102,10 @@ describe('AddStory', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Year' }))
     fireEvent.change(screen.getByRole('textbox', { name: 'Year' }), { target: { value: '2026' } })
     fireEvent.click(screen.getByRole('button', { name: 'Moving & immigration' }))
-    fireEvent.change(screen.getByRole('searchbox', { name: /People in this story/ }), { target: { value: 'jos' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Joseph Pluviose' }))
+    fireEvent.change(screen.getByRole('searchbox', { name: /People in this story/ }), { target: { value: 'tonton jo' } })
+    expect(screen.queryByRole('button', { name: /not in the tree/ })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Joseph Pluviose “Tonton Jo”' }))
+    expect(within(screen.getByRole('list', { name: 'People in this story' })).getByText(/Joseph Pluviose “Tonton Jo”/)).toBeInTheDocument()
     fireEvent.change(screen.getByRole('searchbox', { name: /People in this story/ }), { target: { value: 'Père Antoine' } })
     fireEvent.click(screen.getByRole('button', { name: 'Add “Père Antoine” (not in the tree)' }))
     next()

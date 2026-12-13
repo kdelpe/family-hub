@@ -3,7 +3,7 @@ import { useMutation, useQueryClient, type UseQueryResult } from '@tanstack/reac
 import { adminKeys, type Member, sendLink } from '../../api/admin'
 import { ApiError } from '../../api/client'
 import { errorMessage } from '../../lib/errorMessage'
-import { fullNameAndNickname } from '../../lib/names'
+import { fullName, fullNameAndNickname } from '../../lib/names'
 import styles from './ManageAccess.module.css'
 
 const dayMs = 24 * 60 * 60 * 1000
@@ -90,7 +90,7 @@ function Row({ member, now }: { member: Member; now: Date }) {
               type="button"
               className={`pill ${styles.rowButton}`}
               aria-disabled={send.isPending}
-              aria-label={`${action} to ${name}`}
+              aria-label={`${action} to ${member.person ? fullName(member.person) : name}`}
               onClick={() => {
                 if (!send.isPending) {
                   send.mutate()

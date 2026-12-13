@@ -47,7 +47,7 @@ export function Stories() {
   const matched = q === '' ? all : found.data
   const shown = (matched ?? []).filter((s) => (!teller || s.teller?.id === teller) && (!topic || s.topics.includes(topic)))
   const tellerName = tellers.find((t) => t.person.id === teller)?.person
-  const listTitle = tellerName ? `Stories told by ${fullName(tellerName)}` : (topic ?? 'All stories')
+  const listTitle = tellerName ? `Stories told by ${fullNameAndNickname(tellerName)}` : (topic ?? 'All stories')
   const myDrafts = drafts.data ?? []
   const { user } = useSignedIn()
   const admin = user?.role === 'admin'
