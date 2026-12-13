@@ -392,7 +392,9 @@ describe('MyProfile', () => {
     fireEvent.change(form.getByLabelText(/Nickname/), { target: { value: '  ' } })
     fireEvent.click(form.getByRole('button', { name: 'Save' }))
 
-    await waitFor(() => expect(screen.queryByText('“Mimi”')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('form', { name: 'Your details' })).not.toBeInTheDocument())
+    expect(screen.getByText('Maya Pluviose')).toBeInTheDocument()
+    expect(screen.queryByText('“Mimi”')).not.toBeInTheDocument()
     expect(sent(fetch, 'PATCH', '/api/persons/maya')?.body).toBe(JSON.stringify({ nickname: null }))
   })
 
