@@ -396,6 +396,18 @@ describe('MyProfile', () => {
     expect(sent(fetch, 'PATCH', '/api/persons/maya')?.body).toBe(JSON.stringify({ nickname: null }))
   })
 
+  it('keeps a change made elsewhere while the form was open', async () => {
+    const { fetch, client } = renderPage({ 'PATCH /api/persons/maya': { status: 200, body: { ...maya, last_name: 'Jean', nickname: 'Mimi' } } })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit your name, birthday and photo' }))
+    const form = within(screen.getByRole('form', { name: 'Your details' }))
+    act(() => client.setQueryData(personKeys.one('maya'), { ...maya, nickname: 'Mimi' }))
+    fireEvent.change(form.getByLabelText('Last name'), { target: { value: 'Jean' } })
+    fireEvent.click(form.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(sent(fetch, 'PATCH', '/api/persons/maya')?.body).toBe(JSON.stringify({ last_name: 'Jean' })))
+  })
+
   it('opens the same form from the photo', () => {
     renderPage()
 

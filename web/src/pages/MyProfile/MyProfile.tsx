@@ -195,6 +195,10 @@ export function Who({
   )
 }
 
+// Only a full date fills the field: a masked one ("--06-06") would show empty, and saving would then clear it.
+const exactDateOf = (p: Person) =>
+  p.birth_date_precision === 'day' && /^\d{4}-\d{2}-\d{2}$/.test(p.birth_date ?? '') ? p.birth_date! : ''
+
 // Name and birthday are each person's to fix: admins can't know every birthday (architecture §4).
 function Details({ person }: { person: Person }) {
   const queryClient = useQueryClient()
@@ -206,18 +210,18 @@ function Details({ person }: { person: Person }) {
   const [date, setDate] = useState('')
   const [noFirst, setNoFirst] = useState(false)
   const [future, setFuture] = useState(false)
-  // Only a full date fills the field: a masked one ("--06-06") would show empty, and saving would then clear it.
-  const fullDate = /^\d{4}-\d{2}-\d{2}$/.test(person.birth_date ?? '')
-  const exactDate = person.birth_date_precision === 'day' && fullDate ? person.birth_date! : ''
+  // As it was when the form opened: a save sends only what changed since, so a refresh can't turn into an undo.
+  const [opened, setOpened] = useState(person)
+  const exactDate = exactDateOf(opened)
   const born = bornOn(person.birth_date, person.birth_date_precision)
 
   // Only what changed: a partial date on file ("1978") stays unless a full one is picked.
   const optional = (value: string) => value.trim() || null
   const changes = {
-    ...(first.trim() !== person.first_name && { first_name: first.trim() }),
-    ...(optional(middle) !== person.middle_name && { middle_name: optional(middle) }),
-    ...(optional(last) !== person.last_name && { last_name: optional(last) }),
-    ...(optional(nickname) !== person.nickname && { nickname: optional(nickname) }),
+    ...(first.trim() !== opened.first_name && { first_name: first.trim() }),
+    ...(optional(middle) !== opened.middle_name && { middle_name: optional(middle) }),
+    ...(optional(last) !== opened.last_name && { last_name: optional(last) }),
+    ...(optional(nickname) !== opened.nickname && { nickname: optional(nickname) }),
     ...(date !== exactDate && date !== '' && { birth_date: date, birth_date_precision: 'day' as const }),
     // Emptying the field clears the date; a partial one shows empty, so it's kept.
     ...(date === '' && exactDate !== '' && { birth_date: null, birth_date_precision: null }),
@@ -242,11 +246,12 @@ function Details({ person }: { person: Person }) {
   })
 
   const open = () => {
+    setOpened(person)
     setFirst(person.first_name)
     setMiddle(person.middle_name ?? '')
     setLast(person.last_name ?? '')
     setNickname(person.nickname ?? '')
-    setDate(exactDate)
+    setDate(exactDateOf(person))
     setNoFirst(false)
     setFuture(false)
     save.reset()
