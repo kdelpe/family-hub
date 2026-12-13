@@ -13,6 +13,7 @@ import { PersonProfile } from './PersonProfile'
 
 const slim = (id: string, first_name: string, gender: TreePerson['gender'], is_deceased = false): TreePerson => ({
   id,
+  nickname: null,
   first_name,
   last_name: id === 'lucien' ? 'Monestime' : 'Pluviose',
   side: 'first',

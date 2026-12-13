@@ -5,6 +5,7 @@ export type TreePerson = {
   id: string
   first_name: string
   last_name: string | null
+  nickname: string | null
   side: FamilySide | 'both' | null
   gender: 'male' | 'female' | 'other' | 'unknown' | null
   is_deceased: boolean

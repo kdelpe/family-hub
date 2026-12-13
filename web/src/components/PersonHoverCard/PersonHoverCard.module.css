@@ -38,6 +38,13 @@
   overflow-wrap: anywhere;
 }
 
+.nickname {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
 .relation {
   font-size: 14px;
   color: var(--muted);

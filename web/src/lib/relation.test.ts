@@ -5,6 +5,7 @@ import { relationsTo } from './relation'
 
 const person = (id: string, gender: TreePerson['gender']): TreePerson => ({
   id,
+  nickname: null,
   first_name: id,
   last_name: null,
   side: null,

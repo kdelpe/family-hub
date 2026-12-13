@@ -18,6 +18,10 @@ export const foldName = (s: string) =>
     .trim()
 
 // Every word typed starts a word of the name, in any order.
+// By full name or by nickname: the family may only know someone as "Ti Bob".
+export const personMatches = (p: { first_name: string; last_name: string | null; nickname?: string | null }, query: string) =>
+  nameMatches(fullName(p), query) || (!!p.nickname && nameMatches(p.nickname, query))
+
 export function nameMatches(name: string, query: string): boolean {
   const words = foldName(name).split(' ')
   return foldName(query)

@@ -5,6 +5,7 @@ import { placeInTree } from './placeInTree'
 
 const person = (id: string, first_name: string, gender: TreePerson['gender']): TreePerson => ({
   id,
+  nickname: null,
   first_name,
   last_name: 'Pluviose',
   side: 'first',
