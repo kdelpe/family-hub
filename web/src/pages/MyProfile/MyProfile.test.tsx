@@ -237,7 +237,7 @@ describe('MyProfile', () => {
     fireEvent.change(form.getByLabelText(/Label/), { target: { value: 'Cell' } })
     fireEvent.click(form.getByRole('button', { name: 'Save' }))
     expect(await screen.findByRole('switch', { name: 'Cell' })).toBeInTheDocument()
-    expect(sent(fetch, 'PATCH', '/api/me/contacts/c3')?.body).toBe(JSON.stringify({ label: 'Cell', value: '(555) 010-7781' }))
+    expect(sent(fetch, 'PATCH', '/api/me/contacts/c3')?.body).toBe(JSON.stringify({ label: 'Cell' }))
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit Cell' }))
     form = within(screen.getByRole('form', { name: 'Edit Phone' }))

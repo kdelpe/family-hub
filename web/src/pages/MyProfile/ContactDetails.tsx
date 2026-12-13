@@ -96,8 +96,10 @@ function ContactRow({ owner, contact, onEdit }: { owner: ContactOwner; contact: 
   )
 }
 
-function ContactForm({ owner, contact, onDone }: { owner: ContactOwner; contact?: ContactMethod; onDone: () => void }) {
+function ContactForm({ owner, contact: shown, onDone }: { owner: ContactOwner; contact?: ContactMethod; onDone: () => void }) {
   const id = useId()
+  // As it was when editing opened: a save sends only what changed since, so it can't undo a newer edit.
+  const [contact] = useState(shown)
   const { saved, onError } = useContactSaved(owner)
   const [typeId, setTypeId] = useState(contact ? (typeOf(contact)?.id ?? 'other-kind') : 'phone')
   const [label, setLabel] = useState(contact?.label ?? '')
@@ -111,7 +113,10 @@ function ContactForm({ owner, contact, onDone }: { owner: ContactOwner; contact?
     mutationFn: () => {
       const fields = { label: label.trim() || null, value }
       if (contact) {
-        return updateContact(owner, contact.id, fields)
+        return updateContact(owner, contact.id, {
+          ...(fields.label !== contact.label && { label: fields.label }),
+          ...(fields.value !== contact.value && { value: fields.value }),
+        })
       }
       // New rows start hidden (design-notes §5, rule 6), an admin's for someone else too (architecture §5.2).
       const row: NewContact = { kind: type.kind, platform: type.platform, visibility: 'hidden', ...fields }
