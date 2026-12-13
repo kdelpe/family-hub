@@ -7,7 +7,7 @@ import { type Person, personKeys, updateOwnProfile, updatePerson } from '../../a
 import { treeKeys } from '../../api/tree'
 import { bornOn } from '../../lib/dates'
 import { refusedMessage } from '../../lib/errorMessage'
-import { fullName, initials } from '../../lib/names'
+import { fullNameWithMiddle, initials } from '../../lib/names'
 import { refreshPersonViews } from '../../lib/personViews'
 import { useSignedIn } from '../../lib/useSignedIn'
 import { ContactDetails } from './ContactDetails'
@@ -152,6 +152,9 @@ const today = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
+// The server's limit for each name (internal/family).
+const maxNameLength = 100
+
 const cameraIcon = (
   <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24">
     <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
@@ -183,7 +186,7 @@ export function Who({
         {camera && <span className={styles.camera}>{cameraIcon}</span>}
       </button>
       <div className={styles.whoWords}>
-        <span className={styles.name}>{fullName(person)}</span>
+        <span className={styles.name}>{fullNameWithMiddle(person)}</span>
         {nickname && person.nickname && <span className={styles.nickname}>“{person.nickname}”</span>}
         <span className={styles.muted}>{born ? `Born ${born}` : 'No birthday yet'}</span>
         {children}
@@ -192,25 +195,33 @@ export function Who({
   )
 }
 
+// Only a full date fills the field: a masked one ("--06-06") would show empty, and saving would then clear it.
+const exactDateOf = (p: Person) =>
+  p.birth_date_precision === 'day' && /^\d{4}-\d{2}-\d{2}$/.test(p.birth_date ?? '') ? p.birth_date! : ''
+
 // Name and birthday are each person's to fix: admins can't know every birthday (architecture §4).
 function Details({ person }: { person: Person }) {
   const queryClient = useQueryClient()
   const [editing, setEditing] = useState(false)
   const [first, setFirst] = useState('')
+  const [middle, setMiddle] = useState('')
   const [last, setLast] = useState('')
+  const [nickname, setNickname] = useState('')
   const [date, setDate] = useState('')
   const [noFirst, setNoFirst] = useState(false)
   const [future, setFuture] = useState(false)
-  // Only a full date fills the field: a masked one ("--06-06") would show empty, and saving would then clear it.
-  const fullDate = /^\d{4}-\d{2}-\d{2}$/.test(person.birth_date ?? '')
-  const exactDate = person.birth_date_precision === 'day' && fullDate ? person.birth_date! : ''
+  // As it was when the form opened: a save sends only what changed since, so a refresh can't turn into an undo.
+  const [opened, setOpened] = useState(person)
+  const exactDate = exactDateOf(opened)
   const born = bornOn(person.birth_date, person.birth_date_precision)
 
   // Only what changed: a partial date on file ("1978") stays unless a full one is picked.
-  const lastName = last.trim() || null
+  const optional = (value: string) => value.trim() || null
   const changes = {
-    ...(first.trim() !== person.first_name && { first_name: first.trim() }),
-    ...(lastName !== person.last_name && { last_name: lastName }),
+    ...(first.trim() !== opened.first_name && { first_name: first.trim() }),
+    ...(optional(middle) !== opened.middle_name && { middle_name: optional(middle) }),
+    ...(optional(last) !== opened.last_name && { last_name: optional(last) }),
+    ...(optional(nickname) !== opened.nickname && { nickname: optional(nickname) }),
     ...(date !== exactDate && date !== '' && { birth_date: date, birth_date_precision: 'day' as const }),
     // Emptying the field clears the date; a partial one shows empty, so it's kept.
     ...(date === '' && exactDate !== '' && { birth_date: null, birth_date_precision: null }),
@@ -223,10 +234,10 @@ function Details({ person }: { person: Person }) {
       if (!sameSession(since)) {
         return
       }
-      const { first_name, last_name, birth_date, birth_date_precision } = updated
+      const { first_name, middle_name, last_name, nickname, birth_date, birth_date_precision } = updated
       queryClient.setQueryData<Person>(
         personKeys.one(person.id),
-        (old) => old && { ...old, first_name, last_name, birth_date, birth_date_precision },
+        (old) => old && { ...old, first_name, middle_name, last_name, nickname, birth_date, birth_date_precision },
       )
       refreshPersonViews(queryClient)
       setEditing(false)
@@ -235,9 +246,12 @@ function Details({ person }: { person: Person }) {
   })
 
   const open = () => {
+    setOpened(person)
     setFirst(person.first_name)
+    setMiddle(person.middle_name ?? '')
     setLast(person.last_name ?? '')
-    setDate(exactDate)
+    setNickname(person.nickname ?? '')
+    setDate(exactDateOf(person))
     setNoFirst(false)
     setFuture(false)
     save.reset()
@@ -265,7 +279,7 @@ function Details({ person }: { person: Person }) {
 
   if (!editing) {
     return (
-      <Who person={person} onEdit={open}>
+      <Who person={person} onEdit={open} nickname>
         <button type="button" onClick={open} aria-label="Edit your name, birthday and photo" className={styles.edit}>
           Edit
         </button>
@@ -289,6 +303,7 @@ function Details({ person }: { person: Person }) {
             </label>
             <input
               id="mp-first"
+              maxLength={maxNameLength}
               autoComplete="given-name"
               readOnly={save.isPending}
               value={first}
@@ -304,15 +319,44 @@ function Details({ person }: { person: Person }) {
             )}
           </div>
           <div className={styles.field}>
+            <label htmlFor="mp-middle" className={styles.label}>
+              Middle name <span className={styles.optional}>(optional)</span>
+            </label>
+            <input
+              id="mp-middle"
+              maxLength={maxNameLength}
+              autoComplete="additional-name"
+              readOnly={save.isPending}
+              value={middle}
+              onChange={(e) => setMiddle(e.target.value)}
+              className={styles.input}
+            />
+          </div>
+          <div className={styles.field}>
             <label htmlFor="mp-last" className={styles.label}>
               Last name
             </label>
             <input
               id="mp-last"
+              maxLength={maxNameLength}
               autoComplete="family-name"
               readOnly={save.isPending}
               value={last}
               onChange={(e) => setLast(e.target.value)}
+              className={styles.input}
+            />
+          </div>
+          <div className={styles.field}>
+            <label htmlFor="mp-nickname" className={styles.label}>
+              Nickname <span className={styles.optional}>(optional)</span>
+            </label>
+            <input
+              id="mp-nickname"
+              maxLength={maxNameLength}
+              autoComplete="nickname"
+              readOnly={save.isPending}
+              value={nickname}
+              onChange={(e) => setNickname(e.target.value)}
               className={styles.input}
             />
           </div>
