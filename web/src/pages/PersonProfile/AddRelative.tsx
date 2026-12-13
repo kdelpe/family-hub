@@ -9,7 +9,7 @@ import { type Tree, treeKeys, type TreePerson } from '../../api/tree'
 import { errorMessage } from '../../lib/errorMessage'
 import type { FamilyLinks } from '../../lib/familyLinks'
 import { useMotionPaused, useReducedMotion } from '../../lib/motion'
-import { fullName, initials, personMatches } from '../../lib/names'
+import { fullName, fullNameAndNickname, initials, personMatches } from '../../lib/names'
 import { gendered } from '../../lib/relation'
 import styles from './AddRelative.module.css'
 
@@ -275,7 +275,7 @@ export function AddRelative({ tree, byId, links, person, relation, onRelation, o
               : parentNames.length > 0
                 ? `Child of ${parentNames.join(' and ')}`
                 : null
-            return choice(p.id, answer(() => setWho({ person: p })), fullName(p), sub, avatar(p), taken)
+            return choice(p.id, answer(() => setWho({ person: p })), fullNameAndNickname(p), sub, avatar(p), taken)
           })}
           {typed && (
             <li>
@@ -315,7 +315,7 @@ export function AddRelative({ tree, byId, links, person, relation, onRelation, o
       <ul className={styles.options}>
         {partners.map((p) => {
           const word = linkWord('partner', named(p.id).gender, { kind, married: p.married, ended: p.ended, siblings })
-          return choice(p.id, answer(() => setOther(p.id)), fullName(named(p.id)), `${me}’s ${word}`, avatar(named(p.id)))
+          return choice(p.id, answer(() => setOther(p.id)), fullNameAndNickname(named(p.id)), `${me}’s ${word}`, avatar(named(p.id)))
         })}
         {choice('none', answer(() => setOther(null)), 'Someone else, or not known yet', 'You can add them later')}
       </ul>
@@ -346,8 +346,8 @@ export function AddRelative({ tree, byId, links, person, relation, onRelation, o
           choice('all', answer(() => setShared(null)), `Both: ${parents.map(firstOf).join(' and ')}`, `Full ${sibling}`)}
         {parents.map((p) =>
           theirParents.has(p)
-            ? choice(p, () => {}, `Only ${fullName(named(p))}`, `Already ${theirs.first_name}’s parent`, avatar(named(p)), true)
-            : choice(p, answer(() => setShared(p)), `Only ${fullName(named(p))}`, null, avatar(named(p))),
+            ? choice(p, () => {}, `Only ${fullNameAndNickname(named(p))}`, `Already ${theirs.first_name}’s parent`, avatar(named(p)), true)
+            : choice(p, answer(() => setShared(p)), `Only ${fullNameAndNickname(named(p))}`, null, avatar(named(p))),
         )}
       </ul>
     )

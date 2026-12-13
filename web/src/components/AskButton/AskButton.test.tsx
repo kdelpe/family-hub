@@ -10,6 +10,7 @@ const entry: DirectoryEntry = {
   id: 'nadege',
   first_name: 'Nadège',
   last_name: 'Pluviose',
+  nickname: null,
   side: 'both',
   has_account: true,
   contacts: [{ kind: 'address', requestable: true, my_request_status: 'none' }],

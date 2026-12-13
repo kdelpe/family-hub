@@ -10,7 +10,7 @@ import { type DateDraft, dateDraft, dateOf, emptyDate } from '../../components/D
 import { DateWithPrecision } from '../../components/DateWithPrecision/DateWithPrecision'
 import { MenuIcon } from '../../components/MenuIcon/MenuIcon'
 import { errorMessage, refusedMessage } from '../../lib/errorMessage'
-import { fullName, personMatches } from '../../lib/names'
+import { fullName, fullNameAndNickname, personMatches } from '../../lib/names'
 import { useRelations } from '../../lib/useRelations'
 import { useSignedIn } from '../../lib/useSignedIn'
 import styles from './AddStory.module.css'
@@ -493,7 +493,7 @@ function StorytellerStep({ tellerId, onPick }: { tellerId: string | null; onPick
               <button key={p.id} type="button" aria-pressed={p.id === tellerId} onClick={() => onPick(p.id)} className={styles.person}>
                 <Portrait person={p} small />
                 <span>
-                  <b>{fullName(p)}</b>
+                  <b>{fullNameAndNickname(p)}</b>
                   {relation && <small>{yourRelation(relation)}</small>}
                 </span>
               </button>
@@ -573,7 +573,7 @@ function PeoplePicker({ form, set, known }: { form: Form; set: (change: Change) 
   const lower = typed.toLocaleLowerCase()
   const { matches, inTree } = useMemo(() => {
     const persons = tree.data?.persons ?? []
-    const exact = (p: StoryPerson) => fullName(p).toLocaleLowerCase() === lower
+    const exact = (p: StoryPerson) => fullName(p).toLocaleLowerCase() === lower || p.nickname?.toLocaleLowerCase() === lower
     const found = typed ? persons.filter((p) => !personIds.includes(p.id) && personMatches(p, typed)) : []
     // Exact names first, so six suggestions never hide the one meant.
     return { matches: [...found.filter(exact), ...found.filter((p) => !exact(p))].slice(0, 6), inTree: persons.some(exact) }
@@ -590,7 +590,7 @@ function PeoplePicker({ form, set, known }: { form: Form; set: (change: Change) 
       {(form.personIds.length > 0 || form.otherPeople.length > 0) && (
         <ul className={styles.chips} aria-label="People in this story">
           {form.personIds.map((id) => {
-            const name = byId.has(id) ? fullName(byId.get(id)!) : 'Someone in the tree'
+            const name = byId.has(id) ? fullNameAndNickname(byId.get(id)!) : 'Someone in the tree'
             return (
               <li key={id} className={styles.chip}>
                 {name}
@@ -625,7 +625,7 @@ function PeoplePicker({ form, set, known }: { form: Form; set: (change: Change) 
           {matches.map((p) => (
             <li key={p.id}>
               <button type="button" onClick={() => add({ personIds: [...form.personIds, p.id] })}>
-                {fullName(p)}
+                {fullNameAndNickname(p)}
               </button>
             </li>
           ))}

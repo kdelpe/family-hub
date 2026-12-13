@@ -50,6 +50,7 @@ const people: DirectoryEntry[] = [
     id: 'fritz',
     first_name: 'Fritz',
     last_name: 'Pluviose',
+    nickname: 'Fito',
     side: 'both',
     has_account: true,
     contacts: [
@@ -59,11 +60,12 @@ const people: DirectoryEntry[] = [
       method({ id: 'c4', kind: 'email', value: 'hidden@example.com', visibility: 'hidden' }),
     ],
   },
-  { id: 'maya', first_name: 'Maya', last_name: 'Pluviose', side: 'both', has_account: true, contacts: [] },
+  { id: 'maya', first_name: 'Maya', last_name: 'Pluviose', nickname: null, side: 'both', has_account: true, contacts: [] },
   {
     id: 'nadege',
     first_name: 'Nadège',
     last_name: 'Pluviose',
+    nickname: null,
     side: 'second',
     has_account: true,
     contacts: [
@@ -71,7 +73,7 @@ const people: DirectoryEntry[] = [
       { kind: 'phone', requestable: true, my_request_status: 'requested' },
     ],
   },
-  { id: 'naomie', first_name: 'Naomie', last_name: 'Désir', side: 'married_in', has_account: false, contacts: [] },
+  { id: 'naomie', first_name: 'Naomie', last_name: 'Désir', nickname: null, side: 'married_in', has_account: false, contacts: [] },
 ]
 
 // Reduced motion turns pages at once, so the tests needn't wait out the animation. Returns a switch for it.
@@ -144,7 +146,7 @@ const pageBox = () => screen.getByRole('textbox', { name: 'Page' })
 // jsdom lays nothing out, and a press on the book picks its direction from the half it lands on.
 const sizeBook = () =>
   vi.spyOn(book(), 'getBoundingClientRect').mockReturnValue({ x: 0, y: 0, left: 0, top: 0, right: 400, bottom: 600, width: 400, height: 600, toJSON: () => ({}) })
-const newcomer = (id: string, first: string): DirectoryEntry => ({ id, first_name: first, last_name: 'Désir', side: 'both', has_account: false, contacts: [] })
+const newcomer = (id: string, first: string): DirectoryEntry => ({ id, first_name: first, last_name: 'Désir', nickname: null, side: 'both', has_account: false, contacts: [] })
 
 // A pointer event at a set time: the flick rule reads timeStamp, which fireEvent can't set (and React reads 0 as now).
 const pointerAt = (type: 'pointerDown' | 'pointerMove' | 'pointerUp', clientX: number, timeStamp: number) => {
@@ -454,6 +456,7 @@ describe('Members', () => {
 
     const fritz = within(book())
     expect(fritz.getByRole('heading', { name: 'Fritz Pluviose' })).toBeInTheDocument()
+    expect(fritz.getByText('“Fito”')).toBeInTheDocument()
     expect(fritz.getByText('Sibling')).toBeInTheDocument()
     expect(fritz.queryByText(/\bsides?\b/i)).not.toBeInTheDocument()
     expect(fritz.getByRole('link', { name: 'Email Fritz' })).toHaveAttribute('href', 'mailto:fritz.p@example.com')

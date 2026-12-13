@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 
 import type { Story } from '../../api/stories'
-import { fullName } from '../../lib/names'
+import { fullNameAndNickname } from '../../lib/names'
 import { useRelations } from '../../lib/useRelations'
 import { useSignedIn } from '../../lib/useSignedIn'
 import { Portrait } from './Portrait'
@@ -40,7 +40,7 @@ export function StoryOfTheWeek({
           <div className={styles.by}>
             <Portrait person={story.teller} small />
             <span>
-              <b>Told by {fullName(story.teller)}</b>
+              <b>Told by {fullNameAndNickname(story.teller)}</b>
               {aboutLine && <small>{aboutLine}</small>}
             </span>
           </div>

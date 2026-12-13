@@ -822,6 +822,13 @@
   line-height: 1.15;
 }
 
+.nickname {
+  font-family: var(--font-serif);
+  font-size: 19px;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
 .relation {
   color: var(--text-2);
 }

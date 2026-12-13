@@ -5,7 +5,7 @@ import { Link } from 'react-router'
 import { draftStoriesQuery, publishedStoriesQuery, searchStoriesQuery, type Story, type StoryPerson } from '../../api/stories'
 import { MenuIcon } from '../../components/MenuIcon/MenuIcon'
 import { errorMessage } from '../../lib/errorMessage'
-import { fullName } from '../../lib/names'
+import { fullName, fullNameAndNickname } from '../../lib/names'
 import { useSignedIn } from '../../lib/useSignedIn'
 import { Portrait } from './Portrait'
 import { Still, StoryOfTheWeek } from './StoryOfTheWeek'
@@ -47,7 +47,7 @@ export function Stories() {
   const matched = q === '' ? all : found.data
   const shown = (matched ?? []).filter((s) => (!teller || s.teller?.id === teller) && (!topic || s.topics.includes(topic)))
   const tellerName = tellers.find((t) => t.person.id === teller)?.person
-  const listTitle = tellerName ? `Stories told by ${fullName(tellerName)}` : (topic ?? 'All stories')
+  const listTitle = tellerName ? `Stories told by ${fullNameAndNickname(tellerName)}` : (topic ?? 'All stories')
   const myDrafts = drafts.data ?? []
   const { user } = useSignedIn()
   const admin = user?.role === 'admin'
@@ -175,7 +175,7 @@ export function Stories() {
 
 function Print({ story, editable = false }: { story: Story; editable?: boolean }) {
   const when = recorded(story)
-  const who = [story.teller && fullName(story.teller), when].filter(Boolean).join(' · ')
+  const who = [story.teller && fullNameAndNickname(story.teller), when].filter(Boolean).join(' · ')
   return (
     <li className={styles.print}>
       <Still story={story} />
