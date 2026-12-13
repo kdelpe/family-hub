@@ -7,7 +7,7 @@ import { type Person, personKeys, updateOwnProfile, updatePerson } from '../../a
 import { treeKeys } from '../../api/tree'
 import { bornOn } from '../../lib/dates'
 import { refusedMessage } from '../../lib/errorMessage'
-import { fullNameWithMiddle, initials, maxNameLength } from '../../lib/names'
+import { completeName, initials, maxNameLength } from '../../lib/names'
 import { refreshPersonViews } from '../../lib/personViews'
 import { useSignedIn } from '../../lib/useSignedIn'
 import { ContactDetails } from './ContactDetails'
@@ -183,7 +183,7 @@ export function Who({
         {camera && <span className={styles.camera}>{cameraIcon}</span>}
       </button>
       <div className={styles.whoWords}>
-        <span className={styles.name}>{fullNameWithMiddle(person)}</span>
+        <span className={styles.name}>{completeName(person)}</span>
         {nickname && person.nickname && <span className={styles.nickname}>“{person.nickname}”</span>}
         <span className={styles.muted}>{born ? `Born ${born}` : 'No birthday yet'}</span>
         {children}

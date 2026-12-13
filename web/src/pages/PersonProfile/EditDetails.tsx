@@ -228,10 +228,10 @@ export function EditDetails({ person: shown, onClose }: { person: Person; onClos
                     )}
                   </div>
                   {text('ed-middle', 'Middle name', middle, setMiddle, true)}
+                  {text('ed-maiden', 'Maiden name', maiden, setMaiden, true)}
                   {text('ed-last', 'Last name', last, setLast)}
                   {text('ed-nickname', 'Nickname', nickname, setNickname, true)}
                 </div>
-                {text('ed-maiden', 'Maiden name', maiden, setMaiden, true)}
               </Part>
 
               <Part title="Born">

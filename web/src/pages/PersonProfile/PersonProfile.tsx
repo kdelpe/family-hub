@@ -12,7 +12,7 @@ import { birthday, lifespan, year } from '../../lib/dates'
 import { errorMessage } from '../../lib/errorMessage'
 import { familyGroups } from '../../lib/familyGroups'
 import { familyLinks, type FamilyLinks } from '../../lib/familyLinks'
-import { fullName, fullNameWithMiddle, initials } from '../../lib/names'
+import { completeName, fullName, initials } from '../../lib/names'
 import { gendered, relationsTo } from '../../lib/relation'
 import { useSignedIn } from '../../lib/useSignedIn'
 import { AddRelative, addLabel } from './AddRelative'
@@ -82,7 +82,6 @@ export function PersonProfile() {
   const name = fullName(p)
   const relation = relations.get(p.id)
   const facts = [
-    p.maiden_name && p.maiden_name !== p.last_name ? `née ${p.maiden_name}` : null,
     p.is_deceased ? lifespan(p) : birthday(p.birth_date) && `Birthday ${birthday(p.birth_date)}`,
     p.birth_place,
   ].filter(Boolean)
@@ -101,7 +100,7 @@ export function PersonProfile() {
         <div className={styles.words}>
           {relation && <span className={styles.relation}>{relation}</span>}
           <h1 id="pp-name" className={styles.name}>
-            {fullNameWithMiddle(p)}
+            {completeName(p)}
           </h1>
           {p.nickname && <span className={styles.nickname}>“{p.nickname}”</span>}
           {facts.length > 0 && <span className={styles.facts}>{facts.join(' · ')}</span>}

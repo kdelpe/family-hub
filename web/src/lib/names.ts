@@ -2,8 +2,9 @@ export const fullName = (p: { first_name: string; last_name: string | null }) =>
   p.last_name ? `${p.first_name} ${p.last_name}` : p.first_name
 
 // Only the profile's heading shows the middle name.
-export const fullNameWithMiddle = (p: { first_name: string; middle_name: string | null; last_name: string | null }) =>
-  [p.first_name, p.middle_name, p.last_name].filter(Boolean).join(' ')
+// Profile headings only: first, middle, maiden, last, as "Nadège Marie Monestime Pluviose".
+export const completeName = (p: { first_name: string; middle_name: string | null; maiden_name: string | null; last_name: string | null }) =>
+  [p.first_name, p.middle_name, p.maiden_name !== p.last_name && p.maiden_name, p.last_name].filter(Boolean).join(' ')
 
 export const initials = (p: { first_name: string; last_name: string | null }) =>
   (p.first_name.charAt(0) + (p.last_name?.charAt(0) ?? '')).toUpperCase()
