@@ -202,6 +202,7 @@ function Details({ person }: { person: Person }) {
   const [editing, setEditing] = useState(false)
   const [first, setFirst] = useState('')
   const [middle, setMiddle] = useState('')
+  const [maiden, setMaiden] = useState('')
   const [last, setLast] = useState('')
   const [nickname, setNickname] = useState('')
   const [date, setDate] = useState('')
@@ -217,6 +218,7 @@ function Details({ person }: { person: Person }) {
   const changes = {
     ...(first.trim() !== opened.first_name && { first_name: first.trim() }),
     ...(optional(middle) !== opened.middle_name && { middle_name: optional(middle) }),
+    ...(optional(maiden) !== opened.maiden_name && { maiden_name: optional(maiden) }),
     ...(optional(last) !== opened.last_name && { last_name: optional(last) }),
     ...(optional(nickname) !== opened.nickname && { nickname: optional(nickname) }),
     ...(date !== exactDate && date !== '' && { birth_date: date, birth_date_precision: 'day' as const }),
@@ -231,10 +233,10 @@ function Details({ person }: { person: Person }) {
       if (!sameSession(since)) {
         return
       }
-      const { first_name, middle_name, last_name, nickname, birth_date, birth_date_precision } = updated
+      const { first_name, middle_name, maiden_name, last_name, nickname, birth_date, birth_date_precision } = updated
       queryClient.setQueryData<Person>(
         personKeys.one(person.id),
-        (old) => old && { ...old, first_name, middle_name, last_name, nickname, birth_date, birth_date_precision },
+        (old) => old && { ...old, first_name, middle_name, maiden_name, last_name, nickname, birth_date, birth_date_precision },
       )
       refreshPersonViews(queryClient)
       setEditing(false)
@@ -246,6 +248,7 @@ function Details({ person }: { person: Person }) {
     setOpened(person)
     setFirst(person.first_name)
     setMiddle(person.middle_name ?? '')
+    setMaiden(person.maiden_name ?? '')
     setLast(person.last_name ?? '')
     setNickname(person.nickname ?? '')
     setDate(exactDateOf(person))
@@ -326,6 +329,20 @@ function Details({ person }: { person: Person }) {
               readOnly={save.isPending}
               value={middle}
               onChange={(e) => setMiddle(e.target.value)}
+              className={styles.input}
+            />
+          </div>
+          <div className={styles.field}>
+            <label htmlFor="mp-maiden" className={styles.label}>
+              Maiden name <span className={styles.optional}>(optional)</span>
+            </label>
+            <input
+              id="mp-maiden"
+              maxLength={maxNameLength}
+              autoComplete="off"
+              readOnly={save.isPending}
+              value={maiden}
+              onChange={(e) => setMaiden(e.target.value)}
               className={styles.input}
             />
           </div>
