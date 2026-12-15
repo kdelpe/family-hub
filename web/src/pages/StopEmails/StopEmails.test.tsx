@@ -66,7 +66,11 @@ describe('StopEmails', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Stop these emails' }))
     }
 
-    expect(await screen.findByRole('heading', { name: 'This stop link isn’t working' })).toBeInTheDocument()
+    const heading = await screen.findByRole('heading', { name: 'This stop link isn’t working' })
+    if (click) {
+      expect(heading).toHaveFocus()
+      expect(screen.getByRole('alert')).toContainElement(heading)
+    }
     expect(screen.getByRole('link', { name: 'Go to my profile' })).toHaveAttribute('href', '/profile')
   })
 })

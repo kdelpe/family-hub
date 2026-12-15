@@ -18,16 +18,17 @@ export function StopEmails() {
     mutationFn: () => stopReminderEmails(token),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: emailKeys.all }),
   })
-  const doneHeading = useRef<HTMLHeadingElement>(null)
-
-  // The focused button goes away; the heading takes focus, so keyboard users land on the result.
-  useEffect(() => {
-    if (stop.isSuccess) {
-      doneHeading.current?.focus()
-    }
-  }, [stop.isSuccess])
+  const resultHeading = useRef<HTMLHeadingElement>(null)
 
   const invalid = token === '' || (stop.error instanceof ApiError && stop.error.status === 404)
+  const refused = stop.isError && invalid
+
+  // The focused button goes away; the heading takes focus, so keyboard and screen reader users land on the result.
+  useEffect(() => {
+    if (stop.isSuccess || refused) {
+      resultHeading.current?.focus()
+    }
+  }, [stop.isSuccess, refused])
 
   return (
     <>
@@ -35,7 +36,7 @@ export function StopEmails() {
       <main className={page.main}>
         {stop.isSuccess ? (
           <div role="status" className={page.message}>
-            <h1 ref={doneHeading} tabIndex={-1} className={page.title}>
+            <h1 ref={resultHeading} tabIndex={-1} className={page.title}>
               You won’t get reminder emails anymore
             </h1>
             <p className={page.lead}>Changed your mind? Turn Reminder emails back on in My profile.</p>
@@ -46,8 +47,10 @@ export function StopEmails() {
             </div>
           </div>
         ) : invalid ? (
-          <div className={page.message}>
-            <h1 className={page.title}>This stop link isn’t working</h1>
+          <div role={refused ? 'alert' : undefined} className={page.message}>
+            <h1 ref={resultHeading} tabIndex={-1} className={page.title}>
+              This stop link isn’t working
+            </h1>
             <p className={page.lead}>You can turn Reminder emails off in My profile instead.</p>
             <div className={page.actions}>
               <Link to="/profile" className={`pill ${page.go}`}>
