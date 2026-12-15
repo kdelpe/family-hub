@@ -6,11 +6,11 @@ import styles from './ChurchScene.module.css'
 function Mango() {
   return (
     <svg viewBox="0 0 220 200" focusable="false" className={styles.mangoTree}>
-      <path d="M108 200 C110 172 104 152 110 128" stroke="#8a7862" strokeWidth="14" fill="none" strokeLinecap="round" />
-      <path d="M108 200 C109 188 107 180 108 172" stroke="#a85a50" strokeWidth="15" fill="none" />
-      <path d="M108 172 C108 164 107 158 108 150" stroke="#52668a" strokeWidth="15" fill="none" />
-      <path d="M108 164 C94 150 82 142 70 134 M110 152 C124 140 136 134 150 126" stroke="#8a7862" strokeWidth="7" fill="none" strokeLinecap="round" />
-      <g fill="#7a9078">
+      <path d="M108 200 C110 172 104 152 110 128" stroke="var(--tree-trunk)" strokeWidth="14" fill="none" strokeLinecap="round" />
+      <path d="M108 200 C109 188 107 180 108 172" stroke="var(--flag-red)" strokeWidth="15" fill="none" />
+      <path d="M108 172 C108 164 107 158 108 150" stroke="var(--flag-blue)" strokeWidth="15" fill="none" />
+      <path d="M108 164 C94 150 82 142 70 134 M110 152 C124 140 136 134 150 126" stroke="var(--tree-trunk)" strokeWidth="7" fill="none" strokeLinecap="round" />
+      <g fill="var(--tree-leaf)">
       <circle cx="110" cy="80" r="62" />
       <circle cx="60" cy="100" r="44" />
       <circle cx="160" cy="100" r="44" />
@@ -20,7 +20,7 @@ function Mango() {
       </g>
       <circle cx="132" cy="112" r="46" fill="#000" opacity="0.1" />
       <circle cx="90" cy="50" r="28" fill="#fff" opacity="0.08" />
-      <g fill="#d48d3a">
+      <g fill="var(--mango-fruit)">
       <ellipse cx="76" cy="132" rx="5.5" ry="7.5" />
       <ellipse cx="128" cy="142" rx="5.5" ry="7.5" />
       <ellipse cx="160" cy="124" rx="5.5" ry="7.5" />
@@ -33,15 +33,15 @@ function Mango() {
 function Palm() {
   return (
     <svg viewBox="0 0 170 320" focusable="false" className={styles.palmTree}>
-      <path d="M86 320 C96 240 74 160 96 72" stroke="#8a7862" strokeWidth="8" fill="none" strokeLinecap="round" />
-      <g fill="#7a9078">
+      <path d="M86 320 C96 240 74 160 96 72" stroke="var(--tree-trunk)" strokeWidth="8" fill="none" strokeLinecap="round" />
+      <g fill="var(--tree-leaf)">
       <path d="M96 72 C64 38 28 40 2 66 C34 52 64 58 96 72Z" />
       <path d="M96 72 C80 30 92 8 112 0 C104 26 102 48 96 72Z" />
       <path d="M96 72 C126 36 160 40 170 64 C142 54 120 60 96 72Z" />
       <path d="M96 72 C70 70 40 92 30 126 C52 102 74 88 96 72Z" />
       <path d="M96 72 C124 76 150 100 156 132 C136 108 116 92 96 72Z" />
       </g>
-      <g fill="#6b4f36">
+      <g fill="var(--coconut)">
       <circle cx="90" cy="80" r="6" />
       <circle cx="101" cy="82" r="6" />
       <circle cx="95" cy="89" r="5.5" />

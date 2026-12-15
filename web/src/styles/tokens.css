@@ -21,6 +21,7 @@
   --on-accent: #ffffff;
   --on-accent-line: rgba(255, 255, 255, 0.25);
   --switch-off: #8a8070;
+  --switch-knob: #ffffff;
   --warning-tint: #f6e3d4;
   /* The account picture's request count, like an unread count. */
   --notice: #b5532f;
@@ -83,6 +84,44 @@
   --hill: #b9bfa6;
   --land: #98a68e;
   --scene-shadow: rgb(31 42 38 / 20%);
+  /* The church and trees behind the pages before sign-in (SignInLayout), named so night can swap them. */
+  --church-wood: #5b3a2e;
+  --church-trim: #f8f3e6;
+  --church-iron: #6d6458;
+  --church-ink: #2b2724;
+  --church-white: #fbf8f0;
+  --church-pillar: #eedfb2;
+  --church-pillar-cap: #3a3430;
+  --church-outline: #a89880;
+  --church-stone: #eadcb0;
+  --church-mid-wood: #6b4434;
+  --church-dark-wood: #4a2e24;
+  --church-baluster: #efe7d6;
+  --church-cornice: #f3ecdc;
+  --church-ornament: #7f8c5a;
+  --church-tower-frame: #7a4a34;
+  --church-wood-deep: #3e2a22;
+  --church-band: #f6efdc;
+  --church-gable: #efe5c8;
+  --church-wall: #ecd9a4;
+  --church-wall-shade: #e2d2a2;
+  --church-lattice: #d9c08a;
+  --church-step: #d8d1c2;
+  --church-spire: #b5553f;
+  --flag-red: #a85a50;
+  --church-lattice-hole: #9f8452;
+  --church-spire-shade: #8e3d2e;
+  --curb-green: #557d52;
+  --church-belfry-ledge: #4a3a30;
+  --church-belfry-shade: #3e2e26;
+  --church-glass: #fbf8f0;
+  --church-oculus: #5e5448;
+  --stars: none;
+  --tree-trunk: #8a7862;
+  --flag-blue: #52668a;
+  --tree-leaf: #7a9078;
+  --mango-fruit: #d48d3a;
+  --coconut: #6b4f36;
   --pill-cream: rgb(255 253 248 / 85%);
   --field-cream: rgb(255 253 248 / 94%);
   --card-near: rgba(43, 38, 32, 0.05);
@@ -107,4 +146,80 @@
 
   --font-serif: Fraunces, Georgia, serif;
   --font-sans: 'Source Sans 3', system-ui, sans-serif;
+}
+
+/* Night on the pages before sign-in (SignInLayout's data-sunset), when the device is in dark mode; the church's windows are the only lights on. */
+@media (prefers-color-scheme: dark) {
+  :root:has([data-sunset]) {
+    color-scheme: dark;
+    --bg: #111a30;
+    --sunset-high: #111a30;
+    --sunset-low: #2b3352;
+    --sun-core: #f4f1e6;
+    --sun-glow: #8d97b8;
+    --cloud: rgb(200 210 235 / 14%);
+    --mountains: #39405a;
+    --hill: #34454a;
+    --land: #2d3b3a;
+    --scene-shadow: rgb(0 0 0 / 35%);
+    --church-wood: #332a35;
+    --church-trim: #72747f;
+    --church-iron: #3a3b46;
+    --church-ink: #202331;
+    --church-white: #737683;
+    --church-pillar: #6e6c6a;
+    --church-pillar-cap: #262836;
+    --church-outline: #525056;
+    --church-stone: #6c6b69;
+    --church-mid-wood: #392e38;
+    --church-dark-wood: #2c2631;
+    --church-baluster: #6e7078;
+    --church-cornice: #70727b;
+    --church-ornament: #414b47;
+    --church-tower-frame: #3f3138;
+    --church-wood-deep: #272430;
+    --church-band: #71737b;
+    --church-gable: #6e6f73;
+    --church-wall: #6d6a64;
+    --church-wall-shade: #696764;
+    --church-lattice: #65605a;
+    --church-step: #656770;
+    --church-spire: #57353c;
+    --flag-red: #523743;
+    --church-lattice-hole: #4e4844;
+    --church-spire-shade: #472c35;
+    --curb-green: #304544;
+    --church-belfry-ledge: #2c2a36;
+    --church-belfry-shade: #272632;
+    --tree-trunk: #46434a;
+    --flag-blue: #2f3c5a;
+    --tree-leaf: #3f4d53;
+    --mango-fruit: #634c3a;
+    --coconut: #393338;
+    --church-glass: #f5c76a;
+    --text: #f3eee4;
+    --text-2: #d6cfc2;
+    --muted: #b3ab9d;
+    --field-cream: rgb(24 30 50 / 82%);
+    --pill-cream: rgb(24 30 50 / 78%);
+    --input-border: #5f6885;
+    --warning-tint: #4b302b;
+    --accent-hover: #bfe0d1;
+    --avatar: #3a4260;
+    --divider: rgb(255 255 255 / 12%);
+    --switch-off: #6f7690;
+    --church-oculus: #f5c76a;
+    --stars:
+    radial-gradient(1.5px 1.5px at 12% 18%, #ffffff 50%, transparent 51%),
+    radial-gradient(1px 1px at 27% 52%, #ffffff 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 44% 12%, #ffffff 50%, transparent 51%),
+    radial-gradient(1px 1px at 63% 40%, #ffffff 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 78% 16%, #ffffff 50%, transparent 51%),
+    radial-gradient(1px 1px at 90% 60%, #ffffff 50%, transparent 51%),
+    radial-gradient(1px 1px at 6% 75%, #ffffff 50%, transparent 51%),
+    radial-gradient(1px 1px at 52% 70%, #ffffff 50%, transparent 51%);
+    --accent: #7cbfa3;
+    --on-accent: #0f1f1a;
+    --border: #4a5270;
+  }
 }
