@@ -39,8 +39,8 @@ func TestNormalizeRequest(t *testing.T) {
 		wantFull     string
 		wantErr      string
 	}{
-		{name: "trimmed; blank names, middle name, nickname and note dropped",
-			in: AccessRequestInput{FirstName: " Darline ", MiddleName: new("  "), LastName: " Monestime ", Nickname: new(" "), BirthDate: new(" 1990-03-14 "),
+		{name: "trimmed; blank names, middle name, maiden name, nickname and note dropped",
+			in: AccessRequestInput{FirstName: " Darline ", MiddleName: new("  "), MaidenName: new(" "), LastName: " Monestime ", Nickname: new(" "), BirthDate: new(" 1990-03-14 "),
 				Email: " Darline@Example.com ", Side: new("second"), Relationship: new("daughter"), RelatedNames: []string{" Frantz Monestime ", "  "}, Note: new("  ")},
 			needBirthday: true,
 			want: AccessRequestInput{FirstName: "Darline", LastName: "Monestime", BirthDate: new("1990-03-14"), Email: "darline@example.com",
@@ -50,6 +50,16 @@ func TestNormalizeRequest(t *testing.T) {
 			want: AccessRequestInput{FirstName: "Darline", MiddleName: new("Rose"), LastName: "Monestime", Nickname: new("Dede"), BirthDate: new("1990-03-14"),
 				Email: "darline@example.com", RelatedNames: []string{}},
 			wantFull: "Darline Rose Monestime"},
+		{name: "a maiden name, said between the first and last names",
+			in: ask(func(in *AccessRequestInput) { in.MaidenName, in.LastName = new(" Monestime "), "Pluviose" }),
+			want: AccessRequestInput{FirstName: "Darline", MaidenName: new("Monestime"), LastName: "Pluviose", BirthDate: new("1990-03-14"),
+				Email: "darline@example.com", RelatedNames: []string{}},
+			wantFull: "Darline Monestime Pluviose"},
+		{name: "a maiden name the same as the last name, said once",
+			in: ask(func(in *AccessRequestInput) { in.MaidenName = new("monestime") }),
+			want: AccessRequestInput{FirstName: "Darline", MaidenName: new("monestime"), LastName: "Monestime", BirthDate: new("1990-03-14"),
+				Email: "darline@example.com", RelatedNames: []string{}},
+			wantFull: "Darline Monestime"},
 		{name: "a suggestion without a birthday", in: ask(func(in *AccessRequestInput) { in.BirthDate = nil }),
 			want: AccessRequestInput{FirstName: "Darline", LastName: "Monestime", Email: "darline@example.com", RelatedNames: []string{}}, wantFull: "Darline Monestime"},
 		{name: "a birthday tomorrow somewhere else", in: ask(func(in *AccessRequestInput) { in.BirthDate = &tomorrow }), needBirthday: true,
@@ -67,6 +77,8 @@ func TestNormalizeRequest(t *testing.T) {
 		{name: "a last name too long", in: ask(func(in *AccessRequestInput) { in.LastName = strings.Repeat("a", maxPersonName+1) }),
 			wantErr: "the last name must be"},
 		{name: "a middle name with a tab", in: ask(func(in *AccessRequestInput) { in.MiddleName = new("a\tb") }), wantErr: "the middle name must be"},
+		{name: "a maiden name over two lines", in: ask(func(in *AccessRequestInput) { in.MaidenName = new("Mone\nstime") }),
+			wantErr: "the maiden name must be"},
 		{name: "a nickname too long", in: ask(func(in *AccessRequestInput) { in.Nickname = new(strings.Repeat("a", maxPersonName+1)) }),
 			wantErr: "the nickname must be"},
 		{name: "no birthday", in: ask(func(in *AccessRequestInput) { in.BirthDate = nil }), needBirthday: true, wantErr: "a birthday is required"},
@@ -101,8 +113,8 @@ func TestNormalizeRequest(t *testing.T) {
 func TestTheQueueShowsEachNameAndTheBirthday(t *testing.T) {
 	pool := testdb.MigratedPool(t, database.MigrateUp)
 	svc := NewAccessRequests(pool)
-	require.NoError(t, svc.Submit(t.Context(), AccessRequestInput{FirstName: "Nadège", MiddleName: new("Rose"), LastName: "Pluviose",
-		Nickname: new("Dede"), BirthDate: new("1990-03-14"), Email: "nadege@example.com"}))
+	require.NoError(t, svc.Submit(t.Context(), AccessRequestInput{FirstName: "Nadège", MiddleName: new("Rose"), MaidenName: new("Monestime"),
+		LastName: "Pluviose", Nickname: new("Dede"), BirthDate: new("1990-03-14"), Email: "nadege@example.com"}))
 	_, err := pool.Exec(t.Context(), `INSERT INTO access_requests (full_name, email, source) VALUES ('Older Request', 'older@example.com', 'self')`)
 	require.NoError(t, err)
 
@@ -111,9 +123,9 @@ func TestTheQueueShowsEachNameAndTheBirthday(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, requests, 2)
 	got := requests[0]
-	assert.Equal(t, "Nadège Rose Pluviose", got.FullName)
-	assert.Equal(t, []*string{new("Nadège"), new("Rose"), new("Pluviose"), new("Dede"), new("1990-03-14")},
-		[]*string{got.FirstName, got.MiddleName, got.LastName, got.Nickname, got.BirthDate})
+	assert.Equal(t, "Nadège Rose Monestime Pluviose", got.FullName)
+	assert.Equal(t, []*string{new("Nadège"), new("Rose"), new("Monestime"), new("Pluviose"), new("Dede"), new("1990-03-14")},
+		[]*string{got.FirstName, got.MiddleName, got.MaidenName, got.LastName, got.Nickname, got.BirthDate})
 	older := requests[1]
 	assert.Equal(t, "Older Request", older.FullName, "a request from before keeps its one name")
 	assert.Nil(t, older.FirstName)

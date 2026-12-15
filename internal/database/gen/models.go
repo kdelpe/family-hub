@@ -30,6 +30,7 @@ type AccessRequest struct {
 	LastName      *string
 	Nickname      *string
 	BirthDate     *time.Time
+	MaidenName    *string
 }
 
 type AuthToken struct {

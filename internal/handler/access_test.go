@@ -20,7 +20,7 @@ import (
 var testAccessRequestID = uuid.MustParse("01890000-0000-7000-8000-0000000000ee")
 
 func TestSubmitAccessRequest(t *testing.T) {
-	const form = `{"first_name":"Darline","middle_name":"Rose","last_name":"Monestime","nickname":"Dede","birth_date":"1990-03-14",
+	const form = `{"first_name":"Darline","middle_name":"Rose","maiden_name":"Jean","last_name":"Monestime","nickname":"Dede","birth_date":"1990-03-14",
 		"email":"darline@example.com","side":"second","relationship":"son",
 		"related_names":["Frantz Monestime"],"note":"Cousin Maya told me about the site."}`
 	tests := []struct {
@@ -46,7 +46,7 @@ func TestSubmitAccessRequest(t *testing.T) {
 			svc := mocks.NewAccessService(t)
 			if tt.wantSubmit {
 				svc.EXPECT().Submit(mock.Anything, admin.AccessRequestInput{
-					FirstName: "Darline", MiddleName: new("Rose"), LastName: "Monestime", Nickname: new("Dede"), BirthDate: new("1990-03-14"),
+					FirstName: "Darline", MiddleName: new("Rose"), MaidenName: new("Jean"), LastName: "Monestime", Nickname: new("Dede"), BirthDate: new("1990-03-14"),
 					Email: "darline@example.com", Side: new("second"), Relationship: new("son"),
 					RelatedNames: []string{"Frantz Monestime"}, Note: new("Cousin Maya told me about the site."),
 				}).Return(tt.submitErr)
@@ -66,7 +66,7 @@ func TestListAccessRequests(t *testing.T) {
 	asked := time.Date(2026, 11, 15, 9, 30, 0, 0, time.UTC)
 	svc := mocks.NewAccessService(t)
 	svc.EXPECT().List(mock.Anything).Return([]admin.AccessRequest{{
-		ID: testAccessRequestID, FullName: "Kervens Pluviose", FirstName: new("Kervens"), LastName: new("Pluviose"), Nickname: new("Ti K"),
+		ID: testAccessRequestID, FullName: "Kervens Pluviose", FirstName: new("Kervens"), MaidenName: new("Jean"), LastName: new("Pluviose"), Nickname: new("Ti K"),
 		BirthDate: new("1993-09-28"), Email: "kervens@example.com", Side: new("first"), Relationship: new("son"),
 		RelatedNames: []admin.RelatedName{{Name: "Maya Pluviose", Match: &admin.PersonName{PersonID: testPersonID, Name: "Maya Pluviose"}}, {Name: "Nobody"}},
 		Source:       "member_suggestion", SuggestedBy: &admin.PersonName{PersonID: otherPersonID, Name: "Stanley Jean-Louis"},
@@ -75,7 +75,7 @@ func TestListAccessRequests(t *testing.T) {
 	rec := serveAs(t, "admin", handler.NewAccess(svc).List, httptest.NewRequest(http.MethodGet, "/api/admin/access-requests", nil))
 
 	assertBody(t, rec, http.StatusOK, `{"requests":[{"id":"01890000-0000-7000-8000-0000000000ee","full_name":"Kervens Pluviose",
-		"first_name":"Kervens","middle_name":null,"last_name":"Pluviose","nickname":"Ti K","birth_date":"1993-09-28",
+		"first_name":"Kervens","middle_name":null,"maiden_name":"Jean","last_name":"Pluviose","nickname":"Ti K","birth_date":"1993-09-28",
 		"email":"kervens@example.com","side":"first","relationship":"son",
 		"related_names":[{"name":"Maya Pluviose","match":{"person_id":"01890000-0000-7000-8000-0000000000aa","name":"Maya Pluviose","nickname":null}},
 			{"name":"Nobody","match":null}],

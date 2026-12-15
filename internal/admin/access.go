@@ -53,6 +53,7 @@ var (
 type AccessRequestInput struct {
 	FirstName    string
 	MiddleName   *string
+	MaidenName   *string
 	LastName     string
 	Nickname     *string
 	BirthDate    *string // YYYY-MM-DD
@@ -70,6 +71,7 @@ type AccessRequest struct {
 	// Empty on requests made before the form asked for each name and the birthday.
 	FirstName    *string
 	MiddleName   *string
+	MaidenName   *string
 	LastName     *string
 	Nickname     *string
 	BirthDate    *string
@@ -162,7 +164,7 @@ func (s *AccessRequests) List(ctx context.Context) ([]AccessRequest, error) {
 			names[i] = RelatedName{Name: n, Match: matches[n]}
 		}
 		r := AccessRequest{
-			ID: row.ID, FullName: row.FullName, FirstName: row.FirstName, MiddleName: row.MiddleName, LastName: row.LastName,
+			ID: row.ID, FullName: row.FullName, FirstName: row.FirstName, MiddleName: row.MiddleName, MaidenName: row.MaidenName, LastName: row.LastName,
 			Nickname: row.Nickname, BirthDate: formatDate(row.BirthDate), Email: row.Email, Side: row.Side, Relationship: row.Relationship,
 			RelatedNames: names, Note: row.Note, Source: row.Source, Status: row.Status, ReviewedAt: row.ReviewedAt, CreatedAt: row.CreatedAt,
 		}
@@ -336,9 +338,15 @@ type request struct {
 }
 
 func (r request) params(source string, suggestedBy *uuid.UUID) gen.CreateAccessRequestParams {
-	full := strings.Join(slices.DeleteFunc([]string{r.FirstName, deref(r.MiddleName), r.LastName}, func(s string) bool { return s == "" }), " ")
+	// As profile headings read: first, middle, maiden, last; a maiden name already given as the last name isn't said twice.
+	maiden := deref(r.MaidenName)
+	if strings.EqualFold(maiden, r.LastName) {
+		maiden = ""
+	}
+	full := strings.Join(slices.DeleteFunc([]string{r.FirstName, deref(r.MiddleName), maiden, r.LastName}, func(s string) bool { return s == "" }), " ")
 	return gen.CreateAccessRequestParams{
-		FullName: full, FirstName: &r.FirstName, MiddleName: r.MiddleName, LastName: &r.LastName, Nickname: r.Nickname,
+		FullName: full, FirstName: &r.FirstName, MiddleName: r.MiddleName, MaidenName: r.MaidenName, LastName: &r.LastName,
+		Nickname:  r.Nickname,
 		BirthDate: r.birthDate, Email: r.Email, Side: r.Side, Relationship: r.Relationship, RelatedNames: r.RelatedNames,
 		Note: r.Note, Source: source, SuggestedBy: suggestedBy,
 	}
@@ -358,6 +366,9 @@ func normalizeRequest(in AccessRequestInput, needBirthday bool) (request, error)
 	}
 	if r.MiddleName, ok = optionalLine(in.MiddleName, maxPersonName); !ok {
 		return r, invalidRequest(fmt.Sprintf("the middle name must be one line of at most %d characters", maxPersonName))
+	}
+	if r.MaidenName, ok = optionalLine(in.MaidenName, maxPersonName); !ok {
+		return r, invalidRequest(fmt.Sprintf("the maiden name must be one line of at most %d characters", maxPersonName))
 	}
 	if r.Nickname, ok = optionalLine(in.Nickname, maxPersonName); !ok {
 		return r, invalidRequest(fmt.Sprintf("the nickname must be one line of at most %d characters", maxPersonName))
