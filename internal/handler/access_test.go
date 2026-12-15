@@ -66,7 +66,7 @@ func TestListAccessRequests(t *testing.T) {
 	asked := time.Date(2026, 11, 15, 9, 30, 0, 0, time.UTC)
 	svc := mocks.NewAccessService(t)
 	svc.EXPECT().List(mock.Anything).Return([]admin.AccessRequest{{
-		ID: testAccessRequestID, FullName: "Kervens Pluviose", FirstName: new("Kervens"), MaidenName: new("Jean"), LastName: new("Pluviose"), Nickname: new("Ti K"),
+		ID: testAccessRequestID, FullName: "Kervens Jean Pluviose", FirstName: new("Kervens"), MaidenName: new("Jean"), LastName: new("Pluviose"), Nickname: new("Ti K"),
 		BirthDate: new("1993-09-28"), Email: "kervens@example.com", Side: new("first"), Relationship: new("son"),
 		RelatedNames: []admin.RelatedName{{Name: "Maya Pluviose", Match: &admin.PersonName{PersonID: testPersonID, Name: "Maya Pluviose"}}, {Name: "Nobody"}},
 		Source:       "member_suggestion", SuggestedBy: &admin.PersonName{PersonID: otherPersonID, Name: "Stanley Jean-Louis"},
@@ -74,7 +74,7 @@ func TestListAccessRequests(t *testing.T) {
 	}}, nil)
 	rec := serveAs(t, "admin", handler.NewAccess(svc).List, httptest.NewRequest(http.MethodGet, "/api/admin/access-requests", nil))
 
-	assertBody(t, rec, http.StatusOK, `{"requests":[{"id":"01890000-0000-7000-8000-0000000000ee","full_name":"Kervens Pluviose",
+	assertBody(t, rec, http.StatusOK, `{"requests":[{"id":"01890000-0000-7000-8000-0000000000ee","full_name":"Kervens Jean Pluviose",
 		"first_name":"Kervens","middle_name":null,"maiden_name":"Jean","last_name":"Pluviose","nickname":"Ti K","birth_date":"1993-09-28",
 		"email":"kervens@example.com","side":"first","relationship":"son",
 		"related_names":[{"name":"Maya Pluviose","match":{"person_id":"01890000-0000-7000-8000-0000000000aa","name":"Maya Pluviose","nickname":null}},

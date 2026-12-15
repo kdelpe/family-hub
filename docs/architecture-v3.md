@@ -281,7 +281,7 @@ CREATE TABLE access_requests (
   full_name       TEXT NOT NULL CHECK (btrim(full_name) <> ''),  -- first, middle, maiden and last, joined
   first_name      TEXT CHECK (first_name IS NULL OR btrim(first_name) <> ''),  -- NULL only on requests from before 000014
   middle_name     TEXT CHECK (middle_name IS NULL OR btrim(middle_name) <> ''),
-  maiden_name     TEXT CHECK (maiden_name IS NULL OR btrim(maiden_name) <> ''),  -- 000016; the form asks for it in place of a middle name
+  maiden_name     TEXT CHECK (maiden_name IS NULL OR btrim(maiden_name) <> ''),  -- 000016; Request access asks for it instead of a middle name (design-notes §3.2)
   last_name       TEXT CHECK (last_name IS NULL OR btrim(last_name) <> ''),
   nickname        TEXT CHECK (nickname IS NULL OR btrim(nickname) <> ''),
   birth_date      DATE,                                 -- required on the public form, optional on a suggestion

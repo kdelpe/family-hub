@@ -40,7 +40,6 @@ const accessRequest = (over: Partial<AccessRequestItem>): AccessRequestItem => (
   id: 'ar-kervens',
   full_name: 'Kervens Pluviose',
   first_name: null,
-  maiden_name: null,
   last_name: null,
   nickname: null,
   birth_date: null,

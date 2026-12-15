@@ -5,7 +5,7 @@ export type FamilySide = 'first' | 'second' | 'married_in'
 export type AccessRequest = {
   first_name: string
   middle_name: string
-  // Optional until the six-step form sends it; the server takes it in place of a middle name (§3.2).
+  // Optional until the six-step Request access form sends it (design-notes §3.2).
   maiden_name?: string
   last_name: string
   nickname: string

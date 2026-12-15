@@ -55,6 +55,18 @@ func TestNormalizeRequest(t *testing.T) {
 			want: AccessRequestInput{FirstName: "Darline", MaidenName: new("Monestime"), LastName: "Pluviose", BirthDate: new("1990-03-14"),
 				Email: "darline@example.com", RelatedNames: []string{}},
 			wantFull: "Darline Monestime Pluviose"},
+		{name: "a maiden name also given as the middle name, said once",
+			in: ask(func(in *AccessRequestInput) {
+				in.MiddleName, in.MaidenName, in.LastName = new("Monestime"), new("Monestime"), "Pluviose"
+			}),
+			want: AccessRequestInput{FirstName: "Darline", MiddleName: new("Monestime"), MaidenName: new("Monestime"), LastName: "Pluviose",
+				BirthDate: new("1990-03-14"), Email: "darline@example.com", RelatedNames: []string{}},
+			wantFull: "Darline Monestime Pluviose"},
+		{name: "a maiden name that differs from the last name only by an accent and a hyphen, said once",
+			in: ask(func(in *AccessRequestInput) { in.MaidenName, in.LastName = new("Jean Louis"), "Jéan-Louis" }),
+			want: AccessRequestInput{FirstName: "Darline", MaidenName: new("Jean Louis"), LastName: "Jéan-Louis", BirthDate: new("1990-03-14"),
+				Email: "darline@example.com", RelatedNames: []string{}},
+			wantFull: "Darline Jéan-Louis"},
 		{name: "a maiden name the same as the last name, said once",
 			in: ask(func(in *AccessRequestInput) { in.MaidenName = new("monestime") }),
 			want: AccessRequestInput{FirstName: "Darline", MaidenName: new("monestime"), LastName: "Monestime", BirthDate: new("1990-03-14"),

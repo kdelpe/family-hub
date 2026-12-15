@@ -1,4 +1,4 @@
--- The form asks for a maiden name in place of a middle name (§5); older requests keep their middle name.
+-- Request access asks for a maiden name instead of a middle name (design-notes §3.2); older requests keep their middle name.
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 ALTER TABLE access_requests
