@@ -46,14 +46,14 @@ it('puts the brand bar and the church over First setup, with no link', () => {
   expect(container.querySelector('[data-scene]')).toHaveAttribute('data-scene', 'back')
 })
 
-it('holds the scene still while motion is paused', () => {
+it('holds the scene and the page’s fade-ins still while motion is paused', () => {
   const setPaused = pauseControl()
   const { container } = renderAt('/auth/login')
   expect(container.querySelectorAll('[data-still]')).toHaveLength(0)
 
   act(() => setPaused(true))
   try {
-    expect(container.querySelectorAll('[data-still]')).toHaveLength(2)
+    expect(container.querySelectorAll('[data-still]')).toHaveLength(3)
   } finally {
     act(() => setPaused(false))
   }

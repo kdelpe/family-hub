@@ -52,6 +52,7 @@ export function SignInLayout() {
     <div
       className={styles.page}
       data-scene={signIn ? 'full' : 'back'}
+      data-still={still || undefined}
       onPointerMove={onPointerMove}
       onPointerLeave={() => lean(0)}
     >

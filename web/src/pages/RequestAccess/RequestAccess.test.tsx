@@ -28,6 +28,7 @@ const proceed = () => click('Continue')
 function aboutYou() {
   type('First name', ' Nadège ')
   type('Last name', 'Pluviose')
+  proceed()
   type('Month', '3')
   type('Day', '14')
   type('Year', '1990')
@@ -36,8 +37,16 @@ function aboutYou() {
 
 function throughToReview() {
   aboutYou()
+  type('I’m the', 'daughter')
   proceed()
   type('Email', 'nadege@example.com')
+  proceed()
+  proceed()
+}
+
+const toBirthday = () => {
+  type('First name', 'Nadège')
+  type('Last name', 'Pluviose')
   proceed()
 }
 
@@ -50,38 +59,55 @@ afterEach(() => {
 describe('RequestAccess', () => {
   it('asks one screen at a time and sends everything, thanking them by nickname', async () => {
     const fetch = renderPage()
+    expect(screen.getByText('1 of 6')).toBeInTheDocument()
+    expect(screen.getByLabelText('First name')).toHaveAttribute('placeholder', 'Maya')
+    expect(screen.queryByRole('button', { name: 'Back' })).not.toBeInTheDocument()
     type('First name', ' Nadège ')
+    type('Maiden name (optional)', 'Monestime')
     type('Last name', 'Pluviose')
-    click('+ Add a middle name or nickname')
-    expect(screen.getByLabelText('Middle name (optional)')).toHaveFocus()
-    type('Middle name (optional)', 'Rose')
     type('Nickname (optional)', 'Dede')
+    proceed()
+
+    expect(screen.getByRole('heading', { name: 'When’s your birthday?' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Month')).toHaveFocus()
+    expect(screen.getByText('Only the day and month will be visible to others.')).toBeInTheDocument()
     type('Month', '3')
     type('Day', '14')
     type('Year', '1990')
     proceed()
 
     expect(screen.getByRole('heading', { name: 'Who are you related to?' })).toBeInTheDocument()
-    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuetext', 'Step 2 of 4')
-    click('son')
-    type('of', ' Jean-Robert Pluviose ')
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuetext', 'Step 3 of 6')
+    type('I’m the', 'son')
+    type('of (their name or nickname)', ' Jean-Robert Pluviose ')
     proceed()
 
     type('Email', 'nadege@example.com')
-    type('Anything else the admins should know? (optional)', 'Cousin Maya told me.')
     proceed()
 
-    expect(screen.getByRole('heading', { name: 'Does this look right?' })).toBeInTheDocument()
-    expect(screen.getByText('Nadège Rose Pluviose “Dede”')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Anything else? (optional)' })).toBeInTheDocument()
+    type('Note for the admins', 'Cousin Maya told me.')
+    proceed()
+
+    expect(screen.getByRole('heading', { name: 'Check your request' })).toBeInTheDocument()
+    expect(screen.getByText('6 of 6')).toBeInTheDocument()
+    expect(document.activeElement).toHaveAccessibleName('Check your request')
+    expect(screen.getByText('Nadège Monestime Pluviose, “Dede”')).toBeInTheDocument()
     expect(screen.getByText('March 14, 1990')).toBeInTheDocument()
     expect(screen.getByText('Son of Jean-Robert Pluviose')).toBeInTheDocument()
+    expect(screen.queryByText('Cousin Maya told me.')).not.toBeInTheDocument()
     click('Send my request')
 
     expect(await screen.findByRole('heading', { name: 'Thank you, Dede' })).toHaveFocus()
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Once your request is approved, you’ll get an invitation at nadege@example.com. Open it to choose a password, and you’re in.',
+    )
+    expect(screen.getByRole('status')).not.toHaveTextContent('admins')
+    expect(screen.getByRole('link', { name: 'Back to sign in' })).toHaveAttribute('href', '/auth/login')
     expect(fetch).toHaveBeenCalledWith('/api/access-requests', expect.objectContaining({ method: 'POST' }))
     expect(sentBody(fetch)).toEqual({
       first_name: 'Nadège',
-      middle_name: 'Rose',
+      maiden_name: 'Monestime',
       last_name: 'Pluviose',
       nickname: 'Dede',
       birth_date: '1990-03-14',
@@ -97,9 +123,10 @@ describe('RequestAccess', () => {
   it('counts a wife, husband or partner as married in, and sends no name when none is given', async () => {
     const fetch = renderPage()
     aboutYou()
-    click('wife, husband or partner')
+    type('I’m the', 'wife, husband or partner')
     proceed()
     type('Email', 'nadege@example.com')
+    proceed()
     proceed()
     expect(screen.getByText('Wife, husband or partner')).toBeInTheDocument()
 
@@ -110,18 +137,32 @@ describe('RequestAccess', () => {
   })
 
   it.each([
-    { name: 'no first name', first: '  ', day: '14', year: '1990', alert: 'Add your first name.', focus: 'First name' },
-    { name: 'no birthday', first: 'Nadège', day: '', year: '', alert: 'Add the month, day and year of your birthday.', focus: 'Day' },
-    { name: 'a day that month never has', first: 'Nadège', day: '31', year: '1990', alert: 'That date doesn’t exist.', focus: 'Day' },
-    { name: 'no year', first: 'Nadège', day: '14', year: '', alert: 'Add the month, day and year of your birthday.', focus: 'Year' },
-    { name: 'a year that isn’t a number', first: 'Nadège', day: '14', year: 'abcd', alert: 'Enter the year with four digits, 1900 or later.', focus: 'Year' },
-    { name: 'a year before 1900', first: 'Nadège', day: '14', year: '1899', alert: 'Enter the year with four digits, 1900 or later.', focus: 'Year' },
-    { name: 'a birthday years ahead', first: 'Nadège', day: '14', year: '2999', alert: 'Pick a date that isn’t in the future.', focus: 'Year' },
-  ])('stays on About you with $name', ({ first, day, year, alert, focus }) => {
+    { name: 'no first name', first: '  ', last: 'Pluviose', alert: 'Add your first name.', focus: 'First name' },
+    { name: 'no last name', first: 'Nadège', last: ' ', alert: 'Add your last name.', focus: 'Last name' },
+  ])('stays on About you with $name', ({ first, last, alert, focus }) => {
     renderPage()
     type('First name', first)
-    type('Last name', 'Pluviose')
-    type('Month', first.trim() ? '2' : '3')
+    type('Last name', last)
+
+    proceed()
+
+    expect(screen.getByRole('alert')).toHaveTextContent(alert)
+    expect(screen.getByLabelText(focus)).toHaveFocus()
+    expect(screen.getByLabelText(focus)).toHaveAccessibleDescription(alert)
+    expect(screen.getByRole('heading', { name: 'About you' })).toBeInTheDocument()
+  })
+
+  it.each([
+    { name: 'no birthday', month: '', day: '', year: '', alert: 'Add the month, day and year of your birthday.', focus: 'Month' },
+    { name: 'a day that month never has', month: '2', day: '31', year: '1990', alert: 'That date doesn’t exist.', focus: 'Day' },
+    { name: 'no year', month: '2', day: '14', year: '', alert: 'Add the month, day and year of your birthday.', focus: 'Year' },
+    { name: 'a year that isn’t a number', month: '2', day: '14', year: 'abcd', alert: 'Enter the year with four digits, 1900 or later.', focus: 'Year' },
+    { name: 'a year before 1900', month: '2', day: '14', year: '1899', alert: 'Enter the year with four digits, 1900 or later.', focus: 'Year' },
+    { name: 'a birthday years ahead', month: '2', day: '14', year: '2999', alert: 'Pick a date that isn’t in the future.', focus: 'Year' },
+  ])('stays on the birthday with $name', ({ month, day, year, alert, focus }) => {
+    renderPage()
+    toBirthday()
+    type('Month', month)
     type('Day', day)
     type('Year', year)
 
@@ -129,12 +170,51 @@ describe('RequestAccess', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent(alert)
     expect(screen.getByLabelText(focus)).toHaveFocus()
-    expect(screen.getByRole('heading', { name: 'About you' })).toBeInTheDocument()
+    expect(screen.getByLabelText(focus)).toBeInvalid()
+    expect(screen.getByLabelText(focus)).toHaveAccessibleDescription(expect.stringContaining(`Only the day and month will be visible to others. ${alert}`))
+    expect(screen.getByRole('heading', { name: 'When’s your birthday?' })).toBeInTheDocument()
+  })
+
+  it('says a maiden name once when it’s also the last name, as the server does', () => {
+    renderPage()
+    type('Maiden name (optional)', 'pluviosé-')
+    throughToReview()
+
+    expect(screen.getByText('Nadège Pluviose')).toBeInTheDocument()
+  })
+
+  it('checks every step again before sending, after an Edit and Back', () => {
+    const fetch = renderPage()
+    throughToReview()
+    fireEvent.click(screen.getByRole('button', { name: 'Edit birthday' }))
+    type('Year', '')
+    click('Back')
+    proceed()
+    expect(screen.getByRole('heading', { name: 'Check your request' })).toBeInTheDocument()
+
+    click('Send my request')
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Add the month, day and year of your birthday.')
+    expect(screen.getByLabelText('Year')).toHaveFocus()
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('asks how they’re related before going on', () => {
+    renderPage()
+    aboutYou()
+    expect(screen.getByLabelText('I’m the')).toHaveValue('')
+
+    proceed()
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Choose how you’re related.')
+    expect(screen.getByLabelText('I’m the')).toHaveFocus()
+    expect(screen.getByLabelText('I’m the')).toBeInvalid()
   })
 
   it('wants an email that looks like one', () => {
     renderPage()
     aboutYou()
+    type('I’m the', 'cousin')
     proceed()
     type('Email', 'nadege')
 
@@ -152,8 +232,16 @@ describe('RequestAccess', () => {
     type('First name', 'Nadia')
     proceed()
 
-    expect(screen.getByRole('heading', { name: 'Does this look right?' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Check your request' })).toBeInTheDocument()
     expect(screen.getByText('Nadia Pluviose')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Edit birthday' }))
+    expect(screen.getByLabelText('Year')).toHaveValue('1990')
+    click('Back')
+    type('Last name', 'Pluviose-Monestime')
+    proceed()
+    expect(screen.getByText('Nadia Pluviose-Monestime')).toBeInTheDocument()
+    click('Back')
+    expect(screen.getByLabelText('Note for the admins')).toHaveValue('')
     click('Back')
     expect(screen.getByLabelText('Email')).toHaveValue('nadege@example.com')
   })
@@ -195,6 +283,6 @@ describe('RequestAccess', () => {
     await new Promise((resolve) => setTimeout(resolve, 0))
 
     expect(fetch).toHaveBeenCalledTimes(1)
-    expect(screen.getByRole('heading', { name: 'Does this look right?' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Check your request' })).toBeInTheDocument()
   })
 })

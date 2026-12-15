@@ -4,9 +4,7 @@ export type FamilySide = 'first' | 'second' | 'married_in'
 
 export type AccessRequest = {
   first_name: string
-  middle_name: string
-  // Optional until the six-step Request access form sends it (design-notes §3.2).
-  maiden_name?: string
+  maiden_name: string
   last_name: string
   nickname: string
   // YYYY-MM-DD; required from someone asking for themselves, optional in a member's suggestion.
@@ -39,8 +37,9 @@ export const relationships = [
 
 export type Suggestion = Pick<
   AccessRequest,
-  'first_name' | 'middle_name' | 'last_name' | 'nickname' | 'birth_date' | 'email' | 'related_names' | 'note'
+  'first_name' | 'last_name' | 'nickname' | 'birth_date' | 'email' | 'related_names' | 'note'
 > & {
+  middle_name: string
   relationship: string | null
   // Who it was filled in as: refused with a 409 if an admin has relinked the login since.
   person_id: string

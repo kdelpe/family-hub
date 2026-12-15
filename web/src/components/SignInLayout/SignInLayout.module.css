@@ -23,11 +23,6 @@
   --palm: min(230px, 24vh);
 }
 
-/* Request access's steps get a wider card. */
-.page:has(main[data-card='wide']) {
-  --card-width: 560px;
-}
-
 .top {
   display: flex;
   align-items: center;
@@ -105,4 +100,10 @@
   .pill {
     padding: 0 10px;
   }
+}
+
+/* Pause motion holds the pages' fade-ins too, not only the scene. */
+.page[data-still] .content * {
+  animation: none;
+  transition: none;
 }
