@@ -63,6 +63,9 @@ func TestRoutes(t *testing.T) {
 		{name: "my contacts need a session", method: http.MethodGet, path: "/api/me/contacts", wantStatus: http.StatusUnauthorized, wantType: "application/json"},
 		{name: "contact requests need a session", method: http.MethodGet, path: "/api/me/contact-requests", wantStatus: http.StatusUnauthorized, wantType: "application/json"},
 		{name: "requesting access needs no session", method: http.MethodPost, path: "/api/access-requests", wantStatus: http.StatusUnsupportedMediaType, wantType: "application/json"},
+		{name: "the stop link needs no session", method: http.MethodPost, path: "/api/emails/stop", wantStatus: http.StatusUnsupportedMediaType, wantType: "application/json"},
+		{name: "the stop link is never a GET", method: http.MethodGet, path: "/api/emails/stop", wantStatus: http.StatusMethodNotAllowed, wantType: "application/json"},
+		{name: "the email setting needs a session", method: http.MethodGet, path: "/api/me/emails", wantStatus: http.StatusUnauthorized, wantType: "application/json"},
 		{name: "suggesting needs a session", method: http.MethodPost, path: "/api/me/suggestions", wantStatus: http.StatusUnauthorized, wantType: "application/json"},
 		{name: "the requests queue needs a session", method: http.MethodGet, path: "/api/admin/access-requests", wantStatus: http.StatusUnauthorized, wantType: "application/json"},
 		{name: "adding a person needs a session", method: http.MethodPost, path: "/api/persons", wantStatus: http.StatusUnauthorized, wantType: "application/json"},
@@ -119,6 +122,7 @@ func TestSignInRoutesAreRateLimitedPerClientIP(t *testing.T) {
 		{name: "preview, same client", path: "/api/auth/invite/preview", wantStatus: http.StatusTooManyRequests},
 		{name: "reset and preview have their own limits", path: "/api/auth/password/reset", secondPath: "/api/auth/invite/preview", wantStatus: http.StatusUnsupportedMediaType},
 		{name: "access requests, same client", path: "/api/access-requests", wantStatus: http.StatusTooManyRequests},
+		{name: "stop links, same client", path: "/api/emails/stop", wantStatus: http.StatusTooManyRequests},
 		{name: "access requests and forgot have their own limits", path: "/api/access-requests", secondPath: "/api/auth/password/forgot", wantStatus: http.StatusUnsupportedMediaType},
 		{name: "login and reset have their own limits", path: "/api/auth/login", secondPath: "/api/auth/password/reset", wantStatus: http.StatusUnsupportedMediaType},
 	}
@@ -176,6 +180,7 @@ func TestFamilyWritesAreAdminOnly(t *testing.T) {
 		{name: "a member can ask for contact details", method: http.MethodPost, path: "/api/persons/" + testID + "/contact-requests", role: auth.RoleMember, wantStatus: http.StatusUnsupportedMediaType},
 		{name: "a member can answer a request", method: http.MethodPost, path: "/api/me/contact-requests/42/share", role: auth.RoleMember, wantStatus: http.StatusNotFound},
 		{name: "a member can suggest a relative", method: http.MethodPost, path: "/api/me/suggestions", role: auth.RoleMember, wantStatus: http.StatusUnsupportedMediaType},
+		{name: "a member changes their email setting", method: http.MethodPatch, path: "/api/me/emails", role: auth.RoleMember, wantStatus: http.StatusUnsupportedMediaType},
 		{name: "a member can't see access requests", method: http.MethodGet, path: "/api/admin/access-requests", role: auth.RoleMember, wantStatus: http.StatusForbidden},
 		{name: "a member can't decline one", method: http.MethodPost, path: "/api/admin/access-requests/" + testID + "/decline", role: auth.RoleMember, wantStatus: http.StatusForbidden},
 		{name: "a member can't reopen one", method: http.MethodPost, path: "/api/admin/access-requests/" + testID + "/reopen", role: auth.RoleMember, wantStatus: http.StatusForbidden},
@@ -239,6 +244,7 @@ func newRoutesWith(t *testing.T, sessions handler.SessionAuthenticator, perHour 
 			Home:     handler.NewHome(mocks.NewHomeService(t), time.UTC),
 			Events:   handler.NewEvents(mocks.NewEventService(t)),
 			Stories:  handler.NewStories(mocks.NewStoryService(t)),
+			Emails:   handler.NewEmails(mocks.NewEmailService(t)),
 		},
 		router.Middleware{
 			RequireSession: handler.NewSessionGate(sessions, cookie).Require,
@@ -247,6 +253,7 @@ func newRoutesWith(t *testing.T, sessions handler.SessionAuthenticator, perHour 
 			LimitReset:     httpx.LimitByIP(ratelimit.New(perHour, time.Hour)),
 			LimitPreview:   httpx.LimitByIP(ratelimit.New(perHour, time.Hour)),
 			LimitAccess:    httpx.LimitByIP(ratelimit.New(perHour, time.Hour)),
+			LimitStop:      httpx.LimitByIP(ratelimit.New(perHour, time.Hour)),
 			TrustedProxy:   trustedProxy,
 		},
 	)

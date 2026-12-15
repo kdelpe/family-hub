@@ -22,6 +22,7 @@ import (
 	"github.com/kdelpe/family-hub/internal/httpx"
 	"github.com/kdelpe/family-hub/internal/mail"
 	"github.com/kdelpe/family-hub/internal/ratelimit"
+	"github.com/kdelpe/family-hub/internal/reminder"
 	"github.com/kdelpe/family-hub/internal/router"
 	"github.com/kdelpe/family-hub/internal/story"
 )
@@ -44,6 +45,8 @@ const (
 	resetsPerIPWindow   = time.Minute
 	previewsPerIP       = 10
 	previewsPerIPWindow = time.Minute
+	stopsPerIP          = 10
+	stopsPerIPWindow    = time.Minute
 	accessPerIP         = 20
 	accessPerIPWindow   = time.Hour
 )
@@ -109,6 +112,7 @@ func newServer(pool *pgxpool.Pool, cfg config.Config) (*http.Server, *auth.Reset
 			Home:     handler.NewHome(familySvc, cfg.Timezone),
 			Events:   handler.NewEvents(event.NewService(pool)),
 			Stories:  handler.NewStories(story.NewService(pool)),
+			Emails:   handler.NewEmails(reminder.NewSettings(pool)),
 		},
 		router.Middleware{
 			RequireSession: handler.NewSessionGate(auth.NewSessions(pool), cookie).Require,
@@ -117,6 +121,7 @@ func newServer(pool *pgxpool.Pool, cfg config.Config) (*http.Server, *auth.Reset
 			LimitReset:     httpx.LimitByIP(ratelimit.New(resetsPerIP, resetsPerIPWindow)),
 			LimitPreview:   httpx.LimitByIP(ratelimit.New(previewsPerIP, previewsPerIPWindow)),
 			LimitAccess:    httpx.LimitByIP(ratelimit.New(accessPerIP, accessPerIPWindow)),
+			LimitStop:      httpx.LimitByIP(ratelimit.New(stopsPerIP, stopsPerIPWindow)),
 			TrustedProxy:   cfg.TrustedProxy,
 		},
 	)

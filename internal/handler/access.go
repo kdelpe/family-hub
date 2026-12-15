@@ -155,7 +155,7 @@ func (a *Access) List(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *Access) Decline(w http.ResponseWriter, r *http.Request) {
-	actor, ok := currentAdmin(w, r)
+	actor, ok := currentUserID(w, r)
 	if !ok {
 		return
 	}
