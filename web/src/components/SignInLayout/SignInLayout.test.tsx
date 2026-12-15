@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { expect, it } from 'vitest'
@@ -60,4 +60,31 @@ it('keeps the scene out of the accessibility tree', () => {
   const drawings = container.querySelectorAll('svg')
   expect(drawings.length).toBeGreaterThan(5)
   drawings.forEach((svg) => expect(svg.closest('[aria-hidden="true"]')).not.toBeNull())
+})
+
+it('leans the scene with the mouse, and back to the middle when motion is paused', async () => {
+  let setPaused: (paused: boolean) => void = () => {}
+  function Pause() {
+    setPaused = useMotionPaused()[1]
+    return null
+  }
+  render(<Pause />)
+  const { container } = renderAt('/auth/login')
+  const page = container.querySelector('[data-scene]')!
+  const layers = [...page.lastElementChild!.querySelectorAll<HTMLElement>(':scope > *')]
+  const lean = () => layers.map((layer) => layer.style.getPropertyValue('--mx'))
+  expect(layers.length).toBeGreaterThan(5)
+
+  fireEvent.pointerMove(page, { pointerType: 'mouse', clientX: 0 })
+  await waitFor(() => expect(new Set(lean())).toEqual(new Set(['-1.000'])))
+
+  act(() => setPaused(true))
+  try {
+    expect(new Set(lean())).toEqual(new Set(['0.000']))
+    fireEvent.pointerMove(page, { pointerType: 'mouse', clientX: 0 })
+    await new Promise((resolve) => requestAnimationFrame(resolve))
+    expect(new Set(lean())).toEqual(new Set(['0.000']))
+  } finally {
+    act(() => setPaused(false))
+  }
 })

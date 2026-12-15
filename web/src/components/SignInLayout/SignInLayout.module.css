@@ -91,7 +91,17 @@
 }
 
 @media (width < 360px) {
+  .top {
+    gap: 6px;
+    padding-inline: 12px;
+  }
+
   .brand {
-    font-size: 14px;
+    gap: 6px;
+    font-size: 13px;
+  }
+
+  .pill {
+    padding: 0 10px;
   }
 }

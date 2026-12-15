@@ -60,7 +60,6 @@ export function Sky({ still }: { still: boolean }) {
   )
 }
 
-// The pointer's lean (-1 to 1) is written to --mx on this element, so only the drawing restyles as the mouse moves.
 export function ChurchScene({ still, ref }: { still: boolean; ref: Ref<HTMLDivElement> }) {
   return (
     <div ref={ref} aria-hidden="true" className={styles.scene} data-still={still || undefined}>

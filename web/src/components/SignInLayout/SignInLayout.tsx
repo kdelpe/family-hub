@@ -6,6 +6,10 @@ import { LogoMark } from '../Logo/Logo'
 import { ChurchScene, Sky } from './ChurchScene'
 import styles from './SignInLayout.module.css'
 
+const setLean = (scene: HTMLElement | null, mx: number) => {
+  scene?.querySelectorAll<HTMLElement>(':scope > *').forEach((layer) => layer.style.setProperty('--mx', mx.toFixed(3)))
+}
+
 // The parent route of the pages before sign-in and First setup: the sunset over the home church, a brand bar, then
 // the page's own <main>. The church stands full size on Sign in and steps back on the other pages.
 export function SignInLayout() {
@@ -20,20 +24,22 @@ export function SignInLayout() {
 
   const lean = (mx: number) => {
     target.current = mx
-    if (frame.current) return
+    if (frame.current || still) return
     frame.current = requestAnimationFrame(() => {
       frame.current = 0
-      scene.current?.style.setProperty('--mx', target.current.toFixed(3))
+      setLean(scene.current, target.current)
     })
   }
-  useEffect(() => () => cancelAnimationFrame(frame.current), [])
   useEffect(() => {
-    if (still) scene.current?.style.setProperty('--mx', '0')
+    if (!still) return
+    cancelAnimationFrame(frame.current)
+    frame.current = 0
+    setLean(scene.current, 0)
   }, [still])
+  useEffect(() => () => cancelAnimationFrame(frame.current), [])
 
   const onPointerMove = (e: PointerEvent) => {
-    if (e.pointerType !== 'mouse' || still) return
-    lean((e.clientX / window.innerWidth - 0.5) * 2)
+    if (e.pointerType === 'mouse') lean((e.clientX / window.innerWidth - 0.5) * 2)
   }
 
   return (

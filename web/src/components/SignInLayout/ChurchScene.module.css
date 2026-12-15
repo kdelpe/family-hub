@@ -1,4 +1,11 @@
 /* Sizes come from the page (SignInLayout): --ground, --church, --mango, --palm and --tree-gap. */
+/* --mx (the pointer's lean, -1 to 1) is set on each layer and not inherited, so the drawings inside don't restyle. */
+@property --mx {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
 .scene {
   position: relative;
   z-index: -1;
