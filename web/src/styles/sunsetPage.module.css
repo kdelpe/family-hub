@@ -107,6 +107,7 @@
   min-width: 64px;
   padding-right: 6px;
   border-left: 0;
+  border-radius: 999px;
 }
 
 .fieldError {
