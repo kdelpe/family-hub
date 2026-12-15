@@ -38,8 +38,9 @@ export const relationships = [
 
 export type Suggestion = Pick<
   AccessRequest,
-  'first_name' | 'middle_name' | 'last_name' | 'nickname' | 'birth_date' | 'email' | 'related_names' | 'note'
+  'first_name' | 'last_name' | 'nickname' | 'birth_date' | 'email' | 'related_names' | 'note'
 > & {
+  middle_name: string
   relationship: string | null
   // Who it was filled in as: refused with a 409 if an admin has relinked the login since.
   person_id: string

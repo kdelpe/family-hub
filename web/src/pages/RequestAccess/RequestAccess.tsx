@@ -91,11 +91,12 @@ const firstField: Record<Step, string> = {
   related: 'ra-rel',
   email: 'ra-email',
   note: 'ra-note',
-  review: 'ra-edit-name',
+  review: 'ra-review',
 }
 
-// The server's limit (internal/admin/access.go).
+// The server's limits (internal/admin/access.go).
 const maxNoteLength = 2000
+const maxRelatedNameLength = 200
 
 export function RequestAccess() {
   const [answers, setAnswers] = useState(blank)
@@ -219,7 +220,7 @@ export function RequestAccess() {
   return (
     <main className={page.main}>
       <title>Request access — Pluviose Family Hub</title>
-      <form noValidate aria-labelledby="ra-title" className={page.stack} onSubmit={onSubmit}>
+      <form noValidate aria-labelledby="ra-title" className={styles.form} onSubmit={onSubmit}>
         <div
           role="progressbar"
           aria-label="Request access"
@@ -353,6 +354,7 @@ export function RequestAccess() {
                 <input
                   id="ra-relative"
                   placeholder="Their name or nickname"
+                  maxLength={maxRelatedNameLength}
                   value={answers.relative}
                   onChange={(e) => set('relative')(e.target.value)}
                   className={page.input}
@@ -380,7 +382,7 @@ export function RequestAccess() {
 
           {step === 'note' && (
             <>
-              <h1 id="ra-title" tabIndex={-1} className={`${page.title} ${styles.noWrap}`}>
+              <h1 id="ra-title" tabIndex={-1} className={page.title}>
                 Anything else? <span className={styles.titleOptional}>(optional)</span>
               </h1>
               <label htmlFor="ra-note" className="visually-hidden">
@@ -395,7 +397,7 @@ export function RequestAccess() {
               <h1 id="ra-title" tabIndex={-1} className="visually-hidden">
                 Check your request
               </h1>
-              <dl className={styles.summary}>
+              <dl id="ra-review" tabIndex={-1} aria-labelledby="ra-title" className={styles.summary}>
                 <Row label="Name" value={nameOf(answers)} onEdit={() => edit('about')} />
                 <Row label="Birthday" value={'date' in born ? (bornOn(born.date, 'day') ?? '') : ''} onEdit={() => edit('birthday')} />
                 <Row
@@ -416,7 +418,7 @@ export function RequestAccess() {
 
           <div className={styles.actions}>
             {index > 0 && (
-              <button type="button" className={page.ghost} onClick={() => goTo(steps[index - 1]!)}>
+              <button type="button" className={page.ghost} onClick={() => goTo(steps[index - 1]!, { editing })}>
                 Back
               </button>
             )}
@@ -483,7 +485,6 @@ function Row({ label, value, onEdit }: { label: string; value: string; onEdit: (
       <dd className={styles.value}>
         <span>{value || <span className={styles.optional}>Not given</span>}</span>
         <button
-          id={`ra-edit-${label.split(' ')[0]!.toLowerCase()}`}
           type="button"
           className={styles.edit}
           onClick={onEdit}
