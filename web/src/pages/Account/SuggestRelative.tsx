@@ -304,7 +304,7 @@ function SuggestSteps({ personId, yourName }: { personId: string; yourName: stri
         {step === 'about' && (
           <>
             <h2 className={page.title}>Who should be here?</h2>
-            <div className={`${page.field} ${ra.two}`}>
+            <div className={`${page.field} ${ra.two} ${styles.names}`}>
               <Field id="sr-first" describedBy={describe('sr-first')} label="First name" value={answers.first} onChange={set('first')} />
               <Field id="sr-last" describedBy={describe('sr-last')} label="Last name" value={answers.last} onChange={set('last')} />
               <Field id="sr-middle" label="Middle name" optional value={answers.middle} onChange={set('middle')} />
