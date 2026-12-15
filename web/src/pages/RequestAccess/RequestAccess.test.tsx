@@ -37,6 +37,7 @@ function aboutYou() {
 
 function throughToReview() {
   aboutYou()
+  type('I’m the', 'daughter')
   proceed()
   type('Email', 'nadege@example.com')
   proceed()
@@ -194,9 +195,22 @@ describe('RequestAccess', () => {
     expect(fetch).not.toHaveBeenCalled()
   })
 
+  it('asks how they’re related before going on', () => {
+    renderPage()
+    aboutYou()
+    expect(screen.getByLabelText('I’m the')).toHaveValue('')
+
+    proceed()
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Choose how you’re related.')
+    expect(screen.getByLabelText('I’m the')).toHaveFocus()
+    expect(screen.getByLabelText('I’m the')).toBeInvalid()
+  })
+
   it('wants an email that looks like one', () => {
     renderPage()
     aboutYou()
+    type('I’m the', 'cousin')
     proceed()
     type('Email', 'nadege')
 

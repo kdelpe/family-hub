@@ -36,7 +36,7 @@ const blank: Answers = {
   month: '',
   day: '',
   year: '',
-  relationship: 'daughter',
+  relationship: '',
   relative: '',
   email: '',
   note: '',
@@ -73,6 +73,9 @@ function check(step: Step, a: Answers): { message: string; field: string } | nul
   if (step === 'birthday') {
     const born = birthday(a)
     if ('problem' in born) return { message: born.problem, field: born.field }
+  }
+  if (step === 'related' && !a.relationship) {
+    return { message: 'Choose how you’re related.', field: 'ra-rel' }
   }
   if (step === 'email' && !/^\S+@\S+\.\S+$/.test(a.email.trim())) {
     return { message: 'Enter an email like you@example.com.', field: 'ra-email' }
@@ -361,10 +364,12 @@ export function RequestAccess() {
                   </label>
                   <select
                     id="ra-rel"
+                    {...describe('ra-rel')}
                     value={answers.relationship}
                     onChange={(e) => set('relationship')(e.target.value)}
                     className={page.input}
                   >
+                    <option value="">Choose…</option>
                     {relationships.map((r) => (
                       <option key={r} value={r}>
                         {r}
