@@ -68,11 +68,25 @@ func TestCreateRefusesAnInvalidPerson(t *testing.T) {
 func TestNamesTypedInLowercaseGetCapitals(t *testing.T) {
 	got, err := normalize(PersonInput{FirstName: " rosa ", MiddleName: new("marie-claire"), LastName: new("de la Cruz"),
 		MaidenName: new("o'neil"), Nickname: new("ti ro"), BirthPlace: new("port-au-prince")})
-
 	require.NoError(t, err)
-	assert.Equal(t, []string{"Rosa", "Marie-Claire", "de la Cruz", "O'Neil", "Ti Ro", "port-au-prince"},
-		[]string{got.FirstName, *got.MiddleName, *got.LastName, *got.MaidenName, *got.Nickname, *got.BirthPlace},
-		"names only; a birth place is left as typed")
+
+	tests := []struct {
+		name string
+		got  string
+		want string
+	}{
+		{name: "first name", got: got.FirstName, want: "Rosa"},
+		{name: "middle name", got: *got.MiddleName, want: "Marie-Claire"},
+		{name: "last name with a capital, as typed", got: *got.LastName, want: "de la Cruz"},
+		{name: "maiden name", got: *got.MaidenName, want: "O'Neil"},
+		{name: "nickname", got: *got.Nickname, want: "Ti Ro"},
+		{name: "birth place, as typed", got: *got.BirthPlace, want: "port-au-prince"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, tt.got)
+		})
+	}
 }
 
 func TestABirthdayMayBeTomorrowSomewhereElse(t *testing.T) {

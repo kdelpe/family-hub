@@ -426,7 +426,7 @@ func normalizeRequest(in AccessRequestInput, needBirthday bool) (request, error)
 			return r, invalidRequest(fmt.Sprintf("each name must be one line of at most %d characters", maxRequestName))
 		}
 		if name != "" {
-			r.RelatedNames = append(r.RelatedNames, name)
+			r.RelatedNames = append(r.RelatedNames, names.CapitalizeLowercase(name))
 		}
 	}
 	if len(r.RelatedNames) > maxRelatedNames {

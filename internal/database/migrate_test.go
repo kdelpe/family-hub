@@ -375,11 +375,13 @@ func TestMigration17CapitalizesLowercaseNames(t *testing.T) {
 	require.NoError(t, migrateUp(t.Context(), before, db.url))
 	db.exec(t, `
 		INSERT INTO persons (first_name, middle_name, last_name, maiden_name, nickname) VALUES
-		  ('marie rose', 'émile', 'jean-louis', 'o''neil', 'ti k'),
+		  ('marie rose', E'e\u0301mile', 'jean-louis', 'o''neil', 'ti k'),
 		  ('McDonald', NULL, 'de la Cruz', NULL, NULL);
 		INSERT INTO access_requests (full_name, first_name, middle_name, maiden_name, last_name, nickname, email, source) VALUES
 		  ('darline monestime pluviose', 'darline', NULL, 'monestime', 'pluviose', 'dede', 'darline@example.com', 'self'),
 		  ('Darline Pluviose', 'Darline', NULL, 'pluviose', 'Pluviose', NULL, 'twice@example.com', 'self');
+		INSERT INTO access_requests (full_name, first_name, maiden_name, last_name, related_names, email, source) VALUES
+		  ('darline Jean-Louis', 'darline', 'jean louis', 'Jean-Louis', '{"marie pluviose","Frantz de la Cruz"}', 'hyphen@example.com', 'self');
 		INSERT INTO access_requests (full_name, email, source) VALUES ('older request', 'older@example.com', 'self')`)
 
 	require.NoError(t, MigrateUp(t.Context(), db.url))
@@ -404,9 +406,13 @@ func TestMigration17CapitalizesLowercaseNames(t *testing.T) {
 		got[email] = [2]string{full, nick}
 	}
 	require.NoError(t, rows.Err())
+	var related []string
+	require.NoError(t, db.conn.QueryRow(t.Context(), `SELECT related_names FROM access_requests WHERE email = 'hyphen@example.com'`).Scan(&related))
+	assert.Equal(t, []string{"Marie Pluviose", "Frantz de la Cruz"}, related)
 	assert.Equal(t, map[string][2]string{
 		"darline@example.com": {"Darline Monestime Pluviose", "Dede"},
 		"twice@example.com":   {"Darline Pluviose", ""},
+		"hyphen@example.com":  {"Darline Jean-Louis", ""},
 		"older@example.com":   {"Older Request", ""},
 	}, got)
 }
