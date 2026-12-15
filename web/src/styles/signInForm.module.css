@@ -139,37 +139,3 @@
   color: var(--muted);
   line-height: 1.5;
 }
-
-.sentCard {
-  padding-block: 18px 10px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
-  text-align: center;
-}
-
-.sentIcon {
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-  background: var(--accent-tint);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.sentIconLine {
-  fill: none;
-  stroke: var(--accent);
-  stroke-linejoin: round;
-}
-
-.sentText {
-  margin: 0;
-  line-height: 1.55;
-}
-
-.muted {
-  color: var(--muted);
-}

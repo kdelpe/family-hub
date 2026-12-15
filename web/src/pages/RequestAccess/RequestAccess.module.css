@@ -47,7 +47,7 @@
 
 .date {
   display: grid;
-  grid-template-columns: 2fr 1fr 1.3fr;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.3fr);
   gap: 10px;
 }
 

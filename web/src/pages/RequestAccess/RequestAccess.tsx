@@ -270,7 +270,7 @@ export function RequestAccess() {
                   placeholder="Maya"
                   className={styles.cell}
                 />
-                <Field id="ra-maiden" label="Maiden name" optional value={answers.maiden} onChange={set('maiden')} className={styles.cell} />
+                <Field id="ra-maiden" label="Maiden name" optional autoComplete="off" value={answers.maiden} onChange={set('maiden')} className={styles.cell} />
                 <Field
                   id="ra-last"
                   describedBy={describe('ra-last')}
@@ -305,6 +305,7 @@ export function RequestAccess() {
                 <div className={styles.date}>
                   <select
                     id="ra-month"
+                    autoComplete="bday-month"
                     {...describe('ra-month', 'ra-hint')}
                     aria-label="Month"
                     value={answers.month}
@@ -372,7 +373,7 @@ export function RequestAccess() {
                   </select>
                 </div>
                 <label htmlFor="ra-relative" className={styles.word}>
-                  of
+                  of<span className="visually-hidden"> (their name or nickname)</span>
                 </label>
                 <input
                   id="ra-relative"

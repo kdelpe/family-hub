@@ -78,7 +78,7 @@ describe('RequestAccess', () => {
     expect(screen.getByRole('heading', { name: 'Who are you related to?' })).toBeInTheDocument()
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuetext', 'Step 3 of 6')
     type('I’m the', 'son')
-    type('of', ' Jean-Robert Pluviose ')
+    type('of (their name or nickname)', ' Jean-Robert Pluviose ')
     proceed()
 
     type('Email', 'nadege@example.com')
