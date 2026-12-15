@@ -145,9 +145,9 @@ describe('PersonProfile', () => {
   it('shows who they are to you, their facts, and their family', async () => {
     renderPage()
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Nadège Pluviose' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Nadège Monestime Pluviose' })).toBeInTheDocument()
     expect(screen.getByText('Mother')).toBeInTheDocument()
-    expect(screen.getByText('née Monestime · Birthday November 19 · Brooklyn, New York')).toBeInTheDocument()
+    expect(screen.getByText('Birthday November 19 · Brooklyn, New York')).toBeInTheDocument()
     expect(screen.getByText('Taught third grade for thirty years.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Center the tree on Nadège' })).toHaveAttribute('href', '/tree?person=nadege')
 
@@ -224,7 +224,7 @@ describe('PersonProfile', () => {
 
     fireEvent.click(await screen.findByRole('link', { name: /Nadège Pluviose/ }))
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Nadège Pluviose' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Nadège Monestime Pluviose' })).toBeInTheDocument()
     expect(screen.queryByText('Phone: +1 718 555 0123')).not.toBeInTheDocument()
     expect(await screen.findByText('Phone number requested', { selector: ':not([role=status])' })).toBeInTheDocument()
     expect(screen.queryByText('Phone: +1 718 555 0123')).not.toBeInTheDocument()
@@ -291,7 +291,7 @@ describe('PersonProfile', () => {
   ])('shows a phone number only when $name', async ({ sharedWithYou, shown }) => {
     renderPage({ role: sharedWithYou ? 'member' : 'admin', contacts: contactsWith(sharedWithYou) })
 
-    await screen.findByRole('heading', { level: 1, name: 'Nadège Pluviose' })
+    await screen.findByRole('heading', { level: 1, name: 'Nadège Monestime Pluviose' })
     await screen.findByRole('link', { name: 'Center the tree on Nadège' })
     expect(Boolean(screen.queryByText('Mobile: (555) 010-4121'))).toBe(shown)
     expect(screen.queryByText(/nadege\.p@example\.com/)).not.toBeInTheDocument()
