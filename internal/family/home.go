@@ -100,19 +100,26 @@ type birthdayDay struct {
 	in   int
 }
 
-// birthdayDays maps each birthday ("MM-DD") that falls from today through birthdayWindow days out to that
-// date. In a common year, February 28 also stands for February 29 birthdays (§5.3).
+// birthdayDays maps each birthday ("MM-DD") that falls from today through birthdayWindow days out to that date.
 func birthdayDays(today time.Time) map[string]birthdayDay {
 	start := time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, time.UTC)
 	days := make(map[string]birthdayDay, birthdayWindow+2)
 	for i := range birthdayWindow + 1 {
 		d := start.AddDate(0, 0, i)
-		days[d.Format("01-02")] = birthdayDay{date: d, in: i}
-		if d.Month() == time.February && d.Day() == 28 && !isLeap(d.Year()) {
-			days["02-29"] = birthdayDay{date: d, in: i}
+		for _, md := range BirthdaysOnKeys(d) {
+			days[md] = birthdayDay{date: d, in: i}
 		}
 	}
 	return days
+}
+
+// BirthdaysOnKeys is the birthdays ("MM-DD") that fall on day. In a common year February 28 also stands for
+// February 29 (§5.3).
+func BirthdaysOnKeys(day time.Time) []string {
+	if day.Month() == time.February && day.Day() == 28 && !isLeap(day.Year()) {
+		return []string{"02-28", "02-29"}
+	}
+	return []string{day.Format("01-02")}
 }
 
 func isLeap(year int) bool {

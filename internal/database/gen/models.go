@@ -120,6 +120,11 @@ type Relationship struct {
 	UpdatedAt time.Time
 }
 
+type ReminderSend struct {
+	Day    time.Time
+	UserID uuid.UUID
+}
+
 type Session struct {
 	IDHash     []byte
 	UserID     uuid.UUID
@@ -168,4 +173,6 @@ type User struct {
 	LastLoginAt       *time.Time
 	CreatedAt         time.Time
 	PersonID          *uuid.UUID
+	ReminderEmails    bool
+	EmailStopToken    uuid.UUID
 }

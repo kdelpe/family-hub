@@ -3,7 +3,9 @@ package mail
 import (
 	"context"
 	"crypto/rand"
+	"crypto/tls"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -124,6 +126,8 @@ func TestSendFailsWhenItCantDeliver(t *testing.T) {
 			err := NewSMTP(tt.cfg(t)).Send(ctx, Message{To: "test@example.com", Subject: "Hi"})
 
 			require.Error(t, err)
+			assert.ErrorIs(t, err, ErrNotSent)
+			assert.ErrorIs(t, err, ErrServerUnusable)
 			if tt.wantErr != nil {
 				assert.ErrorIs(t, err, tt.wantErr)
 			}
@@ -200,6 +204,39 @@ func TestIsLoopback(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.host, func(t *testing.T) {
 			assert.Equal(t, tt.want, isLoopback(tt.host))
+		})
+	}
+}
+
+func TestSendSaysWhetherTheMessageCouldHaveGoneOut(t *testing.T) {
+	tests := []struct {
+		name        string
+		replies     map[string]string
+		wantNotSent bool
+		wantRefused bool
+		wantServer  bool
+	}{
+		{name: "a dead mailbox", replies: map[string]string{"RCPT": "550 5.1.1 no such user"}, wantNotSent: true, wantRefused: true},
+		{name: "a dead mailbox with no detail code", replies: map[string]string{"RCPT": "550 No such user here"}, wantNotSent: true, wantRefused: true},
+		{name: "a policy refusal is about this address", replies: map[string]string{"RCPT": "550 5.7.1 rejected by policy"}, wantNotSent: true, wantRefused: true},
+		{name: "a mailbox busy for now", replies: map[string]string{"RCPT": "450 4.2.1 try later"}, wantNotSent: true},
+		{name: "a refused message", replies: map[string]string{"DATA": "554 no valid recipients"}, wantNotSent: true, wantRefused: true},
+		{name: "a closing server", replies: map[string]string{"RCPT": "421 closing"}, wantNotSent: true, wantServer: true},
+		{name: "a rejected sender is the server's setup", replies: map[string]string{"MAIL": "553 sender rejected"}, wantNotSent: true, wantServer: true},
+		{name: "a busy server", replies: map[string]string{"RCPT": "451 try later"}, wantNotSent: true},
+		{name: "a failure after the message went", replies: map[string]string{"DATA.": "451 lost it"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			srv := startScriptedServer(t, false, tls.Certificate{}, tt.replies)
+			host, port, _ := net.SplitHostPort(srv.addr)
+
+			err := NewSMTP(SMTPConfig{Host: host, Port: port, From: testFrom}).Send(t.Context(), Message{To: "test@example.com", Subject: "Hi"})
+
+			require.Error(t, err)
+			assert.Equal(t, tt.wantNotSent, errors.Is(err, ErrNotSent))
+			assert.Equal(t, tt.wantRefused, errors.Is(err, ErrRecipientRefused))
+			assert.Equal(t, tt.wantServer, errors.Is(err, ErrServerUnusable))
 		})
 	}
 }

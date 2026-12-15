@@ -148,7 +148,16 @@ CREATE TABLE users (
   disabled_at   TIMESTAMPTZ,
   last_login_at TIMESTAMPTZ,
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  reminder_emails  BOOLEAN NOT NULL DEFAULT true,       -- the daily reminder email (§5.3)
+  email_stop_token UUID NOT NULL DEFAULT gen_random_uuid() UNIQUE,  -- its stop link; can only turn it off
   CHECK ((password_hash IS NULL) = (password_changed_at IS NULL))
+);
+
+-- One row per login per day the reminder email went to (§5.3); rows older than 30 days are deleted
+CREATE TABLE reminder_sends (
+  day     DATE NOT NULL,
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  PRIMARY KEY (day, user_id)
 );
 
 -- Single-use emailed links: invite (set first password) and password reset
@@ -654,14 +663,17 @@ Changes take effect immediately because the client never caches contacts: each p
 
 **Be upfront about admin access.** Hidden contact info is hidden from other *family members*, not from whoever runs the system: the admin account and anyone with database or backup access can read it. That's an honest and reasonable trade-off for a family project, but say so in the invite email ("Administrators can see all information you enter"); the app pages dropped the line (owner's call). Lighter protection options, if you ever want them: keep the DB and backup buckets restricted to you, and never log contact values. Application-level encryption of address/phone values is possible but only protects against a stolen backup, not against the admin, so I'd skip it for now.
 
-### 5.3 Upcoming birthdays (in-app only)
+### 5.3 Upcoming birthdays and the daily reminder email
 
-Birthdays are shown in the app; **no birthday emails are sent** (decided; see §16). The only emails the app sends are invites and password resets.
+Birthdays are shown in the app, and since 2026-12-15 (owner's call, reversing the earlier "no birthday emails") a daily reminder email goes out too. Besides it, the app emails only invites and password resets.
 
 - **Panel:** the home page shows living, non-deleted people with `birth_date_precision = 'day'` whose birthday falls in the next ~14 days, relative to "today" in `APP_TIMEZONE`. Feb 29 birthdays show on Feb 28 in non-leap years.
 - **Masking:** the query reads only each birthday's month and day, so the year never leaves the database and members see "Rosa, Friday", never her age.
-- **Where it lives:** one query in the `family` package, served by `GET /api/home`; no scheduled job, no extra tables.
-- **Mail deliverability (for invites and password resets):** sending from a domain you control needs SPF, DKIM and DMARC records with your mail provider; set that up in Phase 4c and send a test to Gmail and Outlook before relying on it. Volume is tiny, so any provider's free tier works.
+- **Where it lives:** one query in the `family` package, served by `GET /api/home`.
+- **Daily reminder email** (`internal/reminder`, mockup https://claude.ai/artifact/7NK3LNyBaHk2pFTMq2L8vs): at 8:00 in `APP_TIMEZONE`, one plain-text email per login on days with something to say: today's birthdays (the same living people as the panel, minus the reader), events dated exactly a week ahead, and for admins the access requests waiting, listed first. Never one email per item, and never to a requester, so the server only mails addresses of finished logins. It runs in the app process like the auth cleanup, so no Lambda or scheduler service. `reminder_sends` holds a row per login per day, claimed just before each send (the claim re-checks that the login is still active, still wants the email and has the same address and role), so a restart or a second instance never mails anyone twice and a shutdown mid-run leaves the rest for the restart. A send that failed before any of the message reached the server is given back and tried again every 15 minutes (if the server itself isn't taking mail, the run stops there rather than wait out a timeout per person); once the message may have gone, or the address was refused for good (a 5xx), it isn't, since a missed day beats a second copy. Nothing is sent after noon, so a late restart skips the day rather than mail in the evening. Names and titles keep to one line, and a person's nickname shows as in the app.
+- **Rollout:** the job is built but not started until the opt-out below ships, so no release mails people who can't stop it.
+- **Opting out:** `users.reminder_emails`, on by default, turned off on My profile or with the email's stop link (`/emails/stop?t=…`, a per-login `users.email_stop_token` that can only turn the email off; the page asks before it turns anything off, since mail scanners open every link). Logins that are disabled or haven't set a password get nothing.
+- **Mail deliverability (for invites, password resets and the reminder email):** sending from a domain you control needs SPF, DKIM and DMARC records with your mail provider; set that up in Phase 4c and send a test to Gmail and Outlook before relying on it. Volume is tiny, so any provider's free tier works.
 
 ### 5.4 People without logins (curated profiles)
 
@@ -860,7 +872,7 @@ The binary has only the commands production needs; dev-only tasks live in the Ma
 | `AUTO_MIGRATE` | `false` | Default `false`; `make dev-api` sets `true`. Booleans accept `true`/`false` in any case |
 | `TRUSTED_PROXY` | `false` | Takes the client IP from the last `X-Forwarded-For` entry, the one the proxy appended |
 | `COOKIE_SECURE` | `true` | `false` for local http |
-| `SMTP_HOST/PORT/USER/PASS`, `MAIL_FROM` | `localhost:1025` (Mailpit, set by the Makefile), `Family Hub <noreply@family.example.com>` | Invites and password resets. Host and port are required by `serve` (no default, so a deploy without mail fails at startup) and ignored by `migrate up` and `admin create`. STARTTLS (port 587) is required for any non-loopback host; `SMTP_USER` and `SMTP_PASS` go together |
+| `SMTP_HOST/PORT/USER/PASS`, `MAIL_FROM` | `localhost:1025` (Mailpit, set by the Makefile), `Family Hub <noreply@family.example.com>` | Invites, password resets and the daily reminder email. Host and port are required by `serve` (no default, so a deploy without mail fails at startup) and ignored by `migrate up` and `admin create`. STARTTLS (port 587) is required for any non-loopback host; `SMTP_USER` and `SMTP_PASS` go together |
 | `S3_ENDPOINT` | `http://storage:9000` | What the **server** uses |
 | `S3_PUBLIC_ENDPOINT` | `http://localhost:9000` | What the **browser** uses; presigned URLs are signed against this host |
 | `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_PATH_STYLE` | `auto` / `true` for R2 and local servers | |
@@ -1209,7 +1221,7 @@ Real family data gets entered from Phase 4 onward, so Phase 4c deploys with back
 
 1. **Roles:** admins maintain the tree, events and media; members edit only their own profile and contact info. One flag, `MEMBERS_CAN_CONTRIBUTE` (default `false`), later opens event creation, media upload and adding stories to members.
 2. **Visibility:** `hidden` / `family` for contact info, and `on_request` for phones, WhatsApp and addresses, which are shared one person at a time (§5.2). Birthday month and day are visible to all; the birth year of living people is visible to admins and that person only. Admins see everything.
-3. **No birthday emails.** Birthdays appear only in the app (§5.3). The app emails nothing but invites and password resets.
+3. **~~No birthday emails.~~** Reversed 2026-12-15: a daily reminder email covers birthdays, events and waiting access requests (§5.3).
 4. **Access:** invite-only, but relatives can **request access** and members can **suggest a relative** (reversed in November 2026 by the frontend design, §5). Sending invites stays admin-only. Still no "suggest a correction" feature; relatives who spot a mistake message the admin.
 5. **Video:** one 720p H.264 variant, built only when you hit a playback problem (Phase 6).
 6. **Hosting:** Option A, a single VPS, on AWS Lightsail (§14).

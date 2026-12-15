@@ -1,6 +1,7 @@
 package mail
 
 import (
+	"cmp"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -62,7 +63,7 @@ func TestSendOverTLS(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			cert, pool := selfSignedCert(t, tt.certFor)
-			srv := startScriptedServer(t, tt.startTLS, cert)
+			srv := startScriptedServer(t, tt.startTLS, cert, nil)
 			s := NewSMTP(SMTPConfig{Host: remoteHost, Port: "587", Username: "resend", Password: "hunter2", From: testFrom})
 			s.dial = func(ctx context.Context, network, _ string) (net.Conn, error) {
 				return (&net.Dialer{}).DialContext(ctx, network, srv.addr)
@@ -91,6 +92,8 @@ type scriptedServer struct {
 	addr     string
 	startTLS bool
 	cert     tls.Certificate
+	// replies overrides the reply to a command; "DATA." is the reply once the message has been sent.
+	replies map[string]string
 
 	mu    sync.Mutex
 	cmds  []string
@@ -99,11 +102,11 @@ type scriptedServer struct {
 	done  chan struct{}
 }
 
-func startScriptedServer(t *testing.T, startTLS bool, cert tls.Certificate) *scriptedServer {
+func startScriptedServer(t *testing.T, startTLS bool, cert tls.Certificate, replies map[string]string) *scriptedServer {
 	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
-	srv := &scriptedServer{addr: ln.Addr().String(), startTLS: startTLS, cert: cert, done: make(chan struct{})}
+	srv := &scriptedServer{addr: ln.Addr().String(), startTLS: startTLS, cert: cert, replies: replies, done: make(chan struct{})}
 	go func() {
 		defer close(srv.done)
 		conn, err := ln.Accept()
@@ -158,8 +161,12 @@ func (s *scriptedServer) serve(conn net.Conn) {
 			s.mu.Unlock()
 			_ = tp.PrintfLine("235 ok")
 		case "MAIL", "RCPT":
-			_ = tp.PrintfLine("250 ok")
+			_ = tp.PrintfLine("%s", cmp.Or(s.replies[verb], "250 ok"))
 		case "DATA":
+			if r := s.replies["DATA"]; r != "" {
+				_ = tp.PrintfLine("%s", r)
+				continue
+			}
 			_ = tp.PrintfLine("354 go ahead")
 			lines, err := tp.ReadDotLines()
 			if err != nil {
@@ -168,7 +175,7 @@ func (s *scriptedServer) serve(conn net.Conn) {
 			s.mu.Lock()
 			s.data = strings.Join(lines, "\n")
 			s.mu.Unlock()
-			_ = tp.PrintfLine("250 queued")
+			_ = tp.PrintfLine("%s", cmp.Or(s.replies["DATA."], "250 queued"))
 		case "QUIT":
 			_ = tp.PrintfLine("221 bye")
 			return
