@@ -16,6 +16,7 @@ import (
 
 	"github.com/kdelpe/family-hub/internal/auth"
 	"github.com/kdelpe/family-hub/internal/database/gen"
+	"github.com/kdelpe/family-hub/internal/names"
 	"github.com/kdelpe/family-hub/internal/ratelimit"
 	"golang.org/x/text/cases"
 	"golang.org/x/text/language"
@@ -390,6 +391,12 @@ func normalizeRequest(in AccessRequestInput, needBirthday bool) (request, error)
 	}
 	if r.Nickname, ok = optionalLine(in.Nickname, maxPersonName); !ok {
 		return r, invalidRequest(fmt.Sprintf("the nickname must be one line of at most %d characters", maxPersonName))
+	}
+	r.FirstName, r.LastName = names.CapitalizeLowercase(r.FirstName), names.CapitalizeLowercase(r.LastName)
+	for _, part := range []*string{r.MiddleName, r.MaidenName, r.Nickname} {
+		if part != nil {
+			*part = names.CapitalizeLowercase(*part)
+		}
 	}
 	if in.BirthDate != nil && strings.TrimSpace(*in.BirthDate) != "" {
 		born, err := time.Parse(time.DateOnly, strings.TrimSpace(*in.BirthDate))

@@ -65,6 +65,16 @@ func TestCreateRefusesAnInvalidPerson(t *testing.T) {
 	}
 }
 
+func TestNamesTypedInLowercaseGetCapitals(t *testing.T) {
+	got, err := normalize(PersonInput{FirstName: " rosa ", MiddleName: new("marie-claire"), LastName: new("de la Cruz"),
+		MaidenName: new("o'neil"), Nickname: new("ti ro"), BirthPlace: new("port-au-prince")})
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{"Rosa", "Marie-Claire", "de la Cruz", "O'Neil", "Ti Ro", "port-au-prince"},
+		[]string{got.FirstName, *got.MiddleName, *got.LastName, *got.MaidenName, *got.Nickname, *got.BirthPlace},
+		"names only; a birth place is left as typed")
+}
+
 func TestABirthdayMayBeTomorrowSomewhereElse(t *testing.T) {
 	// UTC's tomorrow: the earliest date that is already today east of UTC.
 	tomorrow := time.Now().UTC().AddDate(0, 0, 1).Format(time.DateOnly)

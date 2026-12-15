@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/kdelpe/family-hub/internal/database/gen"
+	"github.com/kdelpe/family-hub/internal/names"
 )
 
 const (
@@ -339,7 +340,7 @@ type fields struct {
 
 func normalize(in PersonInput) (fields, error) {
 	f := fields{PersonInput: in}
-	f.FirstName = strings.TrimSpace(in.FirstName)
+	f.FirstName = names.CapitalizeLowercase(strings.TrimSpace(in.FirstName))
 	if f.FirstName == "" {
 		return fields{}, fmt.Errorf("%w: a first name is required", ErrInvalidPerson)
 	}
@@ -348,17 +349,21 @@ func normalize(in PersonInput) (fields, error) {
 		value     **string
 		max       int
 		multiline bool
+		isName    bool
 	}{
-		{"middle name", &f.MiddleName, maxNameLength, false},
-		{"last name", &f.LastName, maxNameLength, false},
-		{"nickname", &f.Nickname, maxNameLength, false},
-		{"maiden name", &f.MaidenName, maxNameLength, false},
-		{"birth place", &f.BirthPlace, maxPlaceLength, false},
-		{"bio", &f.Bio, maxBioLength, true},
+		{"middle name", &f.MiddleName, maxNameLength, false, true},
+		{"last name", &f.LastName, maxNameLength, false, true},
+		{"nickname", &f.Nickname, maxNameLength, false, true},
+		{"maiden name", &f.MaidenName, maxNameLength, false, true},
+		{"birth place", &f.BirthPlace, maxPlaceLength, false, false},
+		{"bio", &f.Bio, maxBioLength, true, false},
 	} {
 		*field.value = trimmed(*field.value)
 		if *field.value == nil {
 			continue
+		}
+		if field.isName {
+			**field.value = names.CapitalizeLowercase(**field.value)
 		}
 		if !storable(**field.value) || (!field.multiline && hasControl(**field.value)) {
 			return fields{}, fmt.Errorf("%w: the %s contains a character that isn't allowed", ErrInvalidPerson, field.name)
