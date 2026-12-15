@@ -12,15 +12,15 @@ const setLean = (scene: HTMLElement | null, mx: number) => {
   }
 }
 
-// The parent route of the pages before sign-in and First setup: the sunset over the home church, a brand bar, then
-// the page's own <main>. The church stands full size on Sign in and steps back on the other pages.
+// The parent route of the pages before sign-in, First setup and the reminder email's stop page: the sunset over the
+// home church, a brand bar, then the page's own <main>. The church stands full size on Sign in and steps back on the other pages.
 export function SignInLayout() {
   const { pathname } = useLocation()
   const page = pathname.replace(/\/+$/, '')
   const signIn = page === '/auth/login'
   const headerLink = signIn
     ? { to: '/auth/request-access', label: 'Request access' }
-    : page === '/setup'
+    : page === '/setup' || page === '/emails/stop'
       ? null
       : { to: '/auth/login', label: 'Sign in' }
   const [paused] = useMotionPaused()
