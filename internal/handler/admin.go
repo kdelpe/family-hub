@@ -99,7 +99,7 @@ func (a *Admin) UpdateUser(w http.ResponseWriter, r *http.Request) {
 	if !httpx.DecodeJSON(w, r, &req) {
 		return
 	}
-	actor, ok := currentAdmin(w, r)
+	actor, ok := currentUserID(w, r)
 	if !ok {
 		return
 	}
@@ -138,7 +138,7 @@ func (a *Admin) SendReset(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	actor, ok := currentAdmin(w, r)
+	actor, ok := currentUserID(w, r)
 	if !ok {
 		return
 	}
@@ -160,10 +160,10 @@ func (a *Admin) SendReset(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func currentAdmin(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
+func currentUserID(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
 	session, ok := CurrentSession(r.Context())
 	if !ok {
-		internalError(w, r, errors.New("no session in context"), "admin route mounted without RequireSession")
+		internalError(w, r, errors.New("no session in context"), "route mounted without RequireSession")
 		return uuid.Nil, false
 	}
 	return session.UserID, true
@@ -201,7 +201,7 @@ func (a *Admin) InviteUser(w http.ResponseWriter, r *http.Request) {
 	if !httpx.DecodeJSON(w, r, &req) {
 		return
 	}
-	actor, ok := currentAdmin(w, r)
+	actor, ok := currentUserID(w, r)
 	if !ok {
 		return
 	}

@@ -189,3 +189,53 @@ func (q *Queries) ReminderRecipients(ctx context.Context, day time.Time) ([]Remi
 	}
 	return items, nil
 }
+
+const reminderSetting = `-- name: ReminderSetting :one
+SELECT email, reminder_emails FROM users WHERE id = $1 AND disabled_at IS NULL
+`
+
+type ReminderSettingRow struct {
+	Email          string
+	ReminderEmails bool
+}
+
+func (q *Queries) ReminderSetting(ctx context.Context, id uuid.UUID) (ReminderSettingRow, error) {
+	row := q.db.QueryRow(ctx, reminderSetting, id)
+	var i ReminderSettingRow
+	err := row.Scan(&i.Email, &i.ReminderEmails)
+	return i, err
+}
+
+const setReminderEmails = `-- name: SetReminderEmails :one
+UPDATE users SET reminder_emails = $1 WHERE id = $2 AND disabled_at IS NULL
+RETURNING email, reminder_emails
+`
+
+type SetReminderEmailsParams struct {
+	ReminderEmails bool
+	ID             uuid.UUID
+}
+
+type SetReminderEmailsRow struct {
+	Email          string
+	ReminderEmails bool
+}
+
+func (q *Queries) SetReminderEmails(ctx context.Context, arg SetReminderEmailsParams) (SetReminderEmailsRow, error) {
+	row := q.db.QueryRow(ctx, setReminderEmails, arg.ReminderEmails, arg.ID)
+	var i SetReminderEmailsRow
+	err := row.Scan(&i.Email, &i.ReminderEmails)
+	return i, err
+}
+
+const stopReminderEmails = `-- name: StopReminderEmails :execrows
+UPDATE users SET reminder_emails = false WHERE email_stop_token = $1 AND disabled_at IS NULL
+`
+
+func (q *Queries) StopReminderEmails(ctx context.Context, emailStopToken uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, stopReminderEmails, emailStopToken)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}

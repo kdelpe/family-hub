@@ -13,7 +13,8 @@ import (
 )
 
 const changeEmail = `-- name: ChangeEmail :exec
-UPDATE users SET email = $1, password_hash = NULL, password_changed_at = NULL WHERE id = $2
+UPDATE users SET email = $1, password_hash = NULL, password_changed_at = NULL, email_stop_token = gen_random_uuid()
+WHERE id = $2
 `
 
 type ChangeEmailParams struct {
@@ -21,7 +22,7 @@ type ChangeEmailParams struct {
 	ID    uuid.UUID
 }
 
-// The old address's password mustn't carry over to whoever owns the new one (§5).
+// The old address's password and reminder stop link mustn't carry over to whoever owns the new one (§5).
 func (q *Queries) ChangeEmail(ctx context.Context, arg ChangeEmailParams) error {
 	_, err := q.db.Exec(ctx, changeEmail, arg.Email, arg.ID)
 	return err

@@ -72,9 +72,10 @@ UPDATE users
 SET role = @role, disabled_at = CASE WHEN @disabled::boolean THEN coalesce(disabled_at, clock_timestamp()) END
 WHERE id = @id;
 
--- The old address's password mustn't carry over to whoever owns the new one (§5).
+-- The old address's password and reminder stop link mustn't carry over to whoever owns the new one (§5).
 -- name: ChangeEmail :exec
-UPDATE users SET email = @email, password_hash = NULL, password_changed_at = NULL WHERE id = @id;
+UPDATE users SET email = @email, password_hash = NULL, password_changed_at = NULL, email_stop_token = gen_random_uuid()
+WHERE id = @id;
 
 -- name: SetUserPerson :exec
 UPDATE users SET person_id = sqlc.narg(person_id) WHERE id = @id;

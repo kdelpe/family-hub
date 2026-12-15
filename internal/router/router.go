@@ -27,6 +27,7 @@ type Handlers struct {
 	Home     *handler.Home
 	Events   *handler.Events
 	Stories  *handler.Stories
+	Emails   *handler.Emails
 }
 
 type Middleware struct {
@@ -36,11 +37,12 @@ type Middleware struct {
 	LimitReset     func(http.Handler) http.Handler
 	LimitPreview   func(http.Handler) http.Handler
 	LimitAccess    func(http.Handler) http.Handler
+	LimitStop      func(http.Handler) http.Handler
 	TrustedProxy   bool
 }
 
 func New(h Handlers, mw Middleware) http.Handler {
-	if mw.RequireSession == nil || mw.LimitLogin == nil || mw.LimitForgot == nil || mw.LimitReset == nil || mw.LimitPreview == nil || mw.LimitAccess == nil {
+	if mw.RequireSession == nil || mw.LimitLogin == nil || mw.LimitForgot == nil || mw.LimitReset == nil || mw.LimitPreview == nil || mw.LimitAccess == nil || mw.LimitStop == nil {
 		panic("router: RequireSession and every Limit middleware are required")
 	}
 	r := chi.NewRouter()
@@ -71,6 +73,8 @@ func New(h Handlers, mw Middleware) http.Handler {
 		r.With(mw.LimitReset).Post("/auth/password/reset", h.Auth.ResetPassword)
 		r.With(mw.LimitPreview).Post("/auth/invite/preview", h.Auth.PreviewLink)
 		r.With(mw.LimitAccess).Post("/access-requests", h.Access.Submit)
+		// The reminder email's stop link: no session, the token is the proof (§5.3).
+		r.With(mw.LimitStop).Post("/emails/stop", h.Emails.Stop)
 		// Outside the session group, so an expired session's cookie still gets cleared.
 		r.Post("/auth/logout", h.Auth.Logout)
 
@@ -105,6 +109,8 @@ func New(h Handlers, mw Middleware) http.Handler {
 			r.Post("/me/contact-requests/{rid}/share", h.Contacts.Share)
 			r.Post("/me/contact-requests/{rid}/decline", h.Contacts.Decline)
 			r.Post("/me/contact-requests/{rid}/revoke", h.Contacts.Revoke)
+			r.Get("/me/emails", h.Emails.Get)
+			r.Patch("/me/emails", h.Emails.Update)
 
 			r.Group(func(r chi.Router) {
 				r.Use(handler.RequireAdmin)
