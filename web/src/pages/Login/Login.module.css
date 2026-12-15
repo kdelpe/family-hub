@@ -14,6 +14,7 @@
   font-weight: 600;
   line-height: 1;
   letter-spacing: -0.03em;
+  text-wrap: balance;
 }
 
 .welcome {
@@ -23,9 +24,10 @@
 }
 
 .notice {
+  max-width: 520px;
   margin: 14px 0 0;
   padding: 8px 18px;
-  border-radius: 999px;
+  border-radius: 18px;
   background: var(--pill-cream);
   color: var(--accent-hover);
   font-size: 15px;
@@ -48,8 +50,9 @@
   gap: 10px;
 }
 
-.field,
-.passwordBox {
+/* .fields raises these above PasswordInput's own box styles, whatever order the stylesheets load in. */
+.fields .field,
+.fields .passwordBox {
   flex: 1 1 200px;
   min-width: 0;
   height: 52px;
@@ -57,13 +60,12 @@
   border-radius: 999px;
   background: var(--field-cream);
   color: var(--text);
+  font: inherit;
   font-size: 17px;
 }
 
 .field {
   padding: 0 20px;
-  font: inherit;
-  font-size: 17px;
 }
 
 .field:focus-visible {
@@ -76,11 +78,10 @@
   color: var(--muted);
 }
 
-/* The shared password box draws its own border and ring; here it only takes the pill's shape. */
+/* PasswordInput keeps its focus ring; the pill's border, fill and padding come from here. */
 .passwordBox input {
   height: 100%;
   padding-left: 20px;
-  font-size: 17px;
 }
 
 .passwordBox button {
@@ -90,12 +91,8 @@
 }
 
 .error {
-  margin: 0;
-  padding: 10px 18px;
+  composes: error from '../../styles/signInForm.module.css';
   border-radius: 18px;
-  background: var(--warning-tint);
-  color: var(--text);
-  font-size: 15px;
 }
 
 .go {
