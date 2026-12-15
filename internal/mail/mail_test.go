@@ -218,8 +218,9 @@ func TestSendSaysWhetherTheMessageCouldHaveGoneOut(t *testing.T) {
 	}{
 		{name: "a dead mailbox", replies: map[string]string{"RCPT": "550 5.1.1 no such user"}, wantNotSent: true, wantRefused: true},
 		{name: "a dead mailbox with no detail code", replies: map[string]string{"RCPT": "550 No such user here"}, wantNotSent: true, wantRefused: true},
-		{name: "a full mailbox may pass", replies: map[string]string{"RCPT": "552 5.2.2 mailbox full"}, wantNotSent: true},
-		{name: "a policy refusal is about this address", replies: map[string]string{"RCPT": "550 5.7.1 rejected by policy"}, wantNotSent: true},
+		{name: "a policy refusal is about this address", replies: map[string]string{"RCPT": "550 5.7.1 rejected by policy"}, wantNotSent: true, wantRefused: true},
+		{name: "a mailbox busy for now", replies: map[string]string{"RCPT": "450 4.2.1 try later"}, wantNotSent: true},
+		{name: "a refused message", replies: map[string]string{"DATA": "554 no valid recipients"}, wantNotSent: true, wantRefused: true},
 		{name: "a closing server", replies: map[string]string{"RCPT": "421 closing"}, wantNotSent: true, wantServer: true},
 		{name: "a rejected sender is the server's setup", replies: map[string]string{"MAIL": "553 sender rejected"}, wantNotSent: true, wantServer: true},
 		{name: "a busy server", replies: map[string]string{"RCPT": "451 try later"}, wantNotSent: true},

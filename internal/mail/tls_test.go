@@ -92,7 +92,7 @@ type scriptedServer struct {
 	addr     string
 	startTLS bool
 	cert     tls.Certificate
-	// replies overrides the 250 for a command; "DATA." is the reply once the message has been sent.
+	// replies overrides the reply to a command; "DATA." is the reply once the message has been sent.
 	replies map[string]string
 
 	mu    sync.Mutex
@@ -163,6 +163,10 @@ func (s *scriptedServer) serve(conn net.Conn) {
 		case "MAIL", "RCPT":
 			_ = tp.PrintfLine("%s", cmp.Or(s.replies[verb], "250 ok"))
 		case "DATA":
+			if r := s.replies["DATA"]; r != "" {
+				_ = tp.PrintfLine("%s", r)
+				continue
+			}
 			_ = tp.PrintfLine("354 go ahead")
 			lines, err := tp.ReadDotLines()
 			if err != nil {

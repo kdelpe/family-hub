@@ -15,7 +15,6 @@ import (
 	"net/mail"
 	"net/smtp"
 	"net/textproto"
-	"regexp"
 	"strings"
 	"time"
 	"unicode"
@@ -33,7 +32,7 @@ var (
 	// ErrNotSent: the send failed before any of the message reached the server, so trying again can't
 	// make a second copy.
 	ErrNotSent = errors.New("message not sent")
-	// ErrRecipientRefused: the server refused the address itself, like a 550 for a dead mailbox.
+	// ErrRecipientRefused: the server refused this address or message for good, like a 550 for a dead mailbox.
 	ErrRecipientRefused = errors.New("recipient refused")
 	// ErrServerUnusable: the server couldn't be reached or wouldn't take mail from us at all, so other
 	// messages would fail the same way.
@@ -159,7 +158,8 @@ func (s *SMTP) send(ctx context.Context, to string, data []byte) (failedAt, erro
 	}
 	w, err := c.Data()
 	if err != nil {
-		return atServer, err
+		// A refused DATA is about this message's transaction, not the server.
+		return recipientFailure(err)
 	}
 	if _, err := w.Write(data); err != nil {
 		return atMessage, err
@@ -172,23 +172,18 @@ func (s *SMTP) send(ctx context.Context, to string, data []byte) (failedAt, erro
 	return atMessage, nil
 }
 
-// recipientFailure sorts a failed RCPT: a lost connection or 421 is the server; 5.1.x, or a bare 550/551/553,
-// is the address itself; anything else, like a full mailbox or a policy refusal, is this address for now.
+// recipientFailure sorts a failed RCPT: a lost connection or 421 is the server; any other 5xx refuses the
+// address for good (RFC 5321); a 4xx is this address for now.
 func recipientFailure(err error) (failedAt, error) {
 	var reply *textproto.Error
-	if !errors.As(err, &reply) || reply.Code == 421 {
-		return atServer, err
-	}
 	switch {
-	case reply.Code < 500:
-		return atRecipient, err
-	case strings.HasPrefix(reply.Msg, "5.1."), !enhancedCode.MatchString(reply.Msg) && (reply.Code == 550 || reply.Code == 551 || reply.Code == 553):
+	case !errors.As(err, &reply) || reply.Code == 421:
+		return atServer, err
+	case reply.Code >= 500:
 		return atRecipient, fmt.Errorf("%w: %w", ErrRecipientRefused, err)
 	}
 	return atRecipient, err
 }
-
-var enhancedCode = regexp.MustCompile(`^[245]\.\d{1,3}\.\d{1,3}\b`)
 
 func (s *SMTP) heloName() string {
 	if _, domain, ok := strings.Cut(s.cfg.From.Address, "@"); ok && !isLoopback(s.cfg.Host) {
