@@ -161,6 +161,7 @@
 .fieldError {
   display: block;
   margin-top: 6px;
+  padding-left: 18px;
   font-size: 15px;
 }
 
@@ -204,6 +205,12 @@
 
 .go:hover {
   color: var(--on-accent);
+}
+
+.go:focus-visible,
+.ghost:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .ghost {

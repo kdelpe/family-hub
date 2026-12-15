@@ -52,7 +52,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 0 12px;
   padding: 6px 0;
 }
 
@@ -111,5 +111,15 @@
 
   .bio {
     height: 98px;
+  }
+
+  /* Keeps Back beside it on a 360px phone. */
+  .actions .toTree {
+    padding: 0 26px;
+  }
+
+  /* The switch and its status go under the value, so "Family can ask" stays readable. */
+  .contactText {
+    flex-basis: 100%;
   }
 }

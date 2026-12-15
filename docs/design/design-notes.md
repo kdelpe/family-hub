@@ -187,7 +187,7 @@ The question *"How are you connected to the family?"* and **+ Add another name**
 ### 3.4 First-time setup (2 steps, progress bar, Back / Continue / Skip for now)
 **Since 2026-12-15 (owner's pick):** on the sunset like the other pages before sign-in, with no card: a thin rounded progress bar, *"1 of 2"* under it, and the steps' own pill buttons, centered; approved on https://claude.ai/artifact/78FiPx7B9RhydYXwW5icq6.
 1. *"Let the family see who you are"*: the initials circle with **Add a photo** under it (photos arrive in Phase 5), and *"A line or two about you"* beside them; stacked on phones. **Skip for now** sits left of **Continue**.
-2. *"How can family reach you?"*: phone, email, address and **social accounts** (WhatsApp, Instagram, …) in one cream list, each with a switch, **all start as "Only me"**; label flips to "Visible to family" (email, social) or "Family can ask" (phone, WhatsApp, address). On phones only the switch shows; screen readers still hear the label. **Back** and **See my family tree**, which opens the tree centered on them.
+2. *"How can family reach you?"*: phone, email, address and **social accounts** (WhatsApp, Instagram, …) in one cream list, each with a switch, **all start as "Only me"**; label flips to "Visible to family" (email, social) or "Family can ask" (phone, WhatsApp, address). On phones the switch and its label go under the value. **Back** and **See my family tree**, which opens the tree centered on them.
 
 The old step 3, *"Here's your place in the family"*, is gone (owner's call, 2026-12-15): the tree shows it better. So are the lines *"Everything starts as “Only me.”…"*, *"Administrators can see all information you enter."* and *"You can do this later too."*
 

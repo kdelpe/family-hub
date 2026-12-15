@@ -22,7 +22,7 @@ export function ContactSwitch({
   owner: ContactOwner
   contact: ContactMethod
   labelledBy: string
-  // First setup's mockup draws it a little tighter than My profile's, and switch-only on phones.
+  // First setup's mockup draws it a little tighter than My profile's.
   size?: 'regular' | 'small'
 }) {
   const { saved, onError } = useContactSaved(owner)

@@ -132,7 +132,7 @@ function Steps({ person }: { person: Person }) {
                 {initials(person)}
               </span>
               {/* Photos arrive with uploads in Phase 5. */}
-              <button type="button" aria-disabled="true" className={`${page.ghost} ${styles.photoButton}`}>
+              <button type="button" aria-disabled="true" className={`pill ${page.ghost} ${styles.photoButton}`}>
                 Add a photo
               </button>
             </div>
@@ -173,7 +173,7 @@ function Steps({ person }: { person: Person }) {
 
       <div className={styles.actions}>
         {step > 0 && (
-          <button type="button" onClick={() => !busy && goTo(step - 1)} aria-disabled={busy || undefined} className={page.ghost}>
+          <button type="button" onClick={() => !busy && goTo(step - 1)} aria-disabled={busy || undefined} className={`pill ${page.ghost}`}>
             Back
           </button>
         )}
@@ -198,12 +198,12 @@ function Steps({ person }: { person: Person }) {
             to="/tree"
             onClick={(event) => busy && event.preventDefault()}
             aria-disabled={busy || undefined}
-            className={page.go}
+            className={`pill ${page.go} ${styles.toTree}`}
           >
             See my family tree
           </Link>
         ) : (
-          <button type="button" onClick={onContinue} aria-disabled={busy || undefined} className={page.go}>
+          <button type="button" onClick={onContinue} aria-disabled={busy || undefined} className={`pill ${page.go}`}>
             Continue
           </button>
         )}

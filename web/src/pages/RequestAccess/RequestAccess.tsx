@@ -216,7 +216,7 @@ export function RequestAccess() {
             password, and you’re in.
           </p>
           <div className={page.actions}>
-            <Link to="/auth/login" className={page.ghost}>
+            <Link to="/auth/login" className={`pill ${page.ghost}`}>
               Back to sign in
             </Link>
           </div>
@@ -450,12 +450,12 @@ export function RequestAccess() {
 
           <div className={styles.actions}>
             {index > 0 && (
-              <button type="button" className={page.ghost} onClick={() => goTo(steps[index - 1]!, { editing })}>
+              <button type="button" className={`pill ${page.ghost}`} onClick={() => goTo(steps[index - 1]!, { editing })}>
                 Back
               </button>
             )}
             {/* aria-disabled, not disabled: it keeps keyboard focus while sending. */}
-            <button type="submit" aria-disabled={send.isPending} className={page.go}>
+            <button type="submit" aria-disabled={send.isPending} className={`pill ${page.go}`}>
               {step === 'review' ? (send.isPending ? 'Sending…' : 'Send my request') : 'Continue'}
             </button>
           </div>
