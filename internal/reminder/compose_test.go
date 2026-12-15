@@ -102,6 +102,7 @@ func TestCompose(t *testing.T) {
 			news:        news{requests: manyRequests(10), waiting: 12},
 			wantSubject: "12 access requests are waiting",
 			wantLines:   []string{"  • Person 10 (asked January 1)", "  • and 2 more"},
+			notWant:     []string{"Person 11"},
 		},
 		{
 			name:        "a request from another year shows its year",
@@ -109,7 +110,6 @@ func TestCompose(t *testing.T) {
 			news:        news{requests: []request{{name: "Old Request", askedAt: time.Date(2025, 12, 20, 15, 0, 0, 0, time.UTC)}}, waiting: 1},
 			wantSubject: "1 access request is waiting",
 			wantLines:   []string{"  • Old Request (asked December 20, 2025)"},
-			notWant:     []string{"Person 11"},
 		},
 	}
 	for _, tt := range tests {

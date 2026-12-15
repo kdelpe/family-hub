@@ -82,6 +82,25 @@ func TestSendDayRetriesOnlyTheFailedSends(t *testing.T) {
 	assert.Contains(t, sent[2].Body, "  • Jean-Robert Pluviose “Ti Bob”\n")
 }
 
+func TestSendDaySkipsALoginChangedSinceTheListWasRead(t *testing.T) {
+	pool := testdb.MigratedPool(t, database.MigrateUp)
+	now := time.Date(2026, 12, 15, 13, 0, 0, 0, time.UTC)
+	addPerson(t, pool, "Mackenson", "1990-12-15", false)
+	addUser(t, pool, "a@example.com", "admin", nil, `true, NULL`)
+	addUser(t, pool, "b@example.com", "admin", nil, `true, NULL`)
+	mailer := mocks.NewMailer(t)
+	var sent []string
+	mailer.EXPECT().Send(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, m mail.Message) error {
+		sent = append(sent, m.To)
+		exec(t, pool, `UPDATE users SET role = 'member' WHERE email <> $1`, m.To)
+		return nil
+	})
+
+	require.NoError(t, at8(pool, mailer, now).SendDay(t.Context(), now))
+
+	assert.Len(t, sent, 1)
+}
+
 func TestSendDayStopsWhenTheServerTakesNoMail(t *testing.T) {
 	pool := testdb.MigratedPool(t, database.MigrateUp)
 	now := time.Date(2026, 12, 15, 13, 0, 0, 0, time.UTC)

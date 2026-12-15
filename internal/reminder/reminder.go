@@ -118,7 +118,7 @@ func (r *Reminders) SendDay(ctx context.Context, now time.Time) error {
 		if !ok {
 			continue
 		}
-		claimed, err := r.q.ClaimReminder(ctx, gen.ClaimReminderParams{Day: day, UserID: rc.ID})
+		claimed, err := r.q.ClaimReminder(ctx, gen.ClaimReminderParams{Day: day, UserID: rc.ID, Email: rc.Email, Role: rc.Role})
 		if err != nil {
 			errs = append(errs, fmt.Errorf("%w: claim reminder for user %s: %w", errTryAgain, rc.ID, err))
 			continue
@@ -144,7 +144,7 @@ func (r *Reminders) SendDay(ctx context.Context, now time.Time) error {
 			}
 			// The rest would fail the same way, each after its own timeout: leave them for the retry.
 			if errors.Is(err, mail.ErrServerUnusable) {
-				return errors.Join(errs...)
+				return errors.Join(append(errs, errTryAgain)...)
 			}
 		}
 	}

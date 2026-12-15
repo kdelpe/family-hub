@@ -1,6 +1,12 @@
 -- Only the first caller for a login and day gets the row, so a restart or a second server never mails it twice.
+-- It re-checks the login as it stands, so one disabled, turned off, readdressed or demoted since the list was
+-- read isn't mailed.
 -- name: ClaimReminder :execrows
-INSERT INTO reminder_sends (day, user_id) VALUES (@day, @user_id) ON CONFLICT DO NOTHING;
+INSERT INTO reminder_sends (day, user_id)
+SELECT @day, u.id FROM users u
+WHERE u.id = @user_id AND u.email = @email AND u.role = @role
+  AND u.disabled_at IS NULL AND u.password_hash IS NOT NULL AND u.reminder_emails
+ON CONFLICT DO NOTHING;
 
 -- A failed send gives the claim back, so the next try mails it.
 -- name: ReleaseReminder :exec

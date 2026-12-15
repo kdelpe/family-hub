@@ -13,17 +13,30 @@ import (
 )
 
 const claimReminder = `-- name: ClaimReminder :execrows
-INSERT INTO reminder_sends (day, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING
+INSERT INTO reminder_sends (day, user_id)
+SELECT $1, u.id FROM users u
+WHERE u.id = $2 AND u.email = $3 AND u.role = $4
+  AND u.disabled_at IS NULL AND u.password_hash IS NOT NULL AND u.reminder_emails
+ON CONFLICT DO NOTHING
 `
 
 type ClaimReminderParams struct {
 	Day    time.Time
 	UserID uuid.UUID
+	Email  string
+	Role   string
 }
 
 // Only the first caller for a login and day gets the row, so a restart or a second server never mails it twice.
+// It re-checks the login as it stands, so one disabled, turned off, readdressed or demoted since the list was
+// read isn't mailed.
 func (q *Queries) ClaimReminder(ctx context.Context, arg ClaimReminderParams) (int64, error) {
-	result, err := q.db.Exec(ctx, claimReminder, arg.Day, arg.UserID)
+	result, err := q.db.Exec(ctx, claimReminder,
+		arg.Day,
+		arg.UserID,
+		arg.Email,
+		arg.Role,
+	)
 	if err != nil {
 		return 0, err
 	}
