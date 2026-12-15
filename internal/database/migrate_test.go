@@ -388,7 +388,7 @@ func TestMigration17CapitalizesLowercaseNames(t *testing.T) {
 	require.NoError(t, MigrateUp(t.Context(), db.url))
 
 	type person struct{ First, Middle, Last, Maiden, Nick *string }
-	rows, err := db.conn.Query(t.Context(), `SELECT first_name, middle_name, last_name, maiden_name, nickname FROM persons ORDER BY created_at, first_name`)
+	rows, err := db.conn.Query(t.Context(), `SELECT first_name, middle_name, last_name, maiden_name, nickname FROM persons`)
 	require.NoError(t, err)
 	people, err := pgx.CollectRows(rows, pgx.RowToStructByPos[person])
 	require.NoError(t, err)

@@ -21,8 +21,8 @@ UPDATE persons SET
   maiden_name = pg_temp.cap(maiden_name),
   nickname    = pg_temp.cap(nickname),
   updated_at  = now()
-WHERE first_name = lower(first_name) OR middle_name = lower(middle_name) OR last_name = lower(last_name)
-  OR maiden_name = lower(maiden_name) OR nickname = lower(nickname);
+WHERE pg_temp.cap(first_name) <> first_name OR pg_temp.cap(middle_name) <> middle_name
+  OR pg_temp.cap(last_name) <> last_name OR pg_temp.cap(maiden_name) <> maiden_name OR pg_temp.cap(nickname) <> nickname;
 
 -- full_name was joined from the parts, so it's rebuilt when one of them changes, keeping the maiden name only if it
 -- was in there (the app leaves one out that repeats the middle or last name). One with only full_name is capitalized.
@@ -35,16 +35,17 @@ UPDATE access_requests SET
   related_names = ARRAY(SELECT pg_temp.cap(n) FROM unnest(related_names) WITH ORDINALITY AS r(n, i) ORDER BY i),
   full_name     = CASE
     WHEN first_name IS NULL THEN pg_temp.cap(full_name)
-    WHEN first_name = lower(first_name) OR middle_name = lower(middle_name) OR maiden_name = lower(maiden_name)
-      OR last_name = lower(last_name)
+    WHEN pg_temp.cap(first_name) <> first_name OR pg_temp.cap(middle_name) <> middle_name
+      OR pg_temp.cap(maiden_name) <> maiden_name OR pg_temp.cap(last_name) <> last_name
       THEN concat_ws(' ', pg_temp.cap(first_name), pg_temp.cap(middle_name),
         CASE WHEN full_name = concat_ws(' ', first_name, middle_name, maiden_name, last_name) THEN pg_temp.cap(maiden_name) END,
         pg_temp.cap(last_name))
     ELSE full_name
   END
-WHERE full_name = lower(full_name) OR first_name = lower(first_name) OR middle_name = lower(middle_name)
-  OR maiden_name = lower(maiden_name) OR last_name = lower(last_name) OR nickname = lower(nickname)
-  OR EXISTS (SELECT 1 FROM unnest(related_names) n WHERE n = lower(n));
+WHERE pg_temp.cap(full_name) <> full_name OR pg_temp.cap(first_name) <> first_name
+  OR pg_temp.cap(middle_name) <> middle_name OR pg_temp.cap(maiden_name) <> maiden_name
+  OR pg_temp.cap(last_name) <> last_name OR pg_temp.cap(nickname) <> nickname
+  OR EXISTS (SELECT 1 FROM unnest(related_names) n WHERE pg_temp.cap(n) <> n);
 
 DROP FUNCTION pg_temp.cap(TEXT);
 COMMIT;

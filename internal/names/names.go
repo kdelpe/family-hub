@@ -1,18 +1,15 @@
 // Package names tidies the names people type in before they're saved.
 package names
 
-import (
-	"unicode"
-
-	"golang.org/x/text/cases"
-	"golang.org/x/text/language"
-)
+import "unicode"
 
 // CapitalizeLowercase capitalizes each word of a name typed all in lowercase ("jean-louis" → "Jean-Louis");
 // a name with any capital, like "de la Cruz", is kept as typed.
 func CapitalizeLowercase(s string) string {
-	if cases.Lower(language.Und).String(s) != s {
-		return s
+	for _, r := range s {
+		if unicode.IsUpper(r) || unicode.IsTitle(r) {
+			return s
+		}
 	}
 	out := []rune(s)
 	inWord := false
@@ -20,7 +17,7 @@ func CapitalizeLowercase(s string) string {
 		switch {
 		case unicode.IsLetter(r) || unicode.IsDigit(r):
 			if !inWord {
-				out[i] = unicode.ToUpper(r)
+				out[i] = unicode.ToTitle(r)
 			}
 			inWord = true
 		case unicode.Is(unicode.M, r):
