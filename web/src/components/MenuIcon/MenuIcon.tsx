@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { useMotionPaused } from '../../lib/motion'
 import styles from './MenuIcon.module.css'
 
-export type MenuIconName = 'home' | 'tree' | 'book' | 'calendar' | 'mic' | 'key' | 'inbox' | 'addPerson' | 'lock' | 'signOut' | 'search' | 'crosshair'
+export type MenuIconName = 'home' | 'tree' | 'book' | 'calendar' | 'mic' | 'key' | 'inbox' | 'addPerson' | 'lock' | 'signOut' | 'search' | 'crosshair' | 'moon'
 
 const paths: Record<MenuIconName, ReactNode> = {
   home: (
@@ -65,6 +65,7 @@ const paths: Record<MenuIconName, ReactNode> = {
     </>
   ),
   signOut: <path d="M14 4.5H6.5v15H14M10.5 12H20M17 8.5l3.5 3.5-3.5 3.5" />,
+  moon: <path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10Z" />,
   search: (
     <>
       <circle cx="11" cy="11" r="6.5" />

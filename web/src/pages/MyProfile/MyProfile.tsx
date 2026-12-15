@@ -10,7 +10,6 @@ import { refusedMessage } from '../../lib/errorMessage'
 import { completeName, initials, maxNameLength } from '../../lib/names'
 import { refreshPersonViews } from '../../lib/personViews'
 import { useSignedIn } from '../../lib/useSignedIn'
-import { AppearanceCard } from './AppearanceCard'
 import { ContactDetails } from './ContactDetails'
 import { EmailsCard } from './EmailsCard'
 import styles from './MyProfile.module.css'
@@ -45,7 +44,6 @@ export function MyProfile() {
           </p>
         )}
         <EmailsCard />
-        <AppearanceCard />
       </div>
       {/* Requests, sign-in and Suggest a relative moved to the account menu (owner's call, 2026-11-21). */}
       {person && (

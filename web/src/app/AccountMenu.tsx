@@ -5,6 +5,7 @@ import { Link } from 'react-router'
 import sheet from '../components/Sheet/Sheet.module.css'
 import { errorMessage } from '../lib/errorMessage'
 import { useMotionPaused } from '../lib/motion'
+import { useTheme } from '../lib/theme'
 import { useSignInBusy, useSignOut } from '../lib/useSignOut'
 import styles from './AccountMenu.module.css'
 import { MenuIcon } from '../components/MenuIcon/MenuIcon'
@@ -13,6 +14,8 @@ import { MenuIcon } from '../components/MenuIcon/MenuIcon'
 export function AccountMenu({ initials, name, waiting, linked }: { initials: string; name: string; waiting: number; linked: boolean }) {
   const [open, setOpen] = useState(false)
   const [paused] = useMotionPaused()
+  const [theme, setTheme] = useTheme()
+  const dark = theme === 'dark'
   const familyId = useId()
   const accountId = useId()
   const button = useRef<HTMLButtonElement>(null)
@@ -128,6 +131,20 @@ export function AccountMenu({ initials, name, waiting, linked }: { initials: str
                   ›
                 </span>
               </Link>
+              {/* Light by default; only the pages before sign-in have a dark look so far (design-notes §1). */}
+              <button
+                type="button"
+                role="switch"
+                aria-checked={dark}
+                onClick={() => setTheme(dark ? 'light' : 'dark')}
+                className={styles.item}
+              >
+                <MenuIcon name="moon" className={styles.icon} />
+                <span className={styles.label}>Dark mode</span>
+                <span aria-hidden="true" className={styles.track}>
+                  <span className={styles.knob} />
+                </span>
+              </button>
             </div>
             <div className={`${styles.group} ${styles.foot}`}>
               <button type="button" onClick={() => !busy && signOut.mutate()} aria-disabled={busy || undefined} className={`${styles.item} ${styles.signOut}`}>

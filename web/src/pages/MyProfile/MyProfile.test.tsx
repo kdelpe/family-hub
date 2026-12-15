@@ -729,16 +729,21 @@ describe('MyProfile emails', () => {
   })
 })
 
-describe('MyProfile appearance', () => {
+describe('Dark mode in the account panel', () => {
   afterEach(() => {
     localStorage.clear()
     resetTheme()
     delete document.documentElement.dataset.theme
   })
 
-  it('is light until Dark mode is turned on, then sets the whole site dark and remembers it here', async () => {
-    renderPage()
-    const toggle = await screen.findByRole('switch', { name: 'Dark mode' })
+  const openPanel = () => {
+    renderPage({}, {}, maya, <AccountMenu initials="MP" name="Maya Pluviose" waiting={0} linked />)
+    fireEvent.click(screen.getByRole('button', { name: 'Your account' }))
+    return screen.getByRole('switch', { name: 'Dark mode' })
+  }
+
+  it('is off until turned on, then sets the whole site dark and remembers it here', () => {
+    const toggle = openPanel()
     expect(toggle).not.toBeChecked()
 
     fireEvent.click(toggle)
@@ -752,9 +757,8 @@ describe('MyProfile appearance', () => {
     expect(document.documentElement).toHaveAttribute('data-theme', 'light')
   })
 
-  it('follows a change made in another tab', async () => {
-    renderPage()
-    const toggle = await screen.findByRole('switch', { name: 'Dark mode' })
+  it('follows a change made in another tab', () => {
+    const toggle = openPanel()
 
     localStorage.setItem('fh-theme', 'dark')
     act(() => window.dispatchEvent(new StorageEvent('storage', { key: 'fh-theme', newValue: 'dark' })))
