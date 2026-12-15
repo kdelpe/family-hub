@@ -88,17 +88,28 @@ func connectAndServe(ctx context.Context, cfg config.Config) error {
 		return fmt.Errorf("listen: %w", err)
 	}
 	zerolog.Ctx(ctx).Info().Str("addr", ln.Addr().String()).Msg("listening")
-	srv, resets := newServer(pool, cfg)
+	mailer := mail.NewSMTP(cfg.SMTP)
+	srv, resets := newServer(pool, mailer, cfg)
+	// Only once listening, so a start-up that fails mails no one; stopped before the pool closes.
+	remindersCtx, stopReminders := context.WithCancel(ctx)
+	remindersDone := make(chan struct{})
+	go func() {
+		defer close(remindersDone)
+		reminder.New(pool, mailer, cfg.BaseURL, cfg.Timezone).Run(remindersCtx)
+	}()
+	defer func() {
+		stopReminders()
+		<-remindersDone
+	}()
 	err = serve(ctx, srv, ln, shutdownTimeout)
 	// Before the pool closes: a reset still sending needs it.
 	resets.Close(resetsCloseGrace)
 	return err
 }
 
-func newServer(pool *pgxpool.Pool, cfg config.Config) (*http.Server, *auth.Resets) {
+func newServer(pool *pgxpool.Pool, mailer mail.Mailer, cfg config.Config) (*http.Server, *auth.Resets) {
 	cookie := handler.NewSessionCookie(cfg.CookieSecure)
 	svc := auth.NewService(pool, auth.NewHasher())
-	mailer := mail.NewSMTP(cfg.SMTP)
 	resets := auth.NewResets(svc, mailer, cfg.BaseURL)
 	familySvc := family.NewService(pool)
 	routes := router.New(

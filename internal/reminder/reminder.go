@@ -55,7 +55,7 @@ func (r *Reminders) Run(ctx context.Context) {
 	for {
 		var owed bool
 		if now := r.now().In(r.loc); inSendWindow(now) {
-			if err := r.SendDay(ctx, now); err != nil && ctx.Err() == nil {
+			if err := r.sendDaySafely(ctx, now); err != nil && ctx.Err() == nil {
 				owed = errors.Is(err, errTryAgain)
 				zerolog.Ctx(ctx).Warn().Err(err).Msg("reminder emails")
 			}
@@ -72,6 +72,16 @@ func (r *Reminders) Run(ctx context.Context) {
 
 func inSendWindow(now time.Time) bool {
 	return now.Hour() >= sendHour && now.Hour() < lastSendHour
+}
+
+// sendDaySafely keeps a panic in one day's run from taking the whole server down with it.
+func (r *Reminders) sendDaySafely(ctx context.Context, now time.Time) (err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			err = fmt.Errorf("reminder run panicked: %v", p)
+		}
+	}()
+	return r.SendDay(ctx, now)
 }
 
 func nextWait(now time.Time, owed bool) time.Duration {
@@ -126,7 +136,8 @@ func (r *Reminders) SendDay(ctx context.Context, now time.Time) error {
 		if claimed == 0 {
 			continue
 		}
-		if err := r.mailer.Send(ctx, msg); err != nil {
+		// Not canceled by a shutdown: a send underway finishes (Send has its own timeout), the rest wait for the restart.
+		if err := r.mailer.Send(context.WithoutCancel(ctx), msg); err != nil {
 			errs = append(errs, fmt.Errorf("send to user %s: %w", rc.ID, err))
 			// Kept once any of the message may have reached the server (a missed day beats a second copy) or the
 			// address itself was refused.

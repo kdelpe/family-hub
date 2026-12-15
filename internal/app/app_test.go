@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/kdelpe/family-hub/internal/config"
+	"github.com/kdelpe/family-hub/internal/mail"
 	"github.com/kdelpe/family-hub/internal/testdb"
 )
 
@@ -22,7 +23,7 @@ func TestServerAnswersReadyUntilCanceled(t *testing.T) {
 	require.NoError(t, err)
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
-	srv, resets := newServer(pool, config.Config{CookieSecure: true, Timezone: time.UTC})
+	srv, resets := newServer(pool, mail.NewSMTP(mail.SMTPConfig{}), config.Config{CookieSecure: true, Timezone: time.UTC})
 	t.Cleanup(func() { resets.Close(time.Second) })
 	go func() { done <- serve(ctx, srv, ln, time.Second) }()
 

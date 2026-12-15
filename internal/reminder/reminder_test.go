@@ -101,6 +101,19 @@ func TestSendDaySkipsALoginChangedSinceTheListWasRead(t *testing.T) {
 	assert.Len(t, sent, 1)
 }
 
+func TestAPanicInARunIsReportedNotRaised(t *testing.T) {
+	pool := testdb.MigratedPool(t, database.MigrateUp)
+	now := time.Date(2026, 12, 15, 13, 0, 0, 0, time.UTC)
+	addPerson(t, pool, "Mackenson", "1990-12-15", false)
+	addUser(t, pool, "a@example.com", "member", nil, `true, NULL`)
+	mailer := mocks.NewMailer(t)
+	mailer.EXPECT().Send(mock.Anything, mock.Anything).RunAndReturn(func(context.Context, mail.Message) error { panic("bad row") })
+
+	err := at8(pool, mailer, now).sendDaySafely(t.Context(), now)
+
+	assert.ErrorContains(t, err, "bad row")
+}
+
 func TestSendDayStopsWhenTheServerTakesNoMail(t *testing.T) {
 	pool := testdb.MigratedPool(t, database.MigrateUp)
 	now := time.Date(2026, 12, 15, 13, 0, 0, 0, time.UTC)
