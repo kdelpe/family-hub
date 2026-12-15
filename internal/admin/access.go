@@ -17,6 +17,9 @@ import (
 	"github.com/kdelpe/family-hub/internal/auth"
 	"github.com/kdelpe/family-hub/internal/database/gen"
 	"github.com/kdelpe/family-hub/internal/ratelimit"
+	"golang.org/x/text/cases"
+	"golang.org/x/text/language"
+	"golang.org/x/text/unicode/norm"
 )
 
 const (
@@ -53,6 +56,7 @@ var (
 type AccessRequestInput struct {
 	FirstName    string
 	MiddleName   *string
+	MaidenName   *string
 	LastName     string
 	Nickname     *string
 	BirthDate    *string // YYYY-MM-DD
@@ -70,6 +74,7 @@ type AccessRequest struct {
 	// Empty on requests made before the form asked for each name and the birthday.
 	FirstName    *string
 	MiddleName   *string
+	MaidenName   *string
 	LastName     *string
 	Nickname     *string
 	BirthDate    *string
@@ -162,7 +167,7 @@ func (s *AccessRequests) List(ctx context.Context) ([]AccessRequest, error) {
 			names[i] = RelatedName{Name: n, Match: matches[n]}
 		}
 		r := AccessRequest{
-			ID: row.ID, FullName: row.FullName, FirstName: row.FirstName, MiddleName: row.MiddleName, LastName: row.LastName,
+			ID: row.ID, FullName: row.FullName, FirstName: row.FirstName, MiddleName: row.MiddleName, MaidenName: row.MaidenName, LastName: row.LastName,
 			Nickname: row.Nickname, BirthDate: formatDate(row.BirthDate), Email: row.Email, Side: row.Side, Relationship: row.Relationship,
 			RelatedNames: names, Note: row.Note, Source: row.Source, Status: row.Status, ReviewedAt: row.ReviewedAt, CreatedAt: row.CreatedAt,
 		}
@@ -336,12 +341,33 @@ type request struct {
 }
 
 func (r request) params(source string, suggestedBy *uuid.UUID) gen.CreateAccessRequestParams {
-	full := strings.Join(slices.DeleteFunc([]string{r.FirstName, deref(r.MiddleName), r.LastName}, func(s string) bool { return s == "" }), " ")
+	// As completeName (web/src/lib/names.ts) reads a profile heading: a maiden name already given as the middle or last name isn't said twice.
+	maiden := deref(r.MaidenName)
+	if maiden != "" && (foldName(maiden) == foldName(deref(r.MiddleName)) || foldName(maiden) == foldName(r.LastName)) {
+		maiden = ""
+	}
+	full := strings.Join(slices.DeleteFunc([]string{r.FirstName, deref(r.MiddleName), maiden, r.LastName}, func(s string) bool { return s == "" }), " ")
 	return gen.CreateAccessRequestParams{
-		FullName: full, FirstName: &r.FirstName, MiddleName: r.MiddleName, LastName: &r.LastName, Nickname: r.Nickname,
+		FullName: full, FirstName: &r.FirstName, MiddleName: r.MiddleName, MaidenName: r.MaidenName, LastName: &r.LastName, Nickname: r.Nickname,
 		BirthDate: r.birthDate, Email: r.Email, Side: r.Side, Relationship: r.Relationship, RelatedNames: r.RelatedNames,
 		Note: r.Note, Source: source, SuggestedBy: suggestedBy,
 	}
+}
+
+// foldName matches foldName in web/src/lib/names.ts: accents and case dropped, anything but letters and digits a space.
+// The whole string is lowercased at once, as JavaScript does, so a Greek final sigma folds the same on both sides.
+func foldName(s string) string {
+	var b strings.Builder
+	for _, r := range cases.Lower(language.Und).String(norm.NFD.String(s)) {
+		switch {
+		case unicode.Is(unicode.M, r):
+		case unicode.IsLetter(r) || unicode.IsDigit(r):
+			b.WriteRune(r)
+		default:
+			b.WriteRune(' ')
+		}
+	}
+	return strings.Join(strings.Fields(b.String()), " ")
 }
 
 func normalizeRequest(in AccessRequestInput, needBirthday bool) (request, error) {
@@ -358,6 +384,9 @@ func normalizeRequest(in AccessRequestInput, needBirthday bool) (request, error)
 	}
 	if r.MiddleName, ok = optionalLine(in.MiddleName, maxPersonName); !ok {
 		return r, invalidRequest(fmt.Sprintf("the middle name must be one line of at most %d characters", maxPersonName))
+	}
+	if r.MaidenName, ok = optionalLine(in.MaidenName, maxPersonName); !ok {
+		return r, invalidRequest(fmt.Sprintf("the maiden name must be one line of at most %d characters", maxPersonName))
 	}
 	if r.Nickname, ok = optionalLine(in.Nickname, maxPersonName); !ok {
 		return r, invalidRequest(fmt.Sprintf("the nickname must be one line of at most %d characters", maxPersonName))

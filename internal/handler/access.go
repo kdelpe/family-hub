@@ -34,6 +34,7 @@ func NewAccess(svc AccessService) *Access {
 type accessForm struct {
 	FirstName    string   `json:"first_name"`
 	MiddleName   *string  `json:"middle_name"`
+	MaidenName   *string  `json:"maiden_name"`
 	LastName     string   `json:"last_name"`
 	Nickname     *string  `json:"nickname"`
 	BirthDate    *string  `json:"birth_date"`
@@ -65,6 +66,7 @@ type accessRequestResponse struct {
 	FullName     string                `json:"full_name"`
 	FirstName    *string               `json:"first_name"`
 	MiddleName   *string               `json:"middle_name"`
+	MaidenName   *string               `json:"maiden_name"`
 	LastName     *string               `json:"last_name"`
 	Nickname     *string               `json:"nickname"`
 	BirthDate    *string               `json:"birth_date"`
@@ -143,7 +145,7 @@ func (a *Access) List(w http.ResponseWriter, r *http.Request) {
 			names = append(names, relatedNameResponse{Name: n.Name, Match: (*personNameResponse)(n.Match)})
 		}
 		resp.Requests = append(resp.Requests, accessRequestResponse{
-			ID: req.ID, FullName: req.FullName, FirstName: req.FirstName, MiddleName: req.MiddleName, LastName: req.LastName,
+			ID: req.ID, FullName: req.FullName, FirstName: req.FirstName, MiddleName: req.MiddleName, MaidenName: req.MaidenName, LastName: req.LastName,
 			Nickname: req.Nickname, BirthDate: req.BirthDate, Email: req.Email, Side: req.Side, Relationship: req.Relationship,
 			RelatedNames: names, Note: req.Note, Source: req.Source, SuggestedBy: (*personNameResponse)(req.SuggestedBy),
 			Status: req.Status, ReviewedAt: req.ReviewedAt, CreatedAt: req.CreatedAt,

@@ -40,10 +40,11 @@ func (q *Queries) ApproveAccessRequest(ctx context.Context, arg ApproveAccessReq
 }
 
 const createAccessRequest = `-- name: CreateAccessRequest :execrows
-INSERT INTO access_requests (full_name, first_name, middle_name, last_name, nickname, birth_date, email, side,
-  relationship, related_names, note, source, suggested_by)
-VALUES ($1, $2, $3, $4, $5, $6, $7,
-  $8, $9, $10::text[], $11, $12, $13)
+INSERT INTO access_requests (full_name, first_name, middle_name, maiden_name, last_name, nickname, birth_date, email,
+  side, relationship, related_names, note, source, suggested_by)
+VALUES ($1, $2, $3, $4, $5, $6,
+  $7, $8, $9, $10, $11::text[], $12, $13,
+  $14)
 ON CONFLICT (email) WHERE status = 'pending' DO NOTHING
 `
 
@@ -51,6 +52,7 @@ type CreateAccessRequestParams struct {
 	FullName     string
 	FirstName    *string
 	MiddleName   *string
+	MaidenName   *string
 	LastName     *string
 	Nickname     *string
 	BirthDate    *time.Time
@@ -69,6 +71,7 @@ func (q *Queries) CreateAccessRequest(ctx context.Context, arg CreateAccessReque
 		arg.FullName,
 		arg.FirstName,
 		arg.MiddleName,
+		arg.MaidenName,
 		arg.LastName,
 		arg.Nickname,
 		arg.BirthDate,
@@ -120,7 +123,7 @@ func (q *Queries) DeleteOldDeclinedAccessRequests(ctx context.Context, batch int
 }
 
 const listAccessRequests = `-- name: ListAccessRequests :many
-SELECT r.id, r.full_name, r.first_name, r.middle_name, r.last_name, r.nickname, r.birth_date, r.email, r.side, r.relationship, r.related_names, r.note, r.source, r.status,
+SELECT r.id, r.full_name, r.first_name, r.middle_name, r.maiden_name, r.last_name, r.nickname, r.birth_date, r.email, r.side, r.relationship, r.related_names, r.note, r.source, r.status,
   r.reviewed_at, r.created_at, sp.id AS suggester_person_id, sp.first_name AS suggester_first_name, sp.last_name AS suggester_last_name,
   sp.nickname AS suggester_nickname
 FROM access_requests r
@@ -136,6 +139,7 @@ type ListAccessRequestsRow struct {
 	FullName           string
 	FirstName          *string
 	MiddleName         *string
+	MaidenName         *string
 	LastName           *string
 	Nickname           *string
 	BirthDate          *time.Time
@@ -170,6 +174,7 @@ func (q *Queries) ListAccessRequests(ctx context.Context) ([]ListAccessRequestsR
 			&i.FullName,
 			&i.FirstName,
 			&i.MiddleName,
+			&i.MaidenName,
 			&i.LastName,
 			&i.Nickname,
 			&i.BirthDate,
