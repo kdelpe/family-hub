@@ -558,7 +558,7 @@ form.who {
   color: var(--muted);
 }
 
-.emailsRow {
+.settingRow {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -566,19 +566,19 @@ form.who {
   gap: 12px 20px;
 }
 
-.emailsText {
+.settingText {
   flex: 1 1 260px;
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
-.emailsLabel {
+.settingLabel {
   font-weight: 600;
 }
 
 /* "On" and "Off" need far less room than a contact row's status. */
-.emailsStatus.emailsStatus {
+.settingStatus.settingStatus {
   min-width: 2.5em;
 }
 

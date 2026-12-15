@@ -2,9 +2,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { onSessionEnded, sameSession, sessionGeneration } from '../../api/auth'
 import { type EmailSetting, emailKeys, emailSettingQuery, setReminderEmails } from '../../api/emails'
-import switchStyles from '../../components/ContactSwitch/ContactSwitch.module.css'
 import { errorMessage, refusedMessage } from '../../lib/errorMessage'
 import styles from './MyProfile.module.css'
+import { OnOffSwitch } from './OnOffSwitch'
 
 // The reminder email's on/off switch (architecture §5.3); saves as soon as it's flipped.
 export function EmailsCard() {
@@ -34,30 +34,22 @@ export function EmailsCard() {
       {setting.isError && <p role="alert">{errorMessage(setting.error)}</p>}
       {setting.data && (
         <>
-          <div className={styles.emailsRow}>
-            <div className={styles.emailsText}>
-              <span id="mp-reminders" className={styles.emailsLabel}>
+          <div className={styles.settingRow}>
+            <div className={styles.settingText}>
+              <span id="mp-reminders" className={styles.settingLabel}>
                 Reminder emails
               </span>
               <span id="mp-reminders-hint" className={styles.muted}>
                 One email at 8 am on days with a birthday, an event a week away or, for admins, a request waiting.
               </span>
             </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={on}
-              aria-labelledby="mp-reminders"
-              aria-describedby="mp-reminders-hint"
-              aria-disabled={toggle.isPending || undefined}
-              onClick={() => !toggle.isPending && toggle.mutate()}
-              className={switchStyles.switch}
-            >
-              <span aria-hidden="true" className={switchStyles.track}>
-                <span className={switchStyles.knob} />
-              </span>
-              <span className={`${switchStyles.status} ${styles.emailsStatus}`}>{on ? 'On' : 'Off'}</span>
-            </button>
+            <OnOffSwitch
+              on={on}
+              pending={toggle.isPending}
+              labelledBy="mp-reminders"
+              describedBy="mp-reminders-hint"
+              onToggle={() => toggle.mutate()}
+            />
           </div>
           {toggle.isError && (
             <p role="alert" className={styles.formError}>
