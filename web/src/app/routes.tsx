@@ -5,6 +5,7 @@ import { SignInLayout } from '../components/SignInLayout/SignInLayout'
 import { FirstSetup } from '../pages/FirstSetup/FirstSetup'
 import { ForgotPassword } from '../pages/ForgotPassword/ForgotPassword'
 import { Account } from '../pages/Account/Account'
+import { SuggestRelative } from '../pages/Account/SuggestRelative'
 import { EventPage } from '../pages/Events/EventPage'
 import { Events } from '../pages/Events/Events'
 import { HomeHearth } from '../pages/HomeHearth/HomeHearth'
@@ -62,6 +63,7 @@ export const routes: RouteObject[] = [
       { path: '/profile', element: <MyProfile /> },
       { path: '/requests', element: <Requests /> },
       { path: '/account', element: <Account /> },
+      { path: '/suggest', element: <SuggestRelative /> },
       // Members replaced both (design-notes §4.3); old bookmarks land there.
       { path: '/people', element: <Navigate to="/members" replace /> },
       { path: '/directory', element: <Navigate to="/members" replace /> },

@@ -111,7 +111,7 @@ export function AccountMenu({ initials, name, waiting, linked }: { initials: str
               </Link>
               {/* A login linked to nobody can't suggest anyone, as on the Account page. */}
               {linked && (
-                <Link to="/account#suggest" onClick={() => setOpen(false)} className={styles.item}>
+                <Link to="/suggest" onClick={() => setOpen(false)} className={styles.item}>
                   <MenuIcon name="addPerson" className={styles.icon} />
                   <span className={styles.label}>Suggest a relative</span>
                   <span aria-hidden="true" className={styles.chevron}>
@@ -124,7 +124,7 @@ export function AccountMenu({ initials, name, waiting, linked }: { initials: str
               Account
             </p>
             <div role="group" aria-labelledby={accountId} className={styles.group}>
-              <Link to="/account#password" onClick={() => setOpen(false)} className={styles.item}>
+              <Link to="/account" onClick={() => setOpen(false)} className={styles.item}>
                 <MenuIcon name="lock" className={styles.icon} />
                 <span className={styles.label}>Change password</span>
                 <span aria-hidden="true" className={styles.chevron}>

@@ -11,6 +11,7 @@ import { type Person, personKeys } from '../../api/persons'
 import { AccountMenu } from '../../app/AccountMenu'
 import { resetTheme } from '../../lib/theme'
 import { Account } from '../Account/Account'
+import { SuggestRelative } from '../Account/SuggestRelative'
 import { Requests } from '../Requests/Requests'
 import { MyProfile } from './MyProfile'
 
@@ -580,7 +581,7 @@ describe('MyProfile', () => {
       'GET /api/me/contact-requests': { status: 200, body: { person_id: 'maya', requests: [asked] } },
       'POST /api/me/contact-requests/r1/decline': { status: 204 },
     }
-    const { client } = renderPage(answers, {}, maya, <><Requests /><Account /></>)
+    const { client } = renderPage(answers, {}, maya, <><Requests /><SuggestRelative /></>)
     fireEvent.click(await screen.findByRole('button', { name: 'Don’t share' }))
     // From now on, no requests for whoever the login is linked to.
     delete answers['GET /api/me/contact-requests']

@@ -148,7 +148,7 @@ describe('AppShell', () => {
 
     fireEvent.click(picture)
     const panel = within(screen.getByRole('dialog', { name: 'Your account' }))
-    expect(panel.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/profile', '/requests', '/account#suggest', '/account#password'])
+    expect(panel.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/profile', '/requests', '/suggest', '/account'])
     expect(panel.getByRole('button', { name: 'Sign out' })).toBeInTheDocument()
     expect(panel.getByRole('link', { name: 'View my profile ›' })).toHaveFocus()
 

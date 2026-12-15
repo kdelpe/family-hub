@@ -382,7 +382,7 @@ Finish screen: *"Your story is on its way"* with steps ✓ Recording uploaded ·
   - **Finish:** *Shared with the family* or *Saved as a draft*, with **View the story** / **Add another story**; no processing steps.
 
 ### 4.8 My profile
-**Since 2026-11-21 (owner's call):** the Requests card, the Sign-in card and Suggest a relative have left this page for the account panel (§2.1), the Requests page (§4.8a) and the Account page; the side column keeps **See me in the tree**. Their behavior below is unchanged.
+**Since 2026-11-21 (owner's call):** the Requests card, the Sign-in card and Suggest a relative have left this page for the account panel (§2.1), the Requests page (§4.8a), the Account page (`/account`, Change password only) and, since 2026-12-15, a Suggest a relative page of its own (`/suggest`, so the form fits on one screen); the side column keeps **See me in the tree**. Their behavior below is unchanged.
 
 Photo + story editor · name and birthday · contact rows (phone, email, address, WhatsApp, Instagram, Facebook, others) with switches: **Only me / Visible to family** for email and social accounts, **Only me / Family can ask** for phone, WhatsApp and address; a **"Requests for your details"** card at the top of the side column (*"Darline Monestime asked for your phone number." — Share / Not now*; sharing reveals it to that one person; declining is silent), and under it **Shared with**: one line per person you shared with (*"Darline Monestime · phone number"*) and a **Stop sharing** button that revokes it; add button reads *"+ Add a phone, email, address or social account"* · Sign-in (Change password, Sign out) · **"Know someone who should be here? Suggest a relative"** · **See me in the tree**.
 
