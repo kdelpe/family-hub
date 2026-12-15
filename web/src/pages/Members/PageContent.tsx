@@ -130,7 +130,9 @@ function Body({ page, book, viewerId, paused, goTo }: { page: BookPage } & Omit<
               <span />
             </span>
             <span className={styles.coverLabel}>Family members</span>
-            <span className={styles.motto}>Lakay se lakay</span>
+            <span lang="ht" className={styles.motto}>
+              Lakay se lakay
+            </span>
           </div>
           <span aria-hidden="true" className={styles.sheen} />
         </div>
