@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/kdelpe/family-hub/internal/database/gen"
+	"github.com/kdelpe/family-hub/internal/names"
 )
 
 const (
@@ -348,13 +349,14 @@ func normalize(in PersonInput) (fields, error) {
 		value     **string
 		max       int
 		multiline bool
+		isName    bool
 	}{
-		{"middle name", &f.MiddleName, maxNameLength, false},
-		{"last name", &f.LastName, maxNameLength, false},
-		{"nickname", &f.Nickname, maxNameLength, false},
-		{"maiden name", &f.MaidenName, maxNameLength, false},
-		{"birth place", &f.BirthPlace, maxPlaceLength, false},
-		{"bio", &f.Bio, maxBioLength, true},
+		{"middle name", &f.MiddleName, maxNameLength, false, true},
+		{"last name", &f.LastName, maxNameLength, false, true},
+		{"nickname", &f.Nickname, maxNameLength, false, true},
+		{"maiden name", &f.MaidenName, maxNameLength, false, true},
+		{"birth place", &f.BirthPlace, maxPlaceLength, false, false},
+		{"bio", &f.Bio, maxBioLength, true, false},
 	} {
 		*field.value = trimmed(*field.value)
 		if *field.value == nil {
@@ -366,6 +368,9 @@ func normalize(in PersonInput) (fields, error) {
 		if utf8.RuneCountInString(**field.value) > field.max {
 			return fields{}, fmt.Errorf("%w: the %s is longer than %d characters", ErrInvalidPerson, field.name, field.max)
 		}
+		if field.isName {
+			**field.value = names.CapitalizeLowercase(**field.value)
+		}
 	}
 	if !storable(f.FirstName) || hasControl(f.FirstName) {
 		return fields{}, fmt.Errorf("%w: the first name contains a character that isn't allowed", ErrInvalidPerson)
@@ -373,6 +378,7 @@ func normalize(in PersonInput) (fields, error) {
 	if utf8.RuneCountInString(f.FirstName) > maxNameLength {
 		return fields{}, fmt.Errorf("%w: the first name is longer than %d characters", ErrInvalidPerson, maxNameLength)
 	}
+	f.FirstName = names.CapitalizeLowercase(f.FirstName)
 	if f.Side != nil && !slices.Contains(sides, *f.Side) {
 		return fields{}, fmt.Errorf("%w: side must be one of %s", ErrInvalidPerson, strings.Join(sides, ", "))
 	}

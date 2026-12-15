@@ -580,6 +580,7 @@ A 256-bit random token makes brute force moot; plain SHA-256 is appropriate for 
 **Rules for every sign-in path**
 
 - **Emails are normalized** (trimmed, lowercased) wherever one enters the system: login, forgot password, invites, and admin edits. `users.email` is stored lowercase, so comparisons are plain equality.
+- **Names typed all in lowercase get capitals** (owner's call, 2026-12-14): a first, middle, maiden or last name, or a nickname, with no capital letter is saved with a capital at the start of each word (`internal/names.CapitalizeLowercase`; migration 000017 used Postgres's `initcap` for the names already saved: *jean-louis* → *Jean-Louis*, *ti k* → *Ti K*). One with any capital is kept as typed (*McDonald*, *de la Cruz*). It applies to people (admin edits, adding a relative, My profile) and to access requests and suggestions, including the names of relatives they give; migration 000017 fixed the names saved before, and stops if the database's locale can't capitalize accented letters.
 - **A disabled user can't sign in by any path** (password or emailed token), and disabling deletes their sessions and tokens.
 
 **Email + password sign-in**
