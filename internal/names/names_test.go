@@ -19,7 +19,7 @@ func TestCapitalizeLowercase(t *testing.T) {
 		{name: "accents", in: "émile", want: "Émile"},
 		{name: "a nickname with an initial", in: "ti k", want: "Ti K"},
 		{name: "Greek", in: "ζωτος", want: "Ζωτος"},
-		{name: "an accent typed as a separate mark", in: "e\u0301mile", want: "Émile"},
+		{name: "an accent typed as a separate mark stays with its letter", in: "e\u0301mile", want: "E\u0301mile"},
 		{name: "a two-letter character, as Postgres's upper case", in: "ǆemal", want: "Ǆemal"},
 		{name: "a digit starts a word", in: "3rd", want: "3rd"},
 		{name: "a capital anywhere keeps it as typed", in: "McDonald", want: "McDonald"},

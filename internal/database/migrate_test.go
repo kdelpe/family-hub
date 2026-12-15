@@ -379,7 +379,8 @@ func TestMigration17CapitalizesLowercaseNames(t *testing.T) {
 		  ('McDonald', NULL, 'de la Cruz', NULL, NULL);
 		INSERT INTO access_requests (full_name, first_name, middle_name, maiden_name, last_name, nickname, email, source) VALUES
 		  ('darline monestime pluviose', 'darline', NULL, 'monestime', 'pluviose', 'dede', 'darline@example.com', 'self'),
-		  ('Darline Pluviose', 'Darline', NULL, 'pluviose', 'Pluviose', NULL, 'twice@example.com', 'self');
+		  ('Darline Pluviose', 'Darline', NULL, 'pluviose', 'Pluviose', NULL, 'twice@example.com', 'self'),
+		  ('Darline Jéan-Louis', 'Darline', NULL, 'Jean Louis', 'Jéan-Louis', 'dede', 'nickname@example.com', 'self');
 		INSERT INTO access_requests (full_name, first_name, maiden_name, last_name, related_names, email, source) VALUES
 		  ('darline Jean-Louis', 'darline', 'jean louis', 'Jean-Louis', '{"marie pluviose","Frantz de la Cruz"}', 'hyphen@example.com', 'self');
 		INSERT INTO access_requests (full_name, email, source) VALUES ('older request', 'older@example.com', 'self')`)
@@ -410,9 +411,10 @@ func TestMigration17CapitalizesLowercaseNames(t *testing.T) {
 	require.NoError(t, db.conn.QueryRow(t.Context(), `SELECT related_names FROM access_requests WHERE email = 'hyphen@example.com'`).Scan(&related))
 	assert.Equal(t, []string{"Marie Pluviose", "Frantz de la Cruz"}, related)
 	assert.Equal(t, map[string][2]string{
-		"darline@example.com": {"Darline Monestime Pluviose", "Dede"},
-		"twice@example.com":   {"Darline Pluviose", ""},
-		"hyphen@example.com":  {"Darline Jean-Louis", ""},
-		"older@example.com":   {"Older Request", ""},
+		"darline@example.com":  {"Darline Monestime Pluviose", "Dede"},
+		"twice@example.com":    {"Darline Pluviose", ""},
+		"hyphen@example.com":   {"Darline Jean-Louis", ""},
+		"nickname@example.com": {"Darline Jéan-Louis", "Dede"},
+		"older@example.com":    {"Older Request", ""},
 	}, got)
 }

@@ -340,7 +340,7 @@ type fields struct {
 
 func normalize(in PersonInput) (fields, error) {
 	f := fields{PersonInput: in}
-	f.FirstName = names.CapitalizeLowercase(strings.TrimSpace(in.FirstName))
+	f.FirstName = strings.TrimSpace(in.FirstName)
 	if f.FirstName == "" {
 		return fields{}, fmt.Errorf("%w: a first name is required", ErrInvalidPerson)
 	}
@@ -362,14 +362,14 @@ func normalize(in PersonInput) (fields, error) {
 		if *field.value == nil {
 			continue
 		}
-		if field.isName {
-			**field.value = names.CapitalizeLowercase(**field.value)
-		}
 		if !storable(**field.value) || (!field.multiline && hasControl(**field.value)) {
 			return fields{}, fmt.Errorf("%w: the %s contains a character that isn't allowed", ErrInvalidPerson, field.name)
 		}
 		if utf8.RuneCountInString(**field.value) > field.max {
 			return fields{}, fmt.Errorf("%w: the %s is longer than %d characters", ErrInvalidPerson, field.name, field.max)
+		}
+		if field.isName {
+			**field.value = names.CapitalizeLowercase(**field.value)
 		}
 	}
 	if !storable(f.FirstName) || hasControl(f.FirstName) {
@@ -378,6 +378,7 @@ func normalize(in PersonInput) (fields, error) {
 	if utf8.RuneCountInString(f.FirstName) > maxNameLength {
 		return fields{}, fmt.Errorf("%w: the first name is longer than %d characters", ErrInvalidPerson, maxNameLength)
 	}
+	f.FirstName = names.CapitalizeLowercase(f.FirstName)
 	if f.Side != nil && !slices.Contains(sides, *f.Side) {
 		return fields{}, fmt.Errorf("%w: side must be one of %s", ErrInvalidPerson, strings.Join(sides, ", "))
 	}

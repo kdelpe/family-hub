@@ -13,9 +13,6 @@ END $$;
 
 CREATE FUNCTION pg_temp.cap(name TEXT) RETURNS TEXT LANGUAGE sql IMMUTABLE
   RETURN CASE WHEN name = lower(name) THEN initcap(normalize(name, NFC)) ELSE name END;
--- As foldName in internal/admin/access.go, short of dropping accents.
-CREATE FUNCTION pg_temp.fold(name TEXT) RETURNS TEXT LANGUAGE sql IMMUTABLE
-  RETURN btrim(regexp_replace(lower(name), '[^[:alnum:]]+', ' ', 'g'));
 
 UPDATE persons SET
   first_name  = pg_temp.cap(first_name),
@@ -27,8 +24,8 @@ UPDATE persons SET
 WHERE first_name = lower(first_name) OR middle_name = lower(middle_name) OR last_name = lower(last_name)
   OR maiden_name = lower(maiden_name) OR nickname = lower(nickname);
 
--- full_name is the parts joined (first, middle, maiden, last), so it's rebuilt from them; an older request with
--- only full_name has it capitalized the same way.
+-- full_name was joined from the parts, so it's rebuilt when one of them changes, keeping the maiden name only if it
+-- was in there (the app leaves one out that repeats the middle or last name). One with only full_name is capitalized.
 UPDATE access_requests SET
   first_name    = pg_temp.cap(first_name),
   middle_name   = pg_temp.cap(middle_name),
@@ -38,15 +35,16 @@ UPDATE access_requests SET
   related_names = ARRAY(SELECT pg_temp.cap(n) FROM unnest(related_names) WITH ORDINALITY AS r(n, i) ORDER BY i),
   full_name     = CASE
     WHEN first_name IS NULL THEN pg_temp.cap(full_name)
-    ELSE concat_ws(' ', pg_temp.cap(first_name), pg_temp.cap(middle_name),
-      CASE WHEN pg_temp.fold(maiden_name) IN (pg_temp.fold(middle_name), pg_temp.fold(last_name)) THEN NULL
-        ELSE pg_temp.cap(maiden_name) END,
-      pg_temp.cap(last_name))
+    WHEN first_name = lower(first_name) OR middle_name = lower(middle_name) OR maiden_name = lower(maiden_name)
+      OR last_name = lower(last_name)
+      THEN concat_ws(' ', pg_temp.cap(first_name), pg_temp.cap(middle_name),
+        CASE WHEN full_name = concat_ws(' ', first_name, middle_name, maiden_name, last_name) THEN pg_temp.cap(maiden_name) END,
+        pg_temp.cap(last_name))
+    ELSE full_name
   END
 WHERE full_name = lower(full_name) OR first_name = lower(first_name) OR middle_name = lower(middle_name)
   OR maiden_name = lower(maiden_name) OR last_name = lower(last_name) OR nickname = lower(nickname)
   OR EXISTS (SELECT 1 FROM unnest(related_names) n WHERE n = lower(n));
 
 DROP FUNCTION pg_temp.cap(TEXT);
-DROP FUNCTION pg_temp.fold(TEXT);
 COMMIT;
