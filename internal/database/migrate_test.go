@@ -360,3 +360,53 @@ func TestSessionsAreCappedAt30Days(t *testing.T) {
 		})
 	}
 }
+
+func TestMigration17CapitalizesLowercaseNames(t *testing.T) {
+	db := newTestSchema(t)
+	before := fstest.MapFS{}
+	require.NoError(t, fs.WalkDir(embedded, "migrations", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || strings.Compare(d.Name(), "000017") >= 0 {
+			return err
+		}
+		data, err := fs.ReadFile(embedded, path)
+		before[path] = &fstest.MapFile{Data: data}
+		return err
+	}))
+	require.NoError(t, migrateUp(t.Context(), before, db.url))
+	db.exec(t, `
+		INSERT INTO persons (first_name, middle_name, last_name, maiden_name, nickname) VALUES
+		  ('marie rose', 'émile', 'jean-louis', 'o''neil', 'ti k'),
+		  ('McDonald', NULL, 'de la Cruz', NULL, NULL);
+		INSERT INTO access_requests (full_name, first_name, middle_name, maiden_name, last_name, nickname, email, source) VALUES
+		  ('darline monestime pluviose', 'darline', NULL, 'monestime', 'pluviose', 'dede', 'darline@example.com', 'self'),
+		  ('Darline Pluviose', 'Darline', NULL, 'pluviose', 'Pluviose', NULL, 'twice@example.com', 'self');
+		INSERT INTO access_requests (full_name, email, source) VALUES ('older request', 'older@example.com', 'self')`)
+
+	require.NoError(t, MigrateUp(t.Context(), db.url))
+
+	type person struct{ First, Middle, Last, Maiden, Nick *string }
+	rows, err := db.conn.Query(t.Context(), `SELECT first_name, middle_name, last_name, maiden_name, nickname FROM persons ORDER BY created_at, first_name`)
+	require.NoError(t, err)
+	people, err := pgx.CollectRows(rows, pgx.RowToStructByPos[person])
+	require.NoError(t, err)
+	s := func(v string) *string { return &v }
+	assert.ElementsMatch(t, []person{
+		{s("Marie Rose"), s("Émile"), s("Jean-Louis"), s("O'Neil"), s("Ti K")},
+		{s("McDonald"), nil, s("de la Cruz"), nil, nil},
+	}, people)
+
+	rows, err = db.conn.Query(t.Context(), `SELECT email, full_name, coalesce(nickname, '') FROM access_requests`)
+	require.NoError(t, err)
+	got := map[string][2]string{}
+	for rows.Next() {
+		var email, full, nick string
+		require.NoError(t, rows.Scan(&email, &full, &nick))
+		got[email] = [2]string{full, nick}
+	}
+	require.NoError(t, rows.Err())
+	assert.Equal(t, map[string][2]string{
+		"darline@example.com": {"Darline Monestime Pluviose", "Dede"},
+		"twice@example.com":   {"Darline Pluviose", ""},
+		"older@example.com":   {"Older Request", ""},
+	}, got)
+}
