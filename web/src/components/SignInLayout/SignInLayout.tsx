@@ -7,7 +7,9 @@ import { ChurchScene, Sky } from './ChurchScene'
 import styles from './SignInLayout.module.css'
 
 const setLean = (scene: HTMLElement | null, mx: number) => {
-  scene?.querySelectorAll<HTMLElement>(':scope > *').forEach((layer) => layer.style.setProperty('--mx', mx.toFixed(3)))
+  for (const layer of scene?.children ?? []) {
+    if (layer instanceof HTMLElement || layer instanceof SVGElement) layer.style.setProperty('--mx', mx.toFixed(3))
+  }
 }
 
 // The parent route of the pages before sign-in and First setup: the sunset over the home church, a brand bar, then
@@ -31,10 +33,9 @@ export function SignInLayout() {
     })
   }
   useEffect(() => {
-    if (!still) return
     cancelAnimationFrame(frame.current)
     frame.current = 0
-    setLean(scene.current, 0)
+    setLean(scene.current, still ? 0 : target.current)
   }, [still])
   useEffect(() => () => cancelAnimationFrame(frame.current), [])
 

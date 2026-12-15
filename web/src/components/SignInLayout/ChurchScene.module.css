@@ -218,7 +218,7 @@
   }
 }
 
-/* Pause motion (or the system's reduced motion) holds the trees and clouds where they are. */
+/* Pause motion holds the trees and clouds where they are (base.css already stops them for reduced motion). */
 .sky[data-still] *,
 .scene[data-still] * {
   animation-play-state: paused;

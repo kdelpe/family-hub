@@ -115,12 +115,6 @@ export function Login() {
             {signIn.isPending ? 'Signing in…' : 'Sign in'}
           </button>
         </form>
-        <p className={styles.requestAccess}>
-          New to the family hub?{' '}
-          <Link to="/auth/request-access" className={styles.strong}>
-            Request access
-          </Link>
-        </p>
       </main>
     </>
   )

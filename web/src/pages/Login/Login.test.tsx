@@ -67,7 +67,6 @@ describe('Login', () => {
     renderLogin()
 
     expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Request access' })).toHaveAttribute('href', '/auth/request-access')
   })
 
   it.each([
