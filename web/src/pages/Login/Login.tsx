@@ -7,7 +7,6 @@ import { ApiError } from '../../api/client'
 import { PasswordInput } from '../../components/PasswordInput/PasswordInput'
 import { errorMessage } from '../../lib/errorMessage'
 import { signInNotice, signInNoticeText } from '../../lib/signInNotice'
-import page from '../../styles/signInForm.module.css'
 import styles from './Login.module.css'
 
 export function Login() {
@@ -55,24 +54,28 @@ export function Login() {
   return (
     <>
       <title>Sign in — Pluviose Family Hub</title>
-      <main className={page.main}>
-        <form className={page.form} onSubmit={onSubmit}>
-          <h1 className={page.title}>Sign in</h1>
-          {notice && (
-            // Read out with the password box, where the cursor lands: a message already there on arrival isn't announced.
-            <p id="si-notice" className={styles.notice}>
-              {signInNoticeText[notice.notice]}
-            </p>
-          )}
+      <main className={styles.main}>
+        <h1 lang="ht" className={styles.title}>
+          Byenveni lakay
+        </h1>
+        <p className={styles.welcome}>Welcome home.</p>
+        {notice && (
+          // Read out with the password box, where the cursor lands: a message already there on arrival isn't announced.
+          <p id="si-notice" className={styles.notice}>
+            {signInNoticeText[notice.notice]}
+          </p>
+        )}
 
-          <div className={page.field}>
-            <label htmlFor="si-email" className={page.label}>
+        <form aria-label="Sign in" className={styles.form} onSubmit={onSubmit}>
+          <div className={styles.fields}>
+            <label htmlFor="si-email" className="visually-hidden">
               Email
             </label>
             <input
               id="si-email"
               type="email"
               autoComplete="email"
+              placeholder="Email"
               required
               readOnly={signIn.isPending}
               value={email}
@@ -80,21 +83,15 @@ export function Login() {
                 setEmail(event.target.value)
                 clearError()
               }}
-              className={page.input}
+              className={styles.field}
             />
-          </div>
-          <div className={page.field}>
-            <div className={styles.labelRow}>
-              <label htmlFor="si-pw" className={page.label}>
-                Password
-              </label>
-              <Link to="/auth/forgot" className={styles.small}>
-                Forgot password?
-              </Link>
-            </div>
+            <label htmlFor="si-pw" className="visually-hidden">
+              Password
+            </label>
             <PasswordInput
               id="si-pw"
               autoComplete="current-password"
+              placeholder="Password"
               describedBy={notice ? 'si-notice' : undefined}
               readOnly={signIn.isPending}
               value={password}
@@ -102,19 +99,23 @@ export function Login() {
                 setPassword(value)
                 clearError()
               }}
+              className={styles.passwordBox}
             />
           </div>
 
           {error && (
-            <p role="alert" className={page.error}>
+            <p role="alert" className={styles.error}>
               {error}
             </p>
           )}
 
-          <button type="submit" aria-disabled={signIn.isPending} className={`pill ${page.primary}`}>
+          <button type="submit" aria-disabled={signIn.isPending} className={`pill ${styles.go}`}>
             {signIn.isPending ? 'Signing in…' : 'Sign in'}
           </button>
         </form>
+        <Link to="/auth/forgot" className={styles.forgot}>
+          Forgot your password?
+        </Link>
       </main>
     </>
   )
@@ -122,7 +123,7 @@ export function Login() {
 
 function loginErrorMessage(error: Error): string {
   if (error instanceof ApiError && error.status === 401) {
-    return 'That email and password don’t match. Check them and try again, or use Forgot password.'
+    return 'That email and password don’t match. Check them and try again, or use “Forgot your password?”.'
   }
   return errorMessage(error)
 }

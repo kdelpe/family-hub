@@ -11,13 +11,26 @@ type Props = {
   initiallyShown?: boolean
   describedBy?: string
   invalid?: boolean
+  placeholder?: string
+  className?: string
 }
 
 // The label stays with the page.
-export function PasswordInput({ id, autoComplete, value, onChange, readOnly, initiallyShown = false, describedBy, invalid }: Props) {
+export function PasswordInput({
+  id,
+  autoComplete,
+  value,
+  onChange,
+  readOnly,
+  initiallyShown = false,
+  describedBy,
+  invalid,
+  placeholder,
+  className,
+}: Props) {
   const [shown, setShown] = useState(initiallyShown)
   return (
-    <div className={styles.box}>
+    <div className={className ? `${styles.box} ${className}` : styles.box}>
       <input
         id={id}
         type={shown ? 'text' : 'password'}
@@ -28,6 +41,7 @@ export function PasswordInput({ id, autoComplete, value, onChange, readOnly, ini
         onChange={(event) => onChange(event.target.value)}
         aria-describedby={describedBy}
         aria-invalid={invalid || undefined}
+        placeholder={placeholder}
         className={styles.input}
       />
       <button type="button" aria-pressed={shown} onClick={() => setShown(!shown)} className={styles.reveal}>

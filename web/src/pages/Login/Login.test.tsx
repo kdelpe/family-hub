@@ -66,7 +66,9 @@ describe('Login', () => {
     stubLogin()
     renderLogin()
 
-    expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Byenveni lakay' })).toBeInTheDocument()
+    expect(screen.getByRole('form', { name: 'Sign in' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Forgot your password?' })).toHaveAttribute('href', '/auth/forgot')
   })
 
   it.each([
@@ -175,7 +177,7 @@ describe('Login', () => {
     {
       name: 'wrong email or password',
       login: { status: 401, body: { error: { code: 'invalid_credentials', message: 'x' } } },
-      want: 'That email and password don’t match. Check them and try again, or use Forgot password.',
+      want: 'That email and password don’t match. Check them and try again, or use “Forgot your password?”.',
     },
     {
       name: 'too many tries',
