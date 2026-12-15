@@ -148,78 +148,76 @@
   --font-sans: 'Source Sans 3', system-ui, sans-serif;
 }
 
-/* Night on the pages before sign-in (SignInLayout's data-sunset), when the device is in dark mode; the church's windows are the only lights on. */
-@media (prefers-color-scheme: dark) {
-  :root:has([data-sunset]) {
-    color-scheme: dark;
-    --bg: #111a30;
-    --sunset-high: #111a30;
-    --sunset-low: #2b3352;
-    --sun-core: #f4f1e6;
-    --sun-glow: #8d97b8;
-    --cloud: rgb(200 210 235 / 14%);
-    --mountains: #39405a;
-    --hill: #34454a;
-    --land: #2d3b3a;
-    --scene-shadow: rgb(0 0 0 / 35%);
-    --church-wood: #332a35;
-    --church-trim: #72747f;
-    --church-iron: #3a3b46;
-    --church-ink: #202331;
-    --church-white: #737683;
-    --church-pillar: #6e6c6a;
-    --church-pillar-cap: #262836;
-    --church-outline: #525056;
-    --church-stone: #6c6b69;
-    --church-mid-wood: #392e38;
-    --church-dark-wood: #2c2631;
-    --church-baluster: #6e7078;
-    --church-cornice: #70727b;
-    --church-ornament: #414b47;
-    --church-tower-frame: #3f3138;
-    --church-wood-deep: #272430;
-    --church-band: #71737b;
-    --church-gable: #6e6f73;
-    --church-wall: #6d6a64;
-    --church-wall-shade: #696764;
-    --church-lattice: #65605a;
-    --church-step: #656770;
-    --church-spire: #57353c;
-    --flag-red: #523743;
-    --church-lattice-hole: #4e4844;
-    --church-spire-shade: #472c35;
-    --curb-green: #304544;
-    --church-belfry-ledge: #2c2a36;
-    --church-belfry-shade: #272632;
-    --tree-trunk: #46434a;
-    --flag-blue: #2f3c5a;
-    --tree-leaf: #3f4d53;
-    --mango-fruit: #634c3a;
-    --coconut: #393338;
-    --church-glass: #f5c76a;
-    --text: #f3eee4;
-    --text-2: #d6cfc2;
-    --muted: #b3ab9d;
-    --field-cream: rgb(24 30 50 / 82%);
-    --pill-cream: rgb(24 30 50 / 78%);
-    --input-border: #5f6885;
-    --warning-tint: #4b302b;
-    --accent-hover: #bfe0d1;
-    --avatar: #3a4260;
-    --divider: rgb(255 255 255 / 12%);
-    --switch-off: #6f7690;
-    --church-oculus: #f5c76a;
-    --stars:
-    radial-gradient(1.5px 1.5px at 12% 18%, #ffffff 50%, transparent 51%),
-    radial-gradient(1px 1px at 27% 52%, #ffffff 50%, transparent 51%),
-    radial-gradient(1.5px 1.5px at 44% 12%, #ffffff 50%, transparent 51%),
-    radial-gradient(1px 1px at 63% 40%, #ffffff 50%, transparent 51%),
-    radial-gradient(1.5px 1.5px at 78% 16%, #ffffff 50%, transparent 51%),
-    radial-gradient(1px 1px at 90% 60%, #ffffff 50%, transparent 51%),
-    radial-gradient(1px 1px at 6% 75%, #ffffff 50%, transparent 51%),
-    radial-gradient(1px 1px at 52% 70%, #ffffff 50%, transparent 51%);
-    --accent: #7cbfa3;
-    --on-accent: #0f1f1a;
-    --border: #4a5270;
-  }
+/* Night on the pages before sign-in (SignInLayout's data-sunset) in Dark mode, set in My profile; the church's windows are the only lights on. The signed-in pages have no dark colours yet. */
+:root[data-theme='dark']:has([data-sunset]) {
+  color-scheme: dark;
+  --bg: #111a30;
+  --sunset-high: #111a30;
+  --sunset-low: #2b3352;
+  --sun-core: #f4f1e6;
+  --sun-glow: #8d97b8;
+  --cloud: rgb(200 210 235 / 14%);
+  --mountains: #39405a;
+  --hill: #34454a;
+  --land: #2d3b3a;
+  --scene-shadow: rgb(0 0 0 / 35%);
+  --church-wood: #332a35;
+  --church-trim: #72747f;
+  --church-iron: #3a3b46;
+  --church-ink: #202331;
+  --church-white: #737683;
+  --church-pillar: #6e6c6a;
+  --church-pillar-cap: #262836;
+  --church-outline: #525056;
+  --church-stone: #6c6b69;
+  --church-mid-wood: #392e38;
+  --church-dark-wood: #2c2631;
+  --church-baluster: #6e7078;
+  --church-cornice: #70727b;
+  --church-ornament: #414b47;
+  --church-tower-frame: #3f3138;
+  --church-wood-deep: #272430;
+  --church-band: #71737b;
+  --church-gable: #6e6f73;
+  --church-wall: #6d6a64;
+  --church-wall-shade: #696764;
+  --church-lattice: #65605a;
+  --church-step: #656770;
+  --church-spire: #57353c;
+  --flag-red: #523743;
+  --church-lattice-hole: #4e4844;
+  --church-spire-shade: #472c35;
+  --curb-green: #304544;
+  --church-belfry-ledge: #2c2a36;
+  --church-belfry-shade: #272632;
+  --tree-trunk: #46434a;
+  --flag-blue: #2f3c5a;
+  --tree-leaf: #3f4d53;
+  --mango-fruit: #634c3a;
+  --coconut: #393338;
+  --church-glass: #f5c76a;
+  --text: #f3eee4;
+  --text-2: #d6cfc2;
+  --muted: #b3ab9d;
+  --field-cream: rgb(24 30 50 / 82%);
+  --pill-cream: rgb(24 30 50 / 78%);
+  --input-border: #5f6885;
+  --warning-tint: #4b302b;
+  --accent-hover: #bfe0d1;
+  --avatar: #3a4260;
+  --divider: rgb(255 255 255 / 12%);
+  --switch-off: #6f7690;
+  --church-oculus: #f5c76a;
+  --stars:
+  radial-gradient(1.5px 1.5px at 12% 18%, #ffffff 50%, transparent 51%),
+  radial-gradient(1px 1px at 27% 52%, #ffffff 50%, transparent 51%),
+  radial-gradient(1.5px 1.5px at 44% 12%, #ffffff 50%, transparent 51%),
+  radial-gradient(1px 1px at 63% 40%, #ffffff 50%, transparent 51%),
+  radial-gradient(1.5px 1.5px at 78% 16%, #ffffff 50%, transparent 51%),
+  radial-gradient(1px 1px at 90% 60%, #ffffff 50%, transparent 51%),
+  radial-gradient(1px 1px at 6% 75%, #ffffff 50%, transparent 51%),
+  radial-gradient(1px 1px at 52% 70%, #ffffff 50%, transparent 51%);
+  --accent: #7cbfa3;
+  --on-accent: #0f1f1a;
+  --border: #4a5270;
 }

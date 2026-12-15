@@ -8,11 +8,13 @@ import { followSessionChanges } from './api/auth'
 import { createQueryClient } from './api/queryClient'
 import { MotionPreferences } from './app/MotionPreferences'
 import { routes } from './app/routes'
+import { applyTheme } from './lib/theme'
 import { Toaster } from './components/Toaster/Toaster'
 import './styles/fonts.css'
 import './styles/tokens.css'
 import './styles/base.css'
 
+applyTheme()
 const queryClient = createQueryClient()
 followSessionChanges(queryClient)
 const router = createBrowserRouter(routes)
