@@ -143,6 +143,15 @@
   pointer-events: none;
 }
 
+/* Stars in the top of the sky only, however tall the page grows; none by day. */
+.sky::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 45vh;
+  background: var(--stars);
+}
+
 .sun {
   position: absolute;
   left: 83%;
