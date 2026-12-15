@@ -93,6 +93,32 @@ export function AccountMenu({ initials, name, waiting, linked }: { initials: str
                 </Link>
               </span>
             </div>
+            <p id={accountId} className={styles.groupLabel}>
+              Account
+            </p>
+            <div role="group" aria-labelledby={accountId} className={styles.group}>
+              <Link to="/account" onClick={() => setOpen(false)} className={styles.item}>
+                <MenuIcon name="lock" className={styles.icon} />
+                <span className={styles.label}>Change password</span>
+                <span aria-hidden="true" className={styles.chevron}>
+                  ›
+                </span>
+              </Link>
+              {/* Light by default; only the pages before sign-in have a dark look so far (design-notes §1). */}
+              <button
+                type="button"
+                role="switch"
+                aria-checked={dark}
+                onClick={() => setTheme(dark ? 'light' : 'dark')}
+                className={styles.item}
+              >
+                <MenuIcon name="moon" className={styles.icon} />
+                <span className={styles.label}>Dark mode</span>
+                <span aria-hidden="true" className={styles.track}>
+                  <span className={styles.knob} />
+                </span>
+              </button>
+            </div>
             <p id={familyId} className={styles.groupLabel}>
               Family
             </p>
@@ -119,32 +145,6 @@ export function AccountMenu({ initials, name, waiting, linked }: { initials: str
                   </span>
                 </Link>
               )}
-            </div>
-            <p id={accountId} className={styles.groupLabel}>
-              Account
-            </p>
-            <div role="group" aria-labelledby={accountId} className={styles.group}>
-              <Link to="/account" onClick={() => setOpen(false)} className={styles.item}>
-                <MenuIcon name="lock" className={styles.icon} />
-                <span className={styles.label}>Change password</span>
-                <span aria-hidden="true" className={styles.chevron}>
-                  ›
-                </span>
-              </Link>
-              {/* Light by default; only the pages before sign-in have a dark look so far (design-notes §1). */}
-              <button
-                type="button"
-                role="switch"
-                aria-checked={dark}
-                onClick={() => setTheme(dark ? 'light' : 'dark')}
-                className={styles.item}
-              >
-                <MenuIcon name="moon" className={styles.icon} />
-                <span className={styles.label}>Dark mode</span>
-                <span aria-hidden="true" className={styles.track}>
-                  <span className={styles.knob} />
-                </span>
-              </button>
             </div>
             <div className={`${styles.group} ${styles.foot}`}>
               <button type="button" onClick={() => !busy && signOut.mutate()} aria-disabled={busy || undefined} className={`${styles.item} ${styles.signOut}`}>
