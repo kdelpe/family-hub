@@ -216,7 +216,7 @@ export function RequestAccess() {
             password, and you’re in.
           </p>
           <div className={page.actions}>
-            <Link to="/auth/login" className={page.ghost}>
+            <Link to="/auth/login" className={`pill ${page.ghost}`}>
               Back to sign in
             </Link>
           </div>
@@ -240,7 +240,7 @@ export function RequestAccess() {
   return (
     <main className={page.main}>
       <title>Request access — Pluviose Family Hub</title>
-      <form noValidate aria-labelledby="ra-title" className={styles.form} onSubmit={onSubmit}>
+      <form noValidate aria-labelledby="ra-title" className={page.steps} onSubmit={onSubmit}>
         <div
           role="progressbar"
           aria-label="Request access"
@@ -248,14 +248,14 @@ export function RequestAccess() {
           aria-valuemax={steps.length}
           aria-valuenow={index + 1}
           aria-valuetext={`Step ${index + 1} of ${steps.length}`}
-          className={styles.progress}
+          className={page.progress}
         >
           <span style={{ width: `${((index + 1) / steps.length) * 100}%` }} />
         </div>
-        <p className={styles.count}>
+        <p aria-hidden="true" className={page.count}>
           {index + 1} of {steps.length}
         </p>
-        <div key={step} className={styles.step}>
+        <div key={step} className={page.step}>
           {step === 'about' && (
             <>
               <h1 id="ra-title" tabIndex={-1} className="visually-hidden">
@@ -418,7 +418,7 @@ export function RequestAccess() {
               <label htmlFor="ra-note" className="visually-hidden">
                 Note for the admins
               </label>
-              <textarea id="ra-note" rows={4} maxLength={maxNoteLength} value={answers.note} onChange={(e) => set('note')(e.target.value)} className={styles.note} />
+              <textarea id="ra-note" rows={4} maxLength={maxNoteLength} value={answers.note} onChange={(e) => set('note')(e.target.value)} className={`${page.textarea} ${styles.note}`} />
             </>
           )}
 
@@ -450,12 +450,12 @@ export function RequestAccess() {
 
           <div className={styles.actions}>
             {index > 0 && (
-              <button type="button" className={page.ghost} onClick={() => goTo(steps[index - 1]!, { editing })}>
+              <button type="button" className={`pill ${page.ghost}`} onClick={() => goTo(steps[index - 1]!, { editing })}>
                 Back
               </button>
             )}
             {/* aria-disabled, not disabled: it keeps keyboard focus while sending. */}
-            <button type="submit" aria-disabled={send.isPending} className={page.go}>
+            <button type="submit" aria-disabled={send.isPending} className={`pill ${page.go}`}>
               {step === 'review' ? (send.isPending ? 'Sending…' : 'Send my request') : 'Continue'}
             </button>
           </div>

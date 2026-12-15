@@ -1,5 +1,4 @@
 .page {
-  --card-width: 480px;
   --ground: min(140px, 15vh);
   --tree-gap: min(48px, 4.5vh);
   --church: min(340px, 36vh, 60vw);

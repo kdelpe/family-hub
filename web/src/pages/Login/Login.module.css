@@ -92,8 +92,8 @@
 }
 
 .error {
-  composes: error from '../../styles/signInForm.module.css';
-  border-radius: 18px;
+  composes: error from '../../styles/sunsetPage.module.css';
+  margin: 0;
 }
 
 .go {

@@ -22,43 +22,6 @@ const contact = (id: string, kind: string, value: string, platform: string | nul
   shared_with_you: false,
 })
 
-const person = (id: string, first_name: string, last_name: string, side: string | null = 'first', is_deceased = false) => ({
-  id,
-  first_name,
-  last_name,
-  side,
-  gender: 'unknown',
-  is_deceased,
-})
-const parent = (parent_id: string, child_id: string, subtype = 'biological') => ({ id: `${parent_id}-${child_id}`, type: 'parent_child', subtype, parent_id, child_id })
-
-const tree = {
-  persons: [
-    person('lucien', 'Lucien', 'Pluviose'),
-    person('rose', 'Rose', 'Pluviose'),
-    person('frantz', 'Frantz', 'Pluviose'),
-    person('mirlande', 'Mirlande', 'Pluviose'),
-    person('darline', 'Darline', 'Pluviose'),
-    person('paul', 'Paul', 'Pluviose'),
-    person('maya', 'Maya', 'Pluviose'),
-    person('fritz', 'Fritz', 'Pluviose'),
-    person('ghost', 'Ghost', 'Pluviose', 'first', true),
-    person('foster', 'Foster', 'Parent'),
-  ],
-  relationships: [
-    parent('lucien', 'frantz'),
-    parent('rose', 'frantz'),
-    parent('frantz', 'darline'),
-    parent('mirlande', 'darline'),
-    parent('foster', 'darline', 'foster'),
-    parent('lucien', 'paul'),
-    parent('rose', 'paul'),
-    parent('paul', 'maya'),
-    parent('paul', 'fritz'),
-    parent('paul', 'ghost'),
-  ],
-}
-
 function renderPage(over: Record<string, Answer> = {}) {
   const answers: Record<string, Answer> = {
     'GET /api/auth/me': { status: 200, body: darlineLogin },
@@ -67,7 +30,6 @@ function renderPage(over: Record<string, Answer> = {}) {
       status: 200,
       body: { person_id: 'darline', contacts: [contact('ig', 'social', '@darline.m', 'instagram'), contact('mobile', 'phone', '555-010-6624'), contact('mail', 'email', 'darline@example.com')] },
     },
-    'GET /api/tree': { status: 200, body: tree },
     ...over,
   }
   const fetch = vi.fn((url: string, init?: RequestInit) => {
@@ -81,6 +43,7 @@ function renderPage(over: Record<string, Answer> = {}) {
     [
       { path: '/setup', element: <FirstSetup /> },
       { path: '/', element: <p>Home page</p> },
+      { path: '/tree', element: <p>Tree page</p> },
       { path: '/auth/login', element: <p>Sign in page</p> },
     ],
     { initialEntries: ['/setup'] },
@@ -104,23 +67,22 @@ afterEach(() => {
 })
 
 describe('FirstSetup', () => {
-  it('walks through the three steps and back, saving nothing unchanged', async () => {
+  it('walks through the two steps and back, saving nothing unchanged', async () => {
     const { fetch } = renderPage()
     expect(await screen.findByLabelText('A line or two about you')).toHaveValue('Physical therapist in Miami.')
-    expect(screen.getByText('Step 1 of 3')).toBeInTheDocument()
+    expect(screen.getByText('1 of 2')).toBeInTheDocument()
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuetext', 'Step 1 of 2')
     expect(screen.getByText('DP')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Back' })).not.toBeInTheDocument()
 
     click('Continue')
     expect(screen.getByRole('heading', { name: 'How can family reach you?' })).toHaveFocus()
-    expect(screen.getByText('Step 2 of 3')).toBeInTheDocument()
-
-    click('Skip for now')
-    expect(screen.getByRole('heading', { name: 'Here’s your place in the family' })).toHaveFocus()
+    expect(screen.getByText('2 of 2')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Skip for now' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument()
 
     click('Back')
-    expect(screen.getByRole('heading', { name: 'How can family reach you?' })).toHaveFocus()
+    expect(screen.getByRole('heading', { name: 'Let the family see who you are' })).toHaveFocus()
     expect(sent(fetch, 'PATCH', '/api/persons/darline')).toEqual([])
   })
 
@@ -154,7 +116,7 @@ describe('FirstSetup', () => {
     click('Continue')
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Bio is too long.')
-    expect(screen.getByText('Step 1 of 3')).toBeInTheDocument()
+    expect(screen.getByText('1 of 2')).toBeInTheDocument()
   })
 
   it('clears a failed save’s message when you skip the story', async () => {
@@ -166,7 +128,7 @@ describe('FirstSetup', () => {
     click('Skip for now')
     click('Back')
 
-    expect(screen.getByText('Step 1 of 3')).toBeInTheDocument()
+    expect(screen.getByText('1 of 2')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
@@ -216,15 +178,14 @@ describe('FirstSetup', () => {
     fireEvent.click(toggle)
     await vi.waitFor(() => expect(toggle).toHaveAttribute('aria-disabled', 'true'))
 
-    for (const name of ['Continue', 'Back', 'Skip for now']) {
-      click(name)
-      expect(screen.getByText('Step 2 of 3')).toBeInTheDocument()
-    }
+    click('Back')
+    fireEvent.click(screen.getByRole('link', { name: 'See my family tree' }))
+    expect(screen.getByText('2 of 2')).toBeInTheDocument()
     await act(async () => finish(new Response(JSON.stringify({ error: { code: 'internal', message: 'x' } }), { status: 500 })))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong')
-    click('Continue')
-    expect(screen.getByText('Step 3 of 3')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('link', { name: 'See my family tree' }))
+    expect(screen.getByText('Tree page')).toBeInTheDocument()
   })
 
   it('lists your rows in the usual order', async () => {
@@ -248,92 +209,14 @@ describe('FirstSetup', () => {
     expect(await screen.findByText('Nothing here yet. You can add a phone, email or address on My profile.')).toBeInTheDocument()
   })
 
-  it('shows your grandparents, parents and living cousins from the tree', async () => {
+  it('ends on the family tree', async () => {
     renderPage()
     await screen.findByLabelText('A line or two about you')
     click('Continue')
-    click('Continue')
 
-    expect(await screen.findByText('Lucien Pluviose')).toBeInTheDocument()
-    expect(screen.getByText('Rose Pluviose')).toBeInTheDocument()
-    expect(screen.getByText('Frantz Pluviose')).toBeInTheDocument()
-    expect(screen.getByText('Mirlande Pluviose')).toBeInTheDocument()
-    expect(screen.queryByText('Foster Parent')).not.toBeInTheDocument()
-    expect(screen.getByText('Darline · You')).toBeInTheDocument()
-    expect(
-      screen.getByText('Your cousins Maya and Fritz are here too. Something look wrong? Let an admin know and they’ll fix it.'),
-    ).toBeInTheDocument()
-  })
+    fireEvent.click(screen.getByRole('link', { name: 'See my family tree' }))
 
-  it('leaves out the Monestime side’s grandparents and cousins, but not a parent from it', async () => {
-    renderPage({
-      'GET /api/tree': {
-        status: 200,
-        body: {
-          persons: [
-            ...tree.persons.filter((p) => p.id !== 'mirlande'),
-            person('mirlande', 'Mirlande', 'Pluviose', 'second'),
-            person('odette', 'Odette', 'Monestime', 'second'),
-            person('serge', 'Serge', 'Monestime', 'second'),
-            person('kerline', 'Kerline', 'Monestime', 'second'),
-          ],
-          relationships: [...tree.relationships, parent('odette', 'mirlande'), parent('odette', 'serge'), parent('serge', 'kerline')],
-        },
-      },
-    })
-    await screen.findByLabelText('A line or two about you')
-    click('Continue')
-    click('Continue')
-
-    expect(await screen.findByText('Lucien Pluviose')).toBeInTheDocument()
-    expect(screen.getByText('Mirlande Pluviose')).toBeInTheDocument()
-    expect(screen.queryByText('Odette Monestime')).not.toBeInTheDocument()
-    expect(
-      screen.getByText('Your cousins Maya and Fritz are here too. Something look wrong? Let an admin know and they’ll fix it.'),
-    ).toBeInTheDocument()
-  })
-
-  it('counts a cousin your parents also fostered, and names three before “and N more”', async () => {
-    const extra = ['sabine', 'lise', 'jean'].map((id) => person(id, id[0]!.toUpperCase() + id.slice(1), 'Pluviose'))
-    renderPage({
-      'GET /api/tree': {
-        status: 200,
-        body: {
-          persons: [...tree.persons, ...extra],
-          relationships: [...tree.relationships, ...extra.map((p) => parent('paul', p.id)), parent('frantz', 'maya', 'foster')],
-        },
-      },
-    })
-    await screen.findByLabelText('A line or two about you')
-    click('Continue')
-    click('Continue')
-
-    expect(
-      await screen.findByText('Your cousins Maya, Fritz, Sabine and 2 more are here too. Something look wrong? Let an admin know and they’ll fix it.'),
-    ).toBeInTheDocument()
-  })
-
-  it('says so when your parents aren’t in the tree yet', async () => {
-    renderPage({ 'GET /api/tree': { status: 200, body: { persons: [person('darline', 'Darline', 'Pluviose')], relationships: [] } } })
-    await screen.findByLabelText('A line or two about you')
-    click('Continue')
-    click('Continue')
-
-    expect(
-      await screen.findByText('Your parents aren’t in the tree yet. Something look wrong? Let an admin know and they’ll fix it.'),
-    ).toBeInTheDocument()
-    expect(screen.queryByText('Grandparents')).not.toBeInTheDocument()
-  })
-
-  it('ends on the home page', async () => {
-    renderPage()
-    await screen.findByLabelText('A line or two about you')
-    click('Continue')
-    click('Continue')
-
-    fireEvent.click(screen.getByRole('link', { name: 'Go to my home page' }))
-
-    expect(screen.getByText('Home page')).toBeInTheDocument()
+    expect(screen.getByText('Tree page')).toBeInTheDocument()
   })
 
   it.each([
