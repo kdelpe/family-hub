@@ -1,26 +1,64 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { expect, it } from 'vitest'
 
+import { useMotionPaused } from '../../lib/motion'
 import { SignInLayout } from './SignInLayout'
 
 const renderAt = (path: string) => {
   const router = createMemoryRouter([{ element: <SignInLayout />, children: [{ path, element: <main>Page</main> }] }], {
     initialEntries: [path],
   })
-  render(<RouterProvider router={router} />)
+  return render(<RouterProvider router={router} />)
 }
 
 it.each([
-  { path: '/auth/forgot', signInLink: true },
-  { path: '/auth/request-access', signInLink: true },
-  { path: '/auth/login', signInLink: false },
-  { path: '/setup', signInLink: false },
-])('puts the brand bar over $path, with a sign-in link: $signInLink', ({ path, signInLink }) => {
-  renderAt(path)
+  { path: '/auth/login', link: 'Request access', to: '/auth/request-access', scene: 'full' },
+  { path: '/auth/forgot', link: 'Sign in', to: '/auth/login', scene: 'back' },
+  { path: '/auth/request-access', link: 'Sign in', to: '/auth/login', scene: 'back' },
+  { path: '/auth/set-password', link: 'Sign in', to: '/auth/login', scene: 'back' },
+])('puts the brand bar and the church over $path, linking to $link', ({ path, link, to, scene }) => {
+  const { container } = renderAt(path)
 
-  expect(screen.getByRole('banner')).toHaveTextContent('PluvioseFamily Hub')
-  expect(screen.queryByRole('link', { name: 'Sign in' }) !== null).toBe(signInLink)
+  expect(screen.getByRole('banner')).toHaveTextContent('Pluviose Family Hub')
+  expect(screen.getByRole('link', { name: link })).toHaveAttribute('href', to)
   expect(screen.getByRole('main')).toHaveTextContent('Page')
+  expect(container.querySelector('[data-scene]')).toHaveAttribute('data-scene', scene)
+})
+
+it('puts the brand bar and the church over First setup, with no link', () => {
+  const { container } = renderAt('/setup')
+
+  expect(screen.getByRole('banner')).toHaveTextContent('Pluviose Family Hub')
+  expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  expect(screen.getByRole('main')).toHaveTextContent('Page')
+  expect(container.querySelector('[data-scene]')).toHaveAttribute('data-scene', 'back')
+})
+
+it('holds the scene still while motion is paused', () => {
+  let setPaused: (paused: boolean) => void = () => {}
+  function Pause() {
+    setPaused = useMotionPaused()[1]
+    return null
+  }
+  render(<Pause />)
+  const { container } = renderAt('/auth/login')
+  const page = container.querySelector('[data-scene]')
+  expect(page).not.toHaveAttribute('data-still')
+
+  act(() => setPaused(true))
+  try {
+    expect(page).toHaveAttribute('data-still')
+  } finally {
+    act(() => setPaused(false))
+  }
+})
+
+it('keeps the scene out of the accessibility tree', () => {
+  const { container } = renderAt('/auth/login')
+
+  const drawings = container.querySelectorAll('svg')
+  expect(drawings.length).toBeGreaterThan(5)
+  drawings.forEach((svg) => expect(svg.closest('[aria-hidden="true"]')).not.toBeNull())
 })
