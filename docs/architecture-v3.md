@@ -45,7 +45,7 @@ A private, invite-only, multi-generational family archive: interactive family tr
 | Logs | zerolog | JSON on stderr; each request's logger travels in its context (`zerolog.Ctx`) |
 | DB access | pgx v5 pool + **sqlc** | Typed queries from `.sql` files; no runtime reflection. Generated types are plain Go: `uuid.UUID` (`github.com/google/uuid`), `time.Time`, `time.Duration` for intervals, and pointers for nullable columns (`sqlc.yaml` overrides) |
 | Migrations | golang-migrate, embedded, pgx v5 driver | Auto-run gated by `AUTO_MIGRATE` |
-| Storage | S3 API via aws-sdk-go-v2 | Local server chosen at the start of Phase 5 (§9.5); R2 in prod |
+| Storage | S3 API via aws-sdk-go-v2 | Lightsail object storage in prod (2026-12-15, §9.5); local server chosen in the spike |
 | Mail | SMTP (`net/smtp`) behind a `Mailer` interface | Mailpit local; Amazon SES SMTP in production (§14) |
 | Frontend | React 19 + TypeScript + Vite, TanStack Query, Motion, Radix UI | Focus-view family tree (§7); plain CSS, look and pages from `docs/design/` |
 | Jobs | Postgres queue (`FOR UPDATE SKIP LOCKED`) in-process | No Redis/SQS needed at this scale; added in Phase 6 |
@@ -553,11 +553,11 @@ Server-side checks enforce this (a member's `PATCH /api/persons/{id}` is rejecte
 | POST | `/api/events` | admin (members when `MEMBERS_CAN_CONTRIBUTE=true`, not built yet) | `{title, date?, date_precision?, location?, description?, person_ids?}` → `201` with the event. Dates as for people (§3.1), but may be in the future; tagging someone not in the tree is a `400` |
 | GET/PATCH | `/api/events/{id}` | GET: session; PATCH: admin, or the creator when contributions are enabled | Read / update. A PATCH changes only the fields sent; `null` clears one (not `title`); `date` and `date_precision` go together; `person_ids` replaces who was there |
 | DELETE | `/api/events/{id}` | admin | Soft delete → `204` |
-| POST | `/api/media/upload-url` | admin (members when `MEMBERS_CAN_CONTRIBUTE=true`) | `{filename, mime_type, size_bytes, event_id?, for_story?}` → `{media_id, url, headers}` (`for_story`: a story's recording, private until published, §9.6) |
-| POST | `/api/media/{id}/confirm` | uploader | `HeadObject` verify → `ready`; `{person_ids, caption, taken_on, taken_on_precision, width, height, duration_seconds}` (dimensions measured client-side; the worker overwrites them in Phase 6) |
+| POST | `/api/media/upload-url` | admin (members when `MEMBERS_CAN_CONTRIBUTE=true`) | `{filename, mime_type, size_bytes, display_size_bytes?, event_id?, for_story?}` → `{media_id, url, headers, display_url?, display_headers?}` (`display_size_bytes`: the browser-made JPEG display copy of a photo, §9.1; `for_story`: a story's recording, private until published, §9.6) |
+| POST | `/api/media/{id}/confirm` | uploader | `HeadObject` verify of the original and any display copy → `ready`; `{person_ids, caption, taken_on, taken_on_precision, width, height, duration_seconds}` (dimensions measured client-side; the worker overwrites them in Phase 6) |
 | GET | `/api/media` | session | `?event_id=&person_id=&cursor=` with short-lived thumbnail URLs |
 | GET | `/api/media/{id}` | session | Metadata |
-| GET | `/api/media/{id}/url` | session | `?variant=original\|poster\|mp4_720` → presigned GET (supports `Range`) |
+| GET | `/api/media/{id}/url` | session | `?variant=original\|display\|poster\|mp4_720` → presigned GET (`display` falls back to the original when there is none) (supports `Range`) |
 | PATCH | `/api/media/{id}` | uploader/admin | Caption, tags |
 | DELETE | `/api/media/{id}` | uploader/admin | Soft delete (object removal is deferred, §9) |
 | GET | `/api/stories` | session | Published stories, without chapters or transcript (`GET /api/stories/{id}` has them); `?teller_id=&topic=&q=` (`q` searches title, summary and transcript); the featured one first. `?status=draft` lists drafts instead: those the caller added or tells, or everyone's for admins (the "Your drafts" row) |
@@ -878,7 +878,7 @@ The binary has only the commands production needs; dev-only tasks live in the Ma
 | `SMTP_HOST/PORT/USER/PASS`, `MAIL_FROM` | `localhost:1025` (Mailpit, set by the Makefile), `Family Hub <noreply@family.example.com>` | Invites, password resets and the daily reminder email. Host and port are required by `serve` (no default, so a deploy without mail fails at startup) and ignored by `migrate up` and `admin create`. STARTTLS (port 587) is required for any non-loopback host; `SMTP_USER` and `SMTP_PASS` go together |
 | `S3_ENDPOINT` | `http://storage:9000` | What the **server** uses |
 | `S3_PUBLIC_ENDPOINT` | `http://localhost:9000` | What the **browser** uses; presigned URLs are signed against this host |
-| `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_PATH_STYLE` | `auto` / `true` for R2 and local servers | |
+| `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_PATH_STYLE` | `us-east-2` for Lightsail; `true` for local servers | |
 | `MAX_UPLOAD_BYTES` | `2147483648` | Single-PUT cap (§9) |
 | `MEMBERS_CAN_CONTRIBUTE` | `false` | Opens event creation, media upload and adding stories to members |
 | `APP_TIMEZONE` | `America/New_York` | Defines "today" for the upcoming-birthdays panel; the home page's "Good evening" follows each viewer's own clock, since the family lives in several timezones |
@@ -1046,14 +1046,16 @@ The image builds its own `dist/` (the placeholder until Phase 4a, then the web s
 ### 9.1 Upload
 
 1. `POST /api/media/upload-url {filename, mime_type, size_bytes, event_id?, for_story?}`. Server validates the MIME against an allowlist (`image/jpeg`, `image/png`, `image/webp`, `image/heic`, `image/tiff` for flatbed scans of old photos, `video/mp4`, `video/quicktime`; TIFF and HEIC are shown through the Phase 6 JPEG variant, since browsers can't display TIFF; until that worker exists, `image/heic`, `image/tiff` and `video/quicktime` are refused for every upload, because nothing could show them yet) and `size_bytes <= MAX_UPLOAD_BYTES`; inserts a `pending` row with key `media/<yyyy>/<uuid>/original.<ext>` (extension derived from MIME, **never** from the filename); returns a presigned PUT (15 min) that signs `Content-Type` and `Content-Length`.
-2. Browser PUTs directly to the bucket. The response's `headers` contain only `Content-Type`; browsers forbid scripts from setting `Content-Length` and send it automatically from the file body, which must equal the signed value. A SigV4-signed `Content-Length` makes the storage service reject mismatches, which is what enforces the size cap. **(verify on the chosen storage server and on R2 in the Phase 5 storage spike)**; the `HeadObject` size check in step 3 is the backstop either way.
-3. `POST /api/media/{id}/confirm` → server calls `HeadObject`, checks it exists and `ContentLength == size_bytes`, sets `status='ready'`, records tags/caption, and (Phase 6) sets `processing_status='queued'`.
+2. Browser PUTs directly to the bucket. The response's `headers` contain only `Content-Type`; browsers forbid scripts from setting `Content-Length` and send it automatically from the file body, which must equal the signed value. A SigV4-signed `Content-Length` makes the storage service reject mismatches, which is what enforces the size cap. **(verify on the local server and on the Lightsail bucket in the Phase 5 storage spike)**; the `HeadObject` size check in step 3 is the backstop either way.
+3. `POST /api/media/{id}/confirm` → server calls `HeadObject`, checks it exists and `ContentLength == size_bytes` (and the same for the display copy when one was asked for), sets `status='ready'`, records tags/caption, and (Phase 6) sets `processing_status='queued'`.
 
-Single PUT is capped at 5 GiB on S3/R2; I'd set a lower app cap (e.g. 2 GiB) and add multipart uploads only if you hit it.
+**Display copy (Phase 5, photos):** for an event photo the browser also makes a JPEG at most about 2048 px on the long side and sends its size as `display_size_bytes`. The upload-url response then carries a second presigned PUT (`display_url`, `display_headers`, signed the same way, key `<media_id>/display.jpg`); the browser PUTs both, and confirm checks both before setting `ready`, recording the key in `media.variants.display`. A profile picture is uploaded as one object only: the browser's square crop (about 512 px) is the original, so it needs no display copy. The Phase 6 worker later fills `display` for media that lack one.
+
+Single PUT is capped at 5 GiB on S3; I'd set a lower app cap (e.g. 2 GiB) and add multipart uploads only if you hit it.
 
 ### 9.2 Viewing
 
-`GET /api/media/{id}/url?variant=` returns a presigned GET (1 h) for the chosen variant. `GET /api/media` embeds thumbnail URLs so a grid is one request. Video seeking works because the bucket honors `Range`. Presigned URLs aren't browser-cacheable across expiry, which is acceptable for a family-sized library. Until the Phase 6 worker exists there are no variants: photo grids use the original as the thumbnail and videos show a placeholder tile.
+`GET /api/media/{id}/url?variant=` returns a presigned GET (1 h) for the chosen variant. `GET /api/media` embeds thumbnail URLs so a grid is one request. Video seeking works because the bucket honors `Range`. Presigned URLs aren't browser-cacheable across expiry, which is acceptable for a family-sized library. Grids, thumbnails and the photo viewer use `display`; the original is fetched only for download. Media without a display copy (none in Phase 5's own uploads) fall back to the original. Until the Phase 6 worker exists videos show a placeholder tile.
 
 ### 9.3 Orphans and deletion
 
@@ -1070,12 +1072,20 @@ In-process goroutine(s) polling `SELECT ... WHERE processing_status='queued' FOR
 - Output keys go in `media.variants`; failures set `processing_status='failed'` and the UI falls back to "download original".
 - CPU-heavy transcodes on a small VPS will be slow; the queue keeps the API responsive. If it becomes a problem, move the worker into a second container from the same image (`family-hub worker`).
 
-### 9.5 Local object storage: decided at the start of Phase 5
+### 9.5 Object storage
 
-Nothing before Phase 5 stores files, so until then the local stack is just Postgres and Mailpit, and no Cloudflare/R2 account is needed.
+**Production (owner, 2026-12-15): a Lightsail object storage bucket** in the project's Region (us-east-2), beside the server: flat price (about $1/month for 5 GB), managed in the same console, S3 API. It replaces R2, which was chosen before everything moved to AWS; Amazon S3 in the same Region is the fallback if the spike finds a gap. **(verify in the spike: Lightsail buckets' CORS for browser PUT/GET, presigned PUT honouring a signed `Content-Length`, and `Range` on GET.)** The bucket is private; the app holds an access key scoped to it, in `app.env` only.
+
+**Photos first (owner, 2026-12-15):** Phase 5 starts with photos only; video waits. Planned PRs: (1) storage spike + `storage` package + local server in compose; (2) upload / confirm / view API (§9.1–9.2), image types only; (3) profile pictures on My profile and, for admins, on anyone's profile, replacing initials wherever a person shows; (4) event photos and the album; (5) bucket backup (§13). The browser shrinks photos before upload with `<canvas>` (no new dependency): profile pictures cropped square to about 512 px; event photos keep the original plus a display copy (about 2048 px), so pages stay fast without the Phase 6 worker. iOS usually hands the browser a JPEG when a photo is picked **(verify)**; a HEIC that still arrives is refused with a clear message until Phase 6.
+
+The signed-in app's premium look (as done for the pages before sign-in) comes after photos, so its mockups can show real faces.
+
+**Local development:**
+
+Nothing before Phase 5 stores files, so until then the local stack is just Postgres and Mailpit.
 
 
-MinIO was the V2 default. Its community edition is in maintenance mode and has been source-only (no new Docker images) since about October 2025. Candidates: a **pinned last MinIO image** (current lean: dev-only, so being frozen matters little), **Garage** (fallback; maintained, lightweight), RustFS (newer, less proven), SeaweedFS (heavier than needed), or no local server and a dev R2 bucket (loses offline dev). The spike runs the same checks against real R2 too, since R2's behavior is what matters in production. Whatever is chosen sits behind the `storage.Storage` interface, so the choice is cheap to reverse. The spike must prove: presigned PUT with signed `Content-Length`, `HeadObject`, presigned GET with `Range`, and browser CORS.
+MinIO was the V2 default. Its community edition is in maintenance mode and has been source-only (no new Docker images) since about October 2025. Candidates: a **pinned last MinIO image** (current lean: dev-only, so being frozen matters little), **Garage** (fallback; maintained, lightweight), RustFS (newer, less proven), SeaweedFS (heavier than needed), or no local server and a dev bucket (loses offline dev). The spike runs the same checks against a real Lightsail bucket too, since its behavior is what matters in production. Whatever is chosen sits behind the `storage.Storage` interface, so the choice is cheap to reverse. The spike must prove: presigned PUT with signed `Content-Length`, `HeadObject`, presigned GET with `Range`, and browser CORS.
 
 ### 9.6 Stories (Phase 5b)
 
@@ -1144,8 +1154,8 @@ SELECT EXISTS (SELECT 1 FROM anc WHERE id = sqlc.arg(child_id)::uuid);
 For a "multi-decade" archive, this section matters more than any other.
 
 - **Postgres (owner's call, 2026-12-05):** Lightsail snapshots of the whole server: automatic daily ones (the last seven kept) plus a manual one before each update, kept until deleted. No separate off-site dump: only admins can change family entries, so a week of history is enough. Accepted gaps: the snapshots live in the same AWS project (a paused project pauses them too), deleting the server deletes its automatic ones, and a restore brings back the whole server. Now and then the admin also saves a `pg_dump -Fc` to their own computer (`deploy/README.md`).
-- **Media:** originals are never deleted synchronously (§9.3). Periodically `rclone sync` originals to a second location (external disk, Backblaze B2, or S3 Glacier). R2 doesn't offer object versioning as far as I know **(verify)**, so this copy is your protection against accidental deletes and account problems.
-- **Succession:** name a second admin and keep a one-page handover note (where the server and its snapshots, domain, R2 and mail live; how to renew the domain; how to run a restore), stored somewhere they can reach without you. A multi-decade archive shouldn't depend on one person's accounts.
+- **Media:** originals are never deleted synchronously (§9.3). Periodically `rclone sync` originals to a second location (external disk, Backblaze B2, or S3 Glacier). Lightsail buckets offer object versioning **(verify; turn it on if so)**, but the copy elsewhere is your protection against accidental deletes and account problems.
+- **Succession:** name a second admin and keep a one-page handover note (where the server and its snapshots, domain, photo bucket and mail live; how to renew the domain; how to run a restore), stored somewhere they can reach without you. A multi-decade archive shouldn't depend on one person's accounts.
 - **Restore drill:** create a new server from the latest snapshot, check the app answers, then delete it (`deploy/README.md`). Once in Phase 4c, again in Phase 7 once media exists, then twice a year. An untested backup is a hope.
 - **Export:** a `family-hub export` command later (people/relationships/events as JSON + GEDCOM) keeps the data portable beyond this app.
 
@@ -1190,12 +1200,12 @@ For a "multi-decade" archive, this section matters more than any other.
 
 | Option | Shape | Pros | Cons |
 |---|---|---|---|
-| **A. Single VPS (chosen)** | Docker Compose: app + Postgres (volume) + Caddy (automatic TLS); media on R2 | Cheapest, simplest, no cold starts; you own backups | You patch the box |
+| **A. Single VPS (chosen)** | Docker Compose: app + Postgres (volume) + Caddy (automatic TLS); media in a Lightsail bucket | Cheapest, simplest, no cold starts; you own backups | You patch the box |
 | B. Managed | App on Fly.io/Cloud Run + Neon/Cloud SQL/RDS (must offer Postgres 18) + R2 | Less ops | Cost, cold starts (Neon scale-to-zero), more moving parts |
 
 **Health checks stay internal:** Caddy answers `404` for `/health` and `/ready` from the internet; Docker's `HEALTHCHECK` and any monitoring call them on the server itself (`127.0.0.1:8080`). The app also never serves them under `/api`.
 
-Either way: `TRUSTED_PROXY=true` only when behind Caddy/the platform proxy, `COOKIE_SECURE=true`, `BASE_URL` set to the real domain, R2 CORS configured for it, and the §11 jobs scheduled before real family data is entered.
+Either way: `TRUSTED_PROXY=true` only when behind Caddy/the platform proxy, `COOKIE_SECURE=true`, `BASE_URL` set to the real domain, the bucket's CORS configured for it, and the §11 jobs scheduled before real family data is entered.
 
 ## 15. Phased roadmap
 
@@ -1213,7 +1223,8 @@ Real family data gets entered from Phase 4 onward, so Phase 4c deploys with back
 | **4a. Frontend shell** | The design's shell and pages (`docs/design/`): sign in, request access, Welcome + first-time setup, forgot password, Home, People, person profile, directory, "My profile" (name, birthday, bio and contact visibility toggles; initials only, avatars arrive in Phase 5), Members & invites with the Requests queue | Accept an invite via Mailpit, set a password, sign in and go through First setup to the tree; forgot-password works end to end; edit own name, birthday, bio and contact visibility; a member sees only visible contacts in profiles and the directory; works on desktop and phone |
 | **4b. Family tree** | **Mockup first:** a standalone clickable focus-view mockup (§7) with the real family shape, tried on the owner's phone, then by one non-technical relative. Then the real focus-view family tree centered on "you" (§7), "back to me", search-to-jump, admin add-parent/child/partner/sibling flows (§7). Before the real tree, measure `GET /api/tree` for a test family of 5,000+ people on a phone; if it's too slow, build the neighborhood read (§10) and have the tree, People and profile pages use it | Sample family can be navigated by clicking, with multiple marriages and step-children shown as households, on desktop and phone; an admin can build a branch without touching raw edges; the tree's load time for 5,000+ people is measured, and the neighborhood read is built if needed |
 | **4c. First deploy** | Deploy (§14), Amazon SES + domain with SPF/DKIM/DMARC, Lightsail snapshots + restore drill, TLS, basic security headers | Deployed behind TLS; login email lands in Gmail and Outlook inboxes; a snapshot restores to a working server; first real invites sent |
-| **5. Events & media (originals)** | **Storage spike first:** choose the local server and prove the four capabilities in §9.5 against it and R2 with a throwaway Go test; add `storage` to compose. Then events + feed, upload/confirm/view (admin-only at first; members via `MEMBERS_CAN_CONTRIBUTE`), avatars (members can always set their own), tagging, orphan sweep, admin "missing info" tracker (§5.4) | Upload a 1 GB video from the browser and play it back with seeking |
+| **5. Events & photos** | Photos only (owner, 2026-12-15; plan in §9.5). **Storage spike first:** choose the local server and prove the four capabilities in §9.5 against it and a Lightsail bucket with a throwaway Go test; add `storage` to compose. Then events + feed, upload/confirm/view (admin-only at first; members via `MEMBERS_CAN_CONTRIBUTE`), avatars (members can always set their own), tagging, orphan sweep, bucket backup, admin "missing info" tracker (§5.4) | From a phone, set a profile picture and add photos to an event; pages load the small copies (avatar, display), the original downloads; a deleted photo comes back from the bucket backup |
+| **5a. Video (originals)** | After photos and before Stories' recordings (5b) go live: video MIME types on the same upload path, single PUT up to the app cap, posters as placeholder tiles | Upload a 1 GB video from the browser and play it back with seeking |
 | **5b. Stories** | Stories with chapters, typed transcripts, captions, search, consent; Stories, A story and Add a story pages (§9.6) | Add a story with a video file, publish it after confirming consent, find it by a word from its transcript, and play it with captions on desktop and phone |
 | **6. Processing** | Worker: thumbnails, posters, H.264 variant, HEIC, EXIF; start accepting HEIC, TIFF and QuickTime uploads | An iPhone HEVC `.mov` plays in Chrome and Firefox |
 | **7. Harden** | Strict CSP covering the media bucket, runbook + handover note, export command if wanted (§11) | Second admin named and handover note written; CSP has no violations in normal use; restore drill re-run with media in the backups |
