@@ -106,3 +106,8 @@
     padding: 0 10px;
   }
 }
+
+/* Pause motion holds the pages' fade-ins too, not only the scene. */
+.page[data-still] .content * {
+  animation: none;
+}

@@ -153,7 +153,7 @@ All five pages (and First setup, §3.4) share one layout. **Since 2026-12-14 (ow
 - **Motion:** the trees sway, the clouds drift, and with a mouse the layers shift a little with the pointer, nearer ones more. All of it holds still with reduced motion or Pause motion (§6.4). These pages have no pause button of their own (owner's call, 2026-12-14, to keep to the board).
 - **Brand bar** across the top: the logo in `--accent` (30px) and *Pluviose Family Hub* in Fraunces 24px on the left. On the right, a cream pill: **Request access** on Sign in, **Sign in** on the other pages, nothing on First setup. On phones both stay on one line, a little smaller. Pages have no "← Back to sign in" link at the top of their own.
 - **No card** (since 2026-12-14): each page sits on the sunset. Forms are up to 560px wide with labels over cream pill boxes; messages are up to 520px and centered; headings in Fraunces (30–46px, with the height). Sign in's own look is in §3.1. First setup keeps the white card until it's rebuilt.
-- On phones the card takes the full width less a 16px gutter, with tighter padding.
+- On phones, First setup's card takes the full width less a 16px gutter, with tighter padding.
 - The checked-in mockups for these pages (`docs/design/pages/Login.dc.html` and the others) still show the green cover, and the 2026-12-05 sky-band prototype is superseded too; the flow board above is the reference.
 
 ### 3.1 Sign in

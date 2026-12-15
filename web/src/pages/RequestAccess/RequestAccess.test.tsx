@@ -90,6 +90,7 @@ describe('RequestAccess', () => {
 
     expect(screen.getByRole('heading', { name: 'Check your request' })).toBeInTheDocument()
     expect(screen.getByText('6 of 6')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Edit name' })).toHaveFocus()
     expect(screen.getByText('Nadège Monestime Pluviose, “Dede”')).toBeInTheDocument()
     expect(screen.getByText('March 14, 1990')).toBeInTheDocument()
     expect(screen.getByText('Son of Jean-Robert Pluviose')).toBeInTheDocument()
@@ -101,7 +102,6 @@ describe('RequestAccess', () => {
     expect(fetch).toHaveBeenCalledWith('/api/access-requests', expect.objectContaining({ method: 'POST' }))
     expect(sentBody(fetch)).toEqual({
       first_name: 'Nadège',
-      middle_name: '',
       maiden_name: 'Monestime',
       last_name: 'Pluviose',
       nickname: 'Dede',
@@ -167,9 +167,9 @@ describe('RequestAccess', () => {
     expect(screen.getByRole('heading', { name: 'When’s your birthday?' })).toBeInTheDocument()
   })
 
-  it('says a maiden name once when it’s also the last name', () => {
+  it('says a maiden name once when it’s also the last name, as the server does', () => {
     renderPage()
-    type('Maiden name (optional)', 'pluviose')
+    type('Maiden name (optional)', 'pluviosé-')
     throughToReview()
 
     expect(screen.getByText('Nadège Pluviose')).toBeInTheDocument()

@@ -5,6 +5,7 @@ import { Link } from 'react-router'
 import { relationships, requestAccess } from '../../api/accessRequests'
 import { bornOn, months } from '../../lib/dates'
 import { refusedMessage } from '../../lib/errorMessage'
+import { completeName, maxNameLength } from '../../lib/names'
 import page from '../../styles/sunsetPage.module.css'
 import styles from './RequestAccess.module.css'
 
@@ -80,9 +81,8 @@ function check(step: Step, a: Answers): { message: string; field: string } | nul
 }
 
 function nameOf(a: Answers) {
-  const [first, maiden, last, nickname] = [a.first.trim(), a.maiden.trim(), a.last.trim(), a.nickname.trim()]
-  const parts = [first, maiden.toLowerCase() === last.toLowerCase() ? '' : maiden, last].filter(Boolean)
-  return parts.join(' ') + (nickname ? `, “${nickname}”` : '')
+  const name = completeName({ first_name: a.first.trim(), middle_name: null, maiden_name: a.maiden.trim() || null, last_name: a.last.trim() })
+  return name + (a.nickname.trim() ? `, “${a.nickname.trim()}”` : '')
 }
 
 const firstField: Record<Step, string> = {
@@ -91,8 +91,11 @@ const firstField: Record<Step, string> = {
   related: 'ra-rel',
   email: 'ra-email',
   note: 'ra-note',
-  review: 'ra-title',
+  review: 'ra-edit-name',
 }
+
+// The server's limit (internal/admin/access.go).
+const maxNoteLength = 2000
 
 export function RequestAccess() {
   const [answers, setAnswers] = useState(blank)
@@ -109,7 +112,6 @@ export function RequestAccess() {
       const born = birthday(answers)
       return requestAccess({
         first_name: answers.first.trim(),
-        middle_name: '',
         maiden_name: answers.maiden.trim(),
         last_name: answers.last.trim(),
         nickname: answers.nickname.trim(),
@@ -384,7 +386,7 @@ export function RequestAccess() {
               <label htmlFor="ra-note" className="visually-hidden">
                 Note for the admins
               </label>
-              <textarea id="ra-note" rows={4} value={answers.note} onChange={(e) => set('note')(e.target.value)} className={styles.note} />
+              <textarea id="ra-note" rows={4} maxLength={maxNoteLength} value={answers.note} onChange={(e) => set('note')(e.target.value)} className={styles.note} />
             </>
           )}
 
@@ -465,6 +467,7 @@ function Field(props: {
         type={props.type ?? 'text'}
         autoComplete={props.autoComplete}
         placeholder={props.placeholder}
+        maxLength={props.type === 'email' ? undefined : maxNameLength}
         value={props.value}
         onChange={(e) => props.onChange(e.target.value)}
         className={page.input}
@@ -477,10 +480,18 @@ function Row({ label, value, onEdit }: { label: string; value: string; onEdit: (
   return (
     <div className={styles.row}>
       <dt className={styles.key}>{label}</dt>
-      <dd className={styles.value}>{value || <span className={styles.optional}>Not given</span>}</dd>
-      <button type="button" className={styles.edit} onClick={onEdit} aria-label={`Edit ${label.toLowerCase()}`}>
-        Edit
-      </button>
+      <dd className={styles.value}>
+        <span>{value || <span className={styles.optional}>Not given</span>}</span>
+        <button
+          id={`ra-edit-${label.split(' ')[0]!.toLowerCase()}`}
+          type="button"
+          className={styles.edit}
+          onClick={onEdit}
+          aria-label={`Edit ${label.toLowerCase()}`}
+        >
+          Edit
+        </button>
+      </dd>
     </div>
   )
 }
