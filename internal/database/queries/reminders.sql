@@ -37,3 +37,13 @@ FROM access_requests
 WHERE status = 'pending'
 ORDER BY created_at, id
 LIMIT @max_listed;
+
+-- name: ReminderSetting :one
+SELECT email, reminder_emails FROM users WHERE id = @id AND disabled_at IS NULL;
+
+-- name: SetReminderEmails :one
+UPDATE users SET reminder_emails = @reminder_emails WHERE id = @id AND disabled_at IS NULL
+RETURNING email, reminder_emails;
+
+-- name: StopReminderEmails :execrows
+UPDATE users SET reminder_emails = false WHERE email_stop_token = @email_stop_token AND disabled_at IS NULL;
