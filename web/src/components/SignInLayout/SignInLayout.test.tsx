@@ -44,12 +44,11 @@ it('holds the scene still while motion is paused', () => {
   }
   render(<Pause />)
   const { container } = renderAt('/auth/login')
-  const page = container.querySelector('[data-scene]')
-  expect(page).not.toHaveAttribute('data-still')
+  expect(container.querySelectorAll('[data-still]')).toHaveLength(0)
 
   act(() => setPaused(true))
   try {
-    expect(page).toHaveAttribute('data-still')
+    expect(container.querySelectorAll('[data-still]')).toHaveLength(2)
   } finally {
     act(() => setPaused(false))
   }

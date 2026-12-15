@@ -1,4 +1,4 @@
-/* Sizes come from the page (SignInLayout): --ground, --church, --mango, --palm, --tree-gap and the pointer's --mx. */
+/* Sizes come from the page (SignInLayout): --ground, --church, --mango, --palm and --tree-gap. */
 .scene {
   position: relative;
   z-index: -1;
@@ -144,6 +144,7 @@
   height: 150px;
   border-radius: 50%;
   transform: translate(-50%, 50%);
+  transition: bottom 0.8s ease;
   background: radial-gradient(circle, var(--sun-core) 0%, var(--sun-glow) 45%, transparent 72%);
 }
 
@@ -211,7 +212,13 @@
 }
 
 /* Pause motion (or the system's reduced motion) holds the trees and clouds where they are. */
-:global([data-still]) .sky *,
-:global([data-still]) .scene * {
+.sky[data-still] *,
+.scene[data-still] * {
   animation-play-state: paused;
+}
+
+.scene[data-still],
+.sky[data-still] *,
+.scene[data-still] * {
+  transition: none;
 }

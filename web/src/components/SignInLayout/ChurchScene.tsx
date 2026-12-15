@@ -1,3 +1,5 @@
+import type { Ref } from 'react'
+
 import { Church } from './Church'
 import styles from './ChurchScene.module.css'
 
@@ -48,9 +50,9 @@ function Palm() {
   )
 }
 
-export function Sky() {
+export function Sky({ still }: { still: boolean }) {
   return (
-    <div aria-hidden="true" className={styles.sky}>
+    <div aria-hidden="true" className={styles.sky} data-still={still || undefined}>
       <span className={styles.sun} />
       <span className={`${styles.cloud} ${styles.cloudHigh}`} />
       <span className={`${styles.cloud} ${styles.cloudLow}`} />
@@ -58,9 +60,10 @@ export function Sky() {
   )
 }
 
-export function ChurchScene() {
+// The pointer's lean (-1 to 1) is written to --mx on this element, so only the drawing restyles as the mouse moves.
+export function ChurchScene({ still, ref }: { still: boolean; ref: Ref<HTMLDivElement> }) {
   return (
-    <div aria-hidden="true" className={styles.scene}>
+    <div ref={ref} aria-hidden="true" className={styles.scene} data-still={still || undefined}>
       <svg viewBox="0 0 1440 400" preserveAspectRatio="none" focusable="false" className={`${styles.layer} ${styles.mountains}`}>
         <path d="M0 200 C100 120 200 60 300 55 C400 50 440 120 520 135 C600 150 660 148 720 148 C780 148 840 150 920 135 C1000 120 1040 50 1140 55 C1240 60 1340 120 1440 200 V400 H0Z" />
       </svg>

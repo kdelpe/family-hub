@@ -14,7 +14,7 @@ export function SignInLayout() {
   const signIn = page === '/auth/login'
   const [paused] = useMotionPaused()
   const still = useReducedMotion() || paused
-  const root = useRef<HTMLDivElement>(null)
+  const scene = useRef<HTMLDivElement>(null)
   const frame = useRef(0)
   const target = useRef(0)
 
@@ -23,12 +23,12 @@ export function SignInLayout() {
     if (frame.current) return
     frame.current = requestAnimationFrame(() => {
       frame.current = 0
-      root.current?.style.setProperty('--mx', target.current.toFixed(3))
+      scene.current?.style.setProperty('--mx', target.current.toFixed(3))
     })
   }
   useEffect(() => () => cancelAnimationFrame(frame.current), [])
   useEffect(() => {
-    if (still) lean(0)
+    if (still) scene.current?.style.setProperty('--mx', '0')
   }, [still])
 
   const onPointerMove = (e: PointerEvent) => {
@@ -38,14 +38,12 @@ export function SignInLayout() {
 
   return (
     <div
-      ref={root}
       className={styles.page}
       data-scene={signIn ? 'full' : 'back'}
-      data-still={still || undefined}
       onPointerMove={onPointerMove}
       onPointerLeave={() => lean(0)}
     >
-      <Sky />
+      <Sky still={still} />
       <header className={styles.top}>
         <span className={styles.brand}>
           <LogoMark size={30} className={styles.mark!} />
@@ -66,7 +64,7 @@ export function SignInLayout() {
       <div className={styles.content}>
         <Outlet />
       </div>
-      <ChurchScene />
+      <ChurchScene ref={scene} still={still} />
     </div>
   )
 }
