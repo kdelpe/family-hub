@@ -146,19 +146,20 @@ Primary: pill, `--accent` background, white 600 text. Secondary: pill, transpare
 
 ## 3. Before signing in (in this order)
 
-All five pages (and First setup, §3.4) share one layout (owner's call, 2026-12-05, replacing the green cover of 2026-11-25): they should look like the signed-in site, not a separate book cover.
+All five pages (and First setup, §3.4) share one layout. **Since 2026-12-14 (owner's pick):** a sunset over the family's home church, drawn from a photo; approved on https://claude.ai/artifact/Fiy2c1jvcTgvBe4bvuK947 (board 3, the clickable flow). It replaces the sky band of 2026-12-05.
 
-- **Background:** the sky band and its dots, as every signed-in page has (§2.1). No green panel.
-- **Brand bar** on top, as wide as the card: the logo in `--accent` (34px) beside *Pluviose* (Fraunces 20px) over *FAMILY HUB* (10px, tracked, `--muted`). On every page but Sign in and First setup, a **Sign in** link sits at its right; pages have no "← Back to sign in" link at the top of their own.
+- **Background:** a sunset sky (peach to cream, tokens `--sunset-*`) with a soft sun and two clouds drifting across. Along the bottom: mountains, a hill, the church with its fence and red-and-green curb, a mango tree each side (trunks painted red and blue), then a coconut palm each side. Sunset only; the night version (stars, lamps lit) waits for a dark mode. No time-of-day switching.
+- **Scene size:** full on Sign in; on the other pages it steps back to about 82%, and grows back on Sign in. On phones it scales with the width, and the trees fall off the sides.
+- **Motion:** the trees sway, the clouds drift, and with a mouse the layers shift a little with the pointer, nearer ones more. All of it holds still with reduced motion or Pause motion (§6.4). These pages have no pause button of their own (owner's call, 2026-12-14, to keep to the board).
+- **Brand bar** across the top: the logo in `--accent` (30px) and *Pluviose Family Hub* in Fraunces 24px on the left. On the right, a cream pill: **Request access** on Sign in, **Sign in** on the other pages, nothing on First setup. On phones both stay on one line, a little smaller. Pages have no "← Back to sign in" link at the top of their own.
 - **One white card** (`--surface`, 22px radius, soft shadow, max-width 480px, centered, fades up on load) holds the page: heading in Fraunces 30px, then the form.
-- **Proverb** at the foot of the page, italic `--muted`: *"Sa w plante, se li w rekòlte." What you plant is what you harvest.*
 - On phones the card takes the full width less a 16px gutter, with tighter padding.
-- The checked-in mockups for these pages (`docs/design/pages/Login.dc.html` and the others) still show the green cover; the prototype the owner approved on 2026-12-05 replaces them: https://claude.ai/artifact/TnaARsoc9sjtQK8NUtYjN4
+- The checked-in mockups for these pages (`docs/design/pages/Login.dc.html` and the others) still show the green cover, and the 2026-12-05 sky-band prototype is superseded too; the flow board above is the reference.
 
 ### 3.1 Sign in
 - Heading **"Sign in"**, nothing under it (owner, 2026-12-05: shorter is better).
 - Email; Password with **Show / Hide**; "Forgot password?" link beside the password label.
-- **Sign in** (primary). Under the card, centered: *"New to the family hub? **Request access**"*, the only Request access entry point.
+- **Sign in** (primary). The **Request access** pill in the brand bar is the only way to Request access (since 2026-12-14; the line under the card is gone).
 - Never say "Welcome back" (we don't know who's visiting).
 
 ### 3.2 Request access

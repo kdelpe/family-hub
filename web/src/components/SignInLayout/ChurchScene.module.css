@@ -1,0 +1,231 @@
+/* Sizes come from the page (SignInLayout): --ground, --church, --mango, --palm and --tree-gap. */
+/* --mx (the pointer's lean, -1 to 1) is set on each layer and not inherited, so the drawings inside don't restyle. */
+@property --mx {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+.scene {
+  position: relative;
+  z-index: -1;
+  width: 100%;
+  height: calc(var(--church) + var(--ground) * 0.78);
+  flex: none;
+  pointer-events: none;
+  transition: height 0.8s ease;
+}
+
+.layer {
+  position: absolute;
+  transform: translateX(calc(var(--mx, 0) * var(--depth) * 1px));
+  transition:
+    transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1),
+    height 0.8s ease,
+    left 0.8s ease,
+    right 0.8s ease;
+}
+
+.mountains,
+.hill,
+.ground {
+  left: -40px;
+  width: calc(100% + 80px);
+}
+
+.mountains {
+  --depth: 3;
+  bottom: calc(var(--ground) * 0.43);
+  height: calc(var(--ground) * 3.4);
+  fill: var(--mountains);
+}
+
+.hill {
+  --depth: 6;
+  bottom: calc(var(--ground) * 0.43);
+  height: calc(var(--ground) * 2.1);
+  fill: var(--hill);
+}
+
+.ground {
+  --depth: 18;
+  bottom: 0;
+  height: var(--ground);
+  fill: var(--land);
+}
+
+.mango,
+.palm {
+  --church-half: calc(var(--church) * 600 / 420 / 2);
+}
+
+.mango {
+  --depth: 12;
+  bottom: calc(var(--ground) * 0.7);
+}
+
+.mango.left {
+  left: calc(50% - var(--church-half) - var(--tree-gap) - var(--mango));
+}
+
+.mango.right {
+  right: calc(50% - var(--church-half) - var(--tree-gap) - var(--mango));
+}
+
+.mangoTree {
+  display: block;
+  width: var(--mango);
+  aspect-ratio: 220 / 200;
+  transform-origin: 50% 100%;
+  animation: sway-gently 9s ease-in-out infinite alternate;
+  transition: width 0.8s ease;
+}
+
+.palm {
+  --depth: 26;
+  bottom: calc(var(--ground) * 0.62);
+}
+
+.palm.left {
+  left: calc(50% - var(--church-half) - var(--tree-gap) - var(--mango) - var(--palm) * 0.4);
+}
+
+.palm.right {
+  right: calc(50% - var(--church-half) - var(--tree-gap) - var(--mango) - var(--palm) * 0.4);
+}
+
+.palmTree {
+  display: block;
+  height: var(--palm);
+  aspect-ratio: 170 / 320;
+  transform-origin: 50% 100%;
+  animation: sway 6s ease-in-out infinite alternate;
+  transition: height 0.8s ease;
+}
+
+.right .mangoTree,
+.right .palmTree {
+  scale: -1 1;
+  animation-delay: -3s;
+}
+
+.church {
+  --depth: 12;
+  left: 50%;
+  bottom: calc(var(--ground) * 0.78);
+  height: var(--church);
+  aspect-ratio: 600 / 420;
+  translate: -50% 0;
+}
+
+.church svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: brightness(0.95);
+}
+
+.church::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 -12px;
+  height: 24px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, var(--scene-shadow) 0%, transparent 70%);
+}
+
+.sky {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.sun {
+  position: absolute;
+  left: 83%;
+  bottom: calc(var(--church) + var(--ground) * 0.78 + 40px);
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+  transform: translate(-50%, 50%);
+  transition: bottom 0.8s ease;
+  background: radial-gradient(circle, var(--sun-core) 0%, var(--sun-glow) 45%, transparent 72%);
+}
+
+.cloud {
+  position: absolute;
+  left: 0;
+  height: 34px;
+  border-radius: 999px;
+  background: var(--cloud);
+  filter: blur(2px);
+  animation: drift linear infinite;
+}
+
+.cloud::before {
+  content: '';
+  position: absolute;
+  left: 22%;
+  top: -18px;
+  width: 46%;
+  height: 40px;
+  border-radius: 50%;
+  background: inherit;
+}
+
+.cloudHigh {
+  top: 14%;
+  width: 150px;
+  animation-duration: 95s;
+  animation-delay: -20s;
+}
+
+.cloudLow {
+  top: 26%;
+  width: 110px;
+  opacity: 0.8;
+  animation-duration: 120s;
+  animation-delay: -70s;
+}
+
+@keyframes drift {
+  from {
+    transform: translateX(-30vw);
+  }
+  to {
+    transform: translateX(130vw);
+  }
+}
+
+@keyframes sway {
+  from {
+    rotate: -2.5deg;
+  }
+  to {
+    rotate: 2.5deg;
+  }
+}
+
+@keyframes sway-gently {
+  from {
+    rotate: -0.8deg;
+  }
+  to {
+    rotate: 0.8deg;
+  }
+}
+
+/* Pause motion holds the trees and clouds where they are (base.css already stops them for reduced motion). */
+.sky[data-still] *,
+.scene[data-still] * {
+  animation-play-state: paused;
+}
+
+.scene[data-still],
+.sky[data-still] *,
+.scene[data-still] * {
+  transition: none;
+}

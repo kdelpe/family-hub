@@ -1,97 +1,108 @@
 .page {
   --card-width: 480px;
+  --ground: min(140px, 15vh);
+  --tree-gap: min(48px, 4.5vh);
+  --church: min(340px, 36vh, 60vw);
+  --mango: min(190px, 20vh);
+  --palm: min(270px, 28vh);
   position: relative;
   isolation: isolate;
   width: 100%;
   min-height: 100vh;
   min-height: 100dvh;
-  padding: 32px 16px 36px;
+  overflow-x: hidden;
+  overflow-x: clip;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 26px;
+  background: linear-gradient(180deg, var(--sunset-high) 0%, var(--sunset-low) 70%);
 }
 
-/* Request access's steps get a wider card, and the brand bar follows it. */
+.page[data-scene='back'] {
+  --church: min(280px, 30vh, 52vw);
+  --mango: min(160px, 17vh);
+  --palm: min(230px, 24vh);
+}
+
+/* Request access's steps get a wider card. */
 .page:has(main[data-card='wide']) {
   --card-width: 560px;
 }
 
-/* The sky band every signed-in page has, with its dots (as in AppShell). */
-.page::before,
-.page::after {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  z-index: -1;
-  height: 380px;
-  pointer-events: none;
-}
-
-.page::before {
-  background: linear-gradient(100deg, var(--sky-1) 0%, var(--sky-2) 40%, var(--sky-3) 75%, var(--sky-4) 100%);
-  -webkit-mask-image: linear-gradient(#000 50%, transparent);
-  mask-image: linear-gradient(#000 50%, transparent);
-}
-
-.page::after {
-  background-image: radial-gradient(circle at 25% 25%, color-mix(in srgb, var(--accent) 15%, transparent) 1.6px, transparent 2.2px);
-  background-size: 26px 26px;
-  -webkit-mask-image: linear-gradient(#000, transparent 80%);
-  mask-image: linear-gradient(#000, transparent 80%);
-}
-
 .top {
-  width: 100%;
-  max-width: var(--card-width);
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 16px;
+  padding: min(22px, 2.4vh) clamp(16px, 4vw, 56px);
 }
 
 .brand {
   display: flex;
   align-items: center;
   gap: 10px;
+  font-family: var(--font-serif);
+  font-size: 24px;
+  font-weight: 600;
 }
 
 .mark {
   color: var(--accent);
 }
 
-.names {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.familyName {
-  font-family: var(--font-serif);
-  font-size: 20px;
-  font-weight: 600;
-  line-height: 1;
-}
-
-.hub {
-  font-size: 10px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-.signIn {
+.pill {
   min-height: 44px;
   display: inline-flex;
   align-items: center;
-  padding-inline: 4px;
+  padding: 0 22px;
+  border-radius: 999px;
+  background: var(--pill-cream);
+  color: var(--accent-hover);
   font-weight: 600;
+  text-decoration: none;
 }
 
-.proverb {
-  margin: auto 0 0;
-  max-width: var(--card-width);
-  text-align: center;
-  font-size: 14px;
-  font-style: italic;
-  color: var(--muted);
+.content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 16px 24px;
+}
+
+.brand,
+.pill {
+  white-space: nowrap;
+}
+
+@media (width < 480px) {
+  .top {
+    gap: 10px;
+  }
+
+  .brand {
+    gap: 8px;
+    font-size: 16px;
+  }
+
+  .pill {
+    padding: 0 12px;
+    font-size: 15px;
+  }
+}
+
+@media (width < 360px) {
+  .top {
+    gap: 6px;
+    padding-inline: 12px;
+  }
+
+  .brand {
+    gap: 6px;
+    font-size: 13px;
+  }
+
+  .pill {
+    padding: 0 10px;
+  }
 }

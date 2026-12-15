@@ -73,6 +73,17 @@
   --sky-2: #e7ecd6;
   --sky-3: #f6e2cc;
   --sky-4: #f3d6c6;
+  /* The sunset behind the pages before sign-in. */
+  --sunset-high: #e6c2a8;
+  --sunset-low: #f4e6d2;
+  --sun-core: #fdf0dc;
+  --sun-glow: #e7b48a;
+  --cloud: rgb(255 255 255 / 55%);
+  --mountains: #cbbfb0;
+  --hill: #b9bfa6;
+  --land: #98a68e;
+  --scene-shadow: rgb(31 42 38 / 20%);
+  --pill-cream: rgb(255 253 248 / 85%);
   --card-near: rgba(43, 38, 32, 0.05);
   --card-far: rgba(43, 38, 32, 0.09);
   --frost-edge: rgba(255, 255, 255, 0.7);
