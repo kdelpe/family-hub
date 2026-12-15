@@ -152,7 +152,7 @@ All five pages (and First setup, §3.4) share one layout. **Since 2026-12-14 (ow
 - **Scene size:** full on Sign in; on the other pages it steps back to about 82%, and grows back on Sign in. On phones it scales with the width, and the trees fall off the sides.
 - **Motion:** the trees sway, the clouds drift, and with a mouse the layers shift a little with the pointer, nearer ones more. All of it holds still with reduced motion or Pause motion (§6.4). These pages have no pause button of their own (owner's call, 2026-12-14, to keep to the board).
 - **Brand bar** across the top: the logo in `--accent` (30px) and *Pluviose Family Hub* in Fraunces 24px on the left. On the right, a cream pill: **Request access** on Sign in, **Sign in** on the other pages, nothing on First setup. On phones both stay on one line, a little smaller. Pages have no "← Back to sign in" link at the top of their own.
-- **One white card** (`--surface`, 22px radius, soft shadow, max-width 480px, centered, fades up on load) holds the page: heading in Fraunces 30px, then the form.
+- **No card** (since 2026-12-14): each page sits on the sunset. Forms are up to 560px wide with labels over cream pill boxes; messages are up to 520px and centered; headings in Fraunces (30–46px, with the height). Sign in's own look is in §3.1. Request access and First setup keep the white card until they're rebuilt.
 - On phones the card takes the full width less a 16px gutter, with tighter padding.
 - The checked-in mockups for these pages (`docs/design/pages/Login.dc.html` and the others) still show the green cover, and the 2026-12-05 sky-band prototype is superseded too; the flow board above is the reference.
 
@@ -176,12 +176,12 @@ All five pages (and First setup, §3.4) share one layout. **Since 2026-12-14 (ow
 The question *"How are you connected to the family?"* and **+ Add another name** are gone: the side follows from the relationship (wife, husband or partner → married in; anything else → Pluviose family). **Owner's call (2026-11-21):** the hub follows the Pluviose family only, so the Monestime side is no longer offered or shown anywhere: no side chip in the Members book and none but **Married in** elsewhere, and the family strip drops its *lines* chip. The data keeps the `second` side, so it could come back; people recorded on it count as family.
 
 ### 3.3 Welcome (from the invitation email)
-- Banner with the inviter's avatar: *"**Nadège Pluviose** invited you to the family hub."* (Shows who the invitation is **from**, §5.3.)
+**Since 2026-12-14 (the flow board):** no card, no banner naming who invited them, no small print; the invitation email carries both. Labels sit over cream pill boxes; **Save password** is centered under them.
 - *"Welcome to the family, Darline"*; *"Choose a password to finish setting up your account for <email>."*
 - New password with Show/Hide (shown by default here) and a 4-segment strength bar + label. No rules text up front; if the password is refused, show one plain-language error under the field (e.g. *"Use at least 8 characters"*, *"That password is too common — try a short phrase"*), linked with `aria-describedby`.
 - **Confirm password** under it (since 2026-12-05, owner's call, on every screen that chooses a password); if the two differ: *"The passwords don't match. Type the same password in both boxes."* under it.
 - **Save password** → **Sign in**, with the email filled in and *"Your password is set. Sign in to finish setting up your account."*; signing in goes on to First-time setup. A reset link's page works the same way and ends on *"Your new password is saved. Sign in with it."*
-- Small print: *"This link works for 7 days. Not Darline? Go to sign in."* (The "administrators can see everything" notice lives in the invitation email and First-time setup step 2, not here.)
+- A link that no longer works: *"This link doesn't work anymore"*, then *"It may have expired or already been used."* (or *"Open it again from your email."* when the page was reloaded), *"Ask an admin for a new invitation, or use Forgot your password on the sign-in page."* and **Go to sign in**.
 
 ### 3.4 First-time setup (3 steps, progress bar, Back / Continue / Skip for now)
 1. *"Let the family see who you are"*: photo (optional now) + "A line or two about you".
@@ -195,7 +195,7 @@ Not drawn in the mockup, proposed with the real data (November 2026):
 - Signed out, it goes to sign in; a login linked to nobody goes straight to Home.
 
 ### 3.5 Forgot password (side path from Sign in)
-- *"Forgot your password?"* + email + **Send me a reset link** → *"Check your email. If that email is on our family list, a reset link is on its way. It works for 30 minutes."* + spam/ask-an-admin hint.
+- *"Forgot your password?"* (no intro line, owner 2026-12-14) + email + **Back** beside **Send me a reset link** → a round accent badge with an envelope, *"Check your email. If that email is on our family list, a reset link is on its way. It works for 30 minutes."* + spam/ask-an-admin hint + **Back to sign in**.
 
 ---
 

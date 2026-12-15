@@ -88,6 +88,7 @@
   min-width: 64px;
   padding-right: 6px;
   border-left: 0;
+  border-radius: 999px;
 }
 
 .error {
@@ -96,20 +97,7 @@
 }
 
 .go {
-  height: 52px;
-  padding: 0 56px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--accent);
-  color: var(--on-accent);
-  font: inherit;
-  font-size: 17px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.go[aria-disabled='true'] {
-  cursor: progress;
+  composes: go from '../../styles/sunsetPage.module.css';
 }
 
 .forgot {

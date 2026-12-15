@@ -69,15 +69,14 @@ describe('WelcomeInvite', () => {
 
     expect(await screen.findByRole('heading', { name: 'This link doesn’t work anymore' })).toBeInTheDocument()
     expect(screen.getByText(why)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Get a new reset link' })).toHaveAttribute('href', '/auth/forgot')
+    expect(screen.getByRole('link', { name: 'Go to sign in' })).toHaveAttribute('href', '/auth/login')
   })
 
-  it('welcomes an invitee by name, with who invited them', async () => {
+  it('welcomes an invitee by name', async () => {
     renderPage({})
 
     expect(await screen.findByRole('heading', { name: 'Welcome to the family, Darline' })).toBeInTheDocument()
-    expect(screen.getByText('Nadège Pluviose')).toBeInTheDocument()
-    expect(screen.getByText(/This link works for 7 days\. Not Darline\?/)).toBeInTheDocument()
+    expect(screen.getByText(/Choose a password to finish setting up your account for/)).toHaveTextContent(invite.invitee_email)
     expect(screen.getByLabelText('New password')).toHaveAttribute('type', 'text')
   })
 
@@ -131,15 +130,13 @@ describe('WelcomeInvite', () => {
     renderPage({ preview: Response.json({ ...invite, invitee_first_name: null, from_name: null }) })
 
     expect(await screen.findByRole('heading', { name: 'Welcome to the family' })).toBeInTheDocument()
-    expect(screen.queryByText(/invited you to the family hub/)).not.toBeInTheDocument()
-    expect(screen.getByText(/Not you\?/)).toBeInTheDocument()
   })
 
   it('asks for a new password on a reset link', async () => {
     renderPage({ preview: Response.json(reset) })
 
     expect(await screen.findByRole('heading', { name: 'Choose a new password' })).toBeInTheDocument()
-    expect(screen.getByText(/This link works for 30 minutes\./)).toBeInTheDocument()
+    expect(screen.getByText(/Choose a new password for/)).toHaveTextContent(reset.invitee_email)
   })
 
   it.each([
