@@ -9,6 +9,7 @@ import { authKeys, type User } from '../../api/auth'
 import { type ContactMethod, contactKeys, contactRequestKeys } from '../../api/contacts'
 import { type Person, personKeys } from '../../api/persons'
 import { AccountMenu } from '../../app/AccountMenu'
+import { resetTheme } from '../../lib/theme'
 import { Account } from '../Account/Account'
 import { Requests } from '../Requests/Requests'
 import { MyProfile } from './MyProfile'
@@ -725,5 +726,40 @@ describe('MyProfile emails', () => {
     renderPage({}, { person_id: null }, null)
 
     expect(await screen.findByRole('switch', { name: 'Reminder emails' })).toBeChecked()
+  })
+})
+
+describe('MyProfile appearance', () => {
+  afterEach(() => {
+    localStorage.clear()
+    resetTheme()
+    delete document.documentElement.dataset.theme
+  })
+
+  it('is light until Dark mode is turned on, then sets the whole site dark and remembers it here', async () => {
+    renderPage()
+    const toggle = await screen.findByRole('switch', { name: 'Dark mode' })
+    expect(toggle).not.toBeChecked()
+
+    fireEvent.click(toggle)
+
+    expect(toggle).toBeChecked()
+    expect(document.documentElement).toHaveAttribute('data-theme', 'dark')
+    expect(localStorage.getItem('fh-theme')).toBe('dark')
+
+    fireEvent.click(toggle)
+
+    expect(document.documentElement).toHaveAttribute('data-theme', 'light')
+  })
+
+  it('follows a change made in another tab', async () => {
+    renderPage()
+    const toggle = await screen.findByRole('switch', { name: 'Dark mode' })
+
+    localStorage.setItem('fh-theme', 'dark')
+    act(() => window.dispatchEvent(new StorageEvent('storage', { key: 'fh-theme', newValue: 'dark' })))
+
+    expect(toggle).toBeChecked()
+    expect(document.documentElement).toHaveAttribute('data-theme', 'dark')
   })
 })
