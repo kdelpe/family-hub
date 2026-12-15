@@ -175,6 +175,22 @@ describe('RequestAccess', () => {
     expect(screen.getByText('Nadège Pluviose')).toBeInTheDocument()
   })
 
+  it('checks every step again before sending, after an Edit and Back', () => {
+    const fetch = renderPage()
+    throughToReview()
+    fireEvent.click(screen.getByRole('button', { name: 'Edit birthday' }))
+    type('Year', '')
+    click('Back')
+    proceed()
+    expect(screen.getByRole('heading', { name: 'Check your request' })).toBeInTheDocument()
+
+    click('Send my request')
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Add the month, day and year of your birthday.')
+    expect(screen.getByLabelText('Year')).toHaveFocus()
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
   it('wants an email that looks like one', () => {
     renderPage()
     aboutYou()

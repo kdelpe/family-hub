@@ -173,6 +173,16 @@ export function RequestAccess() {
       return
     }
     if (step === 'review') {
+      // Back after an Edit can reach the review past a step that no longer passes.
+      for (const s of steps) {
+        const found = check(s, answers)
+        if (found) {
+          goTo(s, { editing: true })
+          setProblem(found)
+          focusNext.current = found.field
+          return
+        }
+      }
       send.mutate()
       return
     }
@@ -355,6 +365,7 @@ export function RequestAccess() {
                   id="ra-relative"
                   placeholder="Their name or nickname"
                   maxLength={maxRelatedNameLength}
+                  autoComplete="off"
                   value={answers.relative}
                   onChange={(e) => set('relative')(e.target.value)}
                   className={page.input}
@@ -397,7 +408,8 @@ export function RequestAccess() {
               <h1 id="ra-title" tabIndex={-1} className="visually-hidden">
                 Check your request
               </h1>
-              <dl id="ra-review" tabIndex={-1} aria-labelledby="ra-title" className={styles.summary}>
+              <section id="ra-review" tabIndex={-1} aria-labelledby="ra-title" className={styles.summary}>
+                <dl className={styles.list}>
                 <Row label="Name" value={nameOf(answers)} onEdit={() => edit('about')} />
                 <Row label="Birthday" value={'date' in born ? (bornOn(born.date, 'day') ?? '') : ''} onEdit={() => edit('birthday')} />
                 <Row
@@ -406,7 +418,8 @@ export function RequestAccess() {
                   onEdit={() => edit('related')}
                 />
                 <Row label="Email" value={answers.email.trim()} onEdit={() => edit('email')} />
-              </dl>
+                </dl>
+              </section>
             </>
           )}
 
