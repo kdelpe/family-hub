@@ -1,19 +1,11 @@
-import { useEffect } from 'react'
-import { useLocation } from 'react-router'
-
 import { fullName, initials } from '../../lib/names'
 import { useSignedIn } from '../../lib/useSignedIn'
 import { SignInCard } from './SignInCard'
-import { SuggestCard } from './SuggestCard'
 import styles from './Account.module.css'
 
-// Opened from the account menu (design-notes §2.1): changing your password, and suggesting a relative.
+// Opened from the account menu's Change password (design-notes §2.1).
 export function Account() {
   const { user, person } = useSignedIn()
-  const { hash } = useLocation()
-  useEffect(() => {
-    document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' })
-  }, [hash])
   if (!user) {
     return null
   }
@@ -31,14 +23,9 @@ export function Account() {
           <span className={styles.email}>{user.email}</span>
         </span>
       </div>
-      <div id="password" className={styles.card}>
+      <div className={styles.card}>
         <SignInCard email={user.email} />
       </div>
-      {person && (
-        <div id="suggest" className={styles.card}>
-          <SuggestCard key={person.id} personId={person.id} yourName={fullName(person)} />
-        </div>
-      )}
     </main>
   )
 }

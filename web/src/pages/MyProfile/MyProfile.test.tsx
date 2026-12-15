@@ -11,6 +11,7 @@ import { type Person, personKeys } from '../../api/persons'
 import { AccountMenu } from '../../app/AccountMenu'
 import { resetTheme } from '../../lib/theme'
 import { Account } from '../Account/Account'
+import { SuggestRelative } from '../Account/SuggestRelative'
 import { Requests } from '../Requests/Requests'
 import { MyProfile } from './MyProfile'
 
@@ -580,13 +581,12 @@ describe('MyProfile', () => {
       'GET /api/me/contact-requests': { status: 200, body: { person_id: 'maya', requests: [asked] } },
       'POST /api/me/contact-requests/r1/decline': { status: 204 },
     }
-    const { client } = renderPage(answers, {}, maya, <><Requests /><Account /></>)
+    const { client } = renderPage(answers, {}, maya, <><Requests /><SuggestRelative /></>)
     fireEvent.click(await screen.findByRole('button', { name: 'Don’t share' }))
     // From now on, no requests for whoever the login is linked to.
     delete answers['GET /api/me/contact-requests']
     fireEvent.click(screen.getByRole('button', { name: 'Yes, don’t share' }))
     await screen.findByText('Not shared. Darline won’t be told.')
-    fireEvent.click(screen.getByRole('button', { name: 'Suggest a relative' }))
     fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Darline' } })
     client.setQueryData(personKeys.one('fritz'), { ...maya, id: 'fritz', first_name: 'Fritz' })
 
@@ -594,9 +594,12 @@ describe('MyProfile', () => {
 
     expect(await screen.findByText('No requests right now.')).toBeInTheDocument()
     expect(screen.queryByText('Not shared. Darline won’t be told.')).not.toBeInTheDocument()
-    expect(screen.queryByRole('form', { name: 'Suggest a relative' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Suggest a relative' }))
-    expect(screen.getByLabelText('Related to')).toHaveValue('Fritz Pluviose')
+    expect(screen.getByLabelText('First name')).toHaveValue('')
+    fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Darline' } })
+    fireEvent.change(screen.getByLabelText('Last name'), { target: { value: 'Monestime' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(screen.getByLabelText('of (their relative’s name)')).toHaveValue('Fritz Pluviose')
   })
 
   it.each([

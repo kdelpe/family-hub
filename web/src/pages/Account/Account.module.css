@@ -143,3 +143,39 @@
     font-size: 32px;
   }
 }
+
+/* Suggest a relative: the form in the middle of the page, not by the menu (owner, 2026-12-15). */
+.centered {
+  width: 100%;
+  margin-inline: auto;
+  min-height: 80dvh;
+  justify-content: center;
+}
+
+.centered .title {
+  text-align: center;
+}
+
+.centered > form,
+.centered > [role='status'] {
+  margin-inline: auto;
+}
+
+/* Phones: the names stay two by two and the page tightens, so Continue shows above the tabs without scrolling. */
+@media (max-width: 420px) {
+  .centered {
+    min-height: 0;
+    padding-top: 16px;
+    gap: 12px;
+  }
+
+  .centered .names {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto auto;
+    grid-auto-flow: row;
+  }
+
+  .centered .title {
+    font-size: 28px;
+  }
+}

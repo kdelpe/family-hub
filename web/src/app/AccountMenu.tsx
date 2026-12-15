@@ -93,38 +93,11 @@ export function AccountMenu({ initials, name, waiting, linked }: { initials: str
                 </Link>
               </span>
             </div>
-            <p id={familyId} className={styles.groupLabel}>
-              Family
-            </p>
-            <div role="group" aria-labelledby={familyId} className={styles.group}>
-              <Link to="/requests" onClick={() => setOpen(false)} className={styles.item} aria-label={waiting > 0 ? `Requests, ${requests}` : undefined}>
-                <MenuIcon name="inbox" className={styles.icon} />
-                <span className={styles.label}>Requests</span>
-                {waiting > 0 && (
-                  <span aria-hidden="true" className={styles.count}>
-                    {waiting}
-                  </span>
-                )}
-                <span aria-hidden="true" className={styles.chevron}>
-                  ›
-                </span>
-              </Link>
-              {/* A login linked to nobody can't suggest anyone, as on the Account page. */}
-              {linked && (
-                <Link to="/account#suggest" onClick={() => setOpen(false)} className={styles.item}>
-                  <MenuIcon name="addPerson" className={styles.icon} />
-                  <span className={styles.label}>Suggest a relative</span>
-                  <span aria-hidden="true" className={styles.chevron}>
-                    ›
-                  </span>
-                </Link>
-              )}
-            </div>
             <p id={accountId} className={styles.groupLabel}>
               Account
             </p>
             <div role="group" aria-labelledby={accountId} className={styles.group}>
-              <Link to="/account#password" onClick={() => setOpen(false)} className={styles.item}>
+              <Link to="/account" onClick={() => setOpen(false)} className={styles.item}>
                 <MenuIcon name="lock" className={styles.icon} />
                 <span className={styles.label}>Change password</span>
                 <span aria-hidden="true" className={styles.chevron}>
@@ -145,6 +118,33 @@ export function AccountMenu({ initials, name, waiting, linked }: { initials: str
                   <span className={styles.knob} />
                 </span>
               </button>
+            </div>
+            <p id={familyId} className={styles.groupLabel}>
+              Family
+            </p>
+            <div role="group" aria-labelledby={familyId} className={styles.group}>
+              <Link to="/requests" onClick={() => setOpen(false)} className={styles.item} aria-label={waiting > 0 ? `Requests, ${requests}` : undefined}>
+                <MenuIcon name="inbox" className={styles.icon} />
+                <span className={styles.label}>Requests</span>
+                {waiting > 0 && (
+                  <span aria-hidden="true" className={styles.count}>
+                    {waiting}
+                  </span>
+                )}
+                <span aria-hidden="true" className={styles.chevron}>
+                  ›
+                </span>
+              </Link>
+              {/* A login linked to nobody can't suggest anyone, as on the Account page. */}
+              {linked && (
+                <Link to="/suggest" onClick={() => setOpen(false)} className={styles.item}>
+                  <MenuIcon name="addPerson" className={styles.icon} />
+                  <span className={styles.label}>Suggest a relative</span>
+                  <span aria-hidden="true" className={styles.chevron}>
+                    ›
+                  </span>
+                </Link>
+              )}
             </div>
             <div className={`${styles.group} ${styles.foot}`}>
               <button type="button" onClick={() => !busy && signOut.mutate()} aria-disabled={busy || undefined} className={`${styles.item} ${styles.signOut}`}>
