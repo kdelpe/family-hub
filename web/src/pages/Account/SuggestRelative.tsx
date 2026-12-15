@@ -83,20 +83,28 @@ const firstField: Record<Step, string> = {
 }
 
 export function SuggestRelative() {
-  const { user, person } = useSignedIn()
+  const { user, person, personSettled } = useSignedIn()
   if (!user) {
     return null
   }
   // A login linked to nobody can't suggest anyone; the menu hides the link too.
-  if (!person) {
+  if (!user.person_id) {
     return <Navigate to="/" replace />
   }
   return (
     <main className={`${styles.page} ${styles.centered}`}>
       <title>Suggest a relative — Pluviose Family Hub</title>
       <h1 className={styles.title}>Suggest a relative</h1>
-      {/* A relink starts over, so nothing typed for the old person is sent as the new one. */}
-      <SuggestSteps key={person.id} personId={person.id} yourName={fullName(person)} />
+      {person ? (
+        // A relink starts over, so nothing typed for the old person is sent as the new one.
+        <SuggestSteps key={person.id} personId={person.id} yourName={fullName(person)} />
+      ) : !personSettled ? (
+        <p className={styles.card}>Loading…</p>
+      ) : (
+        <p role="alert" className={styles.card}>
+          Your profile didn’t load. Refresh the page to try again.
+        </p>
+      )}
     </main>
   )
 }

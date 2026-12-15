@@ -11,7 +11,7 @@ type Answer = { status: number; body?: unknown }
 
 const maya = { id: 'maya', first_name: 'Maya', middle_name: null, maiden_name: null, last_name: 'Pluviose', nickname: null }
 
-function renderPage(answers: Record<string, Answer> = {}) {
+function renderPage(answers: Record<string, Answer> = {}, profile: typeof maya | null = maya) {
   const fetch = vi.fn((url: string, init?: RequestInit) => {
     const answer = answers[`${init?.method ?? 'GET'} ${url}`]
     return answer
@@ -21,7 +21,9 @@ function renderPage(answers: Record<string, Answer> = {}) {
   vi.stubGlobal('fetch', fetch)
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   client.setQueryData(authKeys.me, { id: 'u', email: 'maya@example.com', role: 'member', person_id: 'maya' })
-  client.setQueryData(personKeys.one('maya'), maya)
+  if (profile) {
+    client.setQueryData(personKeys.one('maya'), profile)
+  }
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
@@ -112,5 +114,11 @@ describe('SuggestRelative', () => {
     next()
     fireEvent.click(screen.getByRole('button', { name: 'Send suggestion' }))
     await vi.waitFor(() => expect(body(fetch)).toMatchObject({ birth_date: '', relationship: null }))
+  })
+
+  it('says so when your profile didn’t load, instead of sending you home', async () => {
+    renderPage({ 'GET /api/persons/maya': { status: 503 } }, null)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your profile didn’t load. Refresh the page to try again.')
   })
 })
