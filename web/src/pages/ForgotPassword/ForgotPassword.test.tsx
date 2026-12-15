@@ -36,6 +36,14 @@ afterEach(() => {
 })
 
 describe('ForgotPassword', () => {
+  it('asks only for the email, with a way back to sign in', () => {
+    renderPage(new Response(null, { status: 202 }))
+
+    expect(screen.getByRole('form', { name: 'Forgot your password?' })).toBeInTheDocument()
+    expect(screen.queryByText(/Enter your email/)).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Back' })).toHaveAttribute('href', '/auth/login')
+  })
+
   it('sends the email and says to check it', async () => {
     const fetch = renderPage(new Response(null, { status: 202 }))
 

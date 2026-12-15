@@ -4,8 +4,7 @@ import { Link } from 'react-router'
 
 import { forgotPassword } from '../../api/auth'
 import { errorMessage } from '../../lib/errorMessage'
-import page from '../../styles/signInForm.module.css'
-import styles from './ForgotPassword.module.css'
+import page from '../../styles/sunsetPage.module.css'
 
 export function ForgotPassword() {
   const [email, setEmail] = useState('')
@@ -30,66 +29,66 @@ export function ForgotPassword() {
     <>
       <title>Forgot password — Pluviose Family Hub</title>
       <main className={page.main}>
-        <div className={page.form}>
-          {send.isSuccess ? (
-            <div role="status" className={page.sentCard}>
-              <div className={page.sentIcon}>
-                <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24">
-                  <path d="M3 6 H21 V18 H3 Z M3 6 L12 13 L21 6" className={page.sentIconLine} strokeWidth="2" />
-                </svg>
-              </div>
-              <h1 ref={sentHeading} tabIndex={-1} className={page.title}>
-                Check your email
-              </h1>
-              <p className={page.sentText}>
-                If that email is on our family list, a reset link is on its way. It works for 30 minutes.
-              </p>
-              <p className={`${page.sentText} ${page.muted}`}>
-                Nothing after a few minutes? Check your spam folder, or ask an admin to send you a new link.
-              </p>
-              <Link to="/auth/login" className={`pill ${page.secondary} ${styles.backButton}`}>
+        {send.isSuccess ? (
+          <div role="status" className={page.message}>
+            <span aria-hidden="true" className={page.badge}>
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+                <path d="M3 6 H21 V18 H3 Z M3 6 L12 13 L21 6" />
+              </svg>
+            </span>
+            <h1 ref={sentHeading} tabIndex={-1} className={page.title}>
+              Check your email
+            </h1>
+            <p className={page.lead}>If that email is on our family list, a reset link is on its way. It works for 30 minutes.</p>
+            <p className={page.sub}>Nothing after a few minutes? Check your spam folder, or ask an admin to send you a new link.</p>
+            <div className={page.actions}>
+              <Link to="/auth/login" className={`pill ${page.ghost}`}>
                 Back to sign in
               </Link>
             </div>
-          ) : (
-            <form className={styles.request} onSubmit={onSubmit}>
-              <div className={page.heading}>
-                <h1 className={page.title}>Forgot your password?</h1>
-                <span className={styles.intro}>Enter your email and we’ll send you a link to choose a new password.</span>
-              </div>
-              <div className={page.field}>
-                <label htmlFor="fp-email" className={page.label}>
-                  Email
-                </label>
-                <input
-                  id="fp-email"
-                  type="email"
-                  autoComplete="email"
-                  required
-                  // Locked while sending, so a corrected typo can't be silently left unsent.
-                  readOnly={send.isPending}
-                  value={email}
-                  onChange={(event) => {
-                    setEmail(event.target.value)
-                    if (send.isError) {
-                      send.reset()
-                    }
-                  }}
-                  className={page.input}
-                />
-              </div>
-              {send.isError && (
-                <p role="alert" className={page.error}>
-                  {errorMessage(send.error)}
-                </p>
-              )}
+          </div>
+        ) : (
+          <form aria-labelledby="fp-title" className={page.stack} onSubmit={onSubmit}>
+            <h1 id="fp-title" className={page.title}>
+              Forgot your password?
+            </h1>
+            <div className={page.field}>
+              <label htmlFor="fp-email" className={page.label}>
+                Email
+              </label>
+              <input
+                id="fp-email"
+                type="email"
+                autoComplete="email"
+                required
+                // Locked while sending, so a corrected typo can't be silently left unsent.
+                readOnly={send.isPending}
+                value={email}
+                onChange={(event) => {
+                  setEmail(event.target.value)
+                  if (send.isError) {
+                    send.reset()
+                  }
+                }}
+                className={page.input}
+              />
+            </div>
+            {send.isError && (
+              <p role="alert" className={page.error}>
+                {errorMessage(send.error)}
+              </p>
+            )}
+            <div className={page.actions}>
+              <Link to="/auth/login" className={`pill ${page.ghost}`}>
+                Back
+              </Link>
               {/* aria-disabled, not disabled: it keeps keyboard focus while sending. */}
-              <button type="submit" aria-disabled={send.isPending} className={`pill ${page.primary}`}>
+              <button type="submit" aria-disabled={send.isPending} className={`pill ${page.go}`}>
                 {send.isPending ? 'Sending…' : 'Send me a reset link'}
               </button>
-            </form>
-          )}
-        </div>
+            </div>
+          </form>
+        )}
       </main>
     </>
   )
