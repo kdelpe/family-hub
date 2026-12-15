@@ -272,7 +272,6 @@ export function RequestAccess() {
                   placeholder="Maya"
                   className={styles.cell}
                 />
-                <Field id="ra-maiden" label="Maiden name" optional autoComplete="off" value={answers.maiden} onChange={set('maiden')} className={styles.cell} />
                 <Field
                   id="ra-last"
                   describedBy={describe('ra-last')}
@@ -283,6 +282,7 @@ export function RequestAccess() {
                   placeholder="Pluviose"
                   className={styles.cell}
                 />
+                <Field id="ra-maiden" label="Maiden name" optional autoComplete="off" value={answers.maiden} onChange={set('maiden')} className={styles.cell} />
                 <Field
                   className={styles.cell}
                   id="ra-nickname"

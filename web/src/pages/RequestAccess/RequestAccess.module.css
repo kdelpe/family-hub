@@ -1,6 +1,9 @@
+/* Filled down each column, so phones and Tab go First, Last, Maiden, Nickname. */
 .two {
   display: grid;
   grid-template-columns: 1fr 1fr;
+  grid-template-rows: auto auto;
+  grid-auto-flow: column;
   align-items: end;
   gap: 14px 12px;
 }
@@ -140,6 +143,15 @@
   width: 1px;
   height: 1px;
   overflow: hidden;
+}
+
+/* Side by side, the boxes cut off "What the family calls you" and wrap "Maiden name (optional)". */
+@media (max-width: 420px) {
+  .two {
+    grid-template-columns: 1fr;
+    grid-template-rows: none;
+    grid-auto-flow: row;
+  }
 }
 
 @media (max-width: 560px) {
