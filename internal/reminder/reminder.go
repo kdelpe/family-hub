@@ -74,11 +74,12 @@ func inSendWindow(now time.Time) bool {
 	return now.Hour() >= sendHour && now.Hour() < lastSendHour
 }
 
-// sendDaySafely keeps a panic in one day's run from taking the whole server down with it.
+// sendDaySafely keeps a panic in one day's run from taking the whole server down with it. Those not yet claimed
+// are still owed; the one being sent keeps its claim, so a retry never mails them twice.
 func (r *Reminders) sendDaySafely(ctx context.Context, now time.Time) (err error) {
 	defer func() {
 		if p := recover(); p != nil {
-			err = fmt.Errorf("reminder run panicked: %v", p)
+			err = fmt.Errorf("%w: reminder run panicked: %v", errTryAgain, p)
 		}
 	}()
 	return r.SendDay(ctx, now)

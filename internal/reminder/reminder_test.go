@@ -112,6 +112,7 @@ func TestAPanicInARunIsReportedNotRaised(t *testing.T) {
 	err := at8(pool, mailer, now).sendDaySafely(t.Context(), now)
 
 	assert.ErrorContains(t, err, "bad row")
+	assert.ErrorIs(t, err, errTryAgain)
 }
 
 func TestSendDayStopsWhenTheServerTakesNoMail(t *testing.T) {
