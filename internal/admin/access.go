@@ -17,6 +17,8 @@ import (
 	"github.com/kdelpe/family-hub/internal/auth"
 	"github.com/kdelpe/family-hub/internal/database/gen"
 	"github.com/kdelpe/family-hub/internal/ratelimit"
+	"golang.org/x/text/cases"
+	"golang.org/x/text/language"
 	"golang.org/x/text/unicode/norm"
 )
 
@@ -353,13 +355,14 @@ func (r request) params(source string, suggestedBy *uuid.UUID) gen.CreateAccessR
 }
 
 // foldName matches foldName in web/src/lib/names.ts: accents and case dropped, anything but letters and digits a space.
+// The whole string is lowercased at once, as JavaScript does, so a Greek final sigma folds the same on both sides.
 func foldName(s string) string {
 	var b strings.Builder
-	for _, r := range norm.NFD.String(s) {
+	for _, r := range cases.Lower(language.Und).String(norm.NFD.String(s)) {
 		switch {
 		case unicode.Is(unicode.M, r):
 		case unicode.IsLetter(r) || unicode.IsDigit(r):
-			b.WriteRune(unicode.ToLower(r))
+			b.WriteRune(r)
 		default:
 			b.WriteRune(' ')
 		}
