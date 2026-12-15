@@ -1,4 +1,4 @@
-// Package mail sends the app's emails (invites, password resets) over SMTP.
+// Package mail sends the app's emails (invites, password resets, the daily reminder) over SMTP.
 package mail
 
 import (
@@ -15,8 +15,10 @@ import (
 	"net/mail"
 	"net/smtp"
 	"net/textproto"
+	"regexp"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -28,6 +30,14 @@ const (
 
 var (
 	ErrInvalidMessage = errors.New("invalid message")
+	// ErrNotSent: the send failed before any of the message reached the server, so trying again can't
+	// make a second copy.
+	ErrNotSent = errors.New("message not sent")
+	// ErrRecipientRefused: the server refused the address itself, like a 550 for a dead mailbox.
+	ErrRecipientRefused = errors.New("recipient refused")
+	// ErrServerUnusable: the server couldn't be reached or wouldn't take mail from us at all, so other
+	// messages would fail the same way.
+	ErrServerUnusable = errors.New("mail server not taking mail")
 	errNoTLS          = errors.New("SMTP server offers no STARTTLS; refusing to send in clear text to a remote host")
 )
 
@@ -81,22 +91,37 @@ func (s *SMTP) Send(ctx context.Context, msg Message) error {
 
 	ctx, cancel := context.WithTimeout(ctx, sendTimeout)
 	defer cancel()
-	if err := s.send(ctx, msg.To, data); err != nil {
+	if failedAt, err := s.send(ctx, msg.To, data); err != nil {
 		// A cancel or timeout shows up as an I/O error; report the cause instead.
 		// A reply from the server, like a 550, stays as it is.
 		var reply *textproto.Error
 		if ctx.Err() != nil && !errors.As(err, &reply) {
 			err = ctx.Err()
 		}
+		switch failedAt {
+		case atServer:
+			return fmt.Errorf("%w: %w: smtp: %w", ErrNotSent, ErrServerUnusable, err)
+		case atRecipient:
+			return fmt.Errorf("%w: smtp: %w", ErrNotSent, err)
+		}
 		return fmt.Errorf("smtp: %w", err)
 	}
 	return nil
 }
 
-func (s *SMTP) send(ctx context.Context, to string, data []byte) error {
+type failedAt int
+
+const (
+	atServer failedAt = iota
+	atRecipient
+	// Once any of the message has gone, it may have been delivered.
+	atMessage
+)
+
+func (s *SMTP) send(ctx context.Context, to string, data []byte) (failedAt, error) {
 	conn, err := s.dial(ctx, "tcp", net.JoinHostPort(s.cfg.Host, s.cfg.Port))
 	if err != nil {
-		return err
+		return atServer, err
 	}
 	// net/smtp takes no context; a past deadline makes its blocked read or write return.
 	stop := context.AfterFunc(ctx, func() { _ = conn.SetDeadline(time.Unix(1, 0)) })
@@ -104,48 +129,66 @@ func (s *SMTP) send(ctx context.Context, to string, data []byte) error {
 	c, err := smtp.NewClient(conn, s.cfg.Host)
 	if err != nil {
 		_ = conn.Close()
-		return err
+		return atServer, err
 	}
 	defer func() { _ = c.Close() }()
 
 	// Explicit, so a failed EHLO is reported as itself rather than as "no STARTTLS". Strict
 	// servers distrust "EHLO localhost" from afar; the sending domain is the usual name.
 	if err := c.Hello(s.heloName()); err != nil {
-		return err
+		return atServer, err
 	}
 	if ok, _ := c.Extension("STARTTLS"); ok {
 		if err := c.StartTLS(&tls.Config{ServerName: s.cfg.Host, MinVersion: tls.VersionTLS12, RootCAs: s.roots}); err != nil {
-			return err
+			return atServer, err
 		}
 	} else if !isLoopback(s.cfg.Host) {
-		return errNoTLS
+		return atServer, errNoTLS
 	}
 	if s.cfg.Username != "" {
 		// PlainAuth itself refuses to send the password without TLS, except to localhost.
 		if err := c.Auth(smtp.PlainAuth("", s.cfg.Username, s.cfg.Password, s.cfg.Host)); err != nil {
-			return err
+			return atServer, err
 		}
 	}
 	if err := c.Mail(s.cfg.From.Address); err != nil {
-		return err
+		return atServer, err
 	}
 	if err := c.Rcpt(to); err != nil {
-		return err
+		return recipientFailure(err)
 	}
 	w, err := c.Data()
 	if err != nil {
-		return err
+		return atServer, err
 	}
 	if _, err := w.Write(data); err != nil {
-		return err
+		return atMessage, err
 	}
 	if err := w.Close(); err != nil {
-		return err
+		return atMessage, err
 	}
 	// The server has accepted the message; failing now would invite a retry that sends it twice.
 	_ = c.Quit()
-	return nil
+	return atMessage, nil
 }
+
+// recipientFailure sorts a failed RCPT: a lost connection or 421 is the server; 5.1.x, or a bare 550/551/553,
+// is the address itself; anything else, like a full mailbox or a policy refusal, is this address for now.
+func recipientFailure(err error) (failedAt, error) {
+	var reply *textproto.Error
+	if !errors.As(err, &reply) || reply.Code == 421 {
+		return atServer, err
+	}
+	switch {
+	case reply.Code < 500:
+		return atRecipient, err
+	case strings.HasPrefix(reply.Msg, "5.1."), !enhancedCode.MatchString(reply.Msg) && (reply.Code == 550 || reply.Code == 551 || reply.Code == 553):
+		return atRecipient, fmt.Errorf("%w: %w", ErrRecipientRefused, err)
+	}
+	return atRecipient, err
+}
+
+var enhancedCode = regexp.MustCompile(`^[245]\.\d{1,3}\.\d{1,3}\b`)
 
 func (s *SMTP) heloName() string {
 	if _, domain, ok := strings.Cut(s.cfg.From.Address, "@"); ok && !isLoopback(s.cfg.Host) {
@@ -200,4 +243,9 @@ func (s *SMTP) build(msg Message) ([]byte, error) {
 // (config lowercases the host).
 func isLoopback(host string) bool {
 	return host == "localhost" || host == "127.0.0.1" || host == "::1"
+}
+
+// OneLine keeps text saved before line breaks were refused from breaking a subject, which Send refuses.
+func OneLine(s string) string {
+	return strings.Join(strings.FieldsFunc(s, func(r rune) bool { return unicode.IsControl(r) || unicode.IsSpace(r) }), " ")
 }

@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
-	"unicode"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -208,8 +206,8 @@ func senderName(ctx context.Context, q *gen.Queries, id *uuid.UUID) (*name, erro
 	if err != nil {
 		return nil, fmt.Errorf("get sender: %w", err)
 	}
-	first := oneLine(row.FirstName)
-	return &name{first: first, full: oneLine(auth.FullName(row.FirstName, row.LastName))}, nil
+	first := mail.OneLine(row.FirstName)
+	return &name{first: first, full: mail.OneLine(auth.FullName(row.FirstName, row.LastName))}, nil
 }
 
 // eligibleSender is id when that person can send an invite, else nil.
@@ -219,11 +217,6 @@ func eligibleSender(ctx context.Context, q *gen.Queries, id *uuid.UUID) (*uuid.U
 		return nil, err
 	}
 	return id, nil
-}
-
-// oneLine keeps a name saved before line breaks were refused from breaking the email subject.
-func oneLine(s string) string {
-	return strings.Join(strings.FieldsFunc(s, unicode.IsControl), " ")
 }
 
 // inviteMessage follows design-notes §4.10.
