@@ -157,9 +157,13 @@ All five pages (and First setup, §3.4) share one layout. **Since 2026-12-14 (ow
 - The checked-in mockups for these pages (`docs/design/pages/Login.dc.html` and the others) still show the green cover, and the 2026-12-05 sky-band prototype is superseded too; the flow board above is the reference.
 
 ### 3.1 Sign in
-- Heading **"Sign in"**, nothing under it (owner, 2026-12-05: shorter is better).
-- Email; Password with **Show / Hide**; "Forgot password?" link beside the password label.
-- **Sign in** (primary). The **Request access** pill in the brand bar is the only way to Request access (since 2026-12-14; the line under the card is gone).
+**Since 2026-12-14 (the flow board):** no card; the form sits on the sunset above the church.
+- Heading **"Byenveni lakay"** (Kreyòl, `lang="ht"`; Fraunces, large: `clamp(40px, min(6vw, 7.5vh), 84px)`), then *"Welcome home."* under it.
+- A notice after setting a password shows as a cream pill under *Welcome home.*
+- **Email** and **Password** as two cream pill boxes side by side (stacked on phones), their names as placeholders and hidden labels. Password keeps **Show / Hide** inside its box.
+- An error shows between the boxes and the button.
+- **Sign in** (primary pill), centered under the boxes, then the link *"Forgot your password?"* under it.
+- The **Request access** pill in the brand bar is the only way to Request access.
 - Never say "Welcome back" (we don't know who's visiting).
 
 ### 3.2 Request access

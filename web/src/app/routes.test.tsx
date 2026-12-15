@@ -51,7 +51,7 @@ afterEach(() => {
 })
 
 it.each([
-  { path: '/auth/login', heading: 'Sign in' },
+  { path: '/auth/login', heading: 'Byenveni lakay' },
   { path: '/auth/request-access', heading: 'About you' },
   { path: '/auth/forgot', heading: 'Forgot your password?' },
   { path: '/auth/set-password', heading: 'This link doesn’t work anymore' },
@@ -73,7 +73,7 @@ it('/setup sends someone signed out to sign in', async () => {
   stubApi()
   renderAt('/setup')
 
-  expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Byenveni lakay' })).toBeInTheDocument()
 })
 
 it.each([...menuPages, ...adminPages])('$path ($label) opens inside the menu', async ({ path, label }) => {
