@@ -1,0 +1,33 @@
+-- Only the first caller for a login and day gets the row, so a restart or a second server never mails it twice.
+-- name: ClaimReminder :execrows
+INSERT INTO reminder_sends (day, user_id) VALUES (@day, @user_id) ON CONFLICT DO NOTHING;
+
+-- A failed send gives the claim back, so the next try mails it.
+-- name: ReleaseReminder :exec
+DELETE FROM reminder_sends WHERE day = @day AND user_id = @user_id;
+
+-- name: DeleteOldReminderSends :exec
+DELETE FROM reminder_sends WHERE day < @before;
+
+-- Logins that finished their invite, aren't disabled and still want the email.
+-- name: ReminderRecipients :many
+SELECT u.id, u.email, u.role, u.email_stop_token, u.person_id, p.first_name, p.nickname
+FROM users u
+LEFT JOIN persons p ON p.id = u.person_id AND p.deleted_at IS NULL
+WHERE u.disabled_at IS NULL AND u.password_hash IS NOT NULL AND u.reminder_emails
+  AND NOT EXISTS (SELECT 1 FROM reminder_sends s WHERE s.day = @day AND s.user_id = u.id)
+ORDER BY u.id;
+
+-- name: EventsOn :many
+SELECT title, location
+FROM events
+WHERE deleted_at IS NULL AND event_date_precision = 'day' AND event_date = @day::date
+ORDER BY title, id;
+
+-- The first few, oldest first, and how many are waiting in all.
+-- name: PendingAccessRequests :many
+SELECT full_name, relationship, related_names, created_at, count(*) OVER () AS waiting
+FROM access_requests
+WHERE status = 'pending'
+ORDER BY created_at, id
+LIMIT @max_listed;
