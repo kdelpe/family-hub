@@ -28,6 +28,7 @@ export type AccessRequestItem = {
   full_name: string
   // Null on requests made before the form asked for each name and the birthday.
   first_name: string | null
+  maiden_name: string | null
   last_name: string | null
   nickname: string | null
   birth_date: string | null
