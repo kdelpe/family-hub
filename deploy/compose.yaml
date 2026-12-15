@@ -24,6 +24,8 @@ services:
   app:
     image: ghcr.io/kdelpe/family-hub:${APP_VERSION:?set APP_VERSION in .env}
     restart: unless-stopped
+    # A reminder email underway finishes before the app stops: up to 30s to send, then up to 5s to free its claim.
+    stop_grace_period: 45s
     env_file: app.env
     # On the server only, for checks like curl 127.0.0.1:8080/ready; the internet reaches the app through Caddy.
     ports: ["127.0.0.1:8080:8080"]
