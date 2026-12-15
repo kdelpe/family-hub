@@ -224,6 +224,14 @@ export function RequestAccess() {
   }
 
   const born = birthday(answers)
+  // The field a problem is about is marked invalid and points at the message; the birthday's also at its hint.
+  const describe = (id: string, hint?: string) => {
+    const invalid = problem?.field === id
+    return {
+      'aria-invalid': invalid || undefined,
+      'aria-describedby': [hint, invalid ? 'ra-problem' : null].filter(Boolean).join(' ') || undefined,
+    }
+  }
   const alert = problem?.message ?? (send.isError ? refusedMessage(send.error) : null)
   const edit = (to: Step) => goTo(to, { editing: true })
 
@@ -254,6 +262,7 @@ export function RequestAccess() {
               <div className={`${page.field} ${styles.two}`}>
                 <Field
                   id="ra-first"
+                  describedBy={describe('ra-first')}
                   label="First name"
                   value={answers.first}
                   onChange={set('first')}
@@ -264,6 +273,7 @@ export function RequestAccess() {
                 <Field id="ra-maiden" label="Maiden name" optional value={answers.maiden} onChange={set('maiden')} className={styles.cell} />
                 <Field
                   id="ra-last"
+                  describedBy={describe('ra-last')}
                   label="Last name"
                   value={answers.last}
                   onChange={set('last')}
@@ -295,6 +305,7 @@ export function RequestAccess() {
                 <div className={styles.date}>
                   <select
                     id="ra-month"
+                    {...describe('ra-month', 'ra-hint')}
                     aria-label="Month"
                     value={answers.month}
                     onChange={(e) => set('month')(e.target.value)}
@@ -309,6 +320,7 @@ export function RequestAccess() {
                   </select>
                   <input
                     id="ra-day"
+                    {...describe('ra-day', 'ra-hint')}
                     aria-label="Day"
                     inputMode="numeric"
                     autoComplete="bday-day"
@@ -320,6 +332,7 @@ export function RequestAccess() {
                   />
                   <input
                     id="ra-year"
+                    {...describe('ra-year', 'ra-hint')}
                     aria-label="Year"
                     inputMode="numeric"
                     autoComplete="bday-year"
@@ -330,7 +343,7 @@ export function RequestAccess() {
                     className={page.input}
                   />
                 </div>
-                <span className={styles.hint}>Only the day and month will be visible to others.</span>
+                <span id="ra-hint" className={styles.hint}>Only the day and month will be visible to others.</span>
               </fieldset>
             </>
           )}
@@ -381,6 +394,7 @@ export function RequestAccess() {
               </h1>
               <Field
                 id="ra-email"
+                describedBy={describe('ra-email')}
                 label="Email"
                 type="email"
                 value={answers.email}
@@ -410,21 +424,21 @@ export function RequestAccess() {
               </h1>
               <section id="ra-review" tabIndex={-1} aria-labelledby="ra-title" className={styles.summary}>
                 <dl className={styles.list}>
-                <Row label="Name" value={nameOf(answers)} onEdit={() => edit('about')} />
-                <Row label="Birthday" value={'date' in born ? (bornOn(born.date, 'day') ?? '') : ''} onEdit={() => edit('birthday')} />
-                <Row
-                  label="Related to"
-                  value={`${answers.relationship.charAt(0).toUpperCase()}${answers.relationship.slice(1)}${answers.relative.trim() ? ` of ${answers.relative.trim()}` : ''}`}
-                  onEdit={() => edit('related')}
-                />
-                <Row label="Email" value={answers.email.trim()} onEdit={() => edit('email')} />
+                  <Row label="Name" value={nameOf(answers)} onEdit={() => edit('about')} />
+                  <Row label="Birthday" value={'date' in born ? (bornOn(born.date, 'day') ?? '') : ''} onEdit={() => edit('birthday')} />
+                  <Row
+                    label="Related to"
+                    value={`${answers.relationship.charAt(0).toUpperCase()}${answers.relationship.slice(1)}${answers.relative.trim() ? ` of ${answers.relative.trim()}` : ''}`}
+                    onEdit={() => edit('related')}
+                  />
+                  <Row label="Email" value={answers.email.trim()} onEdit={() => edit('email')} />
                 </dl>
               </section>
             </>
           )}
 
           {alert && (
-            <p role="alert" className={page.error}>
+            <p id="ra-problem" role="alert" className={page.error}>
               {alert}
             </p>
           )}
@@ -470,6 +484,7 @@ function Field(props: {
   autoComplete?: string
   placeholder?: string
   className?: string
+  describedBy?: { 'aria-invalid'?: boolean; 'aria-describedby'?: string }
 }) {
   return (
     <div className={props.className ?? page.field}>
@@ -479,6 +494,7 @@ function Field(props: {
       </label>
       <input
         id={props.id}
+        {...props.describedBy}
         type={props.type ?? 'text'}
         autoComplete={props.autoComplete}
         placeholder={props.placeholder}

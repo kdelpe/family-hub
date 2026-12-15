@@ -143,6 +143,7 @@ describe('RequestAccess', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent(alert)
     expect(screen.getByLabelText(focus)).toHaveFocus()
+    expect(screen.getByLabelText(focus)).toHaveAccessibleDescription(alert)
     expect(screen.getByRole('heading', { name: 'About you' })).toBeInTheDocument()
   })
 
@@ -164,6 +165,8 @@ describe('RequestAccess', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent(alert)
     expect(screen.getByLabelText(focus)).toHaveFocus()
+    expect(screen.getByLabelText(focus)).toBeInvalid()
+    expect(screen.getByLabelText(focus)).toHaveAccessibleDescription(expect.stringContaining(`Only the day and month will be visible to others. ${alert}`))
     expect(screen.getByRole('heading', { name: 'When’s your birthday?' })).toBeInTheDocument()
   })
 
