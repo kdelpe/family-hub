@@ -64,6 +64,19 @@
   font-size: 15px;
 }
 
+/* Too wide beside the value on phones: the switch alone shows it, and screen readers still hear it (base.css .visually-hidden). */
+@media (max-width: 560px) {
+  .small .status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-width: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 /* A full line under the row it sits in. */
 .error {
   flex-basis: 100%;

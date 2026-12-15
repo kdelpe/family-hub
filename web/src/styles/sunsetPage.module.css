@@ -22,6 +22,38 @@
   max-width: 520px;
 }
 
+/* A form in steps: the wrapper stays still and each step, keyed, fades in. */
+.steps {
+  width: 100%;
+  max-width: 560px;
+  text-align: left;
+}
+
+.progress {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 14%, transparent);
+}
+
+.progress span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.5s ease;
+}
+
+.count {
+  margin: 10px 0 8px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--text-2);
+}
+
+.step {
+  animation: fade 0.45s ease both;
+}
+
 .title {
   margin: 0;
   text-align: center;
@@ -68,9 +100,11 @@
   margin-top: 12px;
 }
 
+/* In line with the text inside the rounded box, not its outer edge. */
 .label {
   display: block;
   margin: 0 0 6px;
+  padding-left: 18px;
   font-size: 15px;
   font-weight: 600;
 }
@@ -93,6 +127,20 @@
   padding: 0 18px;
 }
 
+.textarea {
+  display: block;
+  width: 100%;
+  padding: 12px 18px;
+  border: 1px solid var(--input-border);
+  border-radius: 18px;
+  background: var(--field-cream);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  resize: vertical;
+}
+
+.textarea:focus-visible,
 .input:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -117,9 +165,12 @@
 }
 
 .error {
-  composes: error from './signInForm.module.css';
-  margin-top: 16px;
+  margin: 16px 0 0;
+  padding: 12px 16px;
   border-radius: 18px;
+  background: var(--warning-tint);
+  color: var(--text);
+  font-size: 15px;
 }
 
 .actions {
