@@ -11,6 +11,7 @@ import { completeName, initials, maxNameLength } from '../../lib/names'
 import { refreshPersonViews } from '../../lib/personViews'
 import { useSignedIn } from '../../lib/useSignedIn'
 import { ContactDetails } from './ContactDetails'
+import { EmailsCard } from './EmailsCard'
 import styles from './MyProfile.module.css'
 
 // design-notes §4.8. Photo uploads arrive in Phase 5.
@@ -42,6 +43,7 @@ export function MyProfile() {
             Your login isn’t linked to you in the tree yet, so there’s no profile to fill in. An admin can link it.
           </p>
         )}
+        <EmailsCard />
       </div>
       {/* Requests, sign-in and Suggest a relative moved to the account menu (owner's call, 2026-11-21). */}
       {person && (

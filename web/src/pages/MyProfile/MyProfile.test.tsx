@@ -58,6 +58,7 @@ function renderPage(answers: Record<string, Answer> = {}, user: Partial<User> = 
     const defaults: Record<string, Answer> = {
       'GET /api/me/contacts': { status: 200, body: { person_id: linked, contacts: rows } },
       'GET /api/me/contact-requests': { status: 200, body: { person_id: linked, requests: [] } },
+      'GET /api/me/emails': { status: 200, body: { email: 'maya@example.com', reminder_emails: true } },
     }
     const answer = answers[key] ?? defaults[key]
     // Like the server, a write that worked changes what the next read of your contacts returns.
@@ -111,6 +112,8 @@ function holdNextRead(fetch: ReturnType<typeof renderPage>['fetch'], url: string
   return { isHeld: () => held, release: (body: unknown) => release(body) }
 }
 
+const contactSwitches = () => within(screen.getByRole('region', { name: 'Contact details' })).getAllByRole('switch')
+
 // Coming back to the window refreshes what the page shows.
 const refocus = () =>
   act(() => {
@@ -141,7 +144,7 @@ describe('MyProfile', () => {
     expect(screen.getByText('Maya Pluviose')).toBeInTheDocument()
     expect(screen.getByText('Born June 6, 1978')).toBeInTheDocument()
     expect(screen.getByLabelText('Your story')).toHaveValue('Keeper of the family recipes.')
-    const switches = await screen.findAllByRole('switch')
+    const switches = await within(await screen.findByRole('region', { name: 'Contact details' })).findAllByRole('switch')
     expect(switches.map((s) => s.textContent)).toEqual([
       'Only me',
       'Visible to family',
@@ -158,7 +161,7 @@ describe('MyProfile', () => {
     const aside = within(screen.getByRole('complementary'))
     expect(aside.queryAllByRole('heading')).toEqual([])
     expect(aside.getByRole('link', { name: 'See me in the tree' })).toBeInTheDocument()
-    expect(await screen.findAllByRole('switch')).not.toEqual([])
+    expect(await within(await screen.findByRole('region', { name: 'Contact details' })).findAllByRole('switch')).not.toEqual([])
   })
 
   it('saves the story only once it changed', async () => {
@@ -245,7 +248,7 @@ describe('MyProfile', () => {
     expect(fetch).not.toHaveBeenCalledWith('/api/me/contacts/c3', expect.objectContaining({ method: 'DELETE' }))
     fireEvent.click(form.getByRole('button', { name: 'Yes, remove' }))
     await vi.waitFor(() => expect(screen.queryByRole('switch', { name: 'Cell' })).not.toBeInTheDocument())
-    expect(screen.getAllByRole('switch')).toHaveLength(2)
+    expect(contactSwitches()).toHaveLength(2)
   })
 
   it('changes the password, checks the confirmation, then sends you to sign in again', async () => {
@@ -551,7 +554,7 @@ describe('MyProfile', () => {
 
     await vi.waitFor(() => expect(screen.queryByRole('switch', { name: 'Mobile' })).not.toBeInTheDocument())
     expect(await screen.findByRole('switch', { name: 'Email' })).toBeInTheDocument()
-    expect(screen.getAllByRole('switch')).toHaveLength(1)
+    expect(contactSwitches()).toHaveLength(1)
   })
 
   it('drops what was typed for you when an admin relinks your login to someone else', async () => {
@@ -624,7 +627,7 @@ describe('MyProfile', () => {
     // Shown as Fritz's own, once the page knows it's him.
     expect(await screen.findByText('Fritz Pluviose')).toBeInTheDocument()
     expect(await screen.findByRole('switch', { name: 'Email' })).toBeInTheDocument()
-    expect(screen.getAllByRole('switch')).toHaveLength(1)
+    expect(contactSwitches()).toHaveLength(1)
     expect(await screen.findByText(/asked for your phone number/)).toBeInTheDocument()
     watch.disconnect()
     expect(alerts).toEqual([])
@@ -646,7 +649,7 @@ describe('MyProfile', () => {
     act(() => void client.invalidateQueries({ queryKey: contactKeys.mine('maya') }))
 
     expect(await screen.findByText(/Your login isn’t linked to you in the tree yet/)).toBeInTheDocument()
-    expect(screen.queryByRole('switch')).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Contact details' })).not.toBeInTheDocument()
   })
 
   it.each([
@@ -687,5 +690,40 @@ describe('MyProfile', () => {
 
     await settled(client)
     shown()
+  })
+})
+
+describe('MyProfile emails', () => {
+  it('shows the reminder switch on, and the address it goes to', async () => {
+    renderPage()
+
+    const card = await screen.findByRole('region', { name: 'Emails' })
+    expect(await within(card).findByRole('switch', { name: 'Reminder emails' })).toBeChecked()
+    expect(within(card).getByText('On')).toBeInTheDocument()
+    expect(within(card).getByText('Sent to maya@example.com, the address you sign in with.')).toBeInTheDocument()
+  })
+
+  it('turns them off, and says what went wrong when it can’t', async () => {
+    const answers: Record<string, Answer> = {
+      'PATCH /api/me/emails': { status: 200, body: { email: 'maya@example.com', reminder_emails: false } },
+    }
+    const { fetch } = renderPage(answers)
+    const toggle = await screen.findByRole('switch', { name: 'Reminder emails' })
+
+    fireEvent.click(toggle)
+
+    await waitFor(() => expect(toggle).not.toBeChecked())
+    expect(sent(fetch, 'PATCH', '/api/me/emails')?.body).toBe(JSON.stringify({ reminder_emails: false }))
+
+    answers['PATCH /api/me/emails'] = { status: 500, body: { error: { code: 'internal', message: 'internal error' } } }
+    fireEvent.click(toggle)
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(toggle).not.toBeChecked()
+  })
+
+  it('shows the card to a login linked to nobody', async () => {
+    renderPage({}, { person_id: null }, null)
+
+    expect(await screen.findByRole('switch', { name: 'Reminder emails' })).toBeChecked()
   })
 })
