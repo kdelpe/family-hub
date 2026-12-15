@@ -18,6 +18,11 @@ export function SignInLayout() {
   const { pathname } = useLocation()
   const page = pathname.replace(/\/+$/, '')
   const signIn = page === '/auth/login'
+  const headerLink = signIn
+    ? { to: '/auth/request-access', label: 'Request access' }
+    : page === '/setup'
+      ? null
+      : { to: '/auth/login', label: 'Sign in' }
   const [paused] = useMotionPaused()
   const still = useReducedMotion() || paused
   const scene = useRef<HTMLDivElement>(null)
@@ -56,16 +61,10 @@ export function SignInLayout() {
           <LogoMark size={30} className={styles.mark!} />
           Pluviose Family Hub
         </span>
-        {signIn ? (
-          <Link to="/auth/request-access" className={`pill ${styles.pill}`}>
-            Request access
+        {headerLink && (
+          <Link to={headerLink.to} className={`pill ${styles.pill}`}>
+            {headerLink.label}
           </Link>
-        ) : (
-          page !== '/setup' && (
-            <Link to="/auth/login" className={`pill ${styles.pill}`}>
-              Sign in
-            </Link>
-          )
         )}
       </header>
       <div className={styles.content}>

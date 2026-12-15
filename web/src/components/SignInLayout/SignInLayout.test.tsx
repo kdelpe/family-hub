@@ -13,6 +13,16 @@ const renderAt = (path: string) => {
   return render(<RouterProvider router={router} />)
 }
 
+const pauseControl = () => {
+  let set: (paused: boolean) => void = () => {}
+  function Pause() {
+    set = useMotionPaused()[1]
+    return null
+  }
+  render(<Pause />)
+  return (paused: boolean) => set(paused)
+}
+
 it.each([
   { path: '/auth/login', link: 'Request access', to: '/auth/request-access', scene: 'full' },
   { path: '/auth/forgot', link: 'Sign in', to: '/auth/login', scene: 'back' },
@@ -37,12 +47,7 @@ it('puts the brand bar and the church over First setup, with no link', () => {
 })
 
 it('holds the scene still while motion is paused', () => {
-  let setPaused: (paused: boolean) => void = () => {}
-  function Pause() {
-    setPaused = useMotionPaused()[1]
-    return null
-  }
-  render(<Pause />)
+  const setPaused = pauseControl()
   const { container } = renderAt('/auth/login')
   expect(container.querySelectorAll('[data-still]')).toHaveLength(0)
 
@@ -63,15 +68,11 @@ it('keeps the scene out of the accessibility tree', () => {
 })
 
 it('leans the scene with the mouse, and back to the middle when motion is paused', async () => {
-  let setPaused: (paused: boolean) => void = () => {}
-  function Pause() {
-    setPaused = useMotionPaused()[1]
-    return null
-  }
-  render(<Pause />)
+  const setPaused = pauseControl()
   const { container } = renderAt('/auth/login')
   const page = container.querySelector('[data-scene]')!
-  const layers = [...page.lastElementChild!.querySelectorAll<HTMLElement>(':scope > *')]
+  const scene = container.querySelector('svg[viewBox="0 0 1440 400"]')!.parentElement!
+  const layers = [...scene.querySelectorAll<HTMLElement>(':scope > *')]
   const lean = () => layers.map((layer) => layer.style.getPropertyValue('--mx'))
   expect(layers.length).toBeGreaterThan(5)
 
