@@ -587,7 +587,6 @@ describe('MyProfile', () => {
     delete answers['GET /api/me/contact-requests']
     fireEvent.click(screen.getByRole('button', { name: 'Yes, don’t share' }))
     await screen.findByText('Not shared. Darline won’t be told.')
-    fireEvent.click(screen.getByRole('button', { name: 'Suggest a relative' }))
     fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Darline' } })
     client.setQueryData(personKeys.one('fritz'), { ...maya, id: 'fritz', first_name: 'Fritz' })
 
@@ -595,9 +594,12 @@ describe('MyProfile', () => {
 
     expect(await screen.findByText('No requests right now.')).toBeInTheDocument()
     expect(screen.queryByText('Not shared. Darline won’t be told.')).not.toBeInTheDocument()
-    expect(screen.queryByRole('form', { name: 'Suggest a relative' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Suggest a relative' }))
-    expect(screen.getByLabelText('Related to')).toHaveValue('Fritz Pluviose')
+    expect(screen.getByLabelText('First name')).toHaveValue('')
+    fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Darline' } })
+    fireEvent.change(screen.getByLabelText('Last name'), { target: { value: 'Monestime' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(screen.getByLabelText('of (their relative’s name)')).toHaveValue('Fritz Pluviose')
   })
 
   it.each([

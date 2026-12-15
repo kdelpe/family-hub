@@ -143,3 +143,20 @@
     font-size: 32px;
   }
 }
+
+/* Suggest a relative: the form in the middle of the page, not by the menu (owner, 2026-12-15). */
+.centered {
+  width: 100%;
+  margin-inline: auto;
+  min-height: 80dvh;
+  justify-content: center;
+}
+
+.centered .title {
+  text-align: center;
+}
+
+.centered > form,
+.centered > [role='status'] {
+  margin-inline: auto;
+}
