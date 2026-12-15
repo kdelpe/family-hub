@@ -557,3 +557,33 @@ form.who {
   font-size: 13px;
   color: var(--muted);
 }
+
+.emailsRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+}
+
+.emailsText {
+  flex: 1 1 260px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.emailsLabel {
+  font-weight: 600;
+}
+
+/* "On" and "Off" need far less room than a contact row's status. */
+.emailsStatus.emailsStatus {
+  min-width: 2.5em;
+}
+
+.emailsNote {
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+}

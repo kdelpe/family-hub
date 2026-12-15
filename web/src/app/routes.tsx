@@ -17,6 +17,7 @@ import { MyProfile } from '../pages/MyProfile/MyProfile'
 import { PersonProfile } from '../pages/PersonProfile/PersonProfile'
 import { RequestAccess } from '../pages/RequestAccess/RequestAccess'
 import { Requests } from '../pages/Requests/Requests'
+import { StopEmails } from '../pages/StopEmails/StopEmails'
 import { Stories } from '../pages/Stories/Stories'
 import { AddStory } from '../pages/Stories/AddStory'
 import { StoryPage } from '../pages/Stories/StoryPage'
@@ -44,6 +45,8 @@ export const routes: RouteObject[] = [
       { path: '/auth/forgot', element: <ForgotPassword /> },
       { path: '/auth/set-password', element: <WelcomeInvite /> },
       { path: '/setup', element: <FirstSetup /> },
+      // Signed in or not: the link in the email is enough.
+      { path: '/emails/stop', element: <StopEmails /> },
     ],
   },
   {

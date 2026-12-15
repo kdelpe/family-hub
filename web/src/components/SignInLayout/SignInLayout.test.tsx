@@ -37,8 +37,8 @@ it.each([
   expect(container.querySelector('[data-scene]')).toHaveAttribute('data-scene', scene)
 })
 
-it('puts the brand bar and the church over First setup, with no link', () => {
-  const { container } = renderAt('/setup')
+it.each(['/setup', '/emails/stop'])('puts the brand bar and the church over %s, with no link', (path) => {
+  const { container } = renderAt(path)
 
   expect(screen.getByRole('banner')).toHaveTextContent('Pluviose Family Hub')
   expect(screen.queryByRole('link')).not.toBeInTheDocument()
