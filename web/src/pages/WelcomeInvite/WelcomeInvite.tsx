@@ -9,8 +9,7 @@ import { PasswordStrength } from '../../components/PasswordStrength/PasswordStre
 import { errorMessage } from '../../lib/errorMessage'
 import { lengthRefusal, passwordRule } from '../../lib/passwordStrength'
 import { passwordsDiffer, type SignInNotice } from '../../lib/signInNotice'
-import page from '../../styles/signInForm.module.css'
-import styles from './WelcomeInvite.module.css'
+import page from '../../styles/sunsetPage.module.css'
 
 const passwordErrorId = 'wi-pw-error'
 const confirmErrorId = 'wi-confirm-error'
@@ -53,24 +52,26 @@ export function WelcomeInvite() {
       {linkBroken ? (
         <BrokenLink tokenMissing={token === ''} />
       ) : preview.isError ? (
-        <div className={page.form}>
+        <div className={page.message}>
           <PageTitle>Welcome</PageTitle>
           <h1 className={page.title}>Welcome</h1>
           <p role="alert" className={page.error}>
             {errorMessage(preview.error)}
           </p>
-          <button
-            type="button"
-            aria-disabled={preview.isFetching}
-            onClick={() => {
-              if (!preview.isFetching) {
-                void preview.refetch()
-              }
-            }}
-            className={`pill ${page.primary}`}
-          >
-            {preview.isFetching ? 'Trying…' : 'Try again'}
-          </button>
+          <div className={page.actions}>
+            <button
+              type="button"
+              aria-disabled={preview.isFetching}
+              onClick={() => {
+                if (!preview.isFetching) {
+                  void preview.refetch()
+                }
+              }}
+              className={`pill ${page.go}`}
+            >
+              {preview.isFetching ? 'Trying…' : 'Try again'}
+            </button>
+          </div>
         </div>
       ) : preview.data ? (
         <SetPassword key={token} token={token} link={preview.data} />
@@ -134,29 +135,17 @@ function SetPassword({ token, link }: { token: string; link: LinkPreview }) {
 
   return (
     // noValidate: an empty field gets the plain-language error under it, not the browser's bubble.
-    <form noValidate className={page.form} onSubmit={onSubmit}>
+    <form noValidate aria-labelledby="wi-title" className={page.stack} onSubmit={onSubmit}>
       <PageTitle>{invite ? 'Welcome' : 'Choose a new password'}</PageTitle>
       {/* For password managers, so the saved password is filed under this email. */}
       <input type="email" name="username" autoComplete="username" value={link.invitee_email} readOnly hidden />
-      {invite && link.from_name && (
-        <div className={styles.from}>
-          <span aria-hidden="true" className={styles.avatar}>
-            {initials(link.from_name)}
-          </span>
-          <span className={styles.fromText}>
-            <strong>{link.from_name}</strong> invited you to the family hub.
-          </span>
-        </div>
-      )}
-      <div className={page.heading}>
-        <h1 className={page.title}>
-          {invite ? (firstName ? `Welcome to the family, ${firstName}` : 'Welcome to the family') : 'Choose a new password'}
-        </h1>
-        <span className={styles.intro}>
-          {invite ? 'Choose a password to finish setting up your account for ' : 'Choose a new password for '}
-          <strong className={styles.email}>{link.invitee_email}</strong>.
-        </span>
-      </div>
+      <h1 id="wi-title" className={page.title}>
+        {invite ? (firstName ? `Welcome to the family, ${firstName}` : 'Welcome to the family') : 'Choose a new password'}
+      </h1>
+      <p className={page.intro}>
+        {invite ? 'Choose a password to finish setting up your account for ' : 'Choose a new password for '}
+        <strong>{link.invitee_email}</strong>.
+      </p>
 
       <div className={page.field}>
         <label htmlFor="wi-pw" className={page.label}>
@@ -178,16 +167,16 @@ function SetPassword({ token, link }: { token: string; link: LinkPreview }) {
           }}
           describedBy={fieldError ? passwordErrorId : undefined}
           invalid={fieldError !== null}
+          className={page.passwordBox}
         />
         <PasswordStrength password={password} />
         {fieldError && (
           // Keyed by attempt: a new node is announced again when the same refusal repeats.
-          <span key={refusedHere?.attempt} id={passwordErrorId} role="alert" className={styles.fieldError}>
+          <span key={refusedHere?.attempt} id={passwordErrorId} role="alert" className={page.fieldError}>
             {fieldError}
           </span>
         )}
       </div>
-
       <div className={page.field}>
         <label htmlFor="wi-confirm" className={page.label}>
           Confirm password
@@ -207,9 +196,10 @@ function SetPassword({ token, link }: { token: string; link: LinkPreview }) {
           }}
           describedBy={differ ? confirmErrorId : undefined}
           invalid={differ > 0}
+          className={page.passwordBox}
         />
         {differ > 0 && (
-          <span key={differ} id={confirmErrorId} role="alert" className={styles.fieldError}>
+          <span key={differ} id={confirmErrorId} role="alert" className={page.fieldError}>
             {passwordsDiffer}
           </span>
         )}
@@ -220,16 +210,12 @@ function SetPassword({ token, link }: { token: string; link: LinkPreview }) {
           {otherError}
         </p>
       )}
-
-      {/* aria-disabled, not disabled: it keeps keyboard focus while saving. */}
-      <button type="submit" aria-disabled={save.isPending} className={`pill ${page.primary}`}>
-        {save.isPending ? 'Saving…' : 'Save password'}
-      </button>
-
-      <span className={styles.note}>
-        This link works for {invite ? '7 days' : '30 minutes'}. Not {invite && firstName ? firstName : 'you'}?{' '}
-        <Link to="/auth/login">Go to sign in</Link>
-      </span>
+      <div className={page.actions}>
+        {/* aria-disabled, not disabled: it keeps keyboard focus while saving. */}
+        <button type="submit" aria-disabled={save.isPending} className={`pill ${page.go}`}>
+          {save.isPending ? 'Saving…' : 'Save password'}
+        </button>
+      </div>
     </form>
   )
 }
@@ -243,37 +229,20 @@ function BrokenLink({ focusHeading = false, tokenMissing = false }: { focusHeadi
       heading.current?.focus()
     }
   }, [focusHeading])
+
   return (
-    <div className={page.form}>
+    <div className={page.message}>
       <PageTitle>This link doesn’t work anymore</PageTitle>
-      <div className={page.heading}>
-        <h1 ref={heading} tabIndex={-1} className={page.title}>
-          This link doesn’t work anymore
-        </h1>
-        <span className={styles.intro}>
-          {tokenMissing ? 'Open it again from your email.' : 'It may have expired or already been used.'}
-        </span>
+      <h1 ref={heading} tabIndex={-1} className={page.title}>
+        This link doesn’t work anymore
+      </h1>
+      <p className={page.lead}>{tokenMissing ? 'Open it again from your email.' : 'It may have expired or already been used.'}</p>
+      <p className={page.sub}>Ask an admin for a new invitation, or use Forgot your password on the sign-in page.</p>
+      <div className={page.actions}>
+        <Link to="/auth/login" className={`pill ${page.ghost}`}>
+          Go to sign in
+        </Link>
       </div>
-      <p className={styles.text}>
-        Invitation: ask an admin for a new one.
-        <br />
-        Password reset: request a new link.
-      </p>
-      <Link to="/auth/forgot" className={`pill ${page.primary}`}>
-        Get a new reset link
-      </Link>
-      <span className={styles.note}>
-        <Link to="/auth/login">Go to sign in</Link>
-      </span>
     </div>
   )
-}
-
-function initials(name: string): string {
-  const words = name.normalize('NFC').trim().split(/\s+/)
-  // By code point, so a name starting with an astral character isn't cut in half.
-  const initial = (word: string | undefined) => (word ? ([...word][0] ?? '') : '')
-  const first = initial(words[0])
-  const last = words.length > 1 ? initial(words[words.length - 1]) : ''
-  return (first + last).toUpperCase()
 }
