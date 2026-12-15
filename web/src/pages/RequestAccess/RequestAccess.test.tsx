@@ -99,6 +99,10 @@ describe('RequestAccess', () => {
     click('Send my request')
 
     expect(await screen.findByRole('heading', { name: 'Thank you, Dede' })).toHaveFocus()
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Once your request is approved, you’ll get an invitation at nadege@example.com. Open it to choose a password, and you’re in.',
+    )
+    expect(screen.getByRole('status')).not.toHaveTextContent('admins')
     expect(screen.getByRole('link', { name: 'Back to sign in' })).toHaveAttribute('href', '/auth/login')
     expect(fetch).toHaveBeenCalledWith('/api/access-requests', expect.objectContaining({ method: 'POST' }))
     expect(sentBody(fetch)).toEqual({

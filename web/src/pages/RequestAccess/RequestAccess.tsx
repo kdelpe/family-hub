@@ -212,10 +212,9 @@ export function RequestAccess() {
             Thank you, {answers.nickname.trim() || answers.first.trim()}
           </h1>
           <p className={page.lead}>
-            Your request is with the admins. If they approve it, you’ll get an invitation at <strong>{answers.email.trim()}</strong>,
-            usually within a few days.
+            Once your request is approved, you’ll get an invitation at <strong>{answers.email.trim()}</strong>. Open it to choose a
+            password, and you’re in.
           </p>
-          <p className={page.sub}>Know one of the admins? A quick call or text can speed things up.</p>
           <div className={page.actions}>
             <Link to="/auth/login" className={page.ghost}>
               Back to sign in
