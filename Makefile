@@ -8,7 +8,7 @@ COMPOSE_DATABASE_URL := postgres://app:app@localhost:5432/familyhub?sslmode=disa
 DATABASE_URL      ?= $(COMPOSE_DATABASE_URL)
 TEST_DATABASE_URL ?= postgres://app:app@localhost:5432/familyhub_test?sslmode=disable
 TEST_MAILPIT_URL  ?= http://localhost:8025
-# The local Garage from compose; its dev key is a fixed dummy (dev/storage-init.sh).
+# The local Garage from compose, set up with these by dev/storage-init.sh; the key is a fixed dummy.
 TEST_S3_ENDPOINT          ?= http://localhost:3900
 TEST_S3_REGION            ?= garage
 TEST_S3_BUCKET            ?= familyhub-test
@@ -28,12 +28,15 @@ PSQL              ?= psql
 export DATABASE_URL TEST_DATABASE_URL TEST_MAILPIT_URL SMTP_HOST SMTP_PORT BASE_URL
 export TEST_S3_ENDPOINT TEST_S3_REGION TEST_S3_BUCKET TEST_S3_ACCESS_KEY_ID TEST_S3_SECRET_ACCESS_KEY TEST_S3_PATH_STYLE TEST_S3_ORIGIN
 
-.PHONY: up down ui-stub dev-api dev-ui generate build ui build-go run test lint web-check e2e vuln migrate-up seed
+.PHONY: up storage-init down ui-stub dev-api dev-ui generate build ui build-go run test lint web-check e2e vuln migrate-up seed
 
 up:
 	docker compose up -d --wait
 	@printf '%s\n' "SELECT 'CREATE DATABASE familyhub_test' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'familyhub_test')\gexec" \
 	  | docker compose exec -T postgres sh -c 'psql -q -v ON_ERROR_STOP=1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
+	$(MAKE) storage-init
+
+storage-init:
 	./dev/storage-init.sh
 
 down:

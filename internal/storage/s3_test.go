@@ -127,17 +127,26 @@ func TestBrowserMayUploadAndDownload(t *testing.T) {
 	}
 	up, err := s.PresignPut(t.Context(), testKey(t, s), "image/jpeg", 1)
 	require.NoError(t, err)
-	for _, method := range []string{http.MethodPut, http.MethodGet} {
-		req, err := http.NewRequestWithContext(t.Context(), http.MethodOptions, up.URL, nil)
-		require.NoError(t, err)
-		req.Header.Set("Origin", origin)
-		req.Header.Set("Access-Control-Request-Method", method)
-		req.Header.Set("Access-Control-Request-Headers", "content-type")
-		resp, err := http.DefaultClient.Do(req)
-		require.NoError(t, err)
-		_ = resp.Body.Close()
+	tests := []struct {
+		name   string
+		method string
+	}{
+		{"upload", http.MethodPut},
+		{"download", http.MethodGet},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req, err := http.NewRequestWithContext(t.Context(), http.MethodOptions, up.URL, nil)
+			require.NoError(t, err)
+			req.Header.Set("Origin", origin)
+			req.Header.Set("Access-Control-Request-Method", tt.method)
+			req.Header.Set("Access-Control-Request-Headers", "content-type")
+			resp, err := http.DefaultClient.Do(req)
+			require.NoError(t, err)
+			_ = resp.Body.Close()
 
-		assert.Equal(t, origin, resp.Header.Get("Access-Control-Allow-Origin"), method)
-		assert.Contains(t, strings.ToUpper(resp.Header.Get("Access-Control-Allow-Methods")), method)
+			assert.Equal(t, origin, resp.Header.Get("Access-Control-Allow-Origin"))
+			assert.Contains(t, strings.ToUpper(resp.Header.Get("Access-Control-Allow-Methods")), tt.method)
+		})
 	}
 }
