@@ -280,8 +280,7 @@ function EmailForm({ email, onCancel, onSent }: { email: string; onCancel: () =>
     mutationKey: emailChangeKey,
     mutationFn: () => requestEmailChange(current, next.trim()),
     onMutate: sessionGeneration,
-    // Normalized as the server stores it, so the line names the address the link went to.
-    onSuccess: () => onSent(next.trim().normalize('NFC').toLowerCase()),
+    onSuccess: () => onSent(next.trim()),
     onError: onSessionEnded(queryClient),
   })
 
@@ -371,7 +370,7 @@ function EmailForm({ email, onCancel, onSent }: { email: string; onCancel: () =>
         <button
           type="button"
           onClick={() => !save.isPending && onCancel()}
-          aria-disabled={save.isPending || signInBusy || undefined}
+          aria-disabled={save.isPending || undefined}
           className={`pill ${styles.cancel}`}
         >
           Cancel
