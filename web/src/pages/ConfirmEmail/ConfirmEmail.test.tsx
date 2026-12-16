@@ -67,10 +67,22 @@ describe('ConfirmEmail', () => {
     expect(JSON.parse(String((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].body))).toEqual({ token: 'abc' })
   })
 
-  it('says a link without a token isn’t working', () => {
+  it('asks to open the email again when reloaded, as the token is kept nowhere', () => {
     renderAt('/auth/confirm-email')
     expect(screen.getByRole('heading', { name: 'This link isn’t working' })).toBeInTheDocument()
+    expect(screen.getByText('Open it again from your email.')).toBeInTheDocument()
   })
+  it('drops the token on Back, so an earlier entry never confirms a later link', async () => {
+    renderAt('/auth/confirm-email#t=old')
+    await vi.waitFor(() => expect(router.state.location.hash).toBe(''))
+    await act(() => router.navigate('/auth/confirm-email#t=new'))
+    await vi.waitFor(() => expect(router.state.location.hash).toBe(''))
+
+    await act(() => router.navigate(-1))
+
+    expect(screen.getByText('Open it again from your email.')).toBeInTheDocument()
+  })
+
   it('starts fresh when another link opens in the same tab', async () => {
     renderAt('/auth/confirm-email#t=old', { status: 400, body: { error: { code: 'invalid_token', message: 'x' } } })
     fireEvent.click(screen.getByRole('button', { name: 'Confirm my new email' }))

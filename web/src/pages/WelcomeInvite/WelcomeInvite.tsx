@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 
 import { authKeys, endSession, type LinkPreview, previewLink, setPassword } from '../../api/auth'
 import { ApiError } from '../../api/client'
@@ -9,32 +9,14 @@ import { PasswordStrength } from '../../components/PasswordStrength/PasswordStre
 import { errorMessage } from '../../lib/errorMessage'
 import { lengthRefusal, passwordRule } from '../../lib/passwordStrength'
 import { passwordsDiffer, type SignInNotice } from '../../lib/signInNotice'
+import { useLinkToken } from '../../lib/useLinkToken'
 import page from '../../styles/sunsetPage.module.css'
 
 const passwordErrorId = 'wi-pw-error'
 const confirmErrorId = 'wi-confirm-error'
 
-// The token rides in the URL fragment (#t=…), so it never reaches server logs or a Referer header.
-function tokenFrom(hash: string): string {
-  return new URLSearchParams(hash.slice(1)).get('t') ?? ''
-}
-
 export function WelcomeInvite() {
-  const { hash, pathname, search, state } = useLocation()
-  const navigate = useNavigate()
-  const [token, setToken] = useState(() => tokenFrom(hash))
-  const linkInAddress = tokenFrom(hash)
-  const tokenRemovedHere = (state as { tokenRead?: boolean } | null)?.tokenRead === true
-  // The page stays mounted when only the fragment changes: a pasted new link, or a bare address, replaces the token.
-  if (linkInAddress !== token && (linkInAddress !== '' || !tokenRemovedHere)) {
-    setToken(linkInAddress)
-  }
-  // Off the address bar and this tab's Back button. The browser's history list has already recorded it.
-  useEffect(() => {
-    if (hash !== '') {
-      void navigate({ pathname, search }, { replace: true, state: { tokenRead: true } })
-    }
-  }, [hash, pathname, search, navigate])
+  const token = useLinkToken()
   const preview = useQuery({
     queryKey: authKeys.preview(token),
     queryFn: ({ signal }) => previewLink(token, { signal }),

@@ -87,6 +87,17 @@ describe('WelcomeInvite', () => {
     expect(router.state.location.hash).toBe('')
   })
 
+  it('drops the token on Back, so an earlier entry never uses a later link', async () => {
+    const { router } = renderPage({})
+    await screen.findByLabelText('New password')
+    await act(() => router.navigate('/auth/set-password#t=new-token'))
+    await vi.waitFor(() => expect(router.state.location.hash).toBe(''))
+
+    await act(() => router.navigate(-1))
+
+    expect(await screen.findByRole('heading', { name: 'This link doesn’t work anymore' })).toBeInTheDocument()
+  })
+
   it('reads a new link pasted into the same tab', async () => {
     const { router } = renderPage({}, '/auth/set-password')
     await screen.findByRole('heading', { name: 'This link doesn’t work anymore' })
