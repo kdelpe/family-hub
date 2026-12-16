@@ -155,14 +155,19 @@ func requestedChange(t *testing.T, svc *Service, pool *pgxpool.Pool, userID uuid
 	require.NoError(t, NewEmailChanges(svc, mailer, testBaseURL).Request(t.Context(), ChangeEmailInput{
 		UserID: userID, SessionToken: session, CurrentPassword: testPassword, NewEmail: newEmail,
 	}))
+	return confirmLink(t, body), session
+}
+
+func confirmLink(t *testing.T, body string) string {
+	t.Helper()
 	prefix := testBaseURL + ConfirmEmailPath
 	for line := range strings.Lines(body) {
 		if token, ok := strings.CutPrefix(strings.TrimSpace(line), prefix); ok {
-			return token, session
+			return token
 		}
 	}
 	t.Fatalf("no %s link in the email:\n%s", prefix, body)
-	return "", ""
+	return ""
 }
 
 func emailOf(t *testing.T, pool *pgxpool.Pool, userID uuid.UUID) string {
@@ -232,4 +237,25 @@ func TestAFailedSendKeepsTheOlderLink(t *testing.T) {
 	require.ErrorIs(t, err, ErrEmailNotSent)
 	_, err = NewEmailChanges(svc, mailmocks.NewMailer(t), testBaseURL).Confirm(t.Context(), first, "")
 	assert.NoError(t, err, "the link already in their inbox still works")
+}
+
+func TestOverlappingEmailChangesLeaveTheNewerLink(t *testing.T) {
+	svc, pool, userID := withTestUser(t)
+	session, err := NewSessions(pool).Create(t.Context(), userID, "this device")
+	require.NoError(t, err)
+	in := ChangeEmailInput{UserID: userID, SessionToken: session, CurrentPassword: testPassword, NewEmail: newEmail}
+	var secondBody string
+	second := mailmocks.NewMailer(t)
+	second.EXPECT().Send(mock.Anything, mock.Anything).Run(func(_ context.Context, msg mail.Message) { secondBody = msg.Body }).Return(nil).Once()
+	first := mailmocks.NewMailer(t)
+	// The second request runs start to finish, cleanup included, while the first is still sending.
+	first.EXPECT().Send(mock.Anything, mock.Anything).Run(func(context.Context, mail.Message) {
+		require.NoError(t, NewEmailChanges(svc, second, testBaseURL).Request(t.Context(), in))
+	}).Return(nil).Once()
+
+	require.NoError(t, NewEmailChanges(svc, first, testBaseURL).Request(t.Context(), in))
+
+	assert.Equal(t, 1, count(t, pool, `SELECT count(*) FROM auth_tokens WHERE purpose = 'email_change'`))
+	_, err = NewEmailChanges(svc, mailmocks.NewMailer(t), testBaseURL).Confirm(t.Context(), confirmLink(t, secondBody), "")
+	assert.NoError(t, err, "the newer link still works")
 }

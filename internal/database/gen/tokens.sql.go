@@ -76,18 +76,21 @@ func (q *Queries) DeleteOldExpiredTokens(ctx context.Context, batchSize int32) (
 	return result.RowsAffected(), nil
 }
 
-const deleteOtherEmailChanges = `-- name: DeleteOtherEmailChanges :exec
-DELETE FROM auth_tokens WHERE user_id = $1 AND purpose = 'email_change' AND token_hash <> $2
+const deleteOlderEmailChanges = `-- name: DeleteOlderEmailChanges :exec
+DELETE FROM auth_tokens t
+WHERE t.user_id = $1 AND t.purpose = 'email_change'
+  AND t.id < (SELECT k.id FROM auth_tokens k WHERE k.token_hash = $2)
 `
 
-type DeleteOtherEmailChangesParams struct {
+type DeleteOlderEmailChangesParams struct {
 	UserID   uuid.UUID
 	KeepHash []byte
 }
 
-// Only once the newer link has been sent, so a failed send never takes away a working link.
-func (q *Queries) DeleteOtherEmailChanges(ctx context.Context, arg DeleteOtherEmailChangesParams) error {
-	_, err := q.db.Exec(ctx, deleteOtherEmailChanges, arg.UserID, arg.KeepHash)
+// Only once the newer link has been sent, so a failed send never takes away a working link. Strictly older ones
+// only (ids are uuidv7, so time-ordered), and none if the kept one is gone: overlapping requests can't void each other.
+func (q *Queries) DeleteOlderEmailChanges(ctx context.Context, arg DeleteOlderEmailChangesParams) error {
+	_, err := q.db.Exec(ctx, deleteOlderEmailChanges, arg.UserID, arg.KeepHash)
 	return err
 }
 

@@ -88,7 +88,7 @@ func (e *EmailChanges) Request(ctx context.Context, in ChangeEmailInput) error {
 	if err := e.mailer.Send(ctx, mail.Message{To: newEmail, Subject: emailChangeSubject, Body: body}); err != nil {
 		return fmt.Errorf("%w: %w", ErrEmailNotSent, err)
 	}
-	if err := gen.New(e.svc.pool).DeleteOtherEmailChanges(ctx, gen.DeleteOtherEmailChangesParams{UserID: in.UserID, KeepHash: tokenHash}); err != nil {
+	if err := gen.New(e.svc.pool).DeleteOlderEmailChanges(ctx, gen.DeleteOlderEmailChangesParams{UserID: in.UserID, KeepHash: tokenHash}); err != nil {
 		// The newer link went out; an older one left working is harmless and expires.
 		zerolog.Ctx(ctx).Warn().Err(err).Msg("delete older email change links")
 	}
