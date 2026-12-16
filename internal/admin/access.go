@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/kdelpe/family-hub/internal/auth"
+	"github.com/kdelpe/family-hub/internal/database"
 	"github.com/kdelpe/family-hub/internal/database/gen"
 	"github.com/kdelpe/family-hub/internal/names"
 	"github.com/kdelpe/family-hub/internal/ratelimit"
@@ -258,7 +259,7 @@ func (s *AccessRequests) Decline(ctx context.Context, adminID, id uuid.UUID) err
 func (s *AccessRequests) Reopen(ctx context.Context, id uuid.UUID) error {
 	q := gen.New(s.pool)
 	n, err := q.ReopenAccessRequest(ctx, id)
-	if isUniqueViolation(err, "uq_access_requests_pending_email") {
+	if database.IsUniqueViolation(err, "uq_access_requests_pending_email") {
 		return fmt.Errorf("%w: another request for that email is pending; decline or approve that one instead", ErrAccessRequestState)
 	}
 	if err != nil {

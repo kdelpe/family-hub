@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/jackc/pgx/v5/pgconn"
 	"golang.org/x/text/unicode/norm"
 
 	"github.com/kdelpe/family-hub/internal/auth"
@@ -19,7 +18,6 @@ import (
 
 // Postgres names the constraint of the inline UNIQUE on users.email.
 const (
-	usersEmailKey  = "users_email_key"
 	usersPersonKey = "uq_users_person"
 )
 
@@ -127,11 +125,6 @@ func createAdmin(ctx context.Context, q *gen.Queries, email, passwordHash string
 	return nil
 }
 
-func isPersonTaken(err error) bool { return isUniqueViolation(err, usersPersonKey) }
+func isPersonTaken(err error) bool { return database.IsUniqueViolation(err, usersPersonKey) }
 
-func isEmailTaken(err error) bool { return isUniqueViolation(err, usersEmailKey) }
-
-func isUniqueViolation(err error, constraint string) bool {
-	var pgErr *pgconn.PgError
-	return errors.As(err, &pgErr) && pgErr.Code == database.UniqueViolation && pgErr.ConstraintName == constraint
-}
+func isEmailTaken(err error) bool { return database.IsUniqueViolation(err, database.UsersEmailKey) }

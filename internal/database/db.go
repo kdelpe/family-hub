@@ -6,11 +6,21 @@ import (
 	"fmt"
 	"net/url"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // UniqueViolation is the SQLSTATE Postgres returns when an insert or update breaks a unique constraint.
 const UniqueViolation = "23505"
+
+// UsersEmailKey is the unique constraint on users.email.
+const UsersEmailKey = "users_email_key"
+
+// IsUniqueViolation reports whether err broke the named unique constraint.
+func IsUniqueViolation(err error, constraint string) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == UniqueViolation && pgErr.ConstraintName == constraint
+}
 
 var errInvalidConnString = errors.New("DATABASE_URL is not a valid connection string")
 
