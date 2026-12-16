@@ -183,20 +183,39 @@ func (e *EmailChanges) checkLinkPassword(ctx context.Context, found gen.GetUsabl
 	case !errors.Is(err, ErrInvalidCredentials):
 		return verified, err
 	}
-	wrong, countErr := q.CountWrongPassword(ctx, gen.CountWrongPasswordParams{ID: found.ID, MaxWrong: wrongPasswordsPerLink})
+	return verified, e.countWrongPassword(ctx, found)
+}
+
+// countWrongPassword counts one wrong guess and, at the fifth, voids the link in the same short transaction.
+func (e *EmailChanges) countWrongPassword(ctx context.Context, found gen.GetUsableTokenRow) error {
+	tx, err := e.svc.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin count wrong password: %w", err)
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	if err := e.svc.setLockTimeout(ctx, tx); err != nil {
+		return err
+	}
+	qtx := gen.New(tx)
+	wrong, err := qtx.CountWrongPassword(ctx, gen.CountWrongPasswordParams{ID: found.ID, MaxWrong: wrongPasswordsPerLink})
 	switch {
-	case errors.Is(countErr, pgx.ErrNoRows):
+	case errors.Is(err, pgx.ErrNoRows):
 		// Already void: voided by another guess, used or replaced meanwhile.
-		return verified, ErrInvalidToken
-	case countErr != nil:
-		return verified, fmt.Errorf("count wrong password: %w", countErr)
-	case int(wrong) < wrongPasswordsPerLink:
-		return verified, err
+		return ErrInvalidToken
+	case err != nil:
+		return fmt.Errorf("count wrong password: %w", err)
 	}
-	if err := q.DeleteToken(ctx, found.ID); err != nil {
-		return verified, fmt.Errorf("void guessed link: %w", err)
+	refusal := ErrInvalidCredentials
+	if int(wrong) >= wrongPasswordsPerLink {
+		if err := qtx.DeleteToken(ctx, found.ID); err != nil {
+			return fmt.Errorf("void guessed link: %w", err)
+		}
+		refusal = ErrLinkLocked
 	}
-	return verified, ErrLinkLocked
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit wrong password: %w", err)
+	}
+	return refusal
 }
 
 func (s *Service) confirmEmailChange(ctx context.Context, found gen.GetUsableTokenRow, verified gen.GetUserPasswordRow) (string, error) {
