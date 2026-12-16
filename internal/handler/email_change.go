@@ -13,7 +13,7 @@ import (
 
 type EmailChanger interface {
 	Request(ctx context.Context, in auth.ChangeEmailInput) error
-	Confirm(ctx context.Context, token, currentPassword, browserSession string) (auth.Confirmed, error)
+	Confirm(ctx context.Context, token, currentPassword string) (string, error)
 }
 
 // EmailChange serves /api/auth/email/change (signed in) and /api/auth/email/confirm (the emailed link).
@@ -38,8 +38,6 @@ type confirmEmailRequest struct {
 
 type confirmEmailResponse struct {
 	Email string `json:"email"`
-	// Someone else is signed in on this browser: they stay signed in, and the cookie is kept.
-	OtherLoginHere bool `json:"other_login_here"`
 }
 
 // Request answers 202: the email changes only once the link sent to the new address is opened.
@@ -93,13 +91,12 @@ func (e *EmailChange) Confirm(w http.ResponseWriter, r *http.Request) {
 	if !httpx.DecodeJSON(w, r, &req) {
 		return
 	}
-	done, err := e.svc.Confirm(r.Context(), req.Token, req.CurrentPassword, e.cookie.token(r))
+	email, err := e.svc.Confirm(r.Context(), req.Token, req.CurrentPassword)
 	switch {
 	case err == nil:
-		if !done.OtherLoginHere {
-			e.cookie.clear(w)
-		}
-		httpx.JSON(w, http.StatusOK, confirmEmailResponse{Email: done.Email, OtherLoginHere: done.OtherLoginHere})
+		// The cookie is left alone: that login's sessions are already gone server-side, and clearing it here could erase
+		// a session another tab signed in with while this was pending.
+		httpx.JSON(w, http.StatusOK, confirmEmailResponse{Email: email})
 	case clientGone(r):
 	case errors.Is(err, auth.ErrInvalidToken):
 		invalidToken(w)

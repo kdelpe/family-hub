@@ -103,8 +103,9 @@ func samePasswordChangeTime(a, b *time.Time) bool {
 }
 
 // checkCurrentPassword finds the user and verifies their password; check refuses bad input first, before any hashing.
-func (s *Service) checkCurrentPassword(ctx context.Context, userID uuid.UUID, password string, check func(email string) error) (gen.GetUserPasswordRow, error) {
-	found, err := gen.New(s.pool).GetUserPassword(ctx, userID)
+// q is the caller's transaction when it holds one, so a check never needs a second connection.
+func (s *Service) checkCurrentPassword(ctx context.Context, q *gen.Queries, userID uuid.UUID, password string, check func(email string) error) (gen.GetUserPasswordRow, error) {
+	found, err := q.GetUserPassword(ctx, userID)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return found, ErrNoSession
@@ -156,7 +157,7 @@ func (s *Service) lockUnchanged(ctx context.Context, tx pgx.Tx, qtx *gen.Queries
 
 func (s *Service) changePassword(ctx context.Context, in ChangePasswordInput, session gen.SessionActiveParams) error {
 	// Before any hashing, so a refused new password costs nothing.
-	found, err := s.checkCurrentPassword(ctx, in.UserID, in.CurrentPassword, func(email string) error {
+	found, err := s.checkCurrentPassword(ctx, gen.New(s.pool), in.UserID, in.CurrentPassword, func(email string) error {
 		return CheckNewPassword(in.NewPassword, email)
 	})
 	if err != nil {

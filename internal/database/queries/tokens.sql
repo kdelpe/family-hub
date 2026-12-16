@@ -38,12 +38,9 @@ DELETE FROM auth_tokens WHERE user_id = @user_id AND purpose = 'email_change' AN
 INSERT INTO auth_tokens (user_id, purpose, token_hash, expires_at, new_email)
 VALUES (@user_id, 'email_change', @token_hash, now() + @lifetime::interval, @new_email);
 
--- Counted before the password is checked, so parallel guesses can't outrun the cap.
--- name: CountWrongPasswordTry :one
-UPDATE auth_tokens SET wrong_passwords = wrong_passwords + 1 WHERE id = @id RETURNING wrong_passwords;
-
--- name: UncountPasswordTry :exec
-UPDATE auth_tokens SET wrong_passwords = wrong_passwords - 1 WHERE id = @id AND wrong_passwords > 0;
+-- No row once the link has reached the limit (it's being voided) or is gone.
+-- name: CountWrongPassword :one
+UPDATE auth_tokens SET wrong_passwords = wrong_passwords + 1 WHERE id = @id AND wrong_passwords < @max_wrong::smallint RETURNING wrong_passwords;
 
 -- name: DeleteToken :exec
 DELETE FROM auth_tokens WHERE id = @id;

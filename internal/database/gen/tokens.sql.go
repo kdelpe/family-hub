@@ -12,13 +12,18 @@ import (
 	"time"
 )
 
-const countWrongPasswordTry = `-- name: CountWrongPasswordTry :one
-UPDATE auth_tokens SET wrong_passwords = wrong_passwords + 1 WHERE id = $1 RETURNING wrong_passwords
+const countWrongPassword = `-- name: CountWrongPassword :one
+UPDATE auth_tokens SET wrong_passwords = wrong_passwords + 1 WHERE id = $1 AND wrong_passwords < $2::smallint RETURNING wrong_passwords
 `
 
-// Counted before the password is checked, so parallel guesses can't outrun the cap.
-func (q *Queries) CountWrongPasswordTry(ctx context.Context, id uuid.UUID) (int16, error) {
-	row := q.db.QueryRow(ctx, countWrongPasswordTry, id)
+type CountWrongPasswordParams struct {
+	ID       uuid.UUID
+	MaxWrong int16
+}
+
+// No row once the link has reached the limit (it's being voided) or is gone.
+func (q *Queries) CountWrongPassword(ctx context.Context, arg CountWrongPasswordParams) (int16, error) {
+	row := q.db.QueryRow(ctx, countWrongPassword, arg.ID, arg.MaxWrong)
 	var wrong_passwords int16
 	err := row.Scan(&wrong_passwords)
 	return wrong_passwords, err
@@ -167,15 +172,6 @@ func (q *Queries) GetUsableToken(ctx context.Context, tokenHash []byte) (GetUsab
 		&i.Email,
 	)
 	return i, err
-}
-
-const uncountPasswordTry = `-- name: UncountPasswordTry :exec
-UPDATE auth_tokens SET wrong_passwords = wrong_passwords - 1 WHERE id = $1 AND wrong_passwords > 0
-`
-
-func (q *Queries) UncountPasswordTry(ctx context.Context, id uuid.UUID) error {
-	_, err := q.db.Exec(ctx, uncountPasswordTry, id)
-	return err
 }
 
 const useToken = `-- name: UseToken :one

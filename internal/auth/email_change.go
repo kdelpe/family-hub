@@ -9,7 +9,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/rs/zerolog"
 
 	"github.com/kdelpe/family-hub/internal/database/gen"
 	"github.com/kdelpe/family-hub/internal/mail"
@@ -109,7 +108,7 @@ func (e *EmailChanges) Request(ctx context.Context, in ChangeEmailInput) error {
 }
 
 func (s *Service) requestEmailChange(ctx context.Context, in ChangeEmailInput, newEmail string, session gen.SessionActiveParams) (string, error) {
-	found, err := s.checkCurrentPassword(ctx, in.UserID, in.CurrentPassword, func(email string) error {
+	found, err := s.checkCurrentPassword(ctx, gen.New(s.pool), in.UserID, in.CurrentPassword, func(email string) error {
 		switch {
 		case !ValidEmail(newEmail):
 			return ErrInvalidEmail
@@ -157,79 +156,53 @@ func (s *Service) requestEmailChange(ctx context.Context, in ChangeEmailInput, n
 	return token, nil
 }
 
-// Confirmed is what a used email change link did.
-type Confirmed struct {
-	Email string
-	// Someone else is signed in on this browser (a shared computer); they stay signed in.
-	OtherLoginHere bool
-}
-
 // Confirm uses the link with the login's current password, so whoever got a mistyped link can't take the login.
-// Every other link and every session of that login end; someone else signed in on this browser stays signed in.
-func (e *EmailChanges) Confirm(ctx context.Context, token, currentPassword, browserSession string) (Confirmed, error) {
+// Every other link and every session of that login end; it returns the new email.
+func (e *EmailChanges) Confirm(ctx context.Context, token, currentPassword string) (string, error) {
 	found, err := e.svc.usableToken(ctx, token, purposeEmailChange)
 	if err != nil {
-		return Confirmed{}, err
+		return "", err
 	}
 	verified, err := e.checkLinkPassword(ctx, found, currentPassword)
 	if err != nil {
-		return Confirmed{}, BusyIfContended(err)
+		return "", BusyIfContended(err)
 	}
-	done, err := e.svc.confirmEmailChange(ctx, found, verified, browserSession)
-	return done, BusyIfContended(err)
+	email, err := e.svc.confirmEmailChange(ctx, found, verified)
+	return email, BusyIfContended(err)
 }
 
 // checkLinkPassword returns the user as verified, so the change can check under the lock that nothing moved since.
+// No lock or connection is held through the hash; guesses at once can pass five only by the hasher's few slots.
 func (e *EmailChanges) checkLinkPassword(ctx context.Context, found gen.GetUsableTokenRow, password string) (gen.GetUserPasswordRow, error) {
 	q := gen.New(e.svc.pool)
-	tries, err := q.CountWrongPasswordTry(ctx, found.ID)
+	verified, err := e.svc.checkCurrentPassword(ctx, q, found.UserID, password, func(string) error { return nil })
 	switch {
-	case errors.Is(err, pgx.ErrNoRows):
-		return gen.GetUserPasswordRow{}, ErrInvalidToken
-	case err != nil:
-		return gen.GetUserPasswordRow{}, fmt.Errorf("count password try: %w", err)
-	case int(tries) > wrongPasswordsPerLink:
-		return gen.GetUserPasswordRow{}, e.voidLink(ctx, found)
-	}
-	verified, err := e.svc.checkCurrentPassword(ctx, found.UserID, password, func(string) error { return nil })
-	if errors.Is(err, ErrInvalidCredentials) {
-		if int(tries) == wrongPasswordsPerLink {
-			return verified, e.voidLink(ctx, found)
-		}
+	case errors.Is(err, ErrNoSession):
+		// Disabled or gone since the lookup: the link no longer works.
+		return verified, ErrInvalidToken
+	case !errors.Is(err, ErrInvalidCredentials):
 		return verified, err
 	}
-	// Not a wrong password, so not counted.
-	if uncountErr := q.UncountPasswordTry(context.WithoutCancel(ctx), found.ID); uncountErr != nil {
-		zerolog.Ctx(ctx).Warn().Err(uncountErr).Msg("uncount password try")
-	}
-	// Disabled or gone since the lookup: the link no longer works.
-	if errors.Is(err, ErrNoSession) {
-		return verified, ErrInvalidToken
-	}
-	return verified, err
-}
-
-func (e *EmailChanges) voidLink(ctx context.Context, found gen.GetUsableTokenRow) error {
-	if err := gen.New(e.svc.pool).DeleteToken(ctx, found.ID); err != nil {
-		return fmt.Errorf("void guessed link: %w", err)
-	}
-	return ErrLinkLocked
-}
-
-func (s *Service) confirmEmailChange(ctx context.Context, found gen.GetUsableTokenRow, verified gen.GetUserPasswordRow, browserSession string) (Confirmed, error) {
-	// Before the user lock, which it doesn't need. It only decides whether to keep this browser's cookie, so a failed
-	// lookup doesn't stop the change.
-	otherLoginHere := false
-	here, err := NewSessions(s.pool).Authenticate(ctx, browserSession)
+	wrong, countErr := q.CountWrongPassword(ctx, gen.CountWrongPasswordParams{ID: found.ID, MaxWrong: wrongPasswordsPerLink})
 	switch {
-	case err == nil:
-		otherLoginHere = here.UserID != found.UserID
-	case !errors.Is(err, ErrNoSession):
-		zerolog.Ctx(ctx).Warn().Err(err).Msg("check this browser's session")
+	case errors.Is(countErr, pgx.ErrNoRows):
+		// Already void: voided by another guess, used or replaced meanwhile.
+		return verified, ErrInvalidToken
+	case countErr != nil:
+		return verified, fmt.Errorf("count wrong password: %w", countErr)
+	case int(wrong) < wrongPasswordsPerLink:
+		return verified, err
 	}
+	if err := q.DeleteToken(ctx, found.ID); err != nil {
+		return verified, fmt.Errorf("void guessed link: %w", err)
+	}
+	return verified, ErrLinkLocked
+}
+
+func (s *Service) confirmEmailChange(ctx context.Context, found gen.GetUsableTokenRow, verified gen.GetUserPasswordRow) (string, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
-		return Confirmed{}, fmt.Errorf("begin confirm email: %w", err)
+		return "", fmt.Errorf("begin confirm email: %w", err)
 	}
 	defer func() { _ = tx.Rollback(context.Background()) }()
 	qtx := gen.New(tx)
@@ -237,34 +210,34 @@ func (s *Service) confirmEmailChange(ctx context.Context, found gen.GetUsableTok
 	locked, err := s.lockUser(ctx, tx, qtx, found.UserID)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
-		return Confirmed{}, ErrInvalidToken
+		return "", ErrInvalidToken
 	case err != nil:
-		return Confirmed{}, err
+		return "", err
 	// A password change since the check would also have voided the link; checked here rather than relied on.
 	case locked.DisabledAt != nil || locked.Email != found.Email || !samePasswordChangeTime(locked.PasswordChangedAt, verified.PasswordChangedAt):
-		return Confirmed{}, ErrInvalidToken
+		return "", ErrInvalidToken
 	}
 	usable, err := qtx.UseToken(ctx, gen.UseTokenParams{UserID: found.UserID, ID: found.ID})
 	switch {
 	case err != nil:
-		return Confirmed{}, fmt.Errorf("use token: %w", err)
+		return "", fmt.Errorf("use token: %w", err)
 	case !usable:
-		return Confirmed{}, ErrInvalidToken
+		return "", ErrInvalidToken
 	}
 	// Set for every email_change token (auth_tokens_email_change_check).
 	if err := qtx.ChangeOwnEmail(ctx, gen.ChangeOwnEmailParams{ID: found.UserID, Email: *found.NewEmail}); err != nil {
 		if emailTaken(err) {
-			return Confirmed{}, ErrEmailTaken
+			return "", ErrEmailTaken
 		}
-		return Confirmed{}, fmt.Errorf("change email: %w", err)
+		return "", fmt.Errorf("change email: %w", err)
 	}
 	if err := qtx.DeleteUserSessions(ctx, found.UserID); err != nil {
-		return Confirmed{}, fmt.Errorf("delete sessions: %w", err)
+		return "", fmt.Errorf("delete sessions: %w", err)
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return Confirmed{}, fmt.Errorf("commit confirm email: %w", err)
+		return "", fmt.Errorf("commit confirm email: %w", err)
 	}
-	return Confirmed{Email: *found.NewEmail, OtherLoginHere: otherLoginHere}, nil
+	return *found.NewEmail, nil
 }
 
 // The same check as database.IsUniqueViolation, which auth can't import: the database package's tests import auth.
