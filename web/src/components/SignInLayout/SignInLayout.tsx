@@ -12,8 +12,8 @@ const setLean = (scene: HTMLElement | null, mx: number) => {
   }
 }
 
-// The parent route of the pages before sign-in, First setup, and the emailed stop and confirm-email links (no header link: they work signed in too): the sunset over the
-// home church, a brand bar, then the page's own <main>. The church stands full size on Sign in and steps back on the other pages.
+// The parent route of the pages before sign-in, First setup and the emailed links (no header link: they work signed in too):
+// the sunset over the home church, a brand bar, then the page's own <main>. The church stands full size on Sign in, smaller elsewhere.
 export function SignInLayout() {
   const { pathname } = useLocation()
   const page = pathname.replace(/\/+$/, '')
