@@ -147,6 +147,19 @@ describe('ConfirmEmail', () => {
     expect(client.getQueryData(['persons'])).toEqual(keeps ? ['someone'] : undefined)
   })
 
+  it('drops what this tab fetched when someone other than it knew is signed in now', async () => {
+    const client = new QueryClient()
+    client.setQueryData(['auth', 'me'], { id: 'a', email: 'a@example.com' })
+    client.setQueryData(['persons'], ['a’s'])
+    renderAt('/auth/confirm-email#t=abc', { status: 200, body: { email: 'new@example.com' } }, client, 'someone')
+
+    confirmWith('my password')
+
+    expect(await screen.findByRole('heading', { name: 'Your email is changed' })).toBeInTheDocument()
+    expect(client.getQueryData(['persons'])).toBeUndefined()
+    expect(router.state.location.pathname).toBe('/auth/confirm-email')
+  })
+
   it('ignores a stale answer when another tab signed in meanwhile', async () => {
     const client = new QueryClient()
     renderAt('/auth/confirm-email#t=abc', { status: 200, body: { email: 'new@example.com' } }, client)

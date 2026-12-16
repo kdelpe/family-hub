@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 
-import { confirmEmailChange, endSession, endSessionUnderPage, me, sameSession, sessionGeneration } from '../../api/auth'
+import { authKeys, confirmEmailChange, endSession, endSessionUnderPage, me, sameSession, sessionGeneration, type User } from '../../api/auth'
 import { ApiError } from '../../api/client'
 import { PasswordInput } from '../../components/PasswordInput/PasswordInput'
 import { errorMessage } from '../../lib/errorMessage'
@@ -44,7 +44,14 @@ function ConfirmLink({ token }: { token: string }) {
       const since = sessionGeneration()
       // That login's sessions are gone, so anyone still signed in here is someone else. Only a clear 401 means nobody.
       const here = await me().then(
-        () => 'someone' as const,
+        (user) => {
+          // Another account than this tab knew (a missed sign-in elsewhere): what it fetched isn't theirs.
+          const known = queryClient.getQueryData<User>(authKeys.me)
+          if (known && known.id !== user.id) {
+            endSessionUnderPage(queryClient)
+          }
+          return 'someone' as const
+        },
         (error: unknown) => (error instanceof ApiError && error.status === 401 ? ('nobody' as const) : ('unsure' as const)),
       )
       // Another tab signed someone in meanwhile: this answer is stale, so it's only said to be done.

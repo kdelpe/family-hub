@@ -2,7 +2,7 @@ import { useIsMutating, useMutation, useQueryClient } from '@tanstack/react-quer
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 
-import { changePassword, endSession, onSessionEnded, requestEmailChange, sessionGeneration } from '../../api/auth'
+import { changePassword, endSession, onSessionEnded, requestEmailChange, sameSession, sessionGeneration } from '../../api/auth'
 import { ApiError } from '../../api/client'
 import { PasswordInput } from '../../components/PasswordInput/PasswordInput'
 import { PasswordStrength } from '../../components/PasswordStrength/PasswordStrength'
@@ -21,7 +21,8 @@ export function SignInCard({ email }: { email: string }) {
   const [sentTo, setSentTo] = useState<string | null>(null)
   // While either form is sending, neither can be swapped for the other: its answer must land on the form that sent.
   // Sign out doesn't wait for an email send; the server rechecks the session before storing the request.
-  const sending = useIsMutating({ mutationKey: emailChangeKey }) > 0
+  // Only this session's: a send left from someone signed out in this tab doesn't block the next person.
+  const sending = useIsMutating({ mutationKey: emailChangeKey, predicate: (mutation) => sameSession(mutation.state.context as number | undefined) }) > 0
   const busy = useSignInBusy() || sending
   const emailButton = useRef<HTMLButtonElement>(null)
   const passwordButton = useRef<HTMLButtonElement>(null)
