@@ -18,16 +18,17 @@ const (
 )
 
 type Handlers struct {
-	Health   *handler.Health
-	Auth     *handler.Auth
-	Admin    *handler.Admin
-	Family   *handler.Family
-	Contacts *handler.Contacts
-	Access   *handler.Access
-	Home     *handler.Home
-	Events   *handler.Events
-	Stories  *handler.Stories
-	Emails   *handler.Emails
+	Health      *handler.Health
+	Auth        *handler.Auth
+	Admin       *handler.Admin
+	Family      *handler.Family
+	Contacts    *handler.Contacts
+	Access      *handler.Access
+	Home        *handler.Home
+	Events      *handler.Events
+	Stories     *handler.Stories
+	Emails      *handler.Emails
+	EmailChange *handler.EmailChange
 }
 
 type Middleware struct {
@@ -38,11 +39,12 @@ type Middleware struct {
 	LimitPreview   func(http.Handler) http.Handler
 	LimitAccess    func(http.Handler) http.Handler
 	LimitStop      func(http.Handler) http.Handler
+	LimitConfirm   func(http.Handler) http.Handler
 	TrustedProxy   bool
 }
 
 func New(h Handlers, mw Middleware) http.Handler {
-	if mw.RequireSession == nil || mw.LimitLogin == nil || mw.LimitForgot == nil || mw.LimitReset == nil || mw.LimitPreview == nil || mw.LimitAccess == nil || mw.LimitStop == nil {
+	if mw.RequireSession == nil || mw.LimitLogin == nil || mw.LimitForgot == nil || mw.LimitReset == nil || mw.LimitPreview == nil || mw.LimitAccess == nil || mw.LimitStop == nil || mw.LimitConfirm == nil {
 		panic("router: RequireSession and every Limit middleware are required")
 	}
 	r := chi.NewRouter()
@@ -71,6 +73,7 @@ func New(h Handlers, mw Middleware) http.Handler {
 		r.With(mw.LimitLogin).Post("/auth/login", h.Auth.Login)
 		r.With(mw.LimitForgot).Post("/auth/password/forgot", h.Auth.ForgotPassword)
 		r.With(mw.LimitReset).Post("/auth/password/reset", h.Auth.ResetPassword)
+		r.With(mw.LimitConfirm).Post("/auth/email/confirm", h.EmailChange.Confirm)
 		r.With(mw.LimitPreview).Post("/auth/invite/preview", h.Auth.PreviewLink)
 		r.With(mw.LimitAccess).Post("/access-requests", h.Access.Submit)
 		// The reminder email's stop link: no session, the token is the proof (§5.3).
@@ -82,6 +85,7 @@ func New(h Handlers, mw Middleware) http.Handler {
 			r.Use(mw.RequireSession)
 			r.Get("/auth/me", h.Auth.Me)
 			r.Post("/auth/password/change", h.Auth.ChangePassword)
+			r.Post("/auth/email/change", h.EmailChange.Request)
 			r.Get("/persons", h.Family.SearchPersons)
 			r.Get("/persons/{id}", h.Family.GetPerson)
 			r.Get("/persons/{id}/ancestors", h.Family.Ancestors)
