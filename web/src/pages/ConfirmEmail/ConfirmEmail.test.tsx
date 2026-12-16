@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { startSession, type User } from '../../api/auth'
 import { ConfirmEmail } from './ConfirmEmail'
 
 function SignIn() {
@@ -123,7 +124,10 @@ describe('ConfirmEmail', () => {
     expect(persons?.state.data).toBeUndefined()
   })
 
-  it.each<Here>(['someone', 'unknown'])('leaves whoever may be signed in here alone (%s), and says the change is done', async (here) => {
+  it.each([
+    { here: 'someone' as const, says: 'Whoever is signed in on this browser stays signed in.', keeps: true },
+    { here: 'unknown' as const, says: null, keeps: false },
+  ])('stays on the page when someone may be signed in here ($here), and says the change is done', async ({ here, says, keeps }) => {
     const client = new QueryClient()
     client.setQueryData(['persons'], ['someone'])
     renderAt('/auth/confirm-email#t=abc', { status: 200, body: { email: 'new@example.com' } }, client, here)
@@ -131,9 +135,40 @@ describe('ConfirmEmail', () => {
     confirmWith('my password')
 
     expect(await screen.findByRole('heading', { name: 'Your email is changed' })).toHaveFocus()
-    expect(screen.getByRole('status')).toHaveTextContent('From now on, sign in with new@example.com.')
+    const status = screen.getByRole('status')
+    expect(status).toHaveTextContent('From now on, sign in with new@example.com.')
+    if (says) {
+      expect(status).toHaveTextContent(says)
+    } else {
+      expect(status).not.toHaveTextContent('stays signed in')
+    }
     expect(router.state.location.pathname).toBe('/auth/confirm-email')
-    expect(client.getQueryData(['persons'])).toEqual(['someone'])
+    // Unsure: what was fetched here may be the changed login's, so it's read again.
+    expect(client.getQueryData(['persons'])).toEqual(keeps ? ['someone'] : undefined)
+  })
+
+  it('ignores a stale answer when another tab signed in meanwhile', async () => {
+    const client = new QueryClient()
+    renderAt('/auth/confirm-email#t=abc', { status: 200, body: { email: 'new@example.com' } }, client)
+    const confirmAnswer = Response.json({ email: 'new@example.com' })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        if (!String(input).endsWith('/auth/me')) {
+          return Promise.resolve(confirmAnswer)
+        }
+        // Another tab signs someone in while this check is on its way; its 401 is about the old session.
+        startSession(client, { id: 'b', email: 'b@example.com' } as User)
+        client.setQueryData(['persons'], ['theirs'])
+        return Promise.resolve(new Response(null, { status: 401 }))
+      }),
+    )
+
+    confirmWith('my password')
+
+    expect(await screen.findByRole('heading', { name: 'Your email is changed' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/auth/confirm-email')
+    expect(client.getQueryData(['persons'])).toEqual(['theirs'])
   })
 
   it('asks for the current password before sending anything', () => {

@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 
-import { confirmEmailChange, endSession, endSessionUnderPage, me } from '../../api/auth'
+import { confirmEmailChange, endSession, endSessionUnderPage, me, sameSession, sessionGeneration } from '../../api/auth'
 import { ApiError } from '../../api/client'
 import { PasswordInput } from '../../components/PasswordInput/PasswordInput'
 import { errorMessage } from '../../lib/errorMessage'
@@ -34,22 +34,33 @@ function ConfirmLink({ token }: { token: string }) {
   const [noPassword, setNoPassword] = useState(false)
   // Remounts the error each try, so the same refusal is announced again.
   const [attempt, setAttempt] = useState(0)
-  // Someone else is signed in on this browser (a shared computer), and stays signed in.
-  const [otherLoginHere, setOtherLoginHere] = useState(false)
+  // Set when the page stays: someone else is signed in here (a shared computer), or it can't tell who is.
+  const [stayed, setStayed] = useState<'someone' | 'unsure' | null>(null)
   const confirm = useMutation({
     mutationFn: () => confirmEmailChange(token, password),
     // Every session of that login ended, this browser's too. Off this page first while it's still shown, so nothing
     // refetches with it; if Back has already left it, the page now showing is reset instead.
     onSuccess: async ({ email }) => {
-      // That login's sessions are gone, so anyone still signed in here is someone else: the page just says it's done.
-      // Only a clear 401 means nobody; any other failure plays safe and signs no one out.
-      const someoneHere = await me().then(
-        () => true,
-        (error: unknown) => !(error instanceof ApiError && error.status === 401),
+      const since = sessionGeneration()
+      // That login's sessions are gone, so anyone still signed in here is someone else. Only a clear 401 means nobody.
+      const here = await me().then(
+        () => 'someone' as const,
+        (error: unknown) => (error instanceof ApiError && error.status === 401 ? ('nobody' as const) : ('unsure' as const)),
       )
-      if (someoneHere) {
+      // Another tab signed someone in meanwhile: this answer is stale, so it's only said to be done.
+      if (!sameSession(since)) {
         if (shown.current) {
-          setOtherLoginHere(true)
+          setStayed('unsure')
+        }
+        return
+      }
+      if (here !== 'nobody') {
+        // Unsure: what was fetched here may be that login's, so it's read again; the cookie and page stay.
+        if (here === 'unsure') {
+          endSessionUnderPage(queryClient)
+        }
+        if (shown.current) {
+          setStayed(here)
         }
         return
       }
@@ -90,7 +101,7 @@ function ConfirmLink({ token }: { token: string }) {
   }
 
   const broken = token === '' || refused
-  const doneForSomeoneElse = confirm.isSuccess && otherLoginHere
+  const doneStaying = confirm.isSuccess && stayed !== null
   // The heading takes focus and is read out once, also when Back lands on a link without its token.
   useEffect(() => {
     if (broken) {
@@ -99,22 +110,23 @@ function ConfirmLink({ token }: { token: string }) {
   }, [broken])
   // The button it replaced had focus.
   useEffect(() => {
-    if (doneForSomeoneElse) {
+    if (doneStaying) {
       doneHeading.current?.focus()
     }
-  }, [doneForSomeoneElse])
+  }, [doneStaying])
 
   return (
     <>
       <title>Confirm your new email — Pluviose Family Hub</title>
       <main className={page.main}>
-        {doneForSomeoneElse ? (
+        {doneStaying ? (
           <div className={page.message}>
             <h1 ref={doneHeading} tabIndex={-1} className={page.title}>
               Your email is changed
             </h1>
             <p role="status" className={page.lead}>
-              From now on, sign in with {confirm.data.email}. Whoever is signed in on this browser stays signed in.
+              From now on, sign in with {confirm.data.email}.
+              {stayed === 'someone' && ' Whoever is signed in on this browser stays signed in.'}
             </p>
           </div>
         ) : broken ? (

@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useIsMutating, useMutation, useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 
@@ -20,7 +20,9 @@ export function SignInCard({ email }: { email: string }) {
   // The address the latest link went to, shown in the Email row until a newer request (sent or not) or leaving the page.
   const [sentTo, setSentTo] = useState<string | null>(null)
   // While either form is sending, neither can be swapped for the other: its answer must land on the form that sent.
-  const signInBusy = useSignInBusy()
+  // Sign out doesn't wait for an email send; the server rechecks the session before storing the request.
+  const sending = useIsMutating({ mutationKey: emailChangeKey }) > 0
+  const busy = useSignInBusy() || sending
   const emailButton = useRef<HTMLButtonElement>(null)
   const passwordButton = useRef<HTMLButtonElement>(null)
   // The Change button a closing form hands keyboard focus back to, once it's on screen again.
@@ -31,7 +33,7 @@ export function SignInCard({ email }: { email: string }) {
       focusBack.current = null
     }
   }, [changing])
-  const open = (form: 'email' | 'password') => !signInBusy && setChanging(form)
+  const open = (form: 'email' | 'password') => !busy && setChanging(form)
   const close = (form: 'email' | 'password') => {
     focusBack.current = form
     setChanging(null)
@@ -63,7 +65,7 @@ export function SignInCard({ email }: { email: string }) {
               ref={emailButton}
               type="button"
               aria-label="Change email"
-              aria-disabled={signInBusy || undefined}
+              aria-disabled={busy || undefined}
               onClick={() => open('email')}
               className={sheet.rowAction}
             >
@@ -94,7 +96,7 @@ export function SignInCard({ email }: { email: string }) {
               ref={passwordButton}
               type="button"
               aria-label="Change password"
-              aria-disabled={signInBusy || undefined}
+              aria-disabled={busy || undefined}
               onClick={() => open('password')}
               className={sheet.rowAction}
             >
@@ -255,6 +257,8 @@ function PasswordForm({ email, onCancel }: { email: string; onCancel: () => void
   )
 }
 
+const emailChangeKey = ['email-change']
+
 type Problem = { field: 'current' | 'next'; message: string }
 
 // The server's refusals, by code, with the field each is about.
@@ -285,8 +289,7 @@ function EmailForm({
   // A sign-out or password change in flight would end the session this asks with.
   const signInBusy = useSignInBusy()
   const save = useMutation({
-    // The sign-in key, so a sign-out or password change waits for it as it waits for them.
-    mutationKey: signInKey,
+    mutationKey: emailChangeKey,
     mutationFn: () => requestEmailChange(current, next.trim()),
     onMutate: sessionGeneration,
     onSuccess: () => onSent(next.trim()),
