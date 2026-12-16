@@ -34,16 +34,17 @@ type AccessRequest struct {
 }
 
 type AuthToken struct {
-	ID           uuid.UUID
-	UserID       uuid.UUID
-	Purpose      string
-	TokenHash    []byte
-	ExpiresAt    time.Time
-	ConsumedAt   *time.Time
-	CreatedAt    time.Time
-	FromPersonID *uuid.UUID
-	SentByUserID *uuid.UUID
-	NewEmail     *string
+	ID             uuid.UUID
+	UserID         uuid.UUID
+	Purpose        string
+	TokenHash      []byte
+	ExpiresAt      time.Time
+	ConsumedAt     *time.Time
+	CreatedAt      time.Time
+	FromPersonID   *uuid.UUID
+	SentByUserID   *uuid.UUID
+	NewEmail       *string
+	WrongPasswords int16
 }
 
 type ContactMethod struct {

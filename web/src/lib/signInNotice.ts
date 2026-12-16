@@ -1,6 +1,6 @@
-// What the Sign in page says after a password was set elsewhere, passed in the navigation's state.
+// What the Sign in page says after a password or email was changed elsewhere, passed in the navigation's state.
 export type SignInNotice = {
-  notice: 'invite' | 'reset' | 'changed'
+  notice: 'invite' | 'reset' | 'changed' | 'email'
   email: string
 }
 
@@ -8,6 +8,7 @@ export const signInNoticeText: Record<SignInNotice['notice'], string> = {
   invite: 'Your password is set. Sign in to finish setting up your account.',
   reset: 'Your new password is saved. Sign in with it.',
   changed: 'Password changed. You’re signed out everywhere, so sign in again with your new password.',
+  email: 'Your email is changed. You’re signed out everywhere, so sign in again with your new email.',
 }
 
 export function signInNotice(state: unknown): SignInNotice | null {

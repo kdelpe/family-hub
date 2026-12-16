@@ -99,7 +99,7 @@ export function AccountMenu({ initials, name, waiting, linked }: { initials: str
             <div role="group" aria-labelledby={accountId} className={styles.group}>
               <Link to="/account" onClick={() => setOpen(false)} className={styles.item}>
                 <MenuIcon name="lock" className={styles.icon} />
-                <span className={styles.label}>Change password</span>
+                <span className={styles.label}>Account settings</span>
                 <span aria-hidden="true" className={styles.chevron}>
                   ›
                 </span>

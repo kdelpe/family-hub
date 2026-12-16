@@ -10,7 +10,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
-	"github.com/stretchr/testify/require"
 
 	"github.com/kdelpe/family-hub/internal/auth"
 	"github.com/kdelpe/family-hub/internal/handler"
@@ -94,6 +93,10 @@ func TestConfirmEmailChange(t *testing.T) {
 		{name: "changed", wantStatus: http.StatusOK, wantBody: `{"email":"new@example.com"}`},
 		{name: "bad link", confirmErr: auth.ErrInvalidToken, wantStatus: http.StatusBadRequest,
 			wantBody: `{"error":{"code":"invalid_token","message":"this link is invalid, used or expired; ask for a new one"}}`},
+		{name: "wrong password", confirmErr: auth.ErrInvalidCredentials, wantStatus: http.StatusBadRequest,
+			wantBody: `{"error":{"code":"wrong_password","message":"current password is incorrect"}}`},
+		{name: "too many wrong passwords", confirmErr: auth.ErrLinkLocked, wantStatus: http.StatusBadRequest,
+			wantBody: `{"error":{"code":"link_locked","message":"too many wrong passwords; this link no longer works, ask for a new one"}}`},
 		{name: "taken meanwhile", confirmErr: auth.ErrEmailTaken, wantStatus: http.StatusConflict,
 			wantBody: `{"error":{"code":"email_taken","message":"` + auth.ErrEmailTaken.Error() + `"}}`},
 		{name: "busy", confirmErr: auth.ErrBusy, wantStatus: http.StatusServiceUnavailable, wantBody: `{"error":{"code":"busy","message":"try again in a moment"}}`},
@@ -107,8 +110,8 @@ func TestConfirmEmailChange(t *testing.T) {
 			if tt.confirmErr == nil {
 				email = "new@example.com"
 			}
-			svc.EXPECT().Confirm(mock.Anything, "link", "tok").Return(email, tt.confirmErr)
-			req := httptest.NewRequest(http.MethodPost, "/api/auth/email/confirm", strings.NewReader(`{"token":"link"}`))
+			svc.EXPECT().Confirm(mock.Anything, "link", "pw").Return(email, tt.confirmErr)
+			req := httptest.NewRequest(http.MethodPost, "/api/auth/email/confirm", strings.NewReader(`{"token":"link","current_password":"pw"}`))
 			req.Header.Set("Content-Type", "application/json")
 			req.AddCookie(&http.Cookie{Name: "__Host-fh_session", Value: "tok"})
 			rec := httptest.NewRecorder()
@@ -117,11 +120,7 @@ func TestConfirmEmailChange(t *testing.T) {
 
 			assert.Equal(t, tt.wantStatus, rec.Code)
 			assert.JSONEq(t, tt.wantBody, rec.Body.String())
-			if tt.confirmErr == nil {
-				cookies := rec.Result().Cookies()
-				require.Len(t, cookies, 1, "this browser is signed out: they sign in with the new email")
-				assert.Negative(t, cookies[0].MaxAge)
-			}
+			assert.Empty(t, rec.Result().Cookies(), "the cookie is left alone: that login's sessions are already gone")
 		})
 	}
 }

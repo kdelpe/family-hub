@@ -12,6 +12,23 @@ import (
 	"time"
 )
 
+const countWrongPassword = `-- name: CountWrongPassword :one
+UPDATE auth_tokens SET wrong_passwords = wrong_passwords + 1 WHERE id = $1 AND wrong_passwords < $2::smallint RETURNING wrong_passwords
+`
+
+type CountWrongPasswordParams struct {
+	ID       uuid.UUID
+	MaxWrong int16
+}
+
+// No row once the link has reached the limit (it's being voided) or is gone.
+func (q *Queries) CountWrongPassword(ctx context.Context, arg CountWrongPasswordParams) (int16, error) {
+	row := q.db.QueryRow(ctx, countWrongPassword, arg.ID, arg.MaxWrong)
+	var wrong_passwords int16
+	err := row.Scan(&wrong_passwords)
+	return wrong_passwords, err
+}
+
 const createEmailChangeToken = `-- name: CreateEmailChangeToken :exec
 INSERT INTO auth_tokens (user_id, purpose, token_hash, expires_at, new_email)
 VALUES ($1, 'email_change', $2, now() + $3::interval, $4)
@@ -76,21 +93,27 @@ func (q *Queries) DeleteOldExpiredTokens(ctx context.Context, batchSize int32) (
 	return result.RowsAffected(), nil
 }
 
-const deleteOlderEmailChanges = `-- name: DeleteOlderEmailChanges :exec
-DELETE FROM auth_tokens t
-WHERE t.user_id = $1 AND t.purpose = 'email_change'
-  AND t.id < (SELECT k.id FROM auth_tokens k WHERE k.token_hash = $2)
+const deleteOtherEmailChanges = `-- name: DeleteOtherEmailChanges :exec
+DELETE FROM auth_tokens WHERE user_id = $1 AND purpose = 'email_change' AND token_hash <> $2
 `
 
-type DeleteOlderEmailChangesParams struct {
+type DeleteOtherEmailChangesParams struct {
 	UserID   uuid.UUID
 	KeepHash []byte
 }
 
-// Only once the newer link has been sent, so a failed send never takes away a working link. Strictly older ones
-// only (ids are uuidv7, so time-ordered), and none if the kept one is gone: overlapping requests can't void each other.
-func (q *Queries) DeleteOlderEmailChanges(ctx context.Context, arg DeleteOlderEmailChangesParams) error {
-	_, err := q.db.Exec(ctx, deleteOlderEmailChanges, arg.UserID, arg.KeepHash)
+// Under the user lock, in the request's own transaction: the newest request is the latest choice.
+func (q *Queries) DeleteOtherEmailChanges(ctx context.Context, arg DeleteOtherEmailChangesParams) error {
+	_, err := q.db.Exec(ctx, deleteOtherEmailChanges, arg.UserID, arg.KeepHash)
+	return err
+}
+
+const deleteToken = `-- name: DeleteToken :exec
+DELETE FROM auth_tokens WHERE id = $1
+`
+
+func (q *Queries) DeleteToken(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteToken, id)
 	return err
 }
 

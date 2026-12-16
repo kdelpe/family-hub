@@ -507,6 +507,111 @@ describe('MyProfile', () => {
     expect(sent(fetch, 'POST', '/api/auth/password/change')).toBeUndefined()
   })
 
+  it.each<{ name: string; answer: Answer; alert: string }>([
+    { name: 'a wrong password', answer: { status: 400, body: { error: { code: 'wrong_password', message: 'x' } } }, alert: 'That’s not your current password.' },
+    { name: 'the same email', answer: { status: 400, body: { error: { code: 'same_email', message: 'x' } } }, alert: 'That’s already your email.' },
+    { name: 'a taken email', answer: { status: 409, body: { error: { code: 'email_taken', message: 'x' } } }, alert: 'Another login already uses that email.' },
+    { name: 'an email the server refuses', answer: { status: 400, body: { error: { code: 'invalid_email', message: 'x' } } }, alert: 'Enter an email like you@example.com.' },
+  ])('says so when changing the email meets $name', async ({ answer, alert }) => {
+    renderPage({ 'POST /api/auth/email/change': answer }, {}, maya, <Account />)
+    fireEvent.click(screen.getByRole('button', { name: 'Change email' }))
+    fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'my password' } })
+    fireEvent.change(screen.getByLabelText('New email'), { target: { value: 'new@example.com' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send link' }))
+
+    expect(await screen.findByText(alert)).toBeInTheDocument()
+  })
+
+  it('drops the earlier sent line when a newer link can’t be sent, as the server voided the earlier one', async () => {
+    renderPage({}, {}, maya, <Account />)
+    const send = async (to: string) => {
+      fireEvent.click(screen.getByRole('button', { name: 'Change email' }))
+      fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'my password' } })
+      fireEvent.change(screen.getByLabelText('New email'), { target: { value: to } })
+      fireEvent.click(screen.getByRole('button', { name: 'Send link' }))
+    }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(null, { status: 202 }))))
+    await send('a@example.com')
+    await vi.waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('We sent a link to a@example.com.'))
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({ error: { code: 'mail_failed', message: 'x' } }), { status: 502 }))))
+
+    await send('b@example.com')
+
+    await screen.findByText(/We couldn’t send the link\. Your sign-in email is still .*\. If you asked for a link before, it no longer works\./)
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+  })
+
+  it('says the sign-in email is unchanged when the link can’t be sent', async () => {
+    renderPage({}, {}, maya, <Account />)
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({ error: { code: 'mail_failed', message: 'x' } }), { status: 502 }))))
+    fireEvent.click(screen.getByRole('button', { name: 'Change email' }))
+    fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'my password' } })
+    fireEvent.change(screen.getByLabelText('New email'), { target: { value: 'new@example.com' } })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Send link' }))
+
+    expect(await screen.findByText(/We couldn’t send the link\. Your sign-in email is still .*\. If you asked for a link before, it no longer works\. Try again/)).toBeInTheDocument()
+  })
+
+  it('moves keyboard focus into a form when it opens, and back to its Change when it closes', () => {
+    renderPage({}, {}, maya, <Account />)
+    fireEvent.click(screen.getByRole('button', { name: 'Change email' }))
+    expect(screen.getByLabelText('Current password')).toHaveFocus()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    expect(screen.getByRole('button', { name: 'Change email' })).toHaveFocus()
+  })
+
+  it('keeps the email form while its link is sending, so its answer isn’t lost', async () => {
+    renderPage({}, {}, maya, <Account />)
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
+    fireEvent.click(screen.getByRole('button', { name: 'Change email' }))
+    fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'my password' } })
+    fireEvent.change(screen.getByLabelText('New email'), { target: { value: 'new@example.com' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send link' }))
+    await screen.findByRole('button', { name: 'Sending…' })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Change password' }))
+
+    expect(screen.getByRole('form', { name: 'Change email' })).toBeInTheDocument()
+    expect(screen.queryByRole('form', { name: 'Change password' })).not.toBeInTheDocument()
+  })
+
+  it('asks for the current password before sending an email change', () => {
+    const { fetch } = renderPage({}, {}, maya, <Account />)
+    fireEvent.click(screen.getByRole('button', { name: 'Change email' }))
+    fireEvent.change(screen.getByLabelText('New email'), { target: { value: 'new@example.com' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send link' }))
+
+    expect(screen.getByText('Enter your current password.')).toBeInTheDocument()
+    expect(sent(fetch, 'POST', '/api/auth/email/change')).toBeUndefined()
+  })
+
+  it('shows the email and password as set, and changes the email only by a link sent to it', async () => {
+    const { fetch } = renderPage({ 'POST /api/auth/email/change': { status: 202 } }, {}, maya, <Account />)
+    expect(screen.getByText('maya@example.com')).toBeInTheDocument()
+    expect(screen.queryByRole('form')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Change email' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Change password' }))
+    expect(screen.queryByRole('form', { name: 'Change email' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Change email' }))
+    expect(screen.queryByRole('form', { name: 'Change password' })).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'my password' } })
+    fireEvent.change(screen.getByLabelText('New email'), { target: { value: ' New@Example.com ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send link' }))
+
+    await vi.waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('We sent a link to New@Example.com.'))
+    fireEvent.click(screen.getByRole('button', { name: 'Change password' }))
+    expect(screen.getByRole('status')).toHaveTextContent('We sent a link to New@Example.com.')
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Change email' }))
+    expect(screen.getByRole('status')).toHaveTextContent('We sent a link to New@Example.com.')
+    expect(JSON.parse(String(sent(fetch, 'POST', '/api/auth/email/change')?.body))).toEqual({ current_password: 'my password', new_email: 'New@Example.com' })
+    expect(screen.getByText('maya@example.com')).toBeInTheDocument()
+  })
+
   it('keeps one contact’s editor open when another is opened', async () => {
     renderPage()
 

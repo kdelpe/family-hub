@@ -6,6 +6,7 @@ import { relationships, suggestRelative } from '../../api/accessRequests'
 import { authKeys, onSessionEnded, sameSession, sessionGeneration } from '../../api/auth'
 import { ApiError } from '../../api/client'
 import { bornOn, months } from '../../lib/dates'
+import { looksLikeEmail } from '../../lib/email'
 import { refusedMessage } from '../../lib/errorMessage'
 import { completeName, fullName, maxNameLength } from '../../lib/names'
 import { useSignedIn } from '../../lib/useSignedIn'
@@ -67,7 +68,7 @@ function check(step: Step, a: Answers): { message: string; field: string } | nul
     const born = birthday(a)
     if ('problem' in born) return { message: born.problem, field: born.field }
   }
-  if (step === 'email' && !/^\S+@\S+\.\S+$/.test(a.email.trim())) {
+  if (step === 'email' && !looksLikeEmail(a.email)) {
     return { message: 'Enter an email like them@example.com.', field: 'sr-email' }
   }
   return null

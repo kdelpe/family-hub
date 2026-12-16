@@ -13,43 +13,6 @@
   font-weight: 500;
 }
 
-.who {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-/* The account menu's picture, larger, with a gold ring as on the cover. */
-.picture {
-  flex: none;
-  width: 72px;
-  height: 72px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: var(--accent);
-  color: var(--on-cover-current);
-  font-family: var(--font-serif);
-  font-size: 26px;
-  box-shadow:
-    0 0 0 3px var(--surface),
-    0 0 0 4px var(--gold);
-}
-
-.name {
-  display: block;
-  font-family: var(--font-serif);
-  font-size: 22px;
-  font-weight: 500;
-}
-
-.email {
-  display: block;
-  color: var(--muted);
-}
-
 .card {
   scroll-margin-top: 24px;
 }
@@ -144,7 +107,7 @@
   }
 }
 
-/* Suggest a relative: the form in the middle of the page, not by the menu (owner, 2026-12-15). */
+/* Suggest a relative and Account settings: the page in the middle, not by the menu (owner, 2026-12-15). */
 .centered {
   width: 100%;
   margin-inline: auto;
@@ -177,5 +140,33 @@
 
   .centered .title {
     font-size: 28px;
+  }
+}
+
+/* Account settings on a short screen (a 720px-high laptop): tighter, so Save and Cancel stay in view with a form open. */
+@media (max-height: 820px) {
+  .settings {
+    min-height: 0;
+    padding-block: 16px 24px;
+    gap: 12px;
+  }
+
+  .settings .title {
+    font-size: 30px;
+  }
+
+  .settings .row {
+    padding-block: 10px;
+  }
+
+  .settings .row > form {
+    margin-top: 8px;
+  }
+}
+
+/* Phones, after the rules above on purpose: Account settings keeps room under the top bar (two classes, so it wins). */
+@media (max-width: 420px) {
+  .centered.settings {
+    padding-top: 28px;
   }
 }

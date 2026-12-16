@@ -19,6 +19,7 @@ import { PersonProfile } from '../pages/PersonProfile/PersonProfile'
 import { RequestAccess } from '../pages/RequestAccess/RequestAccess'
 import { Requests } from '../pages/Requests/Requests'
 import { StopEmails } from '../pages/StopEmails/StopEmails'
+import { ConfirmEmail } from '../pages/ConfirmEmail/ConfirmEmail'
 import { Stories } from '../pages/Stories/Stories'
 import { AddStory } from '../pages/Stories/AddStory'
 import { StoryPage } from '../pages/Stories/StoryPage'
@@ -48,6 +49,7 @@ export const routes: RouteObject[] = [
       { path: '/setup', element: <FirstSetup /> },
       // Signed in or not: the link in the email is enough.
       { path: '/emails/stop', element: <StopEmails /> },
+      { path: '/auth/confirm-email', element: <ConfirmEmail /> },
     ],
   },
   {

@@ -61,9 +61,20 @@ export function startSession(queryClient: QueryClient, user: User) {
 // Signed out here, so this tab and every other one drops what it fetched as this person.
 export const endSession = (queryClient: QueryClient) => dropSessionData(queryClient)
 
+// Signed out while a signed-in page still shows: a reset, not a removal, so it fetches again into a 401 and sign-in.
+export function endSessionUnderPage(queryClient: QueryClient) {
+  nextSession()
+  void queryClient.resetQueries({ predicate: fetchedAsSomeone })
+  tellOtherTabs()
+}
+
 function dropSessionData(queryClient: QueryClient) {
   nextSession()
   queryClient.removeQueries({ predicate: fetchedAsSomeone })
+  tellOtherTabs()
+}
+
+function tellOtherTabs() {
   try {
     // The cookie changed for every tab; writing this fires a storage event in the others (followSessionChanges).
     localStorage.setItem(sessionChangedKey, String(Date.now()))
@@ -121,3 +132,13 @@ export const logout = () => api<void>('POST', '/auth/logout')
 // Signs out every session, this one included: they sign in again with the new password.
 export const changePassword = (currentPassword: string, newPassword: string) =>
   api<void>('POST', '/auth/password/change', { body: { current_password: currentPassword, new_password: newPassword } })
+
+// Nothing changes yet: a link goes to the new address (architecture §5, Change email).
+export const requestEmailChange = (currentPassword: string, newEmail: string) =>
+  api<void>('POST', '/auth/email/change', { body: { current_password: currentPassword, new_email: newEmail } })
+
+// Signs that login out everywhere; the cookie is left, so someone else signed in on this browser stays signed in.
+export const confirmEmailChange = (token: string, currentPassword: string) =>
+  api<{ email: string }>('POST', '/auth/email/confirm', {
+    body: { token, current_password: currentPassword },
+  })

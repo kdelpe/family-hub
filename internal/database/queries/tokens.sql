@@ -30,13 +30,17 @@ WITH doomed AS (
 )
 DELETE FROM auth_tokens t USING doomed WHERE t.id = doomed.id;
 
--- Only once the newer link has been sent, so a failed send never takes away a working link. Strictly older ones
--- only (ids are uuidv7, so time-ordered), and none if the kept one is gone: overlapping requests can't void each other.
--- name: DeleteOlderEmailChanges :exec
-DELETE FROM auth_tokens t
-WHERE t.user_id = @user_id AND t.purpose = 'email_change'
-  AND t.id < (SELECT k.id FROM auth_tokens k WHERE k.token_hash = @keep_hash);
+-- Under the user lock, in the request's own transaction: the newest request is the latest choice.
+-- name: DeleteOtherEmailChanges :exec
+DELETE FROM auth_tokens WHERE user_id = @user_id AND purpose = 'email_change' AND token_hash <> @keep_hash;
 
 -- name: CreateEmailChangeToken :exec
 INSERT INTO auth_tokens (user_id, purpose, token_hash, expires_at, new_email)
 VALUES (@user_id, 'email_change', @token_hash, now() + @lifetime::interval, @new_email);
+
+-- No row once the link has reached the limit (it's being voided) or is gone.
+-- name: CountWrongPassword :one
+UPDATE auth_tokens SET wrong_passwords = wrong_passwords + 1 WHERE id = @id AND wrong_passwords < @max_wrong::smallint RETURNING wrong_passwords;
+
+-- name: DeleteToken :exec
+DELETE FROM auth_tokens WHERE id = @id;
