@@ -12,6 +12,18 @@ import (
 	"time"
 )
 
+const countWrongPasswordTry = `-- name: CountWrongPasswordTry :one
+UPDATE auth_tokens SET wrong_passwords = wrong_passwords + 1 WHERE id = $1 RETURNING wrong_passwords
+`
+
+// Counted before the password is checked, so parallel guesses can't outrun the cap.
+func (q *Queries) CountWrongPasswordTry(ctx context.Context, id uuid.UUID) (int16, error) {
+	row := q.db.QueryRow(ctx, countWrongPasswordTry, id)
+	var wrong_passwords int16
+	err := row.Scan(&wrong_passwords)
+	return wrong_passwords, err
+}
+
 const createEmailChangeToken = `-- name: CreateEmailChangeToken :exec
 INSERT INTO auth_tokens (user_id, purpose, token_hash, expires_at, new_email)
 VALUES ($1, 'email_change', $2, now() + $3::interval, $4)
@@ -91,6 +103,15 @@ func (q *Queries) DeleteOtherEmailChanges(ctx context.Context, arg DeleteOtherEm
 	return err
 }
 
+const deleteToken = `-- name: DeleteToken :exec
+DELETE FROM auth_tokens WHERE id = $1
+`
+
+func (q *Queries) DeleteToken(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteToken, id)
+	return err
+}
+
 const deleteUserTokens = `-- name: DeleteUserTokens :exec
 DELETE FROM auth_tokens WHERE user_id = $1
 `
@@ -146,6 +167,15 @@ func (q *Queries) GetUsableToken(ctx context.Context, tokenHash []byte) (GetUsab
 		&i.Email,
 	)
 	return i, err
+}
+
+const uncountPasswordTry = `-- name: UncountPasswordTry :exec
+UPDATE auth_tokens SET wrong_passwords = wrong_passwords - 1 WHERE id = $1 AND wrong_passwords > 0
+`
+
+func (q *Queries) UncountPasswordTry(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, uncountPasswordTry, id)
+	return err
 }
 
 const useToken = `-- name: UseToken :one

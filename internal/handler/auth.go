@@ -180,7 +180,7 @@ func (a *Auth) ChangePassword(w http.ResponseWriter, r *http.Request) {
 	case errors.As(err, &limited):
 		httpx.TooManyRequests(w, limited.RetryAfter)
 	case errors.Is(err, auth.ErrInvalidCredentials):
-		httpx.Error(w, http.StatusBadRequest, "wrong_password", "current password is incorrect")
+		wrongPassword(w)
 	case refused != "":
 		httpx.Error(w, http.StatusBadRequest, refused, err.Error())
 	case errors.Is(err, auth.ErrNoSession):
@@ -245,6 +245,10 @@ func passwordRefusedCode(err error) string {
 
 func invalidToken(w http.ResponseWriter) {
 	httpx.Error(w, http.StatusBadRequest, "invalid_token", "this link is invalid, used or expired; ask for a new one")
+}
+
+func wrongPassword(w http.ResponseWriter) {
+	httpx.Error(w, http.StatusBadRequest, "wrong_password", "current password is incorrect")
 }
 
 func busy(w http.ResponseWriter) {

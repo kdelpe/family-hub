@@ -114,7 +114,7 @@ func TestConfirmEmailChange(t *testing.T) {
 				require.NoError(t, err)
 			}
 
-			done, err := NewEmailChanges(svc, mailmocks.NewMailer(t), testBaseURL).Confirm(t.Context(), token, browser)
+			done, err := NewEmailChanges(svc, mailmocks.NewMailer(t), testBaseURL).Confirm(t.Context(), token, testPassword, browser)
 
 			if tt.wantErr != nil {
 				require.ErrorIs(t, err, tt.wantErr)
@@ -134,10 +134,44 @@ func TestConfirmEmailChange(t *testing.T) {
 			assert.NotEqual(t, stopToken, stopTokenOf(t, pool, userID), "old reminder stop links stop working")
 			_, _, err = svc.Login(t.Context(), LoginInput{Email: newEmail, Password: testPassword, ClientIP: "192.0.2.1"})
 			assert.NoError(t, err, "the same password signs in with the new email")
-			_, err = NewEmailChanges(svc, mailmocks.NewMailer(t), testBaseURL).Confirm(t.Context(), token, "")
+			_, err = NewEmailChanges(svc, mailmocks.NewMailer(t), testBaseURL).Confirm(t.Context(), token, testPassword, "")
 			assert.ErrorIs(t, err, ErrInvalidToken, "the link works once")
 		})
 	}
+}
+
+func TestConfirmNeedsTheCurrentPassword(t *testing.T) {
+	svc, pool, userID := withTestUser(t)
+	token, _ := requestedChange(t, svc, pool, userID)
+	changes := NewEmailChanges(svc, mailmocks.NewMailer(t), testBaseURL)
+
+	_, err := changes.Confirm(t.Context(), token, "not the password", "")
+	require.ErrorIs(t, err, ErrInvalidCredentials)
+	assert.Equal(t, testEmail, emailOf(t, pool, userID), "whoever got a mistyped link can't take the login")
+	for range wrongPasswordsPerLink - 2 {
+		_, err = changes.Confirm(t.Context(), token, "not the password", "")
+		require.ErrorIs(t, err, ErrInvalidCredentials)
+	}
+	_, err = changes.Confirm(t.Context(), token, testPassword, "")
+	assert.NoError(t, err, "the right password on the last try still works for its owner")
+}
+
+func TestConfirmVoidsTheLinkAfterTooManyWrongPasswords(t *testing.T) {
+	svc, pool, userID := withTestUser(t)
+	token, _ := requestedChange(t, svc, pool, userID)
+	changes := NewEmailChanges(svc, mailmocks.NewMailer(t), testBaseURL)
+	for range wrongPasswordsPerLink - 1 {
+		_, err := changes.Confirm(t.Context(), token, "not the password", "")
+		require.ErrorIs(t, err, ErrInvalidCredentials)
+	}
+
+	_, err := changes.Confirm(t.Context(), token, "not the password", "")
+
+	require.ErrorIs(t, err, ErrLinkLocked, "the last try says the link is now void")
+	_, err = changes.Confirm(t.Context(), token, testPassword, "")
+	assert.ErrorIs(t, err, ErrInvalidToken)
+	assert.Zero(t, count(t, pool, `SELECT count(*) FROM auth_tokens WHERE purpose = 'email_change'`), "the link is gone")
+	assert.Equal(t, testEmail, emailOf(t, pool, userID))
 }
 
 func TestLinksOnlyWorkForTheirPurpose(t *testing.T) {
@@ -147,7 +181,7 @@ func TestLinksOnlyWorkForTheirPurpose(t *testing.T) {
 	require.NoError(t, err)
 	changes := NewEmailChanges(svc, mailmocks.NewMailer(t), testBaseURL)
 
-	_, err = changes.Confirm(t.Context(), resetLink, "")
+	_, err = changes.Confirm(t.Context(), resetLink, testPassword, "")
 	assert.ErrorIs(t, err, ErrInvalidToken, "a reset link can't change the email")
 	_, err = svc.SetPasswordWithToken(t.Context(), SetPasswordInput{Token: emailLink, Password: newPassword})
 	assert.ErrorIs(t, err, ErrInvalidToken, "an email link can't set a password")
@@ -161,9 +195,9 @@ func TestANewerEmailChangeVoidsTheOlderLink(t *testing.T) {
 	second, _ := requestedChange(t, svc, pool, userID)
 	changes := NewEmailChanges(svc, mailmocks.NewMailer(t), testBaseURL)
 
-	_, err := changes.Confirm(t.Context(), first, "")
+	_, err := changes.Confirm(t.Context(), first, testPassword, "")
 	assert.ErrorIs(t, err, ErrInvalidToken)
-	_, err = changes.Confirm(t.Context(), second, "")
+	_, err = changes.Confirm(t.Context(), second, testPassword, "")
 	assert.NoError(t, err)
 }
 
@@ -275,9 +309,9 @@ func TestAFailedSendKeepsItsLinkInCaseTheMailArrives(t *testing.T) {
 	})
 
 	require.ErrorIs(t, err, ErrEmailNotSent)
-	_, err = changes.Confirm(t.Context(), older, "")
+	_, err = changes.Confirm(t.Context(), older, testPassword, "")
 	assert.ErrorIs(t, err, ErrInvalidToken, "the newer request is the latest choice")
-	_, err = changes.Confirm(t.Context(), confirmLink(t, body), "")
+	_, err = changes.Confirm(t.Context(), confirmLink(t, body), testPassword, "")
 	assert.NoError(t, err, "a mail that arrived after all still works")
 }
 
@@ -298,6 +332,6 @@ func TestOverlappingEmailChangesLeaveTheNewerLink(t *testing.T) {
 	require.NoError(t, NewEmailChanges(svc, first, testBaseURL).Request(t.Context(), in))
 
 	assert.Equal(t, 1, count(t, pool, `SELECT count(*) FROM auth_tokens WHERE purpose = 'email_change'`))
-	_, err = NewEmailChanges(svc, mailmocks.NewMailer(t), testBaseURL).Confirm(t.Context(), confirmLink(t, secondBody), "")
+	_, err = NewEmailChanges(svc, mailmocks.NewMailer(t), testBaseURL).Confirm(t.Context(), confirmLink(t, secondBody), testPassword, "")
 	assert.NoError(t, err, "the newer link still works")
 }

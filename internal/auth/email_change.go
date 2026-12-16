@@ -25,8 +25,10 @@ const (
 	// Sends tried per login, failed ones too: a send can fail after the mail went out, so these are never given back.
 	emailChangeTriesPerUser   = 10
 	emailChangesPerUserWindow = time.Hour
-	emailChangeSubject        = "Confirm your new email for the family hub"
-	emailChangeBody           = `Bonjou,
+	// Password tries per confirm link, then it's void: whoever got a mistyped link can't guess for long.
+	wrongPasswordsPerLink = 5
+	emailChangeSubject    = "Confirm your new email for the family hub"
+	emailChangeBody       = `Bonjou,
 
 Someone signed in to the family hub asked to use this address to sign in from now on. To confirm, open this link:
 %s
@@ -40,6 +42,7 @@ var (
 	ErrSameEmail    = errors.New("that's already your email")
 	ErrEmailTaken   = errors.New("another login uses that email")
 	ErrEmailNotSent = errors.New("the confirmation email couldn't be sent")
+	ErrLinkLocked   = errors.New("too many wrong passwords on this link")
 )
 
 type ChangeEmailInput struct {
@@ -161,18 +164,59 @@ type Confirmed struct {
 	OtherLoginHere bool
 }
 
-// Confirm uses the link: the email changes, every other link is void and every session of that login ends.
-// Someone else signed in on this browser (a shared computer) stays signed in.
-func (e *EmailChanges) Confirm(ctx context.Context, token, browserSession string) (Confirmed, error) {
-	done, err := e.svc.confirmEmailChange(ctx, token, browserSession)
-	return done, BusyIfContended(err)
-}
-
-func (s *Service) confirmEmailChange(ctx context.Context, token, browserSession string) (Confirmed, error) {
-	found, err := s.usableToken(ctx, token, purposeEmailChange)
+// Confirm uses the link with the login's current password, so whoever got a mistyped link can't take the login.
+// Every other link and every session of that login end; someone else signed in on this browser stays signed in.
+func (e *EmailChanges) Confirm(ctx context.Context, token, currentPassword, browserSession string) (Confirmed, error) {
+	found, err := e.svc.usableToken(ctx, token, purposeEmailChange)
 	if err != nil {
 		return Confirmed{}, err
 	}
+	verified, err := e.checkLinkPassword(ctx, found, currentPassword)
+	if err != nil {
+		return Confirmed{}, BusyIfContended(err)
+	}
+	done, err := e.svc.confirmEmailChange(ctx, found, verified, browserSession)
+	return done, BusyIfContended(err)
+}
+
+// checkLinkPassword returns the user as verified, so the change can check under the lock that nothing moved since.
+func (e *EmailChanges) checkLinkPassword(ctx context.Context, found gen.GetUsableTokenRow, password string) (gen.GetUserPasswordRow, error) {
+	q := gen.New(e.svc.pool)
+	tries, err := q.CountWrongPasswordTry(ctx, found.ID)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return gen.GetUserPasswordRow{}, ErrInvalidToken
+	case err != nil:
+		return gen.GetUserPasswordRow{}, fmt.Errorf("count password try: %w", err)
+	case int(tries) > wrongPasswordsPerLink:
+		return gen.GetUserPasswordRow{}, e.voidLink(ctx, found)
+	}
+	verified, err := e.svc.checkCurrentPassword(ctx, found.UserID, password, func(string) error { return nil })
+	if errors.Is(err, ErrInvalidCredentials) {
+		if int(tries) == wrongPasswordsPerLink {
+			return verified, e.voidLink(ctx, found)
+		}
+		return verified, err
+	}
+	// Not a wrong password, so not counted.
+	if uncountErr := q.UncountPasswordTry(context.WithoutCancel(ctx), found.ID); uncountErr != nil {
+		zerolog.Ctx(ctx).Warn().Err(uncountErr).Msg("uncount password try")
+	}
+	// Disabled or gone since the lookup: the link no longer works.
+	if errors.Is(err, ErrNoSession) {
+		return verified, ErrInvalidToken
+	}
+	return verified, err
+}
+
+func (e *EmailChanges) voidLink(ctx context.Context, found gen.GetUsableTokenRow) error {
+	if err := gen.New(e.svc.pool).DeleteToken(ctx, found.ID); err != nil {
+		return fmt.Errorf("void guessed link: %w", err)
+	}
+	return ErrLinkLocked
+}
+
+func (s *Service) confirmEmailChange(ctx context.Context, found gen.GetUsableTokenRow, verified gen.GetUserPasswordRow, browserSession string) (Confirmed, error) {
 	// Before the user lock, which it doesn't need. It only decides whether to keep this browser's cookie, so a failed
 	// lookup doesn't stop the change.
 	otherLoginHere := false
@@ -196,7 +240,8 @@ func (s *Service) confirmEmailChange(ctx context.Context, token, browserSession 
 		return Confirmed{}, ErrInvalidToken
 	case err != nil:
 		return Confirmed{}, err
-	case locked.DisabledAt != nil || locked.Email != found.Email:
+	// A password change since the check would also have voided the link; checked here rather than relied on.
+	case locked.DisabledAt != nil || locked.Email != found.Email || !samePasswordChangeTime(locked.PasswordChangedAt, verified.PasswordChangedAt):
 		return Confirmed{}, ErrInvalidToken
 	}
 	usable, err := qtx.UseToken(ctx, gen.UseTokenParams{UserID: found.UserID, ID: found.ID})

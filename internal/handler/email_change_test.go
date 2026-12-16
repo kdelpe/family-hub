@@ -97,6 +97,10 @@ func TestConfirmEmailChange(t *testing.T) {
 			wantBody: `{"email":"new@example.com","other_login_here":true}`},
 		{name: "bad link", confirmErr: auth.ErrInvalidToken, wantStatus: http.StatusBadRequest,
 			wantBody: `{"error":{"code":"invalid_token","message":"this link is invalid, used or expired; ask for a new one"}}`},
+		{name: "wrong password", confirmErr: auth.ErrInvalidCredentials, wantStatus: http.StatusBadRequest,
+			wantBody: `{"error":{"code":"wrong_password","message":"current password is incorrect"}}`},
+		{name: "too many wrong passwords", confirmErr: auth.ErrLinkLocked, wantStatus: http.StatusBadRequest,
+			wantBody: `{"error":{"code":"link_locked","message":"too many wrong passwords; this link no longer works, ask for a new one"}}`},
 		{name: "taken meanwhile", confirmErr: auth.ErrEmailTaken, wantStatus: http.StatusConflict,
 			wantBody: `{"error":{"code":"email_taken","message":"` + auth.ErrEmailTaken.Error() + `"}}`},
 		{name: "busy", confirmErr: auth.ErrBusy, wantStatus: http.StatusServiceUnavailable, wantBody: `{"error":{"code":"busy","message":"try again in a moment"}}`},
@@ -110,8 +114,8 @@ func TestConfirmEmailChange(t *testing.T) {
 			if tt.confirmErr == nil {
 				done = auth.Confirmed{Email: "new@example.com", OtherLoginHere: tt.otherLoginHere}
 			}
-			svc.EXPECT().Confirm(mock.Anything, "link", "tok").Return(done, tt.confirmErr)
-			req := httptest.NewRequest(http.MethodPost, "/api/auth/email/confirm", strings.NewReader(`{"token":"link"}`))
+			svc.EXPECT().Confirm(mock.Anything, "link", "pw", "tok").Return(done, tt.confirmErr)
+			req := httptest.NewRequest(http.MethodPost, "/api/auth/email/confirm", strings.NewReader(`{"token":"link","current_password":"pw"}`))
 			req.Header.Set("Content-Type", "application/json")
 			req.AddCookie(&http.Cookie{Name: "__Host-fh_session", Value: "tok"})
 			rec := httptest.NewRecorder()
