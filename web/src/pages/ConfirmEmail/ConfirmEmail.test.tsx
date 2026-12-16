@@ -35,6 +35,11 @@ function renderAt(url: string, answer?: { status: number; body?: unknown }, clie
   return { fetch }
 }
 
+function confirmWith(password: string) {
+  fireEvent.change(screen.getByLabelText('Current password'), { target: { value: password } })
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm my new email' }))
+}
+
 afterEach(() => vi.unstubAllGlobals())
 
 describe('ConfirmEmail', () => {
@@ -42,18 +47,19 @@ describe('ConfirmEmail', () => {
     const { fetch } = renderAt('/auth/confirm-email#t=abc', { status: 200, body: { email: 'new@example.com', other_login_here: false } })
     expect(fetch).not.toHaveBeenCalled()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm my new email' }))
+    confirmWith('my password')
 
     expect(await screen.findByText(/Sign in page/)).toHaveTextContent('{"notice":"email","email":"new@example.com"}')
-    expect(JSON.parse(String((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].body))).toEqual({ token: 'abc' })
+    expect(JSON.parse(String((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].body))).toEqual({ token: 'abc', current_password: 'my password' })
   })
 
   it.each([
     { name: 'an old or used link', answer: { status: 400, body: { error: { code: 'invalid_token', message: 'x' } } }, heading: 'This link isn’t working' },
+    { name: 'too many wrong passwords', answer: { status: 400, body: { error: { code: 'link_locked', message: 'x' } } }, heading: 'This link isn’t working' },
     { name: 'an email taken meanwhile', answer: { status: 409, body: { error: { code: 'email_taken', message: 'x' } } }, heading: 'Someone else uses that email now' },
   ])('says so for $name', async ({ answer, heading }) => {
     renderAt('/auth/confirm-email#t=abc', answer)
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm my new email' }))
+    confirmWith('my password')
     expect(await screen.findByRole('heading', { name: heading })).toHaveFocus()
   })
 
@@ -61,10 +67,10 @@ describe('ConfirmEmail', () => {
     const { fetch } = renderAt('/auth/confirm-email#t=abc', { status: 200, body: { email: 'new@example.com', other_login_here: false } })
     await vi.waitFor(() => expect(router.state.location.hash).toBe(''))
 
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm my new email' }))
+    confirmWith('my password')
 
     await screen.findByText(/Sign in page/)
-    expect(JSON.parse(String((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].body))).toEqual({ token: 'abc' })
+    expect(JSON.parse(String((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].body))).toEqual({ token: 'abc', current_password: 'my password' })
   })
 
   it('asks to open the email again when reloaded, as the token is kept nowhere', () => {
@@ -90,7 +96,7 @@ describe('ConfirmEmail', () => {
     renderAt('/auth/confirm-email#t=old', undefined, client)
     let answer: (r: Response) => void = () => {}
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))))
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm my new email' }))
+    confirmWith('my password')
     await screen.findByRole('button', { name: 'Confirming…' })
     await act(() => router.navigate('/auth/confirm-email#t=new'))
 
@@ -107,7 +113,7 @@ describe('ConfirmEmail', () => {
     client.setQueryData(['persons'], ['someone'])
     renderAt('/auth/confirm-email#t=abc', { status: 200, body: { email: 'new@example.com', other_login_here: true } }, client)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm my new email' }))
+    confirmWith('my password')
 
     expect(await screen.findByRole('heading', { name: 'Your email is changed' })).toHaveFocus()
     expect(screen.getByRole('status')).toHaveTextContent('From now on, sign in with new@example.com.')
@@ -115,9 +121,28 @@ describe('ConfirmEmail', () => {
     expect(client.getQueryData(['persons'])).toEqual(['someone'])
   })
 
+  it('asks for the current password before sending anything', () => {
+    const { fetch } = renderAt('/auth/confirm-email#t=abc', { status: 200, body: { email: 'new@example.com', other_login_here: false } })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm my new email' }))
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter your current password.')
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('says a wrong password and keeps the link usable', async () => {
+    renderAt('/auth/confirm-email#t=abc', { status: 400, body: { error: { code: 'wrong_password', message: 'x' } } })
+
+    confirmWith('not it')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('That’s not your current password.')
+    expect(screen.getByLabelText('Current password')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('button', { name: 'Confirm my new email' })).toBeInTheDocument()
+  })
+
   it('starts fresh when another link opens in the same tab', async () => {
     renderAt('/auth/confirm-email#t=old', { status: 400, body: { error: { code: 'invalid_token', message: 'x' } } })
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm my new email' }))
+    confirmWith('my password')
     await screen.findByRole('heading', { name: 'This link isn’t working' })
 
     await act(() => router.navigate('/auth/confirm-email#t=new'))

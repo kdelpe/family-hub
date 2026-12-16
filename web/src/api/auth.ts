@@ -138,5 +138,7 @@ export const requestEmailChange = (currentPassword: string, newEmail: string) =>
   api<void>('POST', '/auth/email/change', { body: { current_password: currentPassword, new_email: newEmail } })
 
 // Signs that login out everywhere, this browser too unless other_login_here: someone else is signed in on it and stays.
-export const confirmEmailChange = (token: string) =>
-  api<{ email: string; other_login_here: boolean }>('POST', '/auth/email/confirm', { body: { token } })
+export const confirmEmailChange = (token: string, currentPassword: string) =>
+  api<{ email: string; other_login_here: boolean }>('POST', '/auth/email/confirm', {
+    body: { token, current_password: currentPassword },
+  })

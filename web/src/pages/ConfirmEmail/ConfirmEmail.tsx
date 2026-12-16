@@ -1,9 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef } from 'react'
+import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 
 import { confirmEmailChange, endSession, endSessionUnderPage } from '../../api/auth'
 import { ApiError } from '../../api/client'
+import { PasswordInput } from '../../components/PasswordInput/PasswordInput'
 import { errorMessage } from '../../lib/errorMessage'
 import type { SignInNotice } from '../../lib/signInNotice'
 import { useLinkToken } from '../../lib/useLinkToken'
@@ -15,8 +16,8 @@ export function ConfirmEmail() {
   return <ConfirmLink key={token} token={token} />
 }
 
-// The link sent to a new email (architecture §5, Change email). It asks first: mail scanners open every link in an
-// email, and only a person's click may change the address.
+// The link sent to a new email (§5, Change email). It waits for a click, as mail scanners open every link, and asks
+// for the current password, so whoever got a mistyped link can't take the login.
 function ConfirmLink({ token }: { token: string }) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
@@ -28,8 +29,13 @@ function ConfirmLink({ token }: { token: string }) {
       shown.current = false
     }
   }, [])
+  const [password, setPassword] = useState('')
+  // Checked here: an empty try would still use up one of the few the link allows.
+  const [noPassword, setNoPassword] = useState(false)
+  // Remounts the error each try, so the same refusal is announced again.
+  const [attempt, setAttempt] = useState(0)
   const confirm = useMutation({
-    mutationFn: () => confirmEmailChange(token),
+    mutationFn: () => confirmEmailChange(token, password),
     // Every session of that login ended, this browser's too. Off this page first while it's still shown, so nothing
     // refetches with it; if Back has already left it, the page now showing is reset instead.
     onSuccess: async ({ email, other_login_here }) => {
@@ -54,7 +60,24 @@ function ConfirmLink({ token }: { token: string }) {
 
   const code = confirm.error instanceof ApiError ? confirm.error.code : null
   const taken = code === 'email_taken'
-  const refused = code === 'invalid_token' || taken
+  const locked = code === 'link_locked'
+  const refused = code === 'invalid_token' || taken || locked
+
+  const wrongPassword = code === 'wrong_password'
+  const fieldError = noPassword ? 'Enter your current password.' : wrongPassword ? 'That’s not your current password.' : null
+  const otherError = confirm.isError && !refused && !wrongPassword ? errorMessage(confirm.error) : null
+  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (confirm.isPending) {
+      return
+    }
+    setAttempt((n) => n + 1)
+    if (password === '') {
+      setNoPassword(true)
+      return
+    }
+    confirm.mutate()
+  }
 
   const broken = token === '' || refused
   const doneForSomeoneElse = confirm.isSuccess && confirm.data.other_login_here
@@ -92,7 +115,9 @@ function ConfirmLink({ token }: { token: string }) {
             <p className={page.lead}>
               {taken
                 ? 'Your email stays the same. You can pick another one in Account settings.'
-                : token === ''
+                : locked
+                  ? 'Too many wrong passwords, so it stopped working. Your email stays the same. You can ask for a new link in Account settings.'
+                  : token === ''
                   ? 'Open it again from your email.'
                   : 'It may be used, too old, or replaced by a newer one. You can ask for a new link in Account settings.'}
             </p>
@@ -103,26 +128,49 @@ function ConfirmLink({ token }: { token: string }) {
             </div>
           </div>
         ) : (
-          <div className={page.message}>
-            <h1 className={page.title}>Use this email to sign in?</h1>
+          <form noValidate aria-labelledby="ce-title" className={page.message} onSubmit={onSubmit}>
+            <h1 id="ce-title" className={page.title}>
+              Use this email to sign in?
+            </h1>
             <p className={page.lead}>You’ll be signed out everywhere, and sign in again with this email and your same password.</p>
-            {confirm.isError && (
+            <div className={page.field}>
+              <label htmlFor="ce-current" className={page.label}>
+                Current password
+              </label>
+              <PasswordInput
+                id="ce-current"
+                autoComplete="current-password"
+                readOnly={confirm.isPending}
+                value={password}
+                onChange={(value) => {
+                  setPassword(value)
+                  setNoPassword(false)
+                  if (confirm.isError) {
+                    confirm.reset()
+                  }
+                }}
+                describedBy={fieldError ? 'ce-current-error' : undefined}
+                invalid={fieldError !== null}
+                className={page.passwordBox}
+              />
+              {fieldError && (
+                <span key={attempt} id="ce-current-error" role="alert" className={page.fieldError}>
+                  {fieldError}
+                </span>
+              )}
+            </div>
+            {otherError && (
               <p role="alert" className={page.error}>
-                {errorMessage(confirm.error)}
+                {otherError}
               </p>
             )}
             <div className={page.actions}>
               {/* aria-disabled, not disabled: it keeps keyboard focus while confirming. */}
-              <button
-                type="button"
-                aria-disabled={confirm.isPending || undefined}
-                onClick={() => !confirm.isPending && confirm.mutate()}
-                className={`pill ${page.go}`}
-              >
+              <button type="submit" aria-disabled={confirm.isPending || undefined} className={`pill ${page.go}`}>
                 {confirm.isPending ? 'Confirming…' : 'Confirm my new email'}
               </button>
             </div>
-          </div>
+          </form>
         )}
       </main>
     </>
