@@ -304,7 +304,12 @@ function EmailForm({ email, onCancel, onSent }: { email: string; onCancel: () =>
   const code = save.error instanceof ApiError ? save.error.code : null
   const serverProblem = (code && refusals[code]) || null
   const shown = problem ?? serverProblem
-  const other = save.isError && !serverProblem ? errorMessage(save.error) : null
+  // No link went out, so say what still holds: the sign-in email is unchanged, and trying again is safe.
+  const other = !save.isError || serverProblem
+    ? null
+    : code === 'mail_failed'
+      ? `We couldn’t send the link. Nothing changed: keep signing in with ${email}, and try again in a few minutes.`
+      : errorMessage(save.error)
 
   return (
     <form noValidate className={styles.passwordForm} onSubmit={onSubmit} aria-label="Change email">

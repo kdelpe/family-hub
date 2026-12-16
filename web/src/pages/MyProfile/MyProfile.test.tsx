@@ -522,6 +522,18 @@ describe('MyProfile', () => {
     expect(await screen.findByText(alert)).toBeInTheDocument()
   })
 
+  it('says the sign-in email is unchanged when the link can’t be sent', async () => {
+    renderPage({}, {}, maya, <Account />)
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({ error: { code: 'mail_failed', message: 'x' } }), { status: 502 }))))
+    fireEvent.click(screen.getByRole('button', { name: 'Change email' }))
+    fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'my password' } })
+    fireEvent.change(screen.getByLabelText('New email'), { target: { value: 'new@example.com' } })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Send link' }))
+
+    expect(await screen.findByText(/We couldn’t send the link\. Nothing changed: keep signing in with/)).toBeInTheDocument()
+  })
+
   it('moves keyboard focus into a form when it opens, and back to its Change when it closes', () => {
     renderPage({}, {}, maya, <Account />)
     fireEvent.click(screen.getByRole('button', { name: 'Change email' }))
