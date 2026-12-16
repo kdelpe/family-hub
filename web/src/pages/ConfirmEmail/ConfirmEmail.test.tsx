@@ -12,11 +12,21 @@ function SignIn() {
 
 let router: ReturnType<typeof createMemoryRouter>
 
-function renderAt(url: string, answer?: { status: number; body?: unknown }, client = new QueryClient()) {
-  const fetch = vi.fn(() =>
-    answer
-      ? Promise.resolve(new Response(answer.body === undefined ? null : JSON.stringify(answer.body), { status: answer.status }))
-      : Promise.reject(new TypeError('Failed to fetch')),
+// here: what /auth/me answers after the confirm: nobody (401), someone else signed in on this browser, or an outage.
+type Here = 'nobody' | 'someone' | 'unknown'
+const meAnswers: Record<Here, () => Response> = {
+  nobody: () => new Response(null, { status: 401 }),
+  someone: () => Response.json({ id: 'b', email: 'b@example.com' }),
+  unknown: () => new Response(null, { status: 503 }),
+}
+
+function renderAt(url: string, answer?: { status: number; body?: unknown }, client = new QueryClient(), here: Here = 'nobody') {
+  const fetch = vi.fn((input: RequestInfo | URL) =>
+    String(input).endsWith('/auth/me')
+      ? Promise.resolve(meAnswers[here]())
+      : answer
+        ? Promise.resolve(new Response(answer.body === undefined ? null : JSON.stringify(answer.body), { status: answer.status }))
+        : Promise.reject(new TypeError('Failed to fetch')),
   )
   vi.stubGlobal('fetch', fetch)
   const created = createMemoryRouter(
@@ -44,7 +54,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('ConfirmEmail', () => {
   it('waits for a click, then sends them to sign in with the new email', async () => {
-    const { fetch } = renderAt('/auth/confirm-email#t=abc', { status: 200, body: { email: 'new@example.com', other_login_here: false } })
+    const { fetch } = renderAt('/auth/confirm-email#t=abc', { status: 200, body: { email: 'new@example.com' } })
     expect(fetch).not.toHaveBeenCalled()
 
     confirmWith('my password')
@@ -64,7 +74,7 @@ describe('ConfirmEmail', () => {
   })
 
   it('takes the token off the address bar but still uses it', async () => {
-    const { fetch } = renderAt('/auth/confirm-email#t=abc', { status: 200, body: { email: 'new@example.com', other_login_here: false } })
+    const { fetch } = renderAt('/auth/confirm-email#t=abc', { status: 200, body: { email: 'new@example.com' } })
     await vi.waitFor(() => expect(router.state.location.hash).toBe(''))
 
     confirmWith('my password')
@@ -95,12 +105,17 @@ describe('ConfirmEmail', () => {
     client.setQueryData(['persons'], ['someone'])
     renderAt('/auth/confirm-email#t=old', undefined, client)
     let answer: (r: Response) => void = () => {}
-    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) =>
+        String(input).endsWith('/auth/me') ? Promise.resolve(new Response(null, { status: 401 })) : new Promise<Response>((resolve) => (answer = resolve)),
+      ),
+    )
     confirmWith('my password')
     await screen.findByRole('button', { name: 'Confirming…' })
     await act(() => router.navigate('/auth/confirm-email#t=new'))
 
-    await act(async () => answer(new Response(JSON.stringify({ email: 'new@example.com', other_login_here: false }), { status: 200 })))
+    await act(async () => answer(new Response(JSON.stringify({ email: 'new@example.com' }), { status: 200 })))
 
     expect(router.state.location.pathname).toBe('/auth/confirm-email')
     const persons = client.getQueryCache().find({ queryKey: ['persons'] })
@@ -108,10 +123,10 @@ describe('ConfirmEmail', () => {
     expect(persons?.state.data).toBeUndefined()
   })
 
-  it('leaves someone else signed in on this browser, and says the change is done', async () => {
+  it.each<Here>(['someone', 'unknown'])('leaves whoever may be signed in here alone (%s), and says the change is done', async (here) => {
     const client = new QueryClient()
     client.setQueryData(['persons'], ['someone'])
-    renderAt('/auth/confirm-email#t=abc', { status: 200, body: { email: 'new@example.com', other_login_here: true } }, client)
+    renderAt('/auth/confirm-email#t=abc', { status: 200, body: { email: 'new@example.com' } }, client, here)
 
     confirmWith('my password')
 
@@ -122,7 +137,7 @@ describe('ConfirmEmail', () => {
   })
 
   it('asks for the current password before sending anything', () => {
-    const { fetch } = renderAt('/auth/confirm-email#t=abc', { status: 200, body: { email: 'new@example.com', other_login_here: false } })
+    const { fetch } = renderAt('/auth/confirm-email#t=abc', { status: 200, body: { email: 'new@example.com' } })
 
     fireEvent.click(screen.getByRole('button', { name: 'Confirm my new email' }))
 

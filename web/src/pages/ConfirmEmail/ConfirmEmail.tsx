@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 
-import { confirmEmailChange, endSession, endSessionUnderPage } from '../../api/auth'
+import { confirmEmailChange, endSession, endSessionUnderPage, me } from '../../api/auth'
 import { ApiError } from '../../api/client'
 import { PasswordInput } from '../../components/PasswordInput/PasswordInput'
 import { errorMessage } from '../../lib/errorMessage'
@@ -34,13 +34,23 @@ function ConfirmLink({ token }: { token: string }) {
   const [noPassword, setNoPassword] = useState(false)
   // Remounts the error each try, so the same refusal is announced again.
   const [attempt, setAttempt] = useState(0)
+  // Someone else is signed in on this browser (a shared computer), and stays signed in.
+  const [otherLoginHere, setOtherLoginHere] = useState(false)
   const confirm = useMutation({
     mutationFn: () => confirmEmailChange(token, password),
     // Every session of that login ended, this browser's too. Off this page first while it's still shown, so nothing
     // refetches with it; if Back has already left it, the page now showing is reset instead.
-    onSuccess: async ({ email, other_login_here }) => {
-      // Someone else is signed in here (a shared computer): nothing of theirs ended, so the page just says it's done.
-      if (other_login_here) {
+    onSuccess: async ({ email }) => {
+      // That login's sessions are gone, so anyone still signed in here is someone else: the page just says it's done.
+      // Only a clear 401 means nobody; any other failure plays safe and signs no one out.
+      const someoneHere = await me().then(
+        () => true,
+        (error: unknown) => !(error instanceof ApiError && error.status === 401),
+      )
+      if (someoneHere) {
+        if (shown.current) {
+          setOtherLoginHere(true)
+        }
         return
       }
       if (!shown.current) {
@@ -80,7 +90,7 @@ function ConfirmLink({ token }: { token: string }) {
   }
 
   const broken = token === '' || refused
-  const doneForSomeoneElse = confirm.isSuccess && confirm.data.other_login_here
+  const doneForSomeoneElse = confirm.isSuccess && otherLoginHere
   // The heading takes focus and is read out once, also when Back lands on a link without its token.
   useEffect(() => {
     if (broken) {

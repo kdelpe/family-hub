@@ -537,7 +537,7 @@ describe('MyProfile', () => {
 
     await send('b@example.com')
 
-    await screen.findByText(/We couldn’t send the link/)
+    await screen.findByText(/We couldn’t send the link\. Your sign-in email is still .*\. If you asked for a link before, it no longer works\./)
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
   })
 
@@ -550,7 +550,7 @@ describe('MyProfile', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Send link' }))
 
-    expect(await screen.findByText(/We couldn’t send the link\. Nothing changed: keep signing in with/)).toBeInTheDocument()
+    expect(await screen.findByText(/We couldn’t send the link\. Your sign-in email is still .*\. If you asked for a link before, it no longer works\. Try again/)).toBeInTheDocument()
   })
 
   it('moves keyboard focus into a form when it opens, and back to its Change when it closes', () => {

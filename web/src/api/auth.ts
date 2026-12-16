@@ -137,8 +137,8 @@ export const changePassword = (currentPassword: string, newPassword: string) =>
 export const requestEmailChange = (currentPassword: string, newEmail: string) =>
   api<void>('POST', '/auth/email/change', { body: { current_password: currentPassword, new_email: newEmail } })
 
-// Signs that login out everywhere, this browser too unless other_login_here: someone else is signed in on it and stays.
+// Signs that login out everywhere; the cookie is left, so someone else signed in on this browser stays signed in.
 export const confirmEmailChange = (token: string, currentPassword: string) =>
-  api<{ email: string; other_login_here: boolean }>('POST', '/auth/email/confirm', {
+  api<{ email: string }>('POST', '/auth/email/confirm', {
     body: { token, current_password: currentPassword },
   })

@@ -1,4 +1,4 @@
-import { useIsMutating, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 
@@ -17,11 +17,10 @@ import sheet from './Account.module.css'
 // Each row shows what's set now; Change opens its form in the row, one at a time, so the page fits one screen.
 export function SignInCard({ email }: { email: string }) {
   const [changing, setChanging] = useState<'email' | 'password' | null>(null)
-  // The address the latest link went to, shown in the Email row until a newer one is sent or the page is left.
+  // The address the latest link went to, shown in the Email row until a newer request (sent or not) or leaving the page.
   const [sentTo, setSentTo] = useState<string | null>(null)
   // While either form is sending, neither can be swapped for the other: its answer must land on the form that sent.
   const signInBusy = useSignInBusy()
-  const busy = useIsMutating({ mutationKey: emailChangeKey }) > 0 || signInBusy
   const emailButton = useRef<HTMLButtonElement>(null)
   const passwordButton = useRef<HTMLButtonElement>(null)
   // The Change button a closing form hands keyboard focus back to, once it's on screen again.
@@ -32,7 +31,7 @@ export function SignInCard({ email }: { email: string }) {
       focusBack.current = null
     }
   }, [changing])
-  const open = (form: 'email' | 'password') => !busy && setChanging(form)
+  const open = (form: 'email' | 'password') => !signInBusy && setChanging(form)
   const close = (form: 'email' | 'password') => {
     focusBack.current = form
     setChanging(null)
@@ -64,7 +63,7 @@ export function SignInCard({ email }: { email: string }) {
               ref={emailButton}
               type="button"
               aria-label="Change email"
-              aria-disabled={busy || undefined}
+              aria-disabled={signInBusy || undefined}
               onClick={() => open('email')}
               className={sheet.rowAction}
             >
@@ -95,7 +94,7 @@ export function SignInCard({ email }: { email: string }) {
               ref={passwordButton}
               type="button"
               aria-label="Change password"
-              aria-disabled={busy || undefined}
+              aria-disabled={signInBusy || undefined}
               onClick={() => open('password')}
               className={sheet.rowAction}
             >
@@ -256,8 +255,6 @@ function PasswordForm({ email, onCancel }: { email: string; onCancel: () => void
   )
 }
 
-const emailChangeKey = ['email-change']
-
 type Problem = { field: 'current' | 'next'; message: string }
 
 // The server's refusals, by code, with the field each is about.
@@ -288,12 +285,13 @@ function EmailForm({
   // A sign-out or password change in flight would end the session this asks with.
   const signInBusy = useSignInBusy()
   const save = useMutation({
-    mutationKey: emailChangeKey,
+    // The sign-in key, so a sign-out or password change waits for it as it waits for them.
+    mutationKey: signInKey,
     mutationFn: () => requestEmailChange(current, next.trim()),
     onMutate: sessionGeneration,
     onSuccess: () => onSent(next.trim()),
     onError: (error, variables, since) => {
-      // The server stored this newer link before the send failed, so the one sent earlier no longer works.
+      // The server stored this newer request before the send failed, so the link sent earlier no longer works.
       if (error instanceof ApiError && error.code === 'mail_failed') {
         onEarlierLinkVoided()
       }
@@ -321,11 +319,11 @@ function EmailForm({
   const code = save.error instanceof ApiError ? save.error.code : null
   const serverProblem = (code && refusals[code]) || null
   const shown = problem ?? serverProblem
-  // No link went out, so say what still holds: the sign-in email is unchanged, and trying again is safe.
+  // Say what still holds: the sign-in email is unchanged, and an earlier link is void.
   const other = !save.isError || serverProblem
     ? null
     : code === 'mail_failed'
-      ? `We couldn’t send the link. Nothing changed: keep signing in with ${email}, and try again in a few minutes.`
+      ? `We couldn’t send the link. Your sign-in email is still ${email}. If you asked for a link before, it no longer works. Try again in a few minutes.`
       : errorMessage(save.error)
 
   return (
