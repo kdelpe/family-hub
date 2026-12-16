@@ -164,9 +164,9 @@
   }
 }
 
-
+/* Phones, after the rules above on purpose: Account settings keeps room under the top bar (two classes, so it wins). */
 @media (max-width: 420px) {
-  .settings {
+  .centered.settings {
     padding-top: 28px;
   }
 }
