@@ -65,6 +65,15 @@ The app sends invites and password resets over SMTP with STARTTLS on port 587. I
 
 Set `MAIL_FROM` to an address on the verified domain, like `Pluviose Family Hub <noreply@family.example.com>`.
 
+## Photo storage (Lightsail bucket)
+
+Photos live in a private Lightsail bucket in the server's Region; the browser uploads and downloads them with short-lived signed links. With the AWS CLI:
+
+1. **Create it** on the 5 GB plan ($1/month): `aws lightsail create-bucket --bucket-name family-hub-media-<random> --bundle-id small_1_0`. The name is global, so add a few random characters. New buckets are private and encrypt what they store.
+2. **Access key:** `aws lightsail create-bucket-access-key --bucket-name <bucket>`. It works only on that bucket; the secret is shown once. A new key can take a minute before it works.
+3. **CORS**, so the site's pages may upload and download: `aws lightsail update-bucket --bucket-name <bucket> --cors file://cors.json`, with `{"rules":[{"allowedMethods":["GET","PUT"],"allowedOrigins":["https://family.example.com"],"allowedHeaders":["*"],"maxAgeSeconds":3600}]}`. Check it with `aws lightsail get-buckets --bucket-name <bucket> --include-cors`.
+4. **Settings:** in `app.env`, `S3_REGION` (the Region), `S3_BUCKET`, `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`; leave `S3_ENDPOINT` and `S3_PUBLIC_ENDPOINT` empty.
+
 ## Backups
 
 The backups are **Lightsail snapshots** of the whole server, database included (architecture §11):

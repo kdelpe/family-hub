@@ -35,6 +35,6 @@ make down    # stop the containers (`docker compose down -v` also wipes the data
 |---|---|---|
 | Postgres | `localhost:5432`, databases `familyhub` and `familyhub_test` | `app` / `app` (local only) |
 | Mailpit | http://localhost:8025 (catches all outgoing mail) | none |
-| Garage (S3) | http://localhost:3900, region `garage`, buckets `familyhub` and `familyhub-test` | the dummy dev key in `dev/storage-init.sh` (local only) |
+| Garage (S3) | http://localhost:3900, region `garage`, buckets `familyhub` and `familyhub-test` | the dummy dev key in the Makefile (`TEST_S3_*`, local only) |
 
 Point GoLand's database tool, or `psql`, at the Postgres row above.
