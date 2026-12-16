@@ -522,6 +522,25 @@ describe('MyProfile', () => {
     expect(await screen.findByText(alert)).toBeInTheDocument()
   })
 
+  it('drops the earlier sent line when a newer link can’t be sent, as the server voided the earlier one', async () => {
+    renderPage({}, {}, maya, <Account />)
+    const send = async (to: string) => {
+      fireEvent.click(screen.getByRole('button', { name: 'Change email' }))
+      fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'my password' } })
+      fireEvent.change(screen.getByLabelText('New email'), { target: { value: to } })
+      fireEvent.click(screen.getByRole('button', { name: 'Send link' }))
+    }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(null, { status: 202 }))))
+    await send('a@example.com')
+    await vi.waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('We sent a link to a@example.com.'))
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({ error: { code: 'mail_failed', message: 'x' } }), { status: 502 }))))
+
+    await send('b@example.com')
+
+    await screen.findByText(/We couldn’t send the link/)
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+  })
+
   it('says the sign-in email is unchanged when the link can’t be sent', async () => {
     renderPage({}, {}, maya, <Account />)
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({ error: { code: 'mail_failed', message: 'x' } }), { status: 502 }))))

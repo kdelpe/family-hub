@@ -57,6 +57,7 @@ export function SignInCard({ email }: { email: string }) {
                 close('email')
                 setSentTo(to)
               }}
+              onEarlierLinkVoided={() => setSentTo(null)}
             />
           ) : (
             <button
@@ -267,7 +268,17 @@ const refusals: Record<string, Problem> = {
   email_taken: { field: 'next', message: 'Another login already uses that email.' },
 }
 
-function EmailForm({ email, onCancel, onSent }: { email: string; onCancel: () => void; onSent: (to: string) => void }) {
+function EmailForm({
+  email,
+  onCancel,
+  onSent,
+  onEarlierLinkVoided,
+}: {
+  email: string
+  onCancel: () => void
+  onSent: (to: string) => void
+  onEarlierLinkVoided: () => void
+}) {
   const queryClient = useQueryClient()
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
@@ -281,7 +292,13 @@ function EmailForm({ email, onCancel, onSent }: { email: string; onCancel: () =>
     mutationFn: () => requestEmailChange(current, next.trim()),
     onMutate: sessionGeneration,
     onSuccess: () => onSent(next.trim()),
-    onError: onSessionEnded(queryClient),
+    onError: (error, variables, since) => {
+      // The server stored this newer link before the send failed, so the one sent earlier no longer works.
+      if (error instanceof ApiError && error.code === 'mail_failed') {
+        onEarlierLinkVoided()
+      }
+      onSessionEnded(queryClient)(error, variables, since)
+    },
   })
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {

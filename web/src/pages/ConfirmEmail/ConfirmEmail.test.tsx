@@ -39,7 +39,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('ConfirmEmail', () => {
   it('waits for a click, then sends them to sign in with the new email', async () => {
-    const { fetch } = renderAt('/auth/confirm-email#t=abc', { status: 200, body: { email: 'new@example.com' } })
+    const { fetch } = renderAt('/auth/confirm-email#t=abc', { status: 200, body: { email: 'new@example.com', other_login_here: false } })
     expect(fetch).not.toHaveBeenCalled()
 
     fireEvent.click(screen.getByRole('button', { name: 'Confirm my new email' }))
@@ -58,7 +58,7 @@ describe('ConfirmEmail', () => {
   })
 
   it('takes the token off the address bar but still uses it', async () => {
-    const { fetch } = renderAt('/auth/confirm-email#t=abc', { status: 200, body: { email: 'new@example.com' } })
+    const { fetch } = renderAt('/auth/confirm-email#t=abc', { status: 200, body: { email: 'new@example.com', other_login_here: false } })
     await vi.waitFor(() => expect(router.state.location.hash).toBe(''))
 
     fireEvent.click(screen.getByRole('button', { name: 'Confirm my new email' }))
@@ -94,12 +94,25 @@ describe('ConfirmEmail', () => {
     await screen.findByRole('button', { name: 'Confirming…' })
     await act(() => router.navigate('/auth/confirm-email#t=new'))
 
-    await act(async () => answer(new Response(JSON.stringify({ email: 'new@example.com' }), { status: 200 })))
+    await act(async () => answer(new Response(JSON.stringify({ email: 'new@example.com', other_login_here: false }), { status: 200 })))
 
     expect(router.state.location.pathname).toBe('/auth/confirm-email')
     const persons = client.getQueryCache().find({ queryKey: ['persons'] })
     expect(persons).toBeDefined()
     expect(persons?.state.data).toBeUndefined()
+  })
+
+  it('leaves someone else signed in on this browser, and says the change is done', async () => {
+    const client = new QueryClient()
+    client.setQueryData(['persons'], ['someone'])
+    renderAt('/auth/confirm-email#t=abc', { status: 200, body: { email: 'new@example.com', other_login_here: true } }, client)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm my new email' }))
+
+    expect(await screen.findByRole('heading', { name: 'Your email is changed' })).toHaveFocus()
+    expect(screen.getByRole('status')).toHaveTextContent('From now on, sign in with new@example.com.')
+    expect(router.state.location.pathname).toBe('/auth/confirm-email')
+    expect(client.getQueryData(['persons'])).toEqual(['someone'])
   })
 
   it('starts fresh when another link opens in the same tab', async () => {

@@ -30,9 +30,13 @@ function ConfirmLink({ token }: { token: string }) {
   }, [])
   const confirm = useMutation({
     mutationFn: () => confirmEmailChange(token),
-    // Every session ended, this one too. Off this page first while it's still shown, so nothing refetches with it;
-    // if Back has already left it, the page now showing is reset instead.
-    onSuccess: async ({ email }) => {
+    // Every session of that login ended, this browser's too. Off this page first while it's still shown, so nothing
+    // refetches with it; if Back has already left it, the page now showing is reset instead.
+    onSuccess: async ({ email, other_login_here }) => {
+      // Someone else is signed in here (a shared computer): nothing of theirs ended, so the page just says it's done.
+      if (other_login_here) {
+        return
+      }
       if (!shown.current) {
         endSessionUnderPage(queryClient)
         return
@@ -46,24 +50,41 @@ function ConfirmLink({ token }: { token: string }) {
     },
   })
   const refusedHeading = useRef<HTMLHeadingElement>(null)
+  const doneHeading = useRef<HTMLHeadingElement>(null)
 
   const code = confirm.error instanceof ApiError ? confirm.error.code : null
   const taken = code === 'email_taken'
   const refused = code === 'invalid_token' || taken
 
   const broken = token === '' || refused
+  const doneForSomeoneElse = confirm.isSuccess && confirm.data.other_login_here
   // The heading takes focus and is read out once, also when Back lands on a link without its token.
   useEffect(() => {
     if (broken) {
       refusedHeading.current?.focus()
     }
   }, [broken])
+  // The button it replaced had focus.
+  useEffect(() => {
+    if (doneForSomeoneElse) {
+      doneHeading.current?.focus()
+    }
+  }, [doneForSomeoneElse])
 
   return (
     <>
       <title>Confirm your new email — Pluviose Family Hub</title>
       <main className={page.main}>
-        {broken ? (
+        {doneForSomeoneElse ? (
+          <div className={page.message}>
+            <h1 ref={doneHeading} tabIndex={-1} className={page.title}>
+              Your email is changed
+            </h1>
+            <p role="status" className={page.lead}>
+              From now on, sign in with {confirm.data.email}. Whoever is signed in on this browser stays signed in.
+            </p>
+          </div>
+        ) : broken ? (
           <div className={page.message}>
             <h1 ref={refusedHeading} tabIndex={-1} className={page.title}>
               {taken ? 'Someone else uses that email now' : 'This link isn’t working'}
