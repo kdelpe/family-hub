@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 
 import { relationships, requestAccess } from '../../api/accessRequests'
 import { bornOn, months } from '../../lib/dates'
+import { looksLikeEmail } from '../../lib/email'
 import { refusedMessage } from '../../lib/errorMessage'
 import { completeName, maxNameLength } from '../../lib/names'
 import page from '../../styles/sunsetPage.module.css'
@@ -77,7 +78,7 @@ function check(step: Step, a: Answers): { message: string; field: string } | nul
   if (step === 'related' && !a.relationship) {
     return { message: 'Choose how you’re related.', field: 'ra-rel' }
   }
-  if (step === 'email' && !/^\S+@\S+\.\S+$/.test(a.email.trim())) {
+  if (step === 'email' && !looksLikeEmail(a.email)) {
     return { message: 'Enter an email like you@example.com.', field: 'ra-email' }
   }
   return null
