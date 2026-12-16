@@ -69,11 +69,14 @@ export function SignInCard({ email }: { email: string }) {
               Change ›
             </button>
           )}
-          {sentTo && (
-            <p role="status" className={`${sheet.rowStatus} ${sheet.rowText}`}>
-              We sent a link to <strong>{sentTo}</strong>. Open it and confirm within 24 hours. Until then, keep signing in with {email}.
-            </p>
-          )}
+          {/* Always there, so a screen reader announces the line when it's filled. */}
+          <p role="status" className={sentTo ? `${sheet.rowStatus} ${sheet.rowText}` : 'visually-hidden'}>
+            {sentTo && (
+              <>
+                We sent a link to <strong>{sentTo}</strong>. Open it and confirm within 24 hours. Until then, keep signing in with {email}.
+              </>
+            )}
+          </p>
         </div>
         <div className={sheet.row}>
           <div>

@@ -9,7 +9,7 @@ export function Account() {
     return null
   }
   return (
-    <main className={`${styles.page} ${styles.centered}`}>
+    <main className={`${styles.page} ${styles.centered} ${styles.settings}`}>
       <title>Account settings — Pluviose Family Hub</title>
       <h1 className={styles.title}>Account settings</h1>
       <div className={styles.card}>

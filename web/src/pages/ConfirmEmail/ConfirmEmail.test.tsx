@@ -57,6 +57,16 @@ describe('ConfirmEmail', () => {
     expect(await screen.findByRole('heading', { name: heading })).toHaveFocus()
   })
 
+  it('takes the token off the address bar but still uses it', async () => {
+    const { fetch } = renderAt('/auth/confirm-email#t=abc', { status: 200, body: { email: 'new@example.com' } })
+    await vi.waitFor(() => expect(router.state.location.hash).toBe(''))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm my new email' }))
+
+    await screen.findByText(/Sign in page/)
+    expect(JSON.parse(String((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].body))).toEqual({ token: 'abc' })
+  })
+
   it('says a link without a token isn’t working', () => {
     renderAt('/auth/confirm-email')
     expect(screen.getByRole('heading', { name: 'This link isn’t working' })).toBeInTheDocument()

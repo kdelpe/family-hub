@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 
 import { confirmEmailChange, endSession } from '../../api/auth'
@@ -10,11 +10,28 @@ import page from '../../styles/sunsetPage.module.css'
 
 // The link sent to a new email (architecture §5, Change email). It asks first: mail scanners open every link in an
 // email, and only a person's click may change the address.
+function tokenFrom(hash: string): string {
+  return new URLSearchParams(hash.slice(1)).get('t') ?? ''
+}
+
 export function ConfirmEmail() {
-  const { hash } = useLocation()
-  // In the fragment, so it never reaches a server log.
-  const token = hash.startsWith('#t=') ? hash.slice(3) : ''
-  // Keyed: the router keeps this page mounted when only the fragment changes, and each link starts fresh.
+  const { hash, pathname, search, state } = useLocation()
+  const navigate = useNavigate()
+  // In the fragment, so it never reaches a server log; kept here once it's off the address bar.
+  const [token, setToken] = useState(() => tokenFrom(hash))
+  const linkInAddress = tokenFrom(hash)
+  const tokenRemovedHere = (state as { tokenRead?: boolean } | null)?.tokenRead === true
+  // The page stays mounted when only the fragment changes: a newer link replaces the token.
+  if (linkInAddress !== token && (linkInAddress !== '' || !tokenRemovedHere)) {
+    setToken(linkInAddress)
+  }
+  // Off the address bar and this tab's Back button, as on Welcome.
+  useEffect(() => {
+    if (hash !== '') {
+      void navigate({ pathname, search }, { replace: true, state: { tokenRead: true } })
+    }
+  }, [hash, pathname, search, navigate])
+  // Keyed, so each link starts fresh.
   return <ConfirmLink key={token} token={token} />
 }
 
@@ -23,13 +40,17 @@ function ConfirmLink({ token }: { token: string }) {
   const navigate = useNavigate()
   const confirm = useMutation({
     mutationFn: () => confirmEmailChange(token),
-    // Every session ended, this one too; the Sign in page says why and fills in the new email.
-    onSuccess: async ({ email }) => {
-      const notice: SignInNotice = { notice: 'email', email }
-      await navigate('/auth/login', { replace: true, state: notice })
-      endSession(queryClient)
-    },
+    // Every session ended, this one too, even if another link has replaced this one on the page.
+    onSuccess: () => endSession(queryClient),
   })
+  // Only while this link is still the one on the page: the Sign in page says why and fills in the new email.
+  const submit = () =>
+    confirm.mutate(undefined, {
+      onSuccess: ({ email }) => {
+        const notice: SignInNotice = { notice: 'email', email }
+        void navigate('/auth/login', { replace: true, state: notice })
+      },
+    })
   const refusedHeading = useRef<HTMLHeadingElement>(null)
 
   const code = confirm.error instanceof ApiError ? confirm.error.code : null
@@ -76,7 +97,7 @@ function ConfirmLink({ token }: { token: string }) {
               <button
                 type="button"
                 aria-disabled={confirm.isPending || undefined}
-                onClick={() => !confirm.isPending && confirm.mutate()}
+                onClick={() => !confirm.isPending && submit()}
                 className={`pill ${page.go}`}
               >
                 {confirm.isPending ? 'Confirming…' : 'Confirm my new email'}

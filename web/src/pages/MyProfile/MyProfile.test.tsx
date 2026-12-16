@@ -571,7 +571,7 @@ describe('MyProfile', () => {
     fireEvent.change(screen.getByLabelText('New email'), { target: { value: ' New@Example.com ' } })
     fireEvent.click(screen.getByRole('button', { name: 'Send link' }))
 
-    expect(await screen.findByRole('status')).toHaveTextContent('We sent a link to New@Example.com.')
+    await vi.waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('We sent a link to New@Example.com.'))
     fireEvent.click(screen.getByRole('button', { name: 'Change password' }))
     expect(screen.getByRole('status')).toHaveTextContent('We sent a link to New@Example.com.')
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))

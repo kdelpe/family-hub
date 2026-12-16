@@ -142,3 +142,31 @@
     font-size: 28px;
   }
 }
+
+/* Account settings on a short screen (a 720px-high laptop): tighter, so Save and Cancel stay in view with a form open. */
+@media (max-height: 820px) {
+  .settings {
+    min-height: 0;
+    padding-block: 16px 24px;
+    gap: 12px;
+  }
+
+  .settings .title {
+    font-size: 30px;
+  }
+
+  .settings .row {
+    padding-block: 10px;
+  }
+
+  .settings .row > form {
+    margin-top: 8px;
+  }
+}
+
+
+@media (max-width: 420px) {
+  .settings {
+    padding-top: 28px;
+  }
+}
