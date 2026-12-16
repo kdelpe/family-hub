@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router'
 
-import { confirmEmailChange, endSession } from '../../api/auth'
+import { confirmEmailChange, endSession, endSessionUnderPage } from '../../api/auth'
 import { ApiError } from '../../api/client'
 import { errorMessage } from '../../lib/errorMessage'
 import type { SignInNotice } from '../../lib/signInNotice'
@@ -30,13 +30,16 @@ function ConfirmLink({ token }: { token: string }) {
   }, [])
   const confirm = useMutation({
     mutationFn: () => confirmEmailChange(token),
-    // Every session ended, this one too. Off this page first while it's still shown, so nothing refetches with it.
+    // Every session ended, this one too. Off this page first while it's still shown, so nothing refetches with it;
+    // if Back has already left it, the page now showing is reset instead.
     onSuccess: async ({ email }) => {
+      if (!shown.current) {
+        endSessionUnderPage(queryClient)
+        return
+      }
       try {
-        if (shown.current) {
-          const notice: SignInNotice = { notice: 'email', email }
-          await navigate('/auth/login', { replace: true, state: notice })
-        }
+        const notice: SignInNotice = { notice: 'email', email }
+        await navigate('/auth/login', { replace: true, state: notice })
       } finally {
         endSession(queryClient)
       }

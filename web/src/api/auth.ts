@@ -61,9 +61,20 @@ export function startSession(queryClient: QueryClient, user: User) {
 // Signed out here, so this tab and every other one drops what it fetched as this person.
 export const endSession = (queryClient: QueryClient) => dropSessionData(queryClient)
 
+// Signed out while a signed-in page still shows: a reset, not a removal, so it fetches again into a 401 and sign-in.
+export function endSessionUnderPage(queryClient: QueryClient) {
+  nextSession()
+  void queryClient.resetQueries({ predicate: fetchedAsSomeone })
+  tellOtherTabs()
+}
+
 function dropSessionData(queryClient: QueryClient) {
   nextSession()
   queryClient.removeQueries({ predicate: fetchedAsSomeone })
+  tellOtherTabs()
+}
+
+function tellOtherTabs() {
   try {
     // The cookie changed for every tab; writing this fires a storage event in the others (followSessionChanges).
     localStorage.setItem(sessionChangedKey, String(Date.now()))

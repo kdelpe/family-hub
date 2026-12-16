@@ -12,7 +12,7 @@ function SignIn() {
 
 let router: ReturnType<typeof createMemoryRouter>
 
-function renderAt(url: string, answer?: { status: number; body?: unknown }) {
+function renderAt(url: string, answer?: { status: number; body?: unknown }, client = new QueryClient()) {
   const fetch = vi.fn(() =>
     answer
       ? Promise.resolve(new Response(answer.body === undefined ? null : JSON.stringify(answer.body), { status: answer.status }))
@@ -28,7 +28,7 @@ function renderAt(url: string, answer?: { status: number; body?: unknown }) {
   )
   router = created
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={client}>
       <RouterProvider router={created} />
     </QueryClientProvider>,
   )
@@ -82,6 +82,24 @@ describe('ConfirmEmail', () => {
 
     expect(screen.getByText('Open it again from your email.')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'This link isn’t working' })).toHaveFocus()
+  })
+
+  it('resets, not removes, what was fetched when the link has left the page before the answer', async () => {
+    const client = new QueryClient()
+    client.setQueryData(['persons'], ['someone'])
+    renderAt('/auth/confirm-email#t=old', undefined, client)
+    let answer: (r: Response) => void = () => {}
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm my new email' }))
+    await screen.findByRole('button', { name: 'Confirming…' })
+    await act(() => router.navigate('/auth/confirm-email#t=new'))
+
+    await act(async () => answer(new Response(JSON.stringify({ email: 'new@example.com' }), { status: 200 })))
+
+    expect(router.state.location.pathname).toBe('/auth/confirm-email')
+    const persons = client.getQueryCache().find({ queryKey: ['persons'] })
+    expect(persons).toBeDefined()
+    expect(persons?.state.data).toBeUndefined()
   })
 
   it('starts fresh when another link opens in the same tab', async () => {
