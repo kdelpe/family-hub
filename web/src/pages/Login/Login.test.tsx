@@ -74,6 +74,7 @@ describe('Login', () => {
   it.each([
     { notice: 'changed', says: 'Password changed. You’re signed out everywhere, so sign in again with your new password.' },
     { notice: 'reset', says: 'Your new password is saved. Sign in with it.' },
+    { notice: 'email', says: 'Your email is changed. You’re signed out everywhere, so sign in again with your new email.' },
   ])('after a password was set ($notice), says so and fills in the email', ({ notice, says }) => {
     stubLogin()
     renderLogin(undefined, { notice, email: user.email })

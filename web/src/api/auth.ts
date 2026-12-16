@@ -121,3 +121,10 @@ export const logout = () => api<void>('POST', '/auth/logout')
 // Signs out every session, this one included: they sign in again with the new password.
 export const changePassword = (currentPassword: string, newPassword: string) =>
   api<void>('POST', '/auth/password/change', { body: { current_password: currentPassword, new_password: newPassword } })
+
+// Nothing changes yet: a link goes to the new address (architecture §5, Change email).
+export const requestEmailChange = (currentPassword: string, newEmail: string) =>
+  api<void>('POST', '/auth/email/change', { body: { current_password: currentPassword, new_email: newEmail } })
+
+// Signs out everywhere, this browser too: they sign in next with the new email.
+export const confirmEmailChange = (token: string) => api<{ email: string }>('POST', '/auth/email/confirm', { body: { token } })

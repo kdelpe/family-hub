@@ -1,0 +1,61 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { createMemoryRouter, RouterProvider, useLocation } from 'react-router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { ConfirmEmail } from './ConfirmEmail'
+
+function SignIn() {
+  const { state } = useLocation()
+  return <p>Sign in page: {JSON.stringify(state)}</p>
+}
+
+function renderAt(url: string, answer?: { status: number; body?: unknown }) {
+  const fetch = vi.fn(() =>
+    answer
+      ? Promise.resolve(new Response(answer.body === undefined ? null : JSON.stringify(answer.body), { status: answer.status }))
+      : Promise.reject(new TypeError('Failed to fetch')),
+  )
+  vi.stubGlobal('fetch', fetch)
+  const router = createMemoryRouter(
+    [
+      { path: '/auth/confirm-email', element: <ConfirmEmail /> },
+      { path: '/auth/login', element: <SignIn /> },
+    ],
+    { initialEntries: [url] },
+  )
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  )
+  return { fetch }
+}
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe('ConfirmEmail', () => {
+  it('waits for a click, then sends them to sign in with the new email', async () => {
+    const { fetch } = renderAt('/auth/confirm-email#t=abc', { status: 200, body: { email: 'new@example.com' } })
+    expect(fetch).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm my new email' }))
+
+    expect(await screen.findByText(/Sign in page/)).toHaveTextContent('{"notice":"email","email":"new@example.com"}')
+    expect(JSON.parse(String((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].body))).toEqual({ token: 'abc' })
+  })
+
+  it.each([
+    { name: 'an old or used link', answer: { status: 400, body: { error: { code: 'invalid_token', message: 'x' } } }, heading: 'This link isn’t working' },
+    { name: 'an email taken meanwhile', answer: { status: 409, body: { error: { code: 'email_taken', message: 'x' } } }, heading: 'Someone else uses that email now' },
+  ])('says so for $name', async ({ answer, heading }) => {
+    renderAt('/auth/confirm-email#t=abc', answer)
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm my new email' }))
+    expect(await screen.findByRole('heading', { name: heading })).toHaveFocus()
+  })
+
+  it('says a link without a token isn’t working', () => {
+    renderAt('/auth/confirm-email')
+    expect(screen.getByRole('heading', { name: 'This link isn’t working' })).toBeInTheDocument()
+  })
+})
