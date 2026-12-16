@@ -18,6 +18,7 @@ packages:
       EventService: {}
       StoryService: {}
       EmailService: {}
+      EmailChanger: {}
   github.com/kdelpe/family-hub/internal/admin:
     interfaces:
       Terminal: {}

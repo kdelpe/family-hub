@@ -12,6 +12,28 @@ import (
 	"time"
 )
 
+const createEmailChangeToken = `-- name: CreateEmailChangeToken :exec
+INSERT INTO auth_tokens (user_id, purpose, token_hash, expires_at, new_email)
+VALUES ($1, 'email_change', $2, now() + $3::interval, $4)
+`
+
+type CreateEmailChangeTokenParams struct {
+	UserID    uuid.UUID
+	TokenHash []byte
+	Lifetime  time.Duration
+	NewEmail  *string
+}
+
+func (q *Queries) CreateEmailChangeToken(ctx context.Context, arg CreateEmailChangeTokenParams) error {
+	_, err := q.db.Exec(ctx, createEmailChangeToken,
+		arg.UserID,
+		arg.TokenHash,
+		arg.Lifetime,
+		arg.NewEmail,
+	)
+	return err
+}
+
 const createToken = `-- name: CreateToken :exec
 INSERT INTO auth_tokens (user_id, purpose, token_hash, expires_at, from_person_id, sent_by_user_id)
 VALUES ($1, $2, $3, now() + $4::interval, $5, $6)
@@ -54,6 +76,24 @@ func (q *Queries) DeleteOldExpiredTokens(ctx context.Context, batchSize int32) (
 	return result.RowsAffected(), nil
 }
 
+const deleteOlderEmailChanges = `-- name: DeleteOlderEmailChanges :exec
+DELETE FROM auth_tokens t
+WHERE t.user_id = $1 AND t.purpose = 'email_change'
+  AND t.id < (SELECT k.id FROM auth_tokens k WHERE k.token_hash = $2)
+`
+
+type DeleteOlderEmailChangesParams struct {
+	UserID   uuid.UUID
+	KeepHash []byte
+}
+
+// Only once the newer link has been sent, so a failed send never takes away a working link. Strictly older ones
+// only (ids are uuidv7, so time-ordered), and none if the kept one is gone: overlapping requests can't void each other.
+func (q *Queries) DeleteOlderEmailChanges(ctx context.Context, arg DeleteOlderEmailChangesParams) error {
+	_, err := q.db.Exec(ctx, deleteOlderEmailChanges, arg.UserID, arg.KeepHash)
+	return err
+}
+
 const deleteUserTokens = `-- name: DeleteUserTokens :exec
 DELETE FROM auth_tokens WHERE user_id = $1
 `
@@ -85,16 +125,17 @@ func (q *Queries) GetTokenNames(ctx context.Context, id uuid.UUID) (GetTokenName
 }
 
 const getUsableToken = `-- name: GetUsableToken :one
-SELECT t.id, t.user_id, t.purpose, u.email
+SELECT t.id, t.user_id, t.purpose, t.new_email, u.email
 FROM auth_tokens t JOIN users u ON u.id = t.user_id
 WHERE t.token_hash = $1 AND t.consumed_at IS NULL AND t.expires_at > now() AND u.disabled_at IS NULL
 `
 
 type GetUsableTokenRow struct {
-	ID      uuid.UUID
-	UserID  uuid.UUID
-	Purpose string
-	Email   string
+	ID       uuid.UUID
+	UserID   uuid.UUID
+	Purpose  string
+	NewEmail *string
+	Email    string
 }
 
 func (q *Queries) GetUsableToken(ctx context.Context, tokenHash []byte) (GetUsableTokenRow, error) {
@@ -104,6 +145,7 @@ func (q *Queries) GetUsableToken(ctx context.Context, tokenHash []byte) (GetUsab
 		&i.ID,
 		&i.UserID,
 		&i.Purpose,
+		&i.NewEmail,
 		&i.Email,
 	)
 	return i, err

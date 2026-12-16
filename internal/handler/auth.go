@@ -79,7 +79,7 @@ func (a *Auth) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	in := auth.LoginInput{
-		Email: req.Email, Password: req.Password, UserAgent: r.UserAgent(), ClientIP: httpx.ClientIP(r), ReplacesToken: a.cookieToken(r),
+		Email: req.Email, Password: req.Password, UserAgent: r.UserAgent(), ClientIP: httpx.ClientIP(r), ReplacesToken: a.cookie.token(r),
 	}
 	token, user, err := a.svc.Login(r.Context(), in)
 	var limited *auth.RateLimitedError
@@ -116,7 +116,7 @@ func (a *Auth) ResetPassword(w http.ResponseWriter, r *http.Request) {
 	if !httpx.DecodeJSON(w, r, &req) {
 		return
 	}
-	in := auth.SetPasswordInput{Token: req.Token, Password: req.Password, ReplacesToken: a.cookieToken(r)}
+	in := auth.SetPasswordInput{Token: req.Token, Password: req.Password, ReplacesToken: a.cookie.token(r)}
 	_, err := a.svc.SetPasswordWithToken(r.Context(), in)
 	refused := passwordRefusedCode(err)
 	switch {
@@ -167,7 +167,7 @@ func (a *Auth) ChangePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	in := auth.ChangePasswordInput{
-		UserID: session.UserID, SessionToken: a.cookieToken(r), CurrentPassword: req.CurrentPassword, NewPassword: req.NewPassword,
+		UserID: session.UserID, SessionToken: a.cookie.token(r), CurrentPassword: req.CurrentPassword, NewPassword: req.NewPassword,
 	}
 	err := a.svc.ChangePassword(r.Context(), in)
 	refused := passwordRefusedCode(err)
@@ -249,13 +249,6 @@ func invalidToken(w http.ResponseWriter) {
 
 func busy(w http.ResponseWriter) {
 	httpx.Error(w, http.StatusServiceUnavailable, "busy", "try again in a moment")
-}
-
-func (a *Auth) cookieToken(r *http.Request) string {
-	if c, err := r.Cookie(a.cookie.name); err == nil {
-		return c.Value
-	}
-	return ""
 }
 
 func toUserResponse(u auth.User) userResponse {

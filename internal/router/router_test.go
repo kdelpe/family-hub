@@ -64,6 +64,8 @@ func TestRoutes(t *testing.T) {
 		{name: "contact requests need a session", method: http.MethodGet, path: "/api/me/contact-requests", wantStatus: http.StatusUnauthorized, wantType: "application/json"},
 		{name: "requesting access needs no session", method: http.MethodPost, path: "/api/access-requests", wantStatus: http.StatusUnsupportedMediaType, wantType: "application/json"},
 		{name: "the stop link needs no session", method: http.MethodPost, path: "/api/emails/stop", wantStatus: http.StatusUnsupportedMediaType, wantType: "application/json"},
+		{name: "changing your email needs a session", method: http.MethodPost, path: "/api/auth/email/change", wantStatus: http.StatusUnauthorized, wantType: "application/json"},
+		{name: "confirming a new email needs no session", method: http.MethodPost, path: "/api/auth/email/confirm", wantStatus: http.StatusUnsupportedMediaType, wantType: "application/json"},
 		{name: "the stop link is never a GET", method: http.MethodGet, path: "/api/emails/stop", wantStatus: http.StatusMethodNotAllowed, wantType: "application/json"},
 		{name: "the email setting needs a session", method: http.MethodGet, path: "/api/me/emails", wantStatus: http.StatusUnauthorized, wantType: "application/json"},
 		{name: "suggesting needs a session", method: http.MethodPost, path: "/api/me/suggestions", wantStatus: http.StatusUnauthorized, wantType: "application/json"},
@@ -123,6 +125,8 @@ func TestSignInRoutesAreRateLimitedPerClientIP(t *testing.T) {
 		{name: "reset and preview have their own limits", path: "/api/auth/password/reset", secondPath: "/api/auth/invite/preview", wantStatus: http.StatusUnsupportedMediaType},
 		{name: "access requests, same client", path: "/api/access-requests", wantStatus: http.StatusTooManyRequests},
 		{name: "stop links, same client", path: "/api/emails/stop", wantStatus: http.StatusTooManyRequests},
+		{name: "email confirms, same client", path: "/api/auth/email/confirm", wantStatus: http.StatusTooManyRequests},
+		{name: "email confirms and resets have their own limits", path: "/api/auth/email/confirm", secondPath: "/api/auth/password/reset", wantStatus: http.StatusUnsupportedMediaType},
 		{name: "access requests and forgot have their own limits", path: "/api/access-requests", secondPath: "/api/auth/password/forgot", wantStatus: http.StatusUnsupportedMediaType},
 		{name: "login and reset have their own limits", path: "/api/auth/login", secondPath: "/api/auth/password/reset", wantStatus: http.StatusUnsupportedMediaType},
 	}
@@ -235,16 +239,17 @@ func newRoutesWith(t *testing.T, sessions handler.SessionAuthenticator, perHour 
 	return router.New(
 		router.Handlers{
 			// Unreachable, so /ready answers 503 without needing Postgres.
-			Health:   handler.NewHealth(testdb.UnreachablePool(t)),
-			Auth:     handler.NewAuth(mocks.NewAuthService(t), mocks.NewResetRequester(t), cookie),
-			Admin:    handler.NewAdmin(mocks.NewAdminService(t)),
-			Family:   handler.NewFamily(mocks.NewFamilyService(t)),
-			Contacts: handler.NewContacts(mocks.NewContactsService(t)),
-			Access:   handler.NewAccess(mocks.NewAccessService(t)),
-			Home:     handler.NewHome(mocks.NewHomeService(t), time.UTC),
-			Events:   handler.NewEvents(mocks.NewEventService(t)),
-			Stories:  handler.NewStories(mocks.NewStoryService(t)),
-			Emails:   handler.NewEmails(mocks.NewEmailService(t)),
+			Health:      handler.NewHealth(testdb.UnreachablePool(t)),
+			Auth:        handler.NewAuth(mocks.NewAuthService(t), mocks.NewResetRequester(t), cookie),
+			Admin:       handler.NewAdmin(mocks.NewAdminService(t)),
+			Family:      handler.NewFamily(mocks.NewFamilyService(t)),
+			Contacts:    handler.NewContacts(mocks.NewContactsService(t)),
+			Access:      handler.NewAccess(mocks.NewAccessService(t)),
+			Home:        handler.NewHome(mocks.NewHomeService(t), time.UTC),
+			Events:      handler.NewEvents(mocks.NewEventService(t)),
+			Stories:     handler.NewStories(mocks.NewStoryService(t)),
+			Emails:      handler.NewEmails(mocks.NewEmailService(t)),
+			EmailChange: handler.NewEmailChange(mocks.NewEmailChanger(t), cookie),
 		},
 		router.Middleware{
 			RequireSession: handler.NewSessionGate(sessions, cookie).Require,
@@ -254,6 +259,7 @@ func newRoutesWith(t *testing.T, sessions handler.SessionAuthenticator, perHour 
 			LimitPreview:   httpx.LimitByIP(ratelimit.New(perHour, time.Hour)),
 			LimitAccess:    httpx.LimitByIP(ratelimit.New(perHour, time.Hour)),
 			LimitStop:      httpx.LimitByIP(ratelimit.New(perHour, time.Hour)),
+			LimitConfirm:   httpx.LimitByIP(ratelimit.New(perHour, time.Hour)),
 			TrustedProxy:   trustedProxy,
 		},
 	)

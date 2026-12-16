@@ -1,5 +1,5 @@
 -- name: GetUsableToken :one
-SELECT t.id, t.user_id, t.purpose, u.email
+SELECT t.id, t.user_id, t.purpose, t.new_email, u.email
 FROM auth_tokens t JOIN users u ON u.id = t.user_id
 WHERE t.token_hash = @token_hash AND t.consumed_at IS NULL AND t.expires_at > now() AND u.disabled_at IS NULL;
 
@@ -29,3 +29,14 @@ WITH doomed AS (
 	ORDER BY expires_at LIMIT @batch_size FOR UPDATE SKIP LOCKED
 )
 DELETE FROM auth_tokens t USING doomed WHERE t.id = doomed.id;
+
+-- Only once the newer link has been sent, so a failed send never takes away a working link. Strictly older ones
+-- only (ids are uuidv7, so time-ordered), and none if the kept one is gone: overlapping requests can't void each other.
+-- name: DeleteOlderEmailChanges :exec
+DELETE FROM auth_tokens t
+WHERE t.user_id = @user_id AND t.purpose = 'email_change'
+  AND t.id < (SELECT k.id FROM auth_tokens k WHERE k.token_hash = @keep_hash);
+
+-- name: CreateEmailChangeToken :exec
+INSERT INTO auth_tokens (user_id, purpose, token_hash, expires_at, new_email)
+VALUES (@user_id, 'email_change', @token_hash, now() + @lifetime::interval, @new_email);

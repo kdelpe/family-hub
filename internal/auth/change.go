@@ -24,7 +24,14 @@ type ChangePasswordInput struct {
 // ChangePassword needs the current password even with a session, which may be old or stolen (§5).
 // It signs out every session, this one and a stolen copy included: they sign in again with the new password.
 func (s *Service) ChangePassword(ctx context.Context, in ChangePasswordInput) error {
-	idHash := sessionHash(in.SessionToken)
+	return s.withCurrentPassword(ctx, in.UserID, in.SessionToken, func(session gen.SessionActiveParams) error {
+		return s.changePassword(ctx, in, session)
+	})
+}
+
+// withCurrentPassword runs a change that needs the current password, limiting wrong guesses per session.
+func (s *Service) withCurrentPassword(ctx context.Context, userID uuid.UUID, sessionToken string, change func(gen.SessionActiveParams) error) error {
+	idHash := sessionHash(sessionToken)
 	if idHash == nil {
 		return ErrNoSession
 	}
@@ -34,12 +41,11 @@ func (s *Service) ChangePassword(ctx context.Context, in ChangePasswordInput) er
 	if ok, wait := s.failuresBySession.Take(key); !ok {
 		return &RateLimitedError{RetryAfter: wait}
 	}
-	session := gen.SessionActiveParams{IDHash: idHash, UserID: in.UserID, IdleTimeout: sessionIdleTimeout}
-	err := s.changePassword(ctx, in, session)
-	err = BusyIfContended(err)
+	session := gen.SessionActiveParams{IDHash: idHash, UserID: userID, IdleTimeout: sessionIdleTimeout}
+	err := BusyIfContended(change(session))
 	if errors.Is(err, ErrInvalidCredentials) {
 		// Serialize with resets and logout before deciding this was only a wrong password.
-		if checkErr := s.currentSessionAfterFailedVerify(ctx, in.UserID, session); checkErr != nil {
+		if checkErr := s.currentSessionAfterFailedVerify(ctx, userID, session); checkErr != nil {
 			err = BusyIfContended(checkErr)
 		}
 	}
@@ -96,47 +102,41 @@ func samePasswordChangeTime(a, b *time.Time) bool {
 	return a.Equal(*b)
 }
 
-func (s *Service) changePassword(ctx context.Context, in ChangePasswordInput, session gen.SessionActiveParams) error {
-	found, err := gen.New(s.pool).GetUserPassword(ctx, in.UserID)
+// checkCurrentPassword finds the user and verifies their password; check refuses bad input first, before any hashing.
+func (s *Service) checkCurrentPassword(ctx context.Context, userID uuid.UUID, password string, check func(email string) error) (gen.GetUserPasswordRow, error) {
+	found, err := gen.New(s.pool).GetUserPassword(ctx, userID)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
-		return ErrNoSession
+		return found, ErrNoSession
 	case err != nil:
-		return fmt.Errorf("find user: %w", err)
+		return found, fmt.Errorf("find user: %w", err)
 	case found.DisabledAt != nil:
-		return ErrNoSession
+		return found, ErrNoSession
 	}
-	// Before any hashing, so a refused new password costs nothing.
-	if err := CheckNewPassword(in.NewPassword, found.Email); err != nil {
-		return err
+	if err := check(found.Email); err != nil {
+		return found, err
 	}
 	if found.PasswordHash == nil || found.PasswordChangedAt == nil {
 		// Refused like a wrong password, so the answer never shows the account has none.
-		return s.refuse(ctx, in.CurrentPassword)
+		return found, s.refuse(ctx, password)
 	}
-	ok, _, err := s.hasher.Verify(ctx, *found.PasswordHash, in.CurrentPassword)
+	ok, _, err := s.hasher.Verify(ctx, *found.PasswordHash, password)
 	switch {
 	case errors.Is(err, errMalformedHash):
-		zerolog.Ctx(ctx).Warn().Stringer("user_id", in.UserID).Msg("stored password hash is malformed")
-		return ErrInvalidCredentials
+		zerolog.Ctx(ctx).Warn().Stringer("user_id", userID).Msg("stored password hash is malformed")
+		return found, ErrInvalidCredentials
 	case err != nil:
-		return err
+		return found, err
 	case !ok:
-		return ErrInvalidCredentials
+		return found, ErrInvalidCredentials
 	}
-	hash, err := s.hasher.Hash(ctx, in.NewPassword)
-	if err != nil {
-		return err
-	}
+	return found, nil
+}
 
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("begin change password: %w", err)
-	}
-	defer func() { _ = tx.Rollback(context.Background()) }()
-	qtx := gen.New(tx)
+// lockUnchanged locks the user and checks nothing changed since found was read and the session is still live.
+func (s *Service) lockUnchanged(ctx context.Context, tx pgx.Tx, qtx *gen.Queries, found gen.GetUserPasswordRow, userID uuid.UUID, session gen.SessionActiveParams) error {
 	// A reset, email change or disable that committed since the verify wins.
-	locked, err := s.lockUser(ctx, tx, qtx, in.UserID)
+	locked, err := s.lockUser(ctx, tx, qtx, userID)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return ErrNoSession
@@ -151,7 +151,29 @@ func (s *Service) changePassword(ctx context.Context, in ChangePasswordInput, se
 	if err := activeOrNoSession(qtx.LockActiveSession(ctx, gen.LockActiveSessionParams(session))); err != nil {
 		return err
 	}
-	if err := activeOrNoSession(qtx.SessionActive(ctx, session)); err != nil {
+	return activeOrNoSession(qtx.SessionActive(ctx, session))
+}
+
+func (s *Service) changePassword(ctx context.Context, in ChangePasswordInput, session gen.SessionActiveParams) error {
+	// Before any hashing, so a refused new password costs nothing.
+	found, err := s.checkCurrentPassword(ctx, in.UserID, in.CurrentPassword, func(email string) error {
+		return CheckNewPassword(in.NewPassword, email)
+	})
+	if err != nil {
+		return err
+	}
+	hash, err := s.hasher.Hash(ctx, in.NewPassword)
+	if err != nil {
+		return err
+	}
+
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin change password: %w", err)
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	qtx := gen.New(tx)
+	if err := s.lockUnchanged(ctx, tx, qtx, found, in.UserID, session); err != nil {
 		return err
 	}
 	if err := qtx.SetPassword(ctx, gen.SetPasswordParams{ID: in.UserID, PasswordHash: hash}); err != nil {

@@ -47,6 +47,8 @@ const (
 	previewsPerIPWindow = time.Minute
 	stopsPerIP          = 10
 	stopsPerIPWindow    = time.Minute
+	confirmsPerIP       = 10
+	confirmsPerIPWindow = time.Minute
 	accessPerIP         = 20
 	accessPerIPWindow   = time.Hour
 )
@@ -114,16 +116,17 @@ func newServer(pool *pgxpool.Pool, mailer mail.Mailer, cfg config.Config) (*http
 	familySvc := family.NewService(pool)
 	routes := router.New(
 		router.Handlers{
-			Health:   handler.NewHealth(pool),
-			Auth:     handler.NewAuth(svc, resets, cookie),
-			Admin:    handler.NewAdmin(admin.NewUsers(pool, mailer, cfg.BaseURL)),
-			Family:   handler.NewFamily(familySvc),
-			Contacts: handler.NewContacts(contacts.NewService(pool)),
-			Access:   handler.NewAccess(admin.NewAccessRequests(pool)),
-			Home:     handler.NewHome(familySvc, cfg.Timezone),
-			Events:   handler.NewEvents(event.NewService(pool)),
-			Stories:  handler.NewStories(story.NewService(pool)),
-			Emails:   handler.NewEmails(reminder.NewSettings(pool)),
+			Health:      handler.NewHealth(pool),
+			Auth:        handler.NewAuth(svc, resets, cookie),
+			EmailChange: handler.NewEmailChange(auth.NewEmailChanges(svc, mailer, cfg.BaseURL), cookie),
+			Admin:       handler.NewAdmin(admin.NewUsers(pool, mailer, cfg.BaseURL)),
+			Family:      handler.NewFamily(familySvc),
+			Contacts:    handler.NewContacts(contacts.NewService(pool)),
+			Access:      handler.NewAccess(admin.NewAccessRequests(pool)),
+			Home:        handler.NewHome(familySvc, cfg.Timezone),
+			Events:      handler.NewEvents(event.NewService(pool)),
+			Stories:     handler.NewStories(story.NewService(pool)),
+			Emails:      handler.NewEmails(reminder.NewSettings(pool)),
 		},
 		router.Middleware{
 			RequireSession: handler.NewSessionGate(auth.NewSessions(pool), cookie).Require,
@@ -133,6 +136,7 @@ func newServer(pool *pgxpool.Pool, mailer mail.Mailer, cfg config.Config) (*http
 			LimitPreview:   httpx.LimitByIP(ratelimit.New(previewsPerIP, previewsPerIPWindow)),
 			LimitAccess:    httpx.LimitByIP(ratelimit.New(accessPerIP, accessPerIPWindow)),
 			LimitStop:      httpx.LimitByIP(ratelimit.New(stopsPerIP, stopsPerIPWindow)),
+			LimitConfirm:   httpx.LimitByIP(ratelimit.New(confirmsPerIP, confirmsPerIPWindow)),
 			TrustedProxy:   cfg.TrustedProxy,
 		},
 	)

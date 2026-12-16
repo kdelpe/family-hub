@@ -28,6 +28,21 @@ func (q *Queries) ChangeEmail(ctx context.Context, arg ChangeEmailParams) error 
 	return err
 }
 
+const changeOwnEmail = `-- name: ChangeOwnEmail :exec
+UPDATE users SET email = $1, email_stop_token = gen_random_uuid() WHERE id = $2
+`
+
+type ChangeOwnEmailParams struct {
+	Email string
+	ID    uuid.UUID
+}
+
+// Keeps the password, unlike ChangeEmail: the person proved it and confirmed the new address (§5).
+func (q *Queries) ChangeOwnEmail(ctx context.Context, arg ChangeOwnEmailParams) error {
+	_, err := q.db.Exec(ctx, changeOwnEmail, arg.Email, arg.ID)
+	return err
+}
+
 const countUsableAdmins = `-- name: CountUsableAdmins :one
 SELECT count(*) FROM users
 WHERE role = 'admin' AND disabled_at IS NULL AND password_hash IS NOT NULL

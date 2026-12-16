@@ -33,6 +33,14 @@ func (c SessionCookie) set(w http.ResponseWriter, token string) {
 	http.SetCookie(w, c.cookie(token, int(auth.SessionLifetime.Seconds())))
 }
 
+// token is this browser's session token, or "" without one.
+func (c SessionCookie) token(r *http.Request) string {
+	if cookie, err := r.Cookie(c.name); err == nil {
+		return cookie.Value
+	}
+	return ""
+}
+
 func (c SessionCookie) clear(w http.ResponseWriter) {
 	http.SetCookie(w, c.cookie("", -1))
 }
