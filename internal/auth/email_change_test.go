@@ -133,6 +133,20 @@ func TestConfirmNeedsTheCurrentPassword(t *testing.T) {
 	assert.NoError(t, err, "the right password on the last try still works for its owner")
 }
 
+func TestConfirmChecksOnePasswordAtATimePerLink(t *testing.T) {
+	svc, pool, userID := withTestUser(t)
+	token, _ := requestedChange(t, svc, pool, userID)
+	changes := NewEmailChanges(svc, mailmocks.NewMailer(t), testBaseURL)
+	found, err := svc.usableToken(t.Context(), token, purposeEmailChange)
+	require.NoError(t, err)
+	changes.checking.Store(found.ID, struct{}{})
+
+	_, err = changes.Confirm(t.Context(), token, "not the password")
+
+	require.ErrorIs(t, err, ErrBusy)
+	assert.Equal(t, 1, count(t, pool, `SELECT count(*) FROM auth_tokens WHERE wrong_passwords = 0`), "nothing was checked or counted")
+}
+
 func TestConfirmVoidsTheLinkAfterTooManyWrongPasswords(t *testing.T) {
 	svc, pool, userID := withTestUser(t)
 	token, _ := requestedChange(t, svc, pool, userID)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -25,9 +26,10 @@ const (
 	emailChangeTriesPerUser   = 10
 	emailChangesPerUserWindow = time.Hour
 	// Password tries per confirm link, then it's void: whoever got a mistyped link can't guess for long.
-	wrongPasswordsPerLink = 5
-	emailChangeSubject    = "Confirm your new email for the family hub"
-	emailChangeBody       = `Bonjou,
+	wrongPasswordsPerLink  = 5
+	countWrongPasswordWait = 5 * time.Second
+	emailChangeSubject     = "Confirm your new email for the family hub"
+	emailChangeBody        = `Bonjou,
 
 Someone signed in to the family hub asked to use this address to sign in from now on. To confirm, open this link:
 %s
@@ -59,6 +61,8 @@ type EmailChanges struct {
 	baseURL      string
 	perUser      *ratelimit.Limiter
 	triesPerUser *ratelimit.Limiter
+	// Links with a password check running: one at a time each, so guesses at once can't pass five (one instance).
+	checking sync.Map
 }
 
 func NewEmailChanges(svc *Service, mailer mail.Mailer, baseURL string) *EmailChanges {
@@ -163,6 +167,10 @@ func (e *EmailChanges) Confirm(ctx context.Context, token, currentPassword strin
 	if err != nil {
 		return "", err
 	}
+	if _, running := e.checking.LoadOrStore(found.ID, struct{}{}); running {
+		return "", ErrBusy
+	}
+	defer e.checking.Delete(found.ID)
 	verified, err := e.checkLinkPassword(ctx, found, currentPassword)
 	if err != nil {
 		return "", BusyIfContended(err)
@@ -172,7 +180,7 @@ func (e *EmailChanges) Confirm(ctx context.Context, token, currentPassword strin
 }
 
 // checkLinkPassword returns the user as verified, so the change can check under the lock that nothing moved since.
-// No lock or connection is held through the hash; guesses at once can pass five only by the hasher's few slots.
+// No lock or connection is held through the hash.
 func (e *EmailChanges) checkLinkPassword(ctx context.Context, found gen.GetUsableTokenRow, password string) (gen.GetUserPasswordRow, error) {
 	q := gen.New(e.svc.pool)
 	verified, err := e.svc.checkCurrentPassword(ctx, q, found.UserID, password, func(string) error { return nil })
@@ -186,8 +194,11 @@ func (e *EmailChanges) checkLinkPassword(ctx context.Context, found gen.GetUsabl
 	return verified, e.countWrongPassword(ctx, found)
 }
 
-// countWrongPassword counts one wrong guess and, at the fifth, voids the link in the same short transaction.
+// countWrongPassword counts one wrong guess and, at the fifth, voids the link in the same short transaction. It outlives
+// a disconnect, within its own limit, so a checked guess always counts.
 func (e *EmailChanges) countWrongPassword(ctx context.Context, found gen.GetUsableTokenRow) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), countWrongPasswordWait)
+	defer cancel()
 	tx, err := e.svc.pool.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("begin count wrong password: %w", err)
