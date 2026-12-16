@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -10,6 +10,8 @@ function SignIn() {
   return <p>Sign in page: {JSON.stringify(state)}</p>
 }
 
+let router: ReturnType<typeof createMemoryRouter>
+
 function renderAt(url: string, answer?: { status: number; body?: unknown }) {
   const fetch = vi.fn(() =>
     answer
@@ -17,16 +19,17 @@ function renderAt(url: string, answer?: { status: number; body?: unknown }) {
       : Promise.reject(new TypeError('Failed to fetch')),
   )
   vi.stubGlobal('fetch', fetch)
-  const router = createMemoryRouter(
+  const created = createMemoryRouter(
     [
       { path: '/auth/confirm-email', element: <ConfirmEmail /> },
       { path: '/auth/login', element: <SignIn /> },
     ],
     { initialEntries: [url] },
   )
+  router = created
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <RouterProvider router={router} />
+      <RouterProvider router={created} />
     </QueryClientProvider>,
   )
   return { fetch }
@@ -57,5 +60,14 @@ describe('ConfirmEmail', () => {
   it('says a link without a token isn’t working', () => {
     renderAt('/auth/confirm-email')
     expect(screen.getByRole('heading', { name: 'This link isn’t working' })).toBeInTheDocument()
+  })
+  it('starts fresh when another link opens in the same tab', async () => {
+    renderAt('/auth/confirm-email#t=old', { status: 400, body: { error: { code: 'invalid_token', message: 'x' } } })
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm my new email' }))
+    await screen.findByRole('heading', { name: 'This link isn’t working' })
+
+    await act(() => router.navigate('/auth/confirm-email#t=new'))
+
+    expect(screen.getByRole('button', { name: 'Confirm my new email' })).toBeInTheDocument()
   })
 })

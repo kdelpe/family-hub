@@ -522,6 +522,31 @@ describe('MyProfile', () => {
     expect(await screen.findByText(alert)).toBeInTheDocument()
   })
 
+  it('moves keyboard focus into a form when it opens, and back to its Change when it closes', () => {
+    renderPage({}, {}, maya, <Account />)
+    fireEvent.click(screen.getByRole('button', { name: 'Change email' }))
+    expect(screen.getByLabelText('Current password')).toHaveFocus()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    expect(screen.getByRole('button', { name: 'Change email' })).toHaveFocus()
+  })
+
+  it('keeps the email form while its link is sending, so its answer isn’t lost', async () => {
+    renderPage({}, {}, maya, <Account />)
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
+    fireEvent.click(screen.getByRole('button', { name: 'Change email' }))
+    fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'my password' } })
+    fireEvent.change(screen.getByLabelText('New email'), { target: { value: 'new@example.com' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send link' }))
+    await screen.findByRole('button', { name: 'Sending…' })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Change password' }))
+
+    expect(screen.getByRole('form', { name: 'Change email' })).toBeInTheDocument()
+    expect(screen.queryByRole('form', { name: 'Change password' })).not.toBeInTheDocument()
+  })
+
   it('asks for the current password before sending an email change', () => {
     const { fetch } = renderPage({}, {}, maya, <Account />)
     fireEvent.click(screen.getByRole('button', { name: 'Change email' }))
@@ -548,6 +573,9 @@ describe('MyProfile', () => {
 
     expect(await screen.findByRole('status')).toHaveTextContent('We sent a link to New@Example.com.')
     fireEvent.click(screen.getByRole('button', { name: 'Change password' }))
+    expect(screen.getByRole('status')).toHaveTextContent('We sent a link to New@Example.com.')
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Change email' }))
     expect(screen.getByRole('status')).toHaveTextContent('We sent a link to New@Example.com.')
     expect(JSON.parse(String(sent(fetch, 'POST', '/api/auth/email/change')?.body))).toEqual({ current_password: 'my password', new_email: 'New@Example.com' })
     expect(screen.getByText('maya@example.com')).toBeInTheDocument()

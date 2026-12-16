@@ -14,6 +14,11 @@ export function ConfirmEmail() {
   const { hash } = useLocation()
   // In the fragment, so it never reaches a server log.
   const token = hash.startsWith('#t=') ? hash.slice(3) : ''
+  // Keyed: the router keeps this page mounted when only the fragment changes, and each link starts fresh.
+  return <ConfirmLink key={token} token={token} />
+}
+
+function ConfirmLink({ token }: { token: string }) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const confirm = useMutation({

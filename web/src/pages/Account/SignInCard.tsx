@@ -1,5 +1,5 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { type FormEvent, useState } from 'react'
+import { useIsMutating, useMutation, useQueryClient } from '@tanstack/react-query'
+import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 
 import { changePassword, endSession, onSessionEnded, requestEmailChange, sessionGeneration } from '../../api/auth'
@@ -17,8 +17,25 @@ import sheet from './Account.module.css'
 // Each row shows what's set now; Change opens its form in the row, one at a time, so the page fits one screen.
 export function SignInCard({ email }: { email: string }) {
   const [changing, setChanging] = useState<'email' | 'password' | null>(null)
-  // The address a link was just sent to, shown in the Email row until the page is left.
+  // The address the latest link went to, shown in the Email row until a newer one is sent or the page is left.
   const [sentTo, setSentTo] = useState<string | null>(null)
+  // While either form is sending, neither can be swapped for the other: its answer must land on the form that sent.
+  const busy = useIsMutating({ mutationKey: signInKey }) + useIsMutating({ mutationKey: emailChangeKey }) > 0
+  const emailButton = useRef<HTMLButtonElement>(null)
+  const passwordButton = useRef<HTMLButtonElement>(null)
+  // The Change button a closing form hands keyboard focus back to, once it's on screen again.
+  const focusBack = useRef<'email' | 'password' | null>(null)
+  useEffect(() => {
+    if (focusBack.current) {
+      ;(focusBack.current === 'email' ? emailButton : passwordButton).current?.focus()
+      focusBack.current = null
+    }
+  })
+  const open = (form: 'email' | 'password') => !busy && setChanging(form)
+  const close = (form: 'email' | 'password') => {
+    focusBack.current = form
+    setChanging(null)
+  }
 
   return (
     <section aria-labelledby="mp-signin">
@@ -34,20 +51,19 @@ export function SignInCard({ email }: { email: string }) {
           {changing === 'email' ? (
             <EmailForm
               email={email}
-              onCancel={() => setChanging(null)}
+              onCancel={() => close('email')}
               onSent={(to) => {
-                setChanging(null)
+                close('email')
                 setSentTo(to)
               }}
             />
           ) : (
             <button
+              ref={emailButton}
               type="button"
               aria-label="Change email"
-              onClick={() => {
-                setSentTo(null)
-                setChanging('email')
-              }}
+              aria-disabled={busy || undefined}
+              onClick={() => open('email')}
               className={sheet.rowAction}
             >
               Change ›
@@ -55,8 +71,7 @@ export function SignInCard({ email }: { email: string }) {
           )}
           {sentTo && (
             <p role="status" className={`${sheet.rowStatus} ${sheet.rowText}`}>
-              We sent a link to <strong>{sentTo}</strong>. Open it within 24 hours to start using it. Until then, keep signing in with{' '}
-              {email}.
+              We sent a link to <strong>{sentTo}</strong>. Open it and confirm within 24 hours. Until then, keep signing in with {email}.
             </p>
           )}
         </div>
@@ -69,12 +84,14 @@ export function SignInCard({ email }: { email: string }) {
             </span>
           </div>
           {changing === 'password' ? (
-            <PasswordForm email={email} onCancel={() => setChanging(null)} />
+            <PasswordForm email={email} onCancel={() => close('password')} />
           ) : (
             <button
+              ref={passwordButton}
               type="button"
               aria-label="Change password"
-              onClick={() => setChanging('password')}
+              aria-disabled={busy || undefined}
+              onClick={() => open('password')}
               className={sheet.rowAction}
             >
               Change ›
@@ -98,6 +115,8 @@ function PasswordForm({ email, onCancel }: { email: string; onCancel: () => void
   const [noCurrent, setNoCurrent] = useState(false)
   // Remounts the error each try, so the same refusal is announced again.
   const [attempt, setAttempt] = useState(0)
+  // Into the form, so the keyboard isn't left on the button it replaced.
+  useEffect(() => document.getElementById('mp-current')?.focus(), [])
   const signInBusy = useSignInBusy()
   const save = useMutation({
     mutationKey: signInKey,
@@ -232,6 +251,8 @@ function PasswordForm({ email, onCancel }: { email: string; onCancel: () => void
   )
 }
 
+const emailChangeKey = ['email-change']
+
 type Problem = { field: 'current' | 'next'; message: string }
 
 // The server's refusals, by code, with the field each is about.
@@ -248,7 +269,9 @@ function EmailForm({ email, onCancel, onSent }: { email: string; onCancel: () =>
   const [next, setNext] = useState('')
   const [problem, setProblem] = useState<Problem | null>(null)
   const [attempt, setAttempt] = useState(0)
+  useEffect(() => document.getElementById('mp-email-current')?.focus(), [])
   const save = useMutation({
+    mutationKey: emailChangeKey,
     mutationFn: () => requestEmailChange(current, next.trim()),
     onMutate: sessionGeneration,
     onSuccess: () => onSent(next.trim()),
@@ -328,7 +351,7 @@ function EmailForm({ email, onCancel, onSent }: { email: string; onCancel: () =>
           </span>
         )}
       </div>
-      <p className={styles.small}>We’ll send a link to the new email. Nothing changes until you open it.</p>
+      <p className={styles.small}>We’ll send a link to the new email. Nothing changes until you open it and confirm.</p>
       {other && (
         <p role="alert" className={styles.formError}>
           {other}
