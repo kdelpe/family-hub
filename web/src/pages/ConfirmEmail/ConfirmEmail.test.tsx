@@ -81,6 +81,7 @@ describe('ConfirmEmail', () => {
     await act(() => router.navigate(-1))
 
     expect(screen.getByText('Open it again from your email.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'This link isn’t working' })).toHaveFocus()
   })
 
   it('starts fresh when another link opens in the same tab', async () => {

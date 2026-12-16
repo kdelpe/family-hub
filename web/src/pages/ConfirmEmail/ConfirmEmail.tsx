@@ -48,18 +48,19 @@ function ConfirmLink({ token }: { token: string }) {
   const taken = code === 'email_taken'
   const refused = code === 'invalid_token' || taken
 
-  // The heading takes focus and is read out once; the block isn't also an alert, which would read it twice.
+  const broken = token === '' || refused
+  // The heading takes focus and is read out once, also when Back lands on a link without its token.
   useEffect(() => {
-    if (refused) {
+    if (broken) {
       refusedHeading.current?.focus()
     }
-  }, [refused])
+  }, [broken])
 
   return (
     <>
       <title>Confirm your new email — Pluviose Family Hub</title>
       <main className={page.main}>
-        {token === '' || refused ? (
+        {broken ? (
           <div className={page.message}>
             <h1 ref={refusedHeading} tabIndex={-1} className={page.title}>
               {taken ? 'Someone else uses that email now' : 'This link isn’t working'}
