@@ -48,25 +48,25 @@ func (_m *EmailChanger) EXPECT() *EmailChanger_Expecter {
 }
 
 // Confirm provides a mock function for the type EmailChanger
-func (_mock *EmailChanger) Confirm(ctx context.Context, token string, replacesToken string) (string, error) {
-	ret := _mock.Called(ctx, token, replacesToken)
+func (_mock *EmailChanger) Confirm(ctx context.Context, token string, browserSession string) (auth.Confirmed, error) {
+	ret := _mock.Called(ctx, token, browserSession)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Confirm")
 	}
 
-	var r0 string
+	var r0 auth.Confirmed
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) (string, error)); ok {
-		return returnFunc(ctx, token, replacesToken)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) (auth.Confirmed, error)); ok {
+		return returnFunc(ctx, token, browserSession)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) string); ok {
-		r0 = returnFunc(ctx, token, replacesToken)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) auth.Confirmed); ok {
+		r0 = returnFunc(ctx, token, browserSession)
 	} else {
-		r0 = ret.Get(0).(string)
+		r0 = ret.Get(0).(auth.Confirmed)
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string) error); ok {
-		r1 = returnFunc(ctx, token, replacesToken)
+		r1 = returnFunc(ctx, token, browserSession)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -81,12 +81,12 @@ type EmailChanger_Confirm_Call struct {
 // Confirm is a helper method to define mock.On call
 //   - ctx context.Context
 //   - token string
-//   - replacesToken string
-func (_e *EmailChanger_Expecter) Confirm(ctx any, token any, replacesToken any) *EmailChanger_Confirm_Call {
-	return &EmailChanger_Confirm_Call{Call: _e.mock.On("Confirm", ctx, token, replacesToken)}
+//   - browserSession string
+func (_e *EmailChanger_Expecter) Confirm(ctx any, token any, browserSession any) *EmailChanger_Confirm_Call {
+	return &EmailChanger_Confirm_Call{Call: _e.mock.On("Confirm", ctx, token, browserSession)}
 }
 
-func (_c *EmailChanger_Confirm_Call) Run(run func(ctx context.Context, token string, replacesToken string)) *EmailChanger_Confirm_Call {
+func (_c *EmailChanger_Confirm_Call) Run(run func(ctx context.Context, token string, browserSession string)) *EmailChanger_Confirm_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -109,12 +109,12 @@ func (_c *EmailChanger_Confirm_Call) Run(run func(ctx context.Context, token str
 	return _c
 }
 
-func (_c *EmailChanger_Confirm_Call) Return(s string, err error) *EmailChanger_Confirm_Call {
-	_c.Call.Return(s, err)
+func (_c *EmailChanger_Confirm_Call) Return(confirmed auth.Confirmed, err error) *EmailChanger_Confirm_Call {
+	_c.Call.Return(confirmed, err)
 	return _c
 }
 
-func (_c *EmailChanger_Confirm_Call) RunAndReturn(run func(ctx context.Context, token string, replacesToken string) (string, error)) *EmailChanger_Confirm_Call {
+func (_c *EmailChanger_Confirm_Call) RunAndReturn(run func(ctx context.Context, token string, browserSession string) (auth.Confirmed, error)) *EmailChanger_Confirm_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -79,9 +78,15 @@ func TestConfirmEmailChange(t *testing.T) {
 	tests := []struct {
 		name     string
 		meantime string
-		wantErr  error
+		// Someone else is signed in on this browser.
+		otherHere bool
+		// Nobody is signed in on this browser, the usual case for an emailed link.
+		nobodyHere bool
+		wantErr    error
 	}{
+		{name: "opened where nobody is signed in", nobodyHere: true},
 		{name: "changes the email and signs out everywhere"},
+		{name: "someone else signed in on this browser stays signed in", otherHere: true},
 		{name: "another login took it meanwhile", meantime: `INSERT INTO users (email, role) VALUES ('new@example.com', 'member')`, wantErr: ErrEmailTaken},
 		{name: "a password change meanwhile voids the link", meantime: `DELETE FROM auth_tokens`, wantErr: ErrInvalidToken},
 		{name: "disabled meanwhile", meantime: `UPDATE users SET disabled_at = now()`, wantErr: ErrInvalidToken},
@@ -97,7 +102,19 @@ func TestConfirmEmailChange(t *testing.T) {
 				require.NoError(t, err)
 			}
 
-			email, err := NewEmailChanges(svc, mailmocks.NewMailer(t), testBaseURL).Confirm(t.Context(), token, this)
+			browser := this
+			if tt.nobodyHere {
+				browser = ""
+			}
+			var other uuid.UUID
+			if tt.otherHere {
+				require.NoError(t, pool.QueryRow(t.Context(), `INSERT INTO users (email, role) VALUES ('other@example.com', 'member') RETURNING id`).Scan(&other))
+				var err error
+				browser, err = NewSessions(pool).Create(t.Context(), other, "shared computer")
+				require.NoError(t, err)
+			}
+
+			done, err := NewEmailChanges(svc, mailmocks.NewMailer(t), testBaseURL).Confirm(t.Context(), token, browser)
 
 			if tt.wantErr != nil {
 				require.ErrorIs(t, err, tt.wantErr)
@@ -105,9 +122,14 @@ func TestConfirmEmailChange(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
-			assert.Equal(t, newEmail, email)
+			assert.Equal(t, newEmail, done.Email)
+			assert.Equal(t, tt.otherHere, done.OtherLoginHere)
 			assert.Equal(t, newEmail, emailOf(t, pool, userID))
-			assert.Zero(t, count(t, pool, `SELECT count(*) FROM sessions`), "every device is signed out")
+			assert.Zero(t, count(t, pool, `SELECT count(*) FROM sessions WHERE user_id = '`+userID.String()+`'`), "every device is signed out")
+			if tt.otherHere {
+				_, err := NewSessions(pool).Authenticate(t.Context(), browser)
+				assert.NoError(t, err, "the other login here is left alone")
+			}
 			assert.Zero(t, count(t, pool, `SELECT count(*) FROM auth_tokens`), "every emailed link stops working")
 			assert.NotEqual(t, stopToken, stopTokenOf(t, pool, userID), "old reminder stop links stop working")
 			_, _, err = svc.Login(t.Context(), LoginInput{Email: newEmail, Password: testPassword, ClientIP: "192.0.2.1"})
@@ -191,8 +213,15 @@ func TestEmailChangesAreCappedPerLogin(t *testing.T) {
 		setup string
 		email string
 		mails int
+		// The first sends fail.
+		failFirst int
+		// Requests before the cap, if not emailChangesPerUser + failFirst.
+		tries int
 	}{
 		{name: "links sent", email: newEmail, mails: emailChangesPerUser},
+		{name: "failed sends don't count, so an outage can't lock them out", email: newEmail, mails: emailChangesPerUser + 2, failFirst: 2},
+		{name: "failed sends are capped by tries, as one may have gone out", email: newEmail, mails: emailChangeTriesPerUser,
+			failFirst: emailChangeTriesPerUser, tries: emailChangeTriesPerUser},
 		{name: "taken addresses count too, so they can't be tested one after another",
 			setup: `INSERT INTO users (email, role) VALUES ('new@example.com', 'member')`, email: newEmail},
 	}
@@ -207,8 +236,11 @@ func TestEmailChangesAreCappedPerLogin(t *testing.T) {
 			session, err := NewSessions(pool).Create(t.Context(), userID, "this device")
 			require.NoError(t, err)
 			mailer := mailmocks.NewMailer(t)
-			if tt.mails > 0 {
-				mailer.EXPECT().Send(mock.Anything, mock.Anything).Return(nil).Times(tt.mails)
+			if tt.failFirst > 0 {
+				mailer.EXPECT().Send(mock.Anything, mock.Anything).Return(errors.New("smtp: 451")).Times(tt.failFirst)
+			}
+			if tt.mails > tt.failFirst {
+				mailer.EXPECT().Send(mock.Anything, mock.Anything).Return(nil).Times(tt.mails - tt.failFirst)
 			}
 			changes := NewEmailChanges(svc, mailer, testBaseURL)
 			in := ChangeEmailInput{UserID: userID, SessionToken: session, CurrentPassword: testPassword, NewEmail: tt.email}
@@ -216,7 +248,11 @@ func TestEmailChangesAreCappedPerLogin(t *testing.T) {
 			wrong.CurrentPassword = "not the password"
 			require.ErrorIs(t, changes.Request(t.Context(), wrong), ErrInvalidCredentials, "a wrong password doesn't use up the cap")
 
-			for range emailChangesPerUser {
+			tries := emailChangesPerUser + tt.failFirst
+			if tt.tries > 0 {
+				tries = tt.tries
+			}
+			for range tries {
 				_ = changes.Request(t.Context(), in)
 			}
 			var limited *RateLimitedError
@@ -225,19 +261,24 @@ func TestEmailChangesAreCappedPerLogin(t *testing.T) {
 	}
 }
 
-func TestAFailedSendKeepsTheOlderLink(t *testing.T) {
+func TestAFailedSendKeepsItsLinkInCaseTheMailArrives(t *testing.T) {
 	svc, pool, userID := withTestUser(t)
-	first, session := requestedChange(t, svc, pool, userID)
+	older, session := requestedChange(t, svc, pool, userID)
+	var body string
 	mailer := mailmocks.NewMailer(t)
-	mailer.EXPECT().Send(mock.Anything, mock.Anything).Return(errors.New("smtp: 451")).Once()
+	mailer.EXPECT().Send(mock.Anything, mock.Anything).Run(func(_ context.Context, msg mail.Message) { body = msg.Body }).
+		Return(errors.New("smtp: timeout after DATA")).Once()
+	changes := NewEmailChanges(svc, mailer, testBaseURL)
 
-	err := NewEmailChanges(svc, mailer, testBaseURL).Request(t.Context(), ChangeEmailInput{
+	err := changes.Request(t.Context(), ChangeEmailInput{
 		UserID: userID, SessionToken: session, CurrentPassword: testPassword, NewEmail: "other@example.com",
 	})
 
 	require.ErrorIs(t, err, ErrEmailNotSent)
-	_, err = NewEmailChanges(svc, mailmocks.NewMailer(t), testBaseURL).Confirm(t.Context(), first, "")
-	assert.NoError(t, err, "the link already in their inbox still works")
+	_, err = changes.Confirm(t.Context(), older, "")
+	assert.ErrorIs(t, err, ErrInvalidToken, "the newer request is the latest choice")
+	_, err = changes.Confirm(t.Context(), confirmLink(t, body), "")
+	assert.NoError(t, err, "a mail that arrived after all still works")
 }
 
 func TestOverlappingEmailChangesLeaveTheNewerLink(t *testing.T) {
@@ -259,30 +300,4 @@ func TestOverlappingEmailChangesLeaveTheNewerLink(t *testing.T) {
 	assert.Equal(t, 1, count(t, pool, `SELECT count(*) FROM auth_tokens WHERE purpose = 'email_change'`))
 	_, err = NewEmailChanges(svc, mailmocks.NewMailer(t), testBaseURL).Confirm(t.Context(), confirmLink(t, secondBody), "")
 	assert.NoError(t, err, "the newer link still works")
-}
-
-func TestAStuckCleanupSaysTryAgain(t *testing.T) {
-	svc, pool, userID := withTestUser(t)
-	older, session := requestedChange(t, svc, pool, userID)
-	// Another transaction holds the older link's row, so the cleanup after the next send can't delete it.
-	tx, err := pool.Begin(t.Context())
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = tx.Rollback(context.Background()) })
-	_, err = tx.Exec(t.Context(), `SELECT 1 FROM auth_tokens WHERE token_hash = $1 FOR UPDATE`, hashOf(t, older))
-	require.NoError(t, err)
-	mailer := mailmocks.NewMailer(t)
-	mailer.EXPECT().Send(mock.Anything, mock.Anything).Return(nil).Once()
-	changes := NewEmailChanges(svc, mailer, testBaseURL)
-	changes.cleanupWait = 100 * time.Millisecond
-
-	err = changes.Request(t.Context(), ChangeEmailInput{UserID: userID, SessionToken: session, CurrentPassword: testPassword, NewEmail: "other@example.com"})
-
-	assert.ErrorIs(t, err, ErrBusy, "the page says to try again rather than leave the older link working")
-}
-
-func hashOf(t *testing.T, token string) []byte {
-	t.Helper()
-	raw, ok := decodeToken(token)
-	require.True(t, ok)
-	return hashToken(raw)
 }

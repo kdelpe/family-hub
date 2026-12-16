@@ -86,12 +86,15 @@ func TestRequestEmailChange(t *testing.T) {
 
 func TestConfirmEmailChange(t *testing.T) {
 	tests := []struct {
-		name       string
-		confirmErr error
-		wantStatus int
-		wantBody   string
+		name           string
+		otherLoginHere bool
+		confirmErr     error
+		wantStatus     int
+		wantBody       string
 	}{
-		{name: "changed", wantStatus: http.StatusOK, wantBody: `{"email":"new@example.com"}`},
+		{name: "changed", wantStatus: http.StatusOK, wantBody: `{"email":"new@example.com","other_login_here":false}`},
+		{name: "changed, someone else signed in here", otherLoginHere: true, wantStatus: http.StatusOK,
+			wantBody: `{"email":"new@example.com","other_login_here":true}`},
 		{name: "bad link", confirmErr: auth.ErrInvalidToken, wantStatus: http.StatusBadRequest,
 			wantBody: `{"error":{"code":"invalid_token","message":"this link is invalid, used or expired; ask for a new one"}}`},
 		{name: "taken meanwhile", confirmErr: auth.ErrEmailTaken, wantStatus: http.StatusConflict,
@@ -103,11 +106,11 @@ func TestConfirmEmailChange(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			svc := mocks.NewEmailChanger(t)
-			email := ""
+			var done auth.Confirmed
 			if tt.confirmErr == nil {
-				email = "new@example.com"
+				done = auth.Confirmed{Email: "new@example.com", OtherLoginHere: tt.otherLoginHere}
 			}
-			svc.EXPECT().Confirm(mock.Anything, "link", "tok").Return(email, tt.confirmErr)
+			svc.EXPECT().Confirm(mock.Anything, "link", "tok").Return(done, tt.confirmErr)
 			req := httptest.NewRequest(http.MethodPost, "/api/auth/email/confirm", strings.NewReader(`{"token":"link"}`))
 			req.Header.Set("Content-Type", "application/json")
 			req.AddCookie(&http.Cookie{Name: "__Host-fh_session", Value: "tok"})
@@ -117,10 +120,15 @@ func TestConfirmEmailChange(t *testing.T) {
 
 			assert.Equal(t, tt.wantStatus, rec.Code)
 			assert.JSONEq(t, tt.wantBody, rec.Body.String())
-			if tt.confirmErr == nil {
-				cookies := rec.Result().Cookies()
+			cookies := rec.Result().Cookies()
+			switch {
+			case tt.confirmErr != nil:
+				assert.Empty(t, cookies)
+			case !tt.otherLoginHere:
 				require.Len(t, cookies, 1, "this browser is signed out: they sign in with the new email")
 				assert.Negative(t, cookies[0].MaxAge)
+			default:
+				assert.Empty(t, cookies, "someone else signed in here stays signed in")
 			}
 		})
 	}
