@@ -18,7 +18,7 @@ Go (chi, pgx, sqlc) · Postgres · React + TypeScript + Vite · S3-compatible st
 Needs Xcode Command Line Tools (`xcode-select --install`; `go test -race` needs a C compiler), Go 1.27, Node 26, Docker Desktop and golangci-lint (`brew install go node@26 golangci-lint`), then `cd web && npm ci` once. `make lint` requires the exact version in the Makefile's `GOLANGCI_LINT_VERSION`, which matches CI. If Homebrew has moved past it, bump that and the version in `ci.yml` together in a PR.
 
 ```sh
-make up      # Postgres and Mailpit in Docker
+make up      # Postgres, Mailpit and Garage (the bucket) in Docker; needs curl and openssl
 make test    # tests with the race detector (needs `make up`)
 make lint    # golangci-lint, same version as CI
 make build   # the UI, then bin/family-hub with it embedded
@@ -35,5 +35,6 @@ make down    # stop the containers (`docker compose down -v` also wipes the data
 |---|---|---|
 | Postgres | `localhost:5432`, databases `familyhub` and `familyhub_test` | `app` / `app` (local only) |
 | Mailpit | http://localhost:8025 (catches all outgoing mail) | none |
+| Garage (S3) | http://localhost:3900, region `garage`, buckets `familyhub` and `familyhub-test` | the dummy dev key in `dev/storage-init.sh` (local only) |
 
 Point GoLand's database tool, or `psql`, at the Postgres row above.
