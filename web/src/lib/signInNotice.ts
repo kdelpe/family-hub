@@ -1,4 +1,4 @@
-// What the Sign in page says after a password was set elsewhere, passed in the navigation's state.
+// What the Sign in page says after a password or email was changed elsewhere, passed in the navigation's state.
 export type SignInNotice = {
   notice: 'invite' | 'reset' | 'changed' | 'email'
   email: string

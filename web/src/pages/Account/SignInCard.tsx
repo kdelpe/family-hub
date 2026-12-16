@@ -20,7 +20,8 @@ export function SignInCard({ email }: { email: string }) {
   // The address the latest link went to, shown in the Email row until a newer one is sent or the page is left.
   const [sentTo, setSentTo] = useState<string | null>(null)
   // While either form is sending, neither can be swapped for the other: its answer must land on the form that sent.
-  const busy = useIsMutating({ mutationKey: signInKey }) + useIsMutating({ mutationKey: emailChangeKey }) > 0
+  const signInBusy = useSignInBusy()
+  const busy = useIsMutating({ mutationKey: emailChangeKey }) > 0 || signInBusy
   const emailButton = useRef<HTMLButtonElement>(null)
   const passwordButton = useRef<HTMLButtonElement>(null)
   // The Change button a closing form hands keyboard focus back to, once it's on screen again.
@@ -30,7 +31,7 @@ export function SignInCard({ email }: { email: string }) {
       ;(focusBack.current === 'email' ? emailButton : passwordButton).current?.focus()
       focusBack.current = null
     }
-  })
+  }, [changing])
   const open = (form: 'email' | 'password') => !busy && setChanging(form)
   const close = (form: 'email' | 'password') => {
     focusBack.current = form
@@ -273,17 +274,20 @@ function EmailForm({ email, onCancel, onSent }: { email: string; onCancel: () =>
   const [problem, setProblem] = useState<Problem | null>(null)
   const [attempt, setAttempt] = useState(0)
   useEffect(() => document.getElementById('mp-email-current')?.focus(), [])
+  // A sign-out or password change in flight would end the session this asks with.
+  const signInBusy = useSignInBusy()
   const save = useMutation({
     mutationKey: emailChangeKey,
     mutationFn: () => requestEmailChange(current, next.trim()),
     onMutate: sessionGeneration,
-    onSuccess: () => onSent(next.trim()),
+    // Normalized as the server stores it, so the line names the address the link went to.
+    onSuccess: () => onSent(next.trim().normalize('NFC').toLowerCase()),
     onError: onSessionEnded(queryClient),
   })
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (save.isPending) {
+    if (save.isPending || signInBusy) {
       return
     }
     setAttempt((n) => n + 1)
@@ -361,13 +365,13 @@ function EmailForm({ email, onCancel, onSent }: { email: string; onCancel: () =>
         </p>
       )}
       <div className={styles.actions}>
-        <button type="submit" aria-disabled={save.isPending || undefined} className={`pill ${styles.save}`}>
+        <button type="submit" aria-disabled={save.isPending || signInBusy || undefined} className={`pill ${styles.save}`}>
           {save.isPending ? 'Sending…' : 'Send link'}
         </button>
         <button
           type="button"
           onClick={() => !save.isPending && onCancel()}
-          aria-disabled={save.isPending || undefined}
+          aria-disabled={save.isPending || signInBusy || undefined}
           className={`pill ${styles.cancel}`}
         >
           Cancel
