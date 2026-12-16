@@ -2,10 +2,11 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useState } from 'react'
 import { useNavigate } from 'react-router'
 
-import { changePassword, endSession, onSessionEnded, sessionGeneration } from '../../api/auth'
+import { changePassword, endSession, onSessionEnded, requestEmailChange, sessionGeneration } from '../../api/auth'
 import { ApiError } from '../../api/client'
 import { PasswordInput } from '../../components/PasswordInput/PasswordInput'
 import { PasswordStrength } from '../../components/PasswordStrength/PasswordStrength'
+import { looksLikeEmail } from '../../lib/email'
 import { errorMessage } from '../../lib/errorMessage'
 import { lengthRefusal, passwordRule } from '../../lib/passwordStrength'
 import { passwordsDiffer, type SignInNotice } from '../../lib/signInNotice'
@@ -13,8 +14,11 @@ import { signInKey, useSignInBusy } from '../../lib/useSignOut'
 import styles from '../MyProfile/MyProfile.module.css'
 import sheet from './Account.module.css'
 
+// Each row shows what's set now; Change opens its form in the row, one at a time, so the page fits one screen.
 export function SignInCard({ email }: { email: string }) {
-  const [changing, setChanging] = useState(false)
+  const [changing, setChanging] = useState<'email' | 'password' | null>(null)
+  // The address a link was just sent to, shown in the Email row until the page is left.
+  const [sentTo, setSentTo] = useState<string | null>(null)
 
   return (
     <section aria-labelledby="mp-signin">
@@ -27,19 +31,50 @@ export function SignInCard({ email }: { email: string }) {
             <h3 className={sheet.rowTitle}>Email</h3>
             <span className={sheet.rowText}>{email}</span>
           </div>
+          {changing === 'email' ? (
+            <EmailForm
+              email={email}
+              onCancel={() => setChanging(null)}
+              onSent={(to) => {
+                setChanging(null)
+                setSentTo(to)
+              }}
+            />
+          ) : (
+            <button
+              type="button"
+              aria-label="Change email"
+              onClick={() => {
+                setSentTo(null)
+                setChanging('email')
+              }}
+              className={sheet.rowAction}
+            >
+              Change ›
+            </button>
+          )}
+          {sentTo && (
+            <p role="status" className={`${sheet.rowStatus} ${sheet.rowText}`}>
+              We sent a link to <strong>{sentTo}</strong>. Open it within 24 hours to start using it. Until then, keep signing in with{' '}
+              {email}.
+            </p>
+          )}
         </div>
         <div className={sheet.row}>
           <div>
             <h3 className={sheet.rowTitle}>Password</h3>
-            <span className={sheet.rowText}>Set</span>
+            <span className={sheet.rowText}>
+              <span aria-hidden="true">••••••••</span>
+              <span className="visually-hidden">Set</span>
+            </span>
           </div>
-          {changing ? (
-            <PasswordForm email={email} onCancel={() => setChanging(false)} />
+          {changing === 'password' ? (
+            <PasswordForm email={email} onCancel={() => setChanging(null)} />
           ) : (
             <button
               type="button"
               aria-label="Change password"
-              onClick={() => setChanging(true)}
+              onClick={() => setChanging('password')}
               className={sheet.rowAction}
             >
               Change ›
@@ -183,6 +218,125 @@ function PasswordForm({ email, onCancel }: { email: string; onCancel: () => void
       <div className={styles.actions}>
         <button type="submit" aria-disabled={save.isPending || undefined} className={`pill ${styles.save}`}>
           Save
+        </button>
+        <button
+          type="button"
+          onClick={() => !save.isPending && onCancel()}
+          aria-disabled={save.isPending || undefined}
+          className={`pill ${styles.cancel}`}
+        >
+          Cancel
+        </button>
+      </div>
+    </form>
+  )
+}
+
+type Problem = { field: 'current' | 'next'; message: string }
+
+// The server's refusals, by code, with the field each is about.
+const refusals: Record<string, Problem> = {
+  wrong_password: { field: 'current', message: 'That’s not your current password.' },
+  invalid_email: { field: 'next', message: 'Enter an email like you@example.com.' },
+  same_email: { field: 'next', message: 'That’s already your email.' },
+  email_taken: { field: 'next', message: 'Another login already uses that email.' },
+}
+
+function EmailForm({ email, onCancel, onSent }: { email: string; onCancel: () => void; onSent: (to: string) => void }) {
+  const queryClient = useQueryClient()
+  const [current, setCurrent] = useState('')
+  const [next, setNext] = useState('')
+  const [problem, setProblem] = useState<Problem | null>(null)
+  const [attempt, setAttempt] = useState(0)
+  const save = useMutation({
+    mutationFn: () => requestEmailChange(current, next.trim()),
+    onMutate: sessionGeneration,
+    onSuccess: () => onSent(next.trim()),
+    onError: onSessionEnded(queryClient),
+  })
+
+  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (save.isPending) {
+      return
+    }
+    setAttempt((n) => n + 1)
+    // Checked here: an empty try would still use up one of the few the server allows.
+    const found: Problem | null =
+      current === '' ? { field: 'current', message: 'Enter your current password.' } : !looksLikeEmail(next) ? refusals.invalid_email! : null
+    setProblem(found)
+    if (found) {
+      save.reset()
+      return
+    }
+    save.mutate()
+  }
+
+  const code = save.error instanceof ApiError ? save.error.code : null
+  const serverProblem = (code && refusals[code]) || null
+  const shown = problem ?? serverProblem
+  const other = save.isError && !serverProblem ? errorMessage(save.error) : null
+
+  return (
+    <form noValidate className={styles.passwordForm} onSubmit={onSubmit} aria-label="Change email">
+      <input type="email" name="username" autoComplete="username" value={email} readOnly hidden />
+      <div className={styles.field}>
+        <label htmlFor="mp-email-current" className={styles.label}>
+          Current password
+        </label>
+        <PasswordInput
+          id="mp-email-current"
+          autoComplete="current-password"
+          value={current}
+          readOnly={save.isPending}
+          onChange={(value) => {
+            setCurrent(value)
+            setProblem(null)
+            save.reset()
+          }}
+          invalid={shown?.field === 'current'}
+          describedBy={shown?.field === 'current' ? 'mp-email-current-error' : undefined}
+        />
+        {shown?.field === 'current' && (
+          <span key={attempt} id="mp-email-current-error" role="alert" className={styles.fieldError}>
+            {shown.message}
+          </span>
+        )}
+      </div>
+      <div className={styles.field}>
+        <label htmlFor="mp-email-new" className={styles.label}>
+          New email
+        </label>
+        <input
+          id="mp-email-new"
+          type="email"
+          autoComplete="email"
+          value={next}
+          readOnly={save.isPending}
+          onChange={(e) => {
+            setNext(e.target.value)
+            setProblem(null)
+            save.reset()
+          }}
+          aria-invalid={shown?.field === 'next' || undefined}
+          aria-describedby={shown?.field === 'next' ? 'mp-email-new-error' : undefined}
+          className={styles.input}
+        />
+        {shown?.field === 'next' && (
+          <span key={attempt} id="mp-email-new-error" role="alert" className={styles.fieldError}>
+            {shown.message}
+          </span>
+        )}
+      </div>
+      <p className={styles.small}>We’ll send a link to the new email. Nothing changes until you open it.</p>
+      {other && (
+        <p role="alert" className={styles.formError}>
+          {other}
+        </p>
+      )}
+      <div className={styles.actions}>
+        <button type="submit" aria-disabled={save.isPending || undefined} className={`pill ${styles.save}`}>
+          {save.isPending ? 'Sending…' : 'Send link'}
         </button>
         <button
           type="button"

@@ -507,6 +507,52 @@ describe('MyProfile', () => {
     expect(sent(fetch, 'POST', '/api/auth/password/change')).toBeUndefined()
   })
 
+  it.each<{ name: string; answer: Answer; alert: string }>([
+    { name: 'a wrong password', answer: { status: 400, body: { error: { code: 'wrong_password', message: 'x' } } }, alert: 'That’s not your current password.' },
+    { name: 'the same email', answer: { status: 400, body: { error: { code: 'same_email', message: 'x' } } }, alert: 'That’s already your email.' },
+    { name: 'a taken email', answer: { status: 409, body: { error: { code: 'email_taken', message: 'x' } } }, alert: 'Another login already uses that email.' },
+    { name: 'an email the server refuses', answer: { status: 400, body: { error: { code: 'invalid_email', message: 'x' } } }, alert: 'Enter an email like you@example.com.' },
+  ])('says so when changing the email meets $name', async ({ answer, alert }) => {
+    renderPage({ 'POST /api/auth/email/change': answer }, {}, maya, <Account />)
+    fireEvent.click(screen.getByRole('button', { name: 'Change email' }))
+    fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'my password' } })
+    fireEvent.change(screen.getByLabelText('New email'), { target: { value: 'new@example.com' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send link' }))
+
+    expect(await screen.findByText(alert)).toBeInTheDocument()
+  })
+
+  it('asks for the current password before sending an email change', () => {
+    const { fetch } = renderPage({}, {}, maya, <Account />)
+    fireEvent.click(screen.getByRole('button', { name: 'Change email' }))
+    fireEvent.change(screen.getByLabelText('New email'), { target: { value: 'new@example.com' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send link' }))
+
+    expect(screen.getByText('Enter your current password.')).toBeInTheDocument()
+    expect(sent(fetch, 'POST', '/api/auth/email/change')).toBeUndefined()
+  })
+
+  it('shows the email and password as set, and changes the email only by a link sent to it', async () => {
+    const { fetch } = renderPage({ 'POST /api/auth/email/change': { status: 202 } }, {}, maya, <Account />)
+    expect(screen.getByText('maya@example.com')).toBeInTheDocument()
+    expect(screen.queryByRole('form')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Change email' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Change password' }))
+    expect(screen.queryByRole('form', { name: 'Change email' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Change email' }))
+    expect(screen.queryByRole('form', { name: 'Change password' })).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'my password' } })
+    fireEvent.change(screen.getByLabelText('New email'), { target: { value: ' New@Example.com ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send link' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('We sent a link to New@Example.com.')
+    fireEvent.click(screen.getByRole('button', { name: 'Change password' }))
+    expect(screen.getByRole('status')).toHaveTextContent('We sent a link to New@Example.com.')
+    expect(JSON.parse(String(sent(fetch, 'POST', '/api/auth/email/change')?.body))).toEqual({ current_password: 'my password', new_email: 'New@Example.com' })
+    expect(screen.getByText('maya@example.com')).toBeInTheDocument()
+  })
+
   it('keeps one contact’s editor open when another is opened', async () => {
     renderPage()
 
