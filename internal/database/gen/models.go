@@ -43,6 +43,7 @@ type AuthToken struct {
 	CreatedAt    time.Time
 	FromPersonID *uuid.UUID
 	SentByUserID *uuid.UUID
+	NewEmail     *string
 }
 
 type ContactMethod struct {

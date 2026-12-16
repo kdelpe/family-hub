@@ -97,3 +97,7 @@ FOR SHARE OF u;
 
 -- name: GetUserFirstName :one
 SELECT p.first_name FROM users u JOIN persons p ON p.id = u.person_id AND p.deleted_at IS NULL WHERE u.id = @id;
+
+-- Keeps the password, unlike ChangeEmail: the person proved it and confirmed the new address (§5).
+-- name: ChangeOwnEmail :exec
+UPDATE users SET email = @email, email_stop_token = gen_random_uuid() WHERE id = @id;

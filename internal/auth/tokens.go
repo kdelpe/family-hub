@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -66,7 +67,7 @@ type LinkPreview struct {
 
 // PreviewLink says what an invite or reset link is for, without using it.
 func (s *Service) PreviewLink(ctx context.Context, token string) (LinkPreview, error) {
-	found, err := s.usableToken(ctx, token)
+	found, err := s.usableToken(ctx, token, purposeInvite, purposePasswordReset)
 	if err != nil {
 		return LinkPreview{}, err
 	}
@@ -92,8 +93,8 @@ func FullName(first string, last *string) string {
 	return first + " " + *last
 }
 
-// usableToken finds a link that works now; using it re-checks under the user's row lock.
-func (s *Service) usableToken(ctx context.Context, token string) (gen.GetUsableTokenRow, error) {
+// usableToken finds a link that works now for one of purposes; using it re-checks under the user's row lock.
+func (s *Service) usableToken(ctx context.Context, token string, purposes ...string) (gen.GetUsableTokenRow, error) {
 	raw, ok := decodeToken(token)
 	if !ok {
 		return gen.GetUsableTokenRow{}, ErrInvalidToken
@@ -104,6 +105,8 @@ func (s *Service) usableToken(ctx context.Context, token string) (gen.GetUsableT
 		return gen.GetUsableTokenRow{}, ErrInvalidToken
 	case err != nil:
 		return gen.GetUsableTokenRow{}, fmt.Errorf("find token: %w", err)
+	case !slices.Contains(purposes, found.Purpose):
+		return gen.GetUsableTokenRow{}, ErrInvalidToken
 	}
 	return found, nil
 }
@@ -123,7 +126,7 @@ func (s *Service) SetPasswordWithToken(ctx context.Context, in SetPasswordInput)
 }
 
 func (s *Service) setPasswordWithToken(ctx context.Context, in SetPasswordInput) (User, error) {
-	found, err := s.usableToken(ctx, in.Token)
+	found, err := s.usableToken(ctx, in.Token, purposeInvite, purposePasswordReset)
 	if err != nil {
 		return User{}, err
 	}
