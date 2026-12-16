@@ -191,7 +191,12 @@ func (e *EmailChanges) checkLinkPassword(ctx context.Context, found gen.GetUsabl
 	case !errors.Is(err, ErrInvalidCredentials):
 		return verified, err
 	}
-	return verified, e.countWrongPassword(ctx, found)
+	err = e.countWrongPassword(ctx, found)
+	// Its own deadline (the request's is dropped) can pass before the lock timeout: still a retryable busy.
+	if errors.Is(err, context.DeadlineExceeded) {
+		return verified, ErrBusy
+	}
+	return verified, err
 }
 
 // countWrongPassword counts one wrong guess and, at the fifth, voids the link in the same short transaction. It outlives
