@@ -184,6 +184,28 @@ describe('ConfirmEmail', () => {
     expect(client.getQueryData(['persons'])).toEqual(['theirs'])
   })
 
+  it('ignores a delayed answer about the old account when another tab signed in meanwhile', async () => {
+    const client = new QueryClient()
+    client.setQueryData(['auth', 'me'], { id: 'a', email: 'a@example.com' })
+    renderAt('/auth/confirm-email#t=abc', { status: 200, body: { email: 'new@example.com' } }, client)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        if (!String(input).endsWith('/auth/me')) {
+          return Promise.resolve(Response.json({ email: 'new@example.com' }))
+        }
+        startSession(client, { id: 'b', email: 'b@example.com' } as User)
+        client.setQueryData(['persons'], ['theirs'])
+        return Promise.resolve(Response.json({ id: 'a', email: 'a@example.com' }))
+      }),
+    )
+
+    confirmWith('my password')
+
+    expect(await screen.findByRole('heading', { name: 'Your email is changed' })).toBeInTheDocument()
+    expect(client.getQueryData(['persons'])).toEqual(['theirs'])
+  })
+
   it('asks for the current password before sending anything', () => {
     const { fetch } = renderAt('/auth/confirm-email#t=abc', { status: 200, body: { email: 'new@example.com' } })
 

@@ -43,17 +43,11 @@ function ConfirmLink({ token }: { token: string }) {
     onSuccess: async ({ email }) => {
       const since = sessionGeneration()
       // That login's sessions are gone, so anyone still signed in here is someone else. Only a clear 401 means nobody.
-      const here = await me().then(
-        (user) => {
-          // Another account than this tab knew (a missed sign-in elsewhere): what it fetched isn't theirs.
-          const known = queryClient.getQueryData<User>(authKeys.me)
-          if (known && known.id !== user.id) {
-            endSessionUnderPage(queryClient)
-          }
-          return 'someone' as const
-        },
-        (error: unknown) => (error instanceof ApiError && error.status === 401 ? ('nobody' as const) : ('unsure' as const)),
+      const answer = await me().then(
+        (user) => ({ here: 'someone' as const, user }),
+        (error: unknown) => ({ here: error instanceof ApiError && error.status === 401 ? ('nobody' as const) : ('unsure' as const), user: null }),
       )
+      const { here } = answer
       // Another tab signed someone in meanwhile: this answer is stale, so it's only said to be done.
       if (!sameSession(since)) {
         if (shown.current) {
@@ -62,8 +56,10 @@ function ConfirmLink({ token }: { token: string }) {
         return
       }
       if (here !== 'nobody') {
-        // Unsure: what was fetched here may be that login's, so it's read again; the cookie and page stay.
-        if (here === 'unsure') {
+        // Unsure, or another account than this tab knew (a missed sign-in elsewhere): what it fetched may not be theirs,
+        // so it's read again; the cookie and page stay.
+        const known = queryClient.getQueryData<User>(authKeys.me)
+        if (here === 'unsure' || (answer.user && known && known.id !== answer.user.id)) {
           endSessionUnderPage(queryClient)
         }
         if (shown.current) {
