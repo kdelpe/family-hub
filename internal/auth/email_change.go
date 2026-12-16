@@ -9,7 +9,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/rs/zerolog"
 
 	"github.com/kdelpe/family-hub/internal/database/gen"
 	"github.com/kdelpe/family-hub/internal/mail"
@@ -23,6 +22,7 @@ const (
 	// Successful requests per login, so the form can't send mail to address after address.
 	emailChangesPerUser       = 5
 	emailChangesPerUserWindow = time.Hour
+	emailChangeCleanupWait    = 5 * time.Second
 	emailChangeSubject        = "Confirm your new email for the family hub"
 	emailChangeBody           = `Bonjou,
 
@@ -54,10 +54,12 @@ type EmailChanges struct {
 	mailer  mail.Mailer
 	baseURL string
 	perUser *ratelimit.Limiter
+	// How long the older links' cleanup may wait, after the send.
+	cleanupWait time.Duration
 }
 
 func NewEmailChanges(svc *Service, mailer mail.Mailer, baseURL string) *EmailChanges {
-	return &EmailChanges{svc: svc, mailer: mailer, baseURL: baseURL, perUser: ratelimit.New(emailChangesPerUser, emailChangesPerUserWindow)}
+	return &EmailChanges{svc: svc, mailer: mailer, baseURL: baseURL, perUser: ratelimit.New(emailChangesPerUser, emailChangesPerUserWindow), cleanupWait: emailChangeCleanupWait}
 }
 
 // Request checks the password and mails a confirmation link to the new address; nothing changes until it's used.
@@ -88,9 +90,16 @@ func (e *EmailChanges) Request(ctx context.Context, in ChangeEmailInput) error {
 	if err := e.mailer.Send(ctx, mail.Message{To: newEmail, Subject: emailChangeSubject, Body: body}); err != nil {
 		return fmt.Errorf("%w: %w", ErrEmailNotSent, err)
 	}
-	if err := gen.New(e.svc.pool).DeleteOlderEmailChanges(ctx, gen.DeleteOlderEmailChangesParams{UserID: in.UserID, KeepHash: tokenHash}); err != nil {
-		// The newer link went out; an older one left working is harmless and expires.
-		zerolog.Ctx(ctx).Warn().Err(err).Msg("delete older email change links")
+	// Bounded on its own: the send's context can no longer be canceled.
+	cleanupCtx, cancel := context.WithTimeout(ctx, e.cleanupWait)
+	defer cancel()
+	// Not best effort: an older link left working could still switch to the old choice and void this one.
+	err = gen.New(e.svc.pool).DeleteOlderEmailChanges(cleanupCtx, gen.DeleteOlderEmailChangesParams{UserID: in.UserID, KeepHash: tokenHash})
+	switch {
+	case errors.Is(err, context.DeadlineExceeded):
+		return ErrBusy
+	case err != nil:
+		return BusyIfContended(fmt.Errorf("delete older email change links: %w", err))
 	}
 	return nil
 }

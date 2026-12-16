@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -258,4 +259,30 @@ func TestOverlappingEmailChangesLeaveTheNewerLink(t *testing.T) {
 	assert.Equal(t, 1, count(t, pool, `SELECT count(*) FROM auth_tokens WHERE purpose = 'email_change'`))
 	_, err = NewEmailChanges(svc, mailmocks.NewMailer(t), testBaseURL).Confirm(t.Context(), confirmLink(t, secondBody), "")
 	assert.NoError(t, err, "the newer link still works")
+}
+
+func TestAStuckCleanupSaysTryAgain(t *testing.T) {
+	svc, pool, userID := withTestUser(t)
+	older, session := requestedChange(t, svc, pool, userID)
+	// Another transaction holds the older link's row, so the cleanup after the next send can't delete it.
+	tx, err := pool.Begin(t.Context())
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = tx.Rollback(context.Background()) })
+	_, err = tx.Exec(t.Context(), `SELECT 1 FROM auth_tokens WHERE token_hash = $1 FOR UPDATE`, hashOf(t, older))
+	require.NoError(t, err)
+	mailer := mailmocks.NewMailer(t)
+	mailer.EXPECT().Send(mock.Anything, mock.Anything).Return(nil).Once()
+	changes := NewEmailChanges(svc, mailer, testBaseURL)
+	changes.cleanupWait = 100 * time.Millisecond
+
+	err = changes.Request(t.Context(), ChangeEmailInput{UserID: userID, SessionToken: session, CurrentPassword: testPassword, NewEmail: "other@example.com"})
+
+	assert.ErrorIs(t, err, ErrBusy, "the page says to try again rather than leave the older link working")
+}
+
+func hashOf(t *testing.T, token string) []byte {
+	t.Helper()
+	raw, ok := decodeToken(token)
+	require.True(t, ok)
+	return hashToken(raw)
 }
