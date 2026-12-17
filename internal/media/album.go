@@ -57,7 +57,9 @@ func (s *Service) Album(ctx context.Context, eventID uuid.UUID) ([]AlbumItem, er
 	items := make([]AlbumItem, 0, len(rows))
 	for _, row := range rows {
 		key := row.StorageKey
-		if display := variantKey(row.Variants, displayVariant); display != "" {
+		display := variantKey(row.Variants, displayVariant)
+		hasDisplay := display != ""
+		if hasDisplay {
 			key = display
 		}
 		url, err := s.store.PresignGet(ctx, key)
@@ -68,11 +70,7 @@ func (s *Service) Album(ctx context.Context, eventID uuid.UUID) ([]AlbumItem, er
 		if people == nil {
 			people = []Person{}
 		}
-		items = append(items, AlbumItem{URL: url, Media: Media{
-			ID: row.ID, EventID: row.EventID, Kind: row.Kind, MimeType: row.MimeType, SizeBytes: row.SizeBytes,
-			Caption: row.Caption, Width: row.Width, Height: row.Height,
-			HasDisplay: variantKey(row.Variants, displayVariant) != "", People: people, CreatedAt: row.CreatedAt,
-		}})
+		items = append(items, AlbumItem{URL: url, Media: toMedia(row.ID, row.EventID, row.Kind, row.MimeType, row.SizeBytes, row.Caption, row.Width, row.Height, hasDisplay, people, row.CreatedAt)})
 	}
 	return items, nil
 }
@@ -86,13 +84,14 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, patch Patch) (Media,
 	if patch.PersonIDs.Set {
 		in.PersonIDs = patch.PersonIDs.Value
 	}
-	in, err := normalizeConfirm(in)
-	if err != nil {
-		return Media{}, err
-	}
 	var media Media
-	err = s.write(ctx, "update media", func(q *gen.Queries) error {
+	err := s.write(ctx, "update media", func(q *gen.Queries) error {
+		// Locked first, so a missing photo or a profile picture is not found whatever was sent.
 		if err := lockEventMedia(ctx, q, id); err != nil {
+			return err
+		}
+		in, err := normalizeConfirm(in)
+		if err != nil {
 			return err
 		}
 		if patch.Caption.Set {
@@ -101,7 +100,10 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, patch Patch) (Media,
 			}
 		}
 		if patch.PersonIDs.Set {
-			if err := retag(ctx, q, id, in.PersonIDs); err != nil {
+			if err := q.ClearMediaTags(ctx, id); err != nil {
+				return fmt.Errorf("clear tags: %w", err)
+			}
+			if err := tag(ctx, q, id, in.PersonIDs); err != nil {
 				return err
 			}
 		}
@@ -138,23 +140,21 @@ func lockEventMedia(ctx context.Context, q *gen.Queries, id uuid.UUID) error {
 	return nil
 }
 
-func retag(ctx context.Context, q *gen.Queries, id uuid.UUID, people []uuid.UUID) error {
-	if len(people) > 0 {
-		found, err := q.LockPersonsToTag(ctx, people)
-		if err != nil {
-			return fmt.Errorf("lock people to tag: %w", err)
-		}
-		if len(found) != len(people) {
-			return fmt.Errorf("%w: someone tagged isn't in the tree", ErrInvalid)
-		}
+// tag adds people to a photo once each is checked to be in the tree, and held there until commit.
+func tag(ctx context.Context, q *gen.Queries, id uuid.UUID, people []uuid.UUID) error {
+	if len(people) == 0 {
+		return nil
 	}
-	if err := q.ClearMediaTags(ctx, id); err != nil {
-		return fmt.Errorf("clear tags: %w", err)
+	found, err := q.LockPersonsToTag(ctx, people)
+	if err != nil {
+		return fmt.Errorf("lock people to tag: %w", err)
 	}
-	if len(people) > 0 {
-		if err := q.AddMediaTags(ctx, gen.AddMediaTagsParams{MediaID: id, PersonIds: people}); err != nil {
-			return fmt.Errorf("tag media: %w", err)
-		}
+	if len(found) != len(people) {
+		return fmt.Errorf("%w: someone tagged isn't in the tree", ErrInvalid)
+	}
+	// A deleted person's tag is kept by ClearMediaTags; they can't be sent again until restored, so no clash.
+	if err := q.AddMediaTags(ctx, gen.AddMediaTagsParams{MediaID: id, PersonIds: people}); err != nil {
+		return fmt.Errorf("tag media: %w", err)
 	}
 	return nil
 }

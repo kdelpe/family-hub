@@ -235,23 +235,12 @@ func (s *Service) confirm(ctx context.Context, uploaderID, id uuid.UUID, in Conf
 				return err
 			}
 		}
-		if len(in.PersonIDs) > 0 {
-			found, err := q.LockPersonsToTag(ctx, in.PersonIDs)
-			if err != nil {
-				return fmt.Errorf("lock people to tag: %w", err)
-			}
-			if len(found) != len(in.PersonIDs) {
-				return fmt.Errorf("%w: someone tagged isn't in the tree", ErrInvalid)
-			}
-		}
 		err = q.ConfirmMedia(ctx, gen.ConfirmMediaParams{ID: id, Caption: in.Caption, Width: in.Width, Height: in.Height})
 		if err != nil {
 			return fmt.Errorf("confirm media: %w", err)
 		}
-		if len(in.PersonIDs) > 0 {
-			if err := q.AddMediaTags(ctx, gen.AddMediaTagsParams{MediaID: id, PersonIds: in.PersonIDs}); err != nil {
-				return fmt.Errorf("tag media: %w", err)
-			}
+		if err := tag(ctx, q, id, in.PersonIDs); err != nil {
+			return err
 		}
 		media, err = get(ctx, q, id)
 		return err
@@ -350,11 +339,17 @@ func get(ctx context.Context, q *gen.Queries, id uuid.UUID) (Media, error) {
 	for _, t := range tags {
 		people = append(people, Person(t))
 	}
+	return toMedia(row.ID, row.EventID, row.Kind, row.MimeType, row.SizeBytes, row.Caption, row.Width, row.Height,
+		variantKey(row.Variants, displayVariant) != "", people, row.CreatedAt), nil
+}
+
+// toMedia is the one place a row becomes Media, so a photo reads the same alone and in its album.
+func toMedia(id uuid.UUID, eventID *uuid.UUID, kind, mimeType string, size int64, caption *string, width, height *int32,
+	hasDisplay bool, people []Person, createdAt time.Time) Media {
 	return Media{
-		ID: row.ID, EventID: row.EventID, Kind: row.Kind, MimeType: row.MimeType, SizeBytes: row.SizeBytes,
-		Caption: row.Caption, Width: row.Width, Height: row.Height, HasDisplay: variantKey(row.Variants, displayVariant) != "",
-		People: people, CreatedAt: row.CreatedAt,
-	}, nil
+		ID: id, EventID: eventID, Kind: kind, MimeType: mimeType, SizeBytes: size, Caption: caption, Width: width,
+		Height: height, HasDisplay: hasDisplay, People: people, CreatedAt: createdAt,
+	}
 }
 
 func variantKey(variants []byte, name string) string {

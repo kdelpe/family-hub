@@ -27,9 +27,11 @@ func (q *Queries) AddMediaTags(ctx context.Context, arg AddMediaTagsParams) erro
 }
 
 const clearMediaTags = `-- name: ClearMediaTags :exec
-DELETE FROM media_tags WHERE media_id = $1
+DELETE FROM media_tags mt USING persons p
+WHERE mt.media_id = $1 AND p.id = mt.person_id AND p.deleted_at IS NULL
 `
 
+// Deleted people's tags stay: nobody can see them to send them back, and they return if the person is restored.
 func (q *Queries) ClearMediaTags(ctx context.Context, mediaID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, clearMediaTags, mediaID)
 	return err
@@ -180,7 +182,7 @@ func (q *Queries) GetPendingMedia(ctx context.Context, id uuid.UUID) (GetPending
 const listEventMedia = `-- name: ListEventMedia :many
 SELECT id, event_id, kind, storage_key, mime_type, size_bytes, caption, variants, width, height, created_at
 FROM media
-WHERE event_id = $1 AND status = 'ready' AND deleted_at IS NULL
+WHERE event_id = $1 AND status = 'ready' AND deleted_at IS NULL AND NOT for_story
 ORDER BY created_at, id
 `
 
@@ -198,7 +200,8 @@ type ListEventMediaRow struct {
 	CreatedAt  time.Time
 }
 
-// An event's album, in the order photos were added: the first is its cover (design notes §4.5a).
+// An event's album, in the order photos were added: the first is its cover (design notes §4.5a). A story's
+// recording stays out, since it's private until the story is published (§9.6).
 func (q *Queries) ListEventMedia(ctx context.Context, eventID *uuid.UUID) ([]ListEventMediaRow, error) {
 	rows, err := q.db.Query(ctx, listEventMedia, eventID)
 	if err != nil {
@@ -236,7 +239,7 @@ SELECT mt.media_id, p.id, p.first_name, p.last_name, p.nickname
 FROM media_tags mt
 JOIN media m ON m.id = mt.media_id
 JOIN persons p ON p.id = mt.person_id AND p.deleted_at IS NULL
-WHERE m.event_id = $1 AND m.status = 'ready' AND m.deleted_at IS NULL
+WHERE m.event_id = $1 AND m.status = 'ready' AND m.deleted_at IS NULL AND NOT m.for_story
 ORDER BY lower(p.search_name), p.id
 `
 
@@ -331,12 +334,12 @@ func (q *Queries) LockEventForMedia(ctx context.Context, id uuid.UUID) (uuid.UUI
 const lockEventMedia = `-- name: LockEventMedia :one
 SELECT m.id FROM media m
 JOIN events e ON e.id = m.event_id AND e.deleted_at IS NULL
-WHERE m.id = $1 AND m.status = 'ready' AND m.deleted_at IS NULL
-FOR NO KEY UPDATE OF m
+WHERE m.id = $1 AND m.status = 'ready' AND m.deleted_at IS NULL AND NOT m.for_story
+FOR NO KEY UPDATE OF m FOR SHARE OF e
 `
 
 // Only an event's photo, never a profile picture: those change through the avatar routes, which keep
-// persons.avatar_media_id in step.
+// persons.avatar_media_id in step. The event is held too, so it can't be deleted meanwhile.
 func (q *Queries) LockEventMedia(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, lockEventMedia, id)
 	var id_2 uuid.UUID

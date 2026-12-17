@@ -1,6 +1,7 @@
 package media
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -108,11 +109,29 @@ func TestUpdateAndDeleteMedia(t *testing.T) {
 		})
 	}
 
+	t.Run("a deleted person's tag survives an edit and returns with them", func(t *testing.T) {
+		_, err := svc.Update(t.Context(), up.MediaID, Patch{PersonIDs: family.Opt[[]uuid.UUID]{Set: true, Value: []uuid.UUID{rosa, jean}}})
+		require.NoError(t, err)
+		_, err = pool.Exec(t.Context(), `UPDATE persons SET deleted_at = now() WHERE id = $1`, jean)
+		require.NoError(t, err)
+
+		_, err = svc.Update(t.Context(), up.MediaID, Patch{PersonIDs: family.Opt[[]uuid.UUID]{Set: true, Value: []uuid.UUID{rosa}}})
+		require.NoError(t, err)
+		_, err = pool.Exec(t.Context(), `UPDATE persons SET deleted_at = NULL WHERE id = $1`, jean)
+		require.NoError(t, err)
+
+		got, err := svc.Get(t.Context(), up.MediaID)
+		require.NoError(t, err)
+		assert.ElementsMatch(t, []uuid.UUID{rosa, jean}, []uuid.UUID{got.People[0].ID, got.People[1].ID})
+	})
+
 	t.Run("a profile picture can't be changed or deleted here", func(t *testing.T) {
 		avatar := setAvatar(t, svc, pool, family.Viewer{UserID: admin, IsAdmin: true}, rosa)
 
 		_, err := svc.Update(t.Context(), avatar, Patch{Caption: family.Opt[*string]{Set: true, Value: new("x")}})
 		assert.ErrorIs(t, err, ErrNotFound)
+		_, err = svc.Update(t.Context(), avatar, Patch{Caption: family.Opt[*string]{Set: true, Value: new(strings.Repeat("x", maxCaptionLength+1))}})
+		assert.ErrorIs(t, err, ErrNotFound, "not found, whatever was sent")
 		assert.ErrorIs(t, svc.Delete(t.Context(), avatar), ErrNotFound)
 		assert.Equal(t, &avatar, avatarOf(t, pool, rosa), "still her picture")
 	})

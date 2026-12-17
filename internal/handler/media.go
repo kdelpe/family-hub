@@ -179,9 +179,14 @@ func (m *Media) URL(w http.ResponseWriter, r *http.Request) {
 
 // List answers ?event_id= with that event's album, each photo with its display link. Other filters aren't built.
 func (m *Media) List(w http.ResponseWriter, r *http.Request) {
-	eventID, err := uuid.Parse(r.URL.Query().Get("event_id"))
-	if err != nil {
+	raw := r.URL.Query().Get("event_id")
+	if raw == "" {
 		httpx.Error(w, http.StatusBadRequest, "validation_error", "event_id is required")
+		return
+	}
+	eventID, err := uuid.Parse(raw)
+	if err != nil {
+		httpx.Error(w, http.StatusNotFound, "not_found", media.ErrEventNotFound.Error())
 		return
 	}
 	items, err := m.svc.Album(r.Context(), eventID)

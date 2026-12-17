@@ -270,13 +270,15 @@ func TestListMedia(t *testing.T) {
 			wantBody: `{"media":[` + strings.TrimSuffix(testMediaBody, "}") + `,"url":"https://media.example.com/d?sig"}]}`},
 		{name: "a missing or deleted event", query: "?event_id=" + testEventID.String(), albumErr: media.ErrEventNotFound,
 			wantStatus: http.StatusNotFound, wantBody: `{"error":{"code":"not_found","message":"event not found"}}`},
+		{name: "not an id", query: "?event_id=abc", wantStatus: http.StatusNotFound,
+			wantBody: `{"error":{"code":"not_found","message":"event not found"}}`},
 		{name: "no event", query: "", wantStatus: http.StatusBadRequest,
 			wantBody: `{"error":{"code":"validation_error","message":"event_id is required"}}`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			svc := mocks.NewMediaService(t)
-			if tt.query != "" {
+			if strings.Contains(tt.query, testEventID.String()) {
 				svc.EXPECT().Album(mock.Anything, testEventID).Return([]media.AlbumItem{{Media: testMedia, URL: "https://media.example.com/d?sig"}}, tt.albumErr)
 			}
 			req := httptest.NewRequest(http.MethodGet, "/api/media"+tt.query, nil)
