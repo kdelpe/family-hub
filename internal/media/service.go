@@ -187,6 +187,11 @@ func breaksLine(r rune) bool {
 
 // Confirm checks the bucket holds exactly what was signed for, then shows the photo. Only its uploader confirms.
 func (s *Service) Confirm(ctx context.Context, uploaderID, id uuid.UUID, in ConfirmInput) (Media, error) {
+	return s.confirm(ctx, uploaderID, id, in, nil)
+}
+
+// confirm runs then, if given, in the same transaction once the photo is ready.
+func (s *Service) confirm(ctx context.Context, uploaderID, id uuid.UUID, in ConfirmInput, then func(q *gen.Queries) error) (Media, error) {
 	row, err := gen.New(s.pool).GetPendingMedia(ctx, id)
 	// Anyone else's is not found, whatever they send.
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && (row.UploaderID == nil || *row.UploaderID != uploaderID)) {
@@ -239,6 +244,11 @@ func (s *Service) Confirm(ctx context.Context, uploaderID, id uuid.UUID, in Conf
 		if len(in.PersonIDs) > 0 {
 			if err := q.AddMediaTags(ctx, gen.AddMediaTagsParams{MediaID: id, PersonIds: in.PersonIDs}); err != nil {
 				return fmt.Errorf("tag media: %w", err)
+			}
+		}
+		if then != nil {
+			if err := then(q); err != nil {
+				return err
 			}
 		}
 		media, err = get(ctx, q, id)
