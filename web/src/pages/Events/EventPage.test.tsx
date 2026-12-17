@@ -389,5 +389,50 @@ describe('EventPage', () => {
       expect(remove).toHaveBeenCalledWith('m2')
       expect(await screen.findByRole('dialog', { name: /photo 2 of 2$/ })).toBeInTheDocument()
     })
+
+    it('opens a link to a photo no longer in the album onto the event, and says so', async () => {
+      const router = renderAt('/events/thanks?photo=gone', { album: three() })
+
+      expect(await screen.findByText('That photo isn’t in this album any more.')).toBeInTheDocument()
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(router.state.location.search).toBe('')
+    })
+
+    it('keeps an admin on the photo being edited: no moving along, and Esc closes only the panel', async () => {
+      renderAt('/events/thanks?photo=m2', { role: 'admin', album: three() })
+      fireEvent.click(await screen.findByRole('button', { name: 'Edit caption and people' }))
+
+      expect(screen.queryByRole('button', { name: 'Next photo' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('list', { name: 'All photos' })).not.toBeInTheDocument()
+      fireEvent.keyDown(viewer(), { key: 'ArrowRight' })
+      expect(screen.getByRole('dialog', { name: /photo 2 of 3$/ })).toBeInTheDocument()
+
+      fireEvent.keyDown(screen.getByLabelText('Caption'), { key: 'Escape' })
+
+      await waitFor(() => expect(screen.queryByRole('heading', { name: 'Edit photo' })).not.toBeInTheDocument())
+      expect(screen.getByRole('dialog', { name: /photo 2 of 3$/ })).toBeInTheDocument()
+    })
+
+    it('doesn’t reopen the edit panel on a photo closed while editing', async () => {
+      renderAt('/events/thanks', { role: 'admin', album: three() })
+      fireEvent.click(screen.getByRole('button', { name: 'Photo 2' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Edit caption and people' }))
+
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      fireEvent.click(screen.getByRole('button', { name: 'Photo 2' }))
+
+      await screen.findByRole('dialog')
+      expect(screen.queryByRole('heading', { name: 'Edit photo' })).not.toBeInTheDocument()
+    })
+
+    it('leaves a video’s arrow keys to the video', async () => {
+      renderAt('/events/thanks?photo=m2', { album: [photo(1), photo(2, { kind: 'video', caption: 'The toast' }), photo(3)] })
+      await screen.findByRole('dialog')
+
+      fireEvent.keyDown(within(viewer()).getByLabelText('The toast'), { key: 'ArrowRight' })
+
+      expect(screen.getByRole('dialog', { name: /photo 2 of 3$/ })).toBeInTheDocument()
+    })
   })
 })

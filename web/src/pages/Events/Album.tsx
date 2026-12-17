@@ -31,7 +31,7 @@ export function useAlbum(eventID: string | null) {
   })
 }
 
-function useRefreshOnError(album: Album, eventID: string) {
+export function useRefreshOnError(album: Album, eventID: string) {
   const queryClient = useQueryClient()
   return () => {
     if (Date.now() - album.dataUpdatedAt > linksRetryAfter) {
@@ -69,9 +69,16 @@ export function AlbumCover({ album, title, eventID }: { album: Album; title: str
 function Shown({ item, alt, onError, className }: { item: AlbumItem; alt: string; onError: () => void; className?: string }) {
   const open = useOpenPhoto()
   return (
-    <button type="button" onClick={() => open(item.id)} className={`${styles.opens} ${className ?? ''}`}>
+    <button type="button" data-photo={item.id} onClick={() => open(item.id)} className={`${styles.opens} ${className ?? ''}`}>
       {item.kind === 'video' ? (
-        <video src={item.url} aria-label={alt} preload="metadata" onError={onError} />
+        <>
+          <video src={item.url} aria-label={alt} preload="metadata" onError={onError} />
+          <span className={styles.plays} aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M8 5v14l11-7z" />
+            </svg>
+          </span>
+        </>
       ) : (
         <img src={item.url} alt={alt} draggable={false} onError={onError} />
       )}
