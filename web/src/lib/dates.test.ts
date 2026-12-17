@@ -32,6 +32,7 @@ describe('lifespan', () => {
     death_date_precision: null,
     is_deceased: true,
     bio: null,
+    avatar_media_id: null,
     ...over,
   })
 

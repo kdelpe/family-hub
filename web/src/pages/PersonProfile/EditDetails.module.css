@@ -154,3 +154,14 @@
   cursor: default;
 }
 
+
+.photo {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: var(--avatar);
+  display: grid;
+  place-items: center;
+  font-family: var(--font-serif);
+  font-size: 32px;
+}

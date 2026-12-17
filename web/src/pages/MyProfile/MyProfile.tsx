@@ -7,6 +7,8 @@ import { type Person, personKeys, updateOwnProfile, updatePerson } from '../../a
 import { treeKeys } from '../../api/tree'
 import { bornOn } from '../../lib/dates'
 import { refusedMessage } from '../../lib/errorMessage'
+import { Picture } from '../../components/Picture/Picture'
+import { PhotoPicker } from '../../components/PhotoPicker/PhotoPicker'
 import { completeName, initials, maxNameLength } from '../../lib/names'
 import { refreshPersonViews } from '../../lib/personViews'
 import { useSignedIn } from '../../lib/useSignedIn'
@@ -181,7 +183,7 @@ export function Who({
     <div className={styles.who}>
       {/* A pointer shortcut to the edit control, so keyboards and screen readers meet one control, not two. */}
       <button type="button" onClick={onEdit} tabIndex={-1} aria-hidden="true" className={styles.avatarButton}>
-        <span className={styles.avatar}>{initials(person)}</span>
+        <Picture mediaID={person.avatar_media_id} initials={initials(person)} className={styles.avatar} />
         {camera && <span className={styles.camera}>{cameraIcon}</span>}
       </button>
       <div className={styles.whoWords}>
@@ -291,12 +293,7 @@ function Details({ person }: { person: Person }) {
 
   return (
     <form noValidate onSubmit={onSubmit} aria-label="Your details" className={styles.who}>
-      <div className={styles.photo}>
-        <span aria-hidden="true" className={styles.avatar}>
-          {initials(person)}
-        </span>
-        <span className={styles.small}>Photos are coming soon.</span>
-      </div>
+      <PhotoPicker person={person} mine circle={styles.avatar} />
       <div className={styles.detailsFields}>
         <div className={styles.nameFields}>
           <div className={styles.field}>

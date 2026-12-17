@@ -1,0 +1,16 @@
+/* Without weight, so a caller's class may place the circle absolutely. */
+:where(.picture) {
+  position: relative;
+}
+
+.picture {
+  overflow: hidden;
+}
+
+.photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

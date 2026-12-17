@@ -17,6 +17,7 @@ export type Person = {
   death_date_precision: 'day' | 'month' | 'year' | 'circa' | null
   is_deceased: boolean
   bio: string | null
+  avatar_media_id: string | null
 }
 
 export const personKeys = {
@@ -50,7 +51,7 @@ export const updateOwnProfile = (
   fields: Partial<Pick<Person, 'first_name' | 'middle_name' | 'maiden_name' | 'last_name' | 'nickname' | 'birth_date' | 'birth_date_precision' | 'bio'>>,
 ) => api<Person>('PATCH', `/persons/${encodeURIComponent(id)}`, { body: fields })
 
-export type PersonChanges = Partial<Omit<Person, 'id'>>
+export type PersonChanges = Partial<Omit<Person, 'id' | 'avatar_media_id'>>
 
 // Admins may change anything about anyone; null clears a field.
 export const updatePerson = (id: string, changes: PersonChanges) =>

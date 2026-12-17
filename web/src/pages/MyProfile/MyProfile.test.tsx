@@ -30,6 +30,7 @@ const maya: Person = {
   death_date_precision: null,
   is_deceased: false,
   bio: 'Keeper of the family recipes.',
+  avatar_media_id: null,
 }
 
 const method = (over: Partial<ContactMethod> & Pick<ContactMethod, 'id' | 'kind' | 'value'>): ContactMethod => ({
@@ -287,7 +288,7 @@ describe('MyProfile', () => {
   })
 
   it('signs out from the account menu and forgets everything fetched', async () => {
-    const { client } = renderPage({ 'POST /api/auth/logout': { status: 204 } }, {}, maya, <AccountMenu initials="MP" name="Maya Pluviose" waiting={0} linked />)
+    const { client } = renderPage({ 'POST /api/auth/logout': { status: 204 } }, {}, maya, <AccountMenu pictureID={null} initials="MP" name="Maya Pluviose" waiting={0} linked />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Your account' }))
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
@@ -331,7 +332,7 @@ describe('MyProfile', () => {
   })
 
   it('counts a failed sign-out answer as signed out, since the cookie is already gone', async () => {
-    renderPage({ 'POST /api/auth/logout': { status: 500, body: { error: { code: 'internal', message: 'x' } } } }, {}, maya, <AccountMenu initials="MP" name="Maya Pluviose" waiting={0} linked />)
+    renderPage({ 'POST /api/auth/logout': { status: 500, body: { error: { code: 'internal', message: 'x' } } } }, {}, maya, <AccountMenu pictureID={null} initials="MP" name="Maya Pluviose" waiting={0} linked />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Your account' }))
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
@@ -357,7 +358,7 @@ describe('MyProfile', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit your name, birthday and photo' }))
     const form = within(screen.getByRole('form', { name: 'Your details' }))
-    expect(form.getByText('Photos are coming soon.')).toBeInTheDocument()
+    expect(form.getByRole('button', { name: 'Add a photo' })).toBeInTheDocument()
     expect(form.getByLabelText('First name')).toHaveValue('Maya')
     expect(form.getByLabelText('Birthday')).toHaveValue('1978-06-06')
     fireEvent.change(form.getByLabelText('Last name'), { target: { value: 'Pluviose-Jean ' } })
@@ -845,7 +846,7 @@ describe('Dark mode in the account panel', () => {
   })
 
   const openPanel = () => {
-    renderPage({}, {}, maya, <AccountMenu initials="MP" name="Maya Pluviose" waiting={0} linked />)
+    renderPage({}, {}, maya, <AccountMenu pictureID={null} initials="MP" name="Maya Pluviose" waiting={0} linked />)
     fireEvent.click(screen.getByRole('button', { name: 'Your account' }))
     return screen.getByRole('switch', { name: 'Dark mode' })
   }

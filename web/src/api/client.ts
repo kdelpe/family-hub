@@ -16,7 +16,7 @@ export class ApiError extends Error {
 // status 0: the request never got an answer (offline, server down).
 export const networkErrorStatus = 0
 
-type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE'
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
 type Options = {
   body?: unknown
