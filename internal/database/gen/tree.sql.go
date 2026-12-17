@@ -13,7 +13,7 @@ import (
 )
 
 const addedSince = `-- name: AddedSince :many
-SELECT id, first_name, last_name, nickname, created_at
+SELECT id, first_name, last_name, nickname, avatar_media_id, created_at
 FROM persons
 WHERE deleted_at IS NULL AND created_at >= $1 AND id IS DISTINCT FROM $2::uuid
 ORDER BY created_at DESC, id DESC
@@ -27,11 +27,12 @@ type AddedSinceParams struct {
 }
 
 type AddedSinceRow struct {
-	ID        uuid.UUID
-	FirstName string
-	LastName  *string
-	Nickname  *string
-	CreatedAt time.Time
+	ID            uuid.UUID
+	FirstName     string
+	LastName      *string
+	Nickname      *string
+	AvatarMediaID *uuid.UUID
+	CreatedAt     time.Time
 }
 
 // Not the viewer: their own arrival isn't news to them.
@@ -49,6 +50,7 @@ func (q *Queries) AddedSince(ctx context.Context, arg AddedSinceParams) ([]Added
 			&i.FirstName,
 			&i.LastName,
 			&i.Nickname,
+			&i.AvatarMediaID,
 			&i.CreatedAt,
 		); err != nil {
 			return nil, err
@@ -137,18 +139,19 @@ func (q *Queries) Ancestors(ctx context.Context, arg AncestorsParams) ([]Ancesto
 }
 
 const birthdaysOn = `-- name: BirthdaysOn :many
-SELECT id, first_name, last_name, nickname, to_char(birth_date, 'MM-DD')::text AS month_day
+SELECT id, first_name, last_name, nickname, avatar_media_id, to_char(birth_date, 'MM-DD')::text AS month_day
 FROM persons
 WHERE deleted_at IS NULL AND NOT is_deceased AND birth_date_precision = 'day'
   AND to_char(birth_date, 'MM-DD') = ANY($1::text[])
 `
 
 type BirthdaysOnRow struct {
-	ID        uuid.UUID
-	FirstName string
-	LastName  *string
-	Nickname  *string
-	MonthDay  string
+	ID            uuid.UUID
+	FirstName     string
+	LastName      *string
+	Nickname      *string
+	AvatarMediaID *uuid.UUID
+	MonthDay      string
 }
 
 // Living people whose birthday ("MM-DD") is one of the given days. Only the month and day leave the database,
@@ -167,6 +170,7 @@ func (q *Queries) BirthdaysOn(ctx context.Context, monthDays []string) ([]Birthd
 			&i.FirstName,
 			&i.LastName,
 			&i.Nickname,
+			&i.AvatarMediaID,
 			&i.MonthDay,
 		); err != nil {
 			return nil, err
@@ -358,7 +362,7 @@ func (q *Queries) FamilyParentLinks(ctx context.Context) ([]FamilyParentLinksRow
 }
 
 const treePersons = `-- name: TreePersons :many
-SELECT p.id, p.first_name, p.last_name, p.nickname, p.side, p.gender, p.is_deceased,
+SELECT p.id, p.first_name, p.last_name, p.nickname, p.side, p.gender, p.is_deceased, p.avatar_media_id,
   -- sqlc types a function result as never NULL, so no bio comes back as ''.
   coalesce(CASE WHEN length(p.bio) > 140 THEN rtrim(left(p.bio, 139), E' \t\r\n') || '…' ELSE p.bio END, '')::text AS bio_excerpt
 FROM persons p
@@ -367,14 +371,15 @@ ORDER BY lower(p.search_name), p.id
 `
 
 type TreePersonsRow struct {
-	ID         uuid.UUID
-	FirstName  string
-	LastName   *string
-	Nickname   *string
-	Side       *string
-	Gender     *string
-	IsDeceased bool
-	BioExcerpt string
+	ID            uuid.UUID
+	FirstName     string
+	LastName      *string
+	Nickname      *string
+	Side          *string
+	Gender        *string
+	IsDeceased    bool
+	AvatarMediaID *uuid.UUID
+	BioExcerpt    string
 }
 
 // No dates and no contacts: the tree never shows them, so they can't leak through it (§10).
@@ -395,6 +400,7 @@ func (q *Queries) TreePersons(ctx context.Context) ([]TreePersonsRow, error) {
 			&i.Side,
 			&i.Gender,
 			&i.IsDeceased,
+			&i.AvatarMediaID,
 			&i.BioExcerpt,
 		); err != nil {
 			return nil, err

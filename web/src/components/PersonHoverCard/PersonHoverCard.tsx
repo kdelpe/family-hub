@@ -3,11 +3,12 @@ import { m } from 'motion/react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 
+import { Picture } from '../Picture/Picture'
 import { fullName, initials } from '../../lib/names'
 import { useRelations } from '../../lib/useRelations'
 import styles from './PersonHoverCard.module.css'
 
-type Named = { id: string; first_name: string; last_name: string | null; nickname?: string | null }
+type Named = { id: string; first_name: string; last_name: string | null; nickname?: string | null; avatar_media_id?: string | null }
 
 // Mouse only, as Radix has it: the name it wraps is still the link to their profile for touch and keyboard.
 // The viewer comes from the page, which has already read it: a card mounted per hover shouldn't read it again.
@@ -35,9 +36,7 @@ function Card({ person, viewerId }: { person: Named; viewerId: string | null }) 
   return (
     <>
       <div className={styles.who}>
-        <span aria-hidden="true" className={styles.avatar}>
-          {initials(person)}
-        </span>
+        <Picture mediaID={person.avatar_media_id} initials={initials(person)} className={styles.avatar} />
         <span className={styles.words}>
           <strong>{fullName(person)}</strong>
           {person.nickname && <span className={styles.nickname}>“{person.nickname}”</span>}

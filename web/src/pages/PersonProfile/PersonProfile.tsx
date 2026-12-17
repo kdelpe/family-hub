@@ -305,9 +305,7 @@ function Family({
                 relative && (
                   <li key={id}>
                     <Link to={`/people/${id}`} className={id === freshId ? `${styles.card} ${styles.fresh}` : styles.card}>
-                      <span aria-hidden="true" className={styles.avatar}>
-                        {initials(relative)}
-                      </span>
+                      <Picture mediaID={relative.avatar_media_id} initials={initials(relative)} className={styles.avatar} />
                       <span className={styles.cardWords}>
                         <span className={styles.cardName}>{fullName(relative)}</span>
                         {text && <span className={styles.cardNote}>{text}</span>}

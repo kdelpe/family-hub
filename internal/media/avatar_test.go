@@ -1,6 +1,7 @@
 package media
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/google/uuid"
@@ -20,11 +21,16 @@ func TestSetAndReplaceAvatar(t *testing.T) {
 
 	first := setAvatar(t, svc, pool, self, rosa)
 	assert.Equal(t, &first, avatarOf(t, pool, rosa))
+	tree, err := family.NewService(pool).Tree(t.Context())
+	require.NoError(t, err)
+	inTree := slices.IndexFunc(tree.Persons, func(p family.TreePerson) bool { return p.ID == rosa })
+	require.NotEqual(t, -1, inTree)
+	assert.Equal(t, &first, tree.Persons[inTree].AvatarMediaID, "the tree, Members book, Home and Stories read the same column")
 
 	// An admin may change anyone's; the one replaced is soft-deleted, so it no longer shows.
 	second := setAvatar(t, svc, pool, family.Viewer{UserID: admin, IsAdmin: true}, rosa)
 	assert.Equal(t, &second, avatarOf(t, pool, rosa))
-	_, err := svc.Get(t.Context(), first)
+	_, err = svc.Get(t.Context(), first)
 	require.ErrorIs(t, err, ErrNotFound)
 
 	// Deleting the person hides their picture; restoring them brings it back.

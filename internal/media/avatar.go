@@ -75,6 +75,7 @@ func (s *Service) RemoveAvatar(ctx context.Context, viewer family.Viewer, person
 	})
 }
 
+// The only writer of persons.avatar_media_id, so it always names a ready photo and reads of people take it as is.
 func replaceAvatar(ctx context.Context, q *gen.Queries, personID uuid.UUID, mediaID *uuid.UUID) error {
 	old, err := q.LockPersonAvatar(ctx, personID)
 	if errors.Is(err, pgx.ErrNoRows) {

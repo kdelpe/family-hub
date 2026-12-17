@@ -10,6 +10,8 @@ export type TreePerson = {
   gender: 'male' | 'female' | 'other' | 'unknown' | null
   is_deceased: boolean
   bio_excerpt: string | null
+  // Always sent; optional only so the many tree fixtures needn't spell it out.
+  avatar_media_id?: string | null
 }
 
 export type TreeRelationship =

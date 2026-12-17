@@ -45,7 +45,7 @@ ORDER BY k.person_id, k.kind;
 -- The directory: every living person in the tree, for the Members book (design-notes §4.3), best matches first when searched.
 -- Search matches names only, never contact values (§5.2). The limit is a backstop well above any real family.
 -- name: DirectoryPersons :many
-SELECT p.id, p.first_name, p.last_name, p.nickname, p.side,
+SELECT p.id, p.first_name, p.last_name, p.nickname, p.side, p.avatar_media_id,
   EXISTS (SELECT 1 FROM users u WHERE u.person_id = p.id AND u.disabled_at IS NULL) AS has_account
 FROM persons p
 WHERE p.deleted_at IS NULL AND NOT p.is_deceased

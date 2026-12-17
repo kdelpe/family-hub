@@ -92,12 +92,13 @@ type Story struct {
 	edits    int32
 }
 
-// Person is a name only, so a story never shows a date or contact the viewer couldn't see.
+// Person is a name and picture only, so a story never shows a date or contact the viewer couldn't see.
 type Person struct {
-	ID        uuid.UUID
-	FirstName string
-	LastName  *string
-	Nickname  *string
+	ID            uuid.UUID
+	FirstName     string
+	LastName      *string
+	Nickname      *string
+	AvatarMediaID *uuid.UUID
 }
 
 // Chapter and Line start At seconds from the beginning of the recording.
@@ -555,7 +556,7 @@ func withPeople(ctx context.Context, q *gen.Queries, stories []Story) error {
 	}
 	for _, row := range rows {
 		s := &stories[at[row.StoryID]]
-		s.People = append(s.People, Person{ID: row.ID, FirstName: row.FirstName, LastName: row.LastName, Nickname: row.Nickname})
+		s.People = append(s.People, Person{ID: row.ID, FirstName: row.FirstName, LastName: row.LastName, Nickname: row.Nickname, AvatarMediaID: row.AvatarMediaID})
 	}
 	for i := range stories {
 		s := &stories[i]
@@ -627,7 +628,7 @@ func toStory(row gen.GetStoryRow) (Story, error) {
 		OtherPeople: row.OtherPeople, Featured: row.FeaturedAt != nil, CreatedBy: row.CreatedBy, CreatedAt: row.CreatedAt, edits: row.Revision,
 	}
 	if row.TellerID != nil {
-		story.Teller = &Person{ID: *row.TellerID, FirstName: *row.TellerFirstName, LastName: row.TellerLastName, Nickname: row.TellerNickname}
+		story.Teller = &Person{ID: *row.TellerID, FirstName: *row.TellerFirstName, LastName: row.TellerLastName, Nickname: row.TellerNickname, AvatarMediaID: row.TellerAvatarMediaID}
 	}
 	if err := decode(row.Chapters, row.Transcript, &story.Chapters, &story.Transcript); err != nil {
 		return Story{}, err

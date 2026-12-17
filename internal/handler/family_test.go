@@ -632,7 +632,7 @@ func TestTree(t *testing.T) {
 		wantBody   string
 	}{
 		{name: "people and links", tree: tree, wantStatus: http.StatusOK, wantBody: `{"persons":[{"id":"01890000-0000-7000-8000-0000000000aa",
-			"first_name":"Rosa","last_name":"Pierre","nickname":null,"side":null,"gender":null,"is_deceased":false,"bio_excerpt":"Born in Jacmel"}],
+			"first_name":"Rosa","last_name":"Pierre","nickname":null,"side":null,"gender":null,"is_deceased":false,"bio_excerpt":"Born in Jacmel","avatar_media_id":null}],
 			"relationships":[
 			{"id":"01890000-0000-7000-8000-0000000000bb","type":"parent_child","subtype":"biological","ended":false,
 			 "parent_id":"01890000-0000-7000-8000-0000000000aa","child_id":"01890000-0000-7000-8000-0000000000cc"},

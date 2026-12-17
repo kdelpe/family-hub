@@ -1,6 +1,6 @@
 -- No dates and no contacts: the tree never shows them, so they can't leak through it (§10).
 -- name: TreePersons :many
-SELECT p.id, p.first_name, p.last_name, p.nickname, p.side, p.gender, p.is_deceased,
+SELECT p.id, p.first_name, p.last_name, p.nickname, p.side, p.gender, p.is_deceased, p.avatar_media_id,
   -- sqlc types a function result as never NULL, so no bio comes back as ''.
   coalesce(CASE WHEN length(p.bio) > 140 THEN rtrim(left(p.bio, 139), E' \t\r\n') || '…' ELSE p.bio END, '')::text AS bio_excerpt
 FROM persons p
@@ -78,14 +78,14 @@ LIMIT 1;
 -- name: BirthdaysOn :many
 -- Living people whose birthday ("MM-DD") is one of the given days. Only the month and day leave the database,
 -- never the year (§5.3).
-SELECT id, first_name, last_name, nickname, to_char(birth_date, 'MM-DD')::text AS month_day
+SELECT id, first_name, last_name, nickname, avatar_media_id, to_char(birth_date, 'MM-DD')::text AS month_day
 FROM persons
 WHERE deleted_at IS NULL AND NOT is_deceased AND birth_date_precision = 'day'
   AND to_char(birth_date, 'MM-DD') = ANY(@month_days::text[]);
 
 -- name: AddedSince :many
 -- Not the viewer: their own arrival isn't news to them.
-SELECT id, first_name, last_name, nickname, created_at
+SELECT id, first_name, last_name, nickname, avatar_media_id, created_at
 FROM persons
 WHERE deleted_at IS NULL AND created_at >= @since AND id IS DISTINCT FROM sqlc.narg(viewer_person_id)::uuid
 ORDER BY created_at DESC, id DESC

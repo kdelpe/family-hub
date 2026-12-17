@@ -256,7 +256,7 @@ func TestDirectory(t *testing.T) {
 		wantBody   string
 	}{
 		{name: "each person with what the viewer may see", query: "maya", entries: []contacts.DirectoryEntry{entry}, wantStatus: http.StatusOK,
-			wantBody: `{"people":[{"id":"` + testPersonID.String() + `","first_name":"Maya","last_name":"Pluviose","nickname":null,"side":"paternal","has_account":true,"contacts":[` +
+			wantBody: `{"people":[{"id":"` + testPersonID.String() + `","first_name":"Maya","last_name":"Pluviose","nickname":null,"side":"paternal","has_account":true,"avatar_media_id":null,"contacts":[` +
 				testContactBody + `,{"kind":"phone","requestable":true,"my_request_status":"none"}]}]}`},
 		{name: "nobody", entries: []contacts.DirectoryEntry{}, wantStatus: http.StatusOK, wantBody: `{"people":[]}`},
 		{name: "a search too long", query: "maya", err: fmt.Errorf("%w: search is longer than 100 characters", family.ErrInvalidFilter),

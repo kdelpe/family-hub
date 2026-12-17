@@ -25,14 +25,15 @@ type Tree struct {
 
 // TreePerson carries no dates and no contacts: the tree shows neither.
 type TreePerson struct {
-	ID         uuid.UUID
-	FirstName  string
-	LastName   *string
-	Nickname   *string
-	Side       *string
-	Gender     *string
-	IsDeceased bool
-	BioExcerpt *string
+	ID            uuid.UUID
+	FirstName     string
+	LastName      *string
+	Nickname      *string
+	Side          *string
+	Gender        *string
+	IsDeceased    bool
+	BioExcerpt    *string
+	AvatarMediaID *uuid.UUID
 }
 
 // TreeLink is a Relationship without the admins' notes.
@@ -84,7 +85,7 @@ func (s *Service) Tree(ctx context.Context) (Tree, error) {
 		}
 		tree.Persons = make([]TreePerson, 0, len(people))
 		for _, p := range people {
-			person := TreePerson{ID: p.ID, FirstName: p.FirstName, LastName: p.LastName, Nickname: p.Nickname, Side: p.Side, Gender: p.Gender, IsDeceased: p.IsDeceased}
+			person := TreePerson{ID: p.ID, FirstName: p.FirstName, LastName: p.LastName, Nickname: p.Nickname, Side: p.Side, Gender: p.Gender, IsDeceased: p.IsDeceased, AvatarMediaID: p.AvatarMediaID}
 			if p.BioExcerpt != "" {
 				person.BioExcerpt = &p.BioExcerpt
 			}

@@ -2,6 +2,7 @@ import { useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { type FocusEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 
+import { Picture } from '../../components/Picture/Picture'
 import { type Birthday, type Home, homeQuery, type Newcomer } from '../../api/home'
 import { publishedStoriesQuery } from '../../api/stories'
 import { addedOn, inDays, monthAndDay } from '../../lib/dates'
@@ -310,9 +311,7 @@ function Newcomers({ query, viewerId, now }: { query: UseQueryResult<Home>; view
         const added = `added ${addedOn(n.added_at, now)}`
         return (
           <div key={n.id} className={styles.row}>
-            <span aria-hidden="true" className={styles.avatar}>
-              {initials(n)}
-            </span>
+            <Picture mediaID={n.avatar_media_id} initials={initials(n)} className={styles.avatar} />
             <div className={styles.rowWords}>
               <PersonHoverCard person={n} viewerId={viewerId}>
                 <Link to={`/people/${n.id}`} className={styles.rowTitle}>

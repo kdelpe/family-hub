@@ -52,6 +52,8 @@ export type DirectoryEntry = {
   nickname: string | null
   side: TreePerson['side']
   has_account: boolean
+  // Always sent; optional only so test fixtures needn't spell it out (as in TreePerson).
+  avatar_media_id?: string | null
   contacts: Contact[]
 }
 

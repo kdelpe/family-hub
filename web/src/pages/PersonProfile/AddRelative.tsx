@@ -3,6 +3,7 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { m, useDragControls } from 'motion/react'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 
+import { Picture } from '../../components/Picture/Picture'
 import { ApiError } from '../../api/client'
 import { type AddedRelative, addRelative, type NewRelative, type ParentKind, type Relation } from '../../api/relatives'
 import { type Tree, treeKeys, type TreePerson } from '../../api/tree'
@@ -16,7 +17,7 @@ import styles from './AddRelative.module.css'
 type Step = 'who' | 'name' | 'kind' | 'other' | 'married' | 'ended' | 'shared' | 'check'
 // The whole record, so a tree refetch that drops them can't turn the pick into a nameless new person.
 type Who = { person: TreePerson } | 'new'
-type Named = { first_name: string; last_name: string | null; nickname?: string | null }
+type Named = { first_name: string; last_name: string | null; nickname?: string | null; avatar_media_id?: string | null }
 type Names = { first: string; middle: string; last: string; nickname: string }
 
 const relationWord: Record<Relation, string> = { parent: 'parent', child: 'child', partner: 'partner', sibling: 'brother or sister' }
@@ -227,9 +228,7 @@ export function AddRelative({ tree, byId, links, person, relation, onRelation, o
   const firstOf = (id: string) => (opened.people.get(id) ?? byId.get(id))?.first_name ?? ''
   const avatar = (p: Named | undefined) =>
     p && (
-      <span aria-hidden="true" className={styles.avatar}>
-        {initials(p)}
-      </span>
+      <Picture mediaID={p.avatar_media_id} initials={initials(p)} className={styles.avatar} />
     )
   const choice = (key: string, onPick: () => void, title: string, sub?: string | null, lead?: ReactNode, disabled = false) => (
     <li key={key}>
