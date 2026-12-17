@@ -92,7 +92,7 @@ type Story struct {
 	edits    int32
 }
 
-// Person is a name only, so a story never shows a date or contact the viewer couldn't see.
+// Person is a name and picture only, so a story never shows a date or contact the viewer couldn't see.
 type Person struct {
 	ID            uuid.UUID
 	FirstName     string

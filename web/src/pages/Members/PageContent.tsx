@@ -265,9 +265,12 @@ function Head({
 }) {
   return (
     <div className={styles.head}>
-      <Picture mediaID={person.avatar_media_id} initials={initials(person)} className={`${styles.portrait} ${remembered ? styles.sepia : ''}`}>
-        {!person.avatar_media_id && <PhotoFade person={person} paused={paused} />}
-      </Picture>
+      <Picture
+        mediaID={person.avatar_media_id}
+        initials={initials(person)}
+        className={`${styles.portrait} ${remembered ? styles.sepia : ''}`}
+        placeholder={<PhotoFade person={person} paused={paused} />}
+      />
       <h2 className={styles.name}>{fullName(person)}</h2>
       {person.nickname && <span className={styles.nickname}>“{person.nickname}”</span>}
       {relation && <span className={styles.relation}>{relation}</span>}

@@ -1,6 +1,7 @@
 package media
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/google/uuid"
@@ -22,7 +23,9 @@ func TestSetAndReplaceAvatar(t *testing.T) {
 	assert.Equal(t, &first, avatarOf(t, pool, rosa))
 	tree, err := family.NewService(pool).Tree(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, &first, tree.Persons[0].AvatarMediaID, "the tree, Members book, Home and Stories read the same column")
+	inTree := slices.IndexFunc(tree.Persons, func(p family.TreePerson) bool { return p.ID == rosa })
+	require.NotEqual(t, -1, inTree)
+	assert.Equal(t, &first, tree.Persons[inTree].AvatarMediaID, "the tree, Members book, Home and Stories read the same column")
 
 	// An admin may change anyone's; the one replaced is soft-deleted, so it no longer shows.
 	second := setAvatar(t, svc, pool, family.Viewer{UserID: admin, IsAdmin: true}, rosa)

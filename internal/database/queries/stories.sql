@@ -1,4 +1,4 @@
--- The teller is a name only, as for an event's people (§10); a teller deleted from the tree drops out.
+-- The teller is a name and picture only, as for an event's people (§10); a teller deleted from the tree drops out.
 -- name: GetStory :one
 SELECT s.id, s.title, s.status, s.consent_confirmed_at, s.recorded_on, s.recorded_on_precision, s.place, s.summary,
   s.language, s.chapters, s.transcript, s.topics, s.other_people, s.featured_at, s.created_by, s.created_at, s.revision,

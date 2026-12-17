@@ -8,18 +8,19 @@ const linkFresh = 50 * 60_000
 // A link that fails once it's this old may have run out (a laptop waking up): one fresh one is asked for.
 const linkRetryAfter = 5 * 60_000
 
-// A person's circle: their photo once it loads, their initials until then or without one. className sizes it;
+// A person's circle: their photo once it loads, their initials (and placeholder, like the mockups' fade) until
+// then, without one or when it fails to load. className sizes it;
 // hidden from screen readers, since a name always sits beside it.
 export function Picture({
   mediaID,
   initials,
   className,
-  children,
+  placeholder,
 }: {
   mediaID: string | null | undefined
   initials: string
   className?: string
-  children?: ReactNode
+  placeholder?: ReactNode
 }) {
   const link = useQuery({
     queryKey: mediaKeys.url(mediaID ?? ''),
@@ -40,7 +41,7 @@ export function Picture({
   return (
     <span aria-hidden="true" className={`${styles.picture} ${className ?? ''}`}>
       {initials}
-      {children}
+      {!src && placeholder}
       {src && <img src={src} alt="" onError={() => onError(src)} className={styles.photo} />}
     </span>
   )

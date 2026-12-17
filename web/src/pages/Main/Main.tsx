@@ -1154,10 +1154,12 @@ function Person({
     >
       <div data-card className={classes}>
         <button ref={buttonRef} type="button" className={styles.center} onClick={onCenter}>
-          <Picture mediaID={person.avatar_media_id} initials={initials(person)} className={isFocus ? `${styles.avatar} ${styles.focusAvatar}` : styles.avatar}>
-            {/* The mockups' placeholder fade, only until the person has a photo. */}
-            {!person.avatar_media_id && <PhotoFade person={person} paused={paused} />}
-          </Picture>
+          <Picture
+            mediaID={person.avatar_media_id}
+            initials={initials(person)}
+            className={isFocus ? `${styles.avatar} ${styles.focusAvatar}` : styles.avatar}
+            placeholder={<PhotoFade person={person} paused={paused} />}
+          />
           <span className={styles.name}>{fullName(person)}</span>
           {person.nickname && <span className={styles.nickname}>“{person.nickname}”</span>}
           {sub && <span className={styles.sub}>{sub}</span>}

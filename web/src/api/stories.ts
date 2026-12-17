@@ -1,6 +1,7 @@
 import { api } from './client'
 import type { DatePrecision } from './events'
 
+// avatar_media_id is always sent; optional only so test fixtures needn't spell it out (as in TreePerson).
 export type StoryPerson = {
   id: string
   first_name: string
