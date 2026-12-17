@@ -69,6 +69,8 @@ type Person struct {
 	DeathDatePrecision *string
 	IsDeceased         bool
 	Bio                *string
+	// The profile picture, a ready photo; its link comes from /api/media/{id}/url.
+	AvatarMediaID *uuid.UUID
 }
 
 // PersonInput is a whole person as an admin enters it. Dates are "YYYY-MM-DD", "YYYY-MM" or "YYYY" to match
@@ -449,6 +451,7 @@ func toPerson(row gen.GetPersonRow) Person {
 		ID: row.ID, FirstName: row.FirstName, MiddleName: row.MiddleName, LastName: row.LastName, Nickname: row.Nickname,
 		MaidenName: row.MaidenName, Side: row.Side, BirthPlace: row.BirthPlace, Gender: row.Gender, IsDeceased: row.IsDeceased, Bio: row.Bio,
 		DeathDate: formatDate(row.DeathDate, row.DeathDatePrecision), DeathDatePrecision: row.DeathDatePrecision,
+		AvatarMediaID: row.AvatarMediaID,
 	}
 	// The precision only goes out with a date the viewer may see.
 	if row.BirthDate != "" {

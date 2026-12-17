@@ -45,21 +45,22 @@ func NewFamily(svc FamilyService) *Family {
 }
 
 type personResponse struct {
-	ID                 uuid.UUID `json:"id"`
-	FirstName          string    `json:"first_name"`
-	MiddleName         *string   `json:"middle_name"`
-	LastName           *string   `json:"last_name"`
-	Nickname           *string   `json:"nickname"`
-	MaidenName         *string   `json:"maiden_name"`
-	Side               *string   `json:"side"`
-	BirthPlace         *string   `json:"birth_place"`
-	Gender             *string   `json:"gender"`
-	BirthDate          *string   `json:"birth_date"`
-	BirthDatePrecision *string   `json:"birth_date_precision"`
-	DeathDate          *string   `json:"death_date"`
-	DeathDatePrecision *string   `json:"death_date_precision"`
-	IsDeceased         bool      `json:"is_deceased"`
-	Bio                *string   `json:"bio"`
+	ID                 uuid.UUID  `json:"id"`
+	FirstName          string     `json:"first_name"`
+	MiddleName         *string    `json:"middle_name"`
+	LastName           *string    `json:"last_name"`
+	Nickname           *string    `json:"nickname"`
+	MaidenName         *string    `json:"maiden_name"`
+	Side               *string    `json:"side"`
+	BirthPlace         *string    `json:"birth_place"`
+	Gender             *string    `json:"gender"`
+	BirthDate          *string    `json:"birth_date"`
+	BirthDatePrecision *string    `json:"birth_date_precision"`
+	DeathDate          *string    `json:"death_date"`
+	DeathDatePrecision *string    `json:"death_date_precision"`
+	IsDeceased         bool       `json:"is_deceased"`
+	Bio                *string    `json:"bio"`
+	AvatarMediaID      *uuid.UUID `json:"avatar_media_id"`
 }
 
 type personsResponse struct {

@@ -34,7 +34,8 @@ var (
 const (
 	testPersonBody = `{"id":"01890000-0000-7000-8000-0000000000aa","first_name":"Rosa","middle_name":null,"last_name":"Pierre","nickname":null,
 		"maiden_name":null,"side":"first","birth_place":null,"gender":null,"birth_date":"--03-14","birth_date_precision":"day",
-		"death_date":null,"death_date_precision":null,"is_deceased":false,"bio":null}`
+		"death_date":null,"death_date_precision":null,"is_deceased":false,"bio":null,
+		"avatar_media_id":null}`
 	personNotFoundBody = `{"error":{"code":"not_found","message":"person not found"}}`
 	busyBody           = `{"error":{"code":"busy","message":"try again in a moment"}}`
 	parentLinkBody     = `{"id":"01890000-0000-7000-8000-0000000000bb","type":"parent_child","subtype":"biological","ended":false,
