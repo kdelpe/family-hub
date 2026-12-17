@@ -25,8 +25,11 @@ UPDATE media SET status = 'ready', confirmed_at = now(), caption = sqlc.narg(cap
   height = sqlc.narg(height)
 WHERE id = @id;
 
+-- A tag already there is kept: a deleted person's survives an edit (ClearMediaTags), and they may be restored
+-- before the edit adds them again.
 -- name: AddMediaTags :exec
-INSERT INTO media_tags (media_id, person_id) SELECT @media_id, unnest(@person_ids::uuid[]);
+INSERT INTO media_tags (media_id, person_id) SELECT @media_id, unnest(@person_ids::uuid[])
+ON CONFLICT (media_id, person_id) DO NOTHING;
 
 -- Only what's ready and not deleted shows anywhere, and a deleted event's photos go with it.
 -- name: GetMedia :one

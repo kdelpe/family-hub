@@ -14,6 +14,7 @@ import (
 
 const addMediaTags = `-- name: AddMediaTags :exec
 INSERT INTO media_tags (media_id, person_id) SELECT $1, unnest($2::uuid[])
+ON CONFLICT (media_id, person_id) DO NOTHING
 `
 
 type AddMediaTagsParams struct {
@@ -21,6 +22,8 @@ type AddMediaTagsParams struct {
 	PersonIds []uuid.UUID
 }
 
+// A tag already there is kept: a deleted person's survives an edit (ClearMediaTags), and they may be restored
+// before the edit adds them again.
 func (q *Queries) AddMediaTags(ctx context.Context, arg AddMediaTagsParams) error {
 	_, err := q.db.Exec(ctx, addMediaTags, arg.MediaID, arg.PersonIds)
 	return err

@@ -152,7 +152,6 @@ func tag(ctx context.Context, q *gen.Queries, id uuid.UUID, people []uuid.UUID) 
 	if len(found) != len(people) {
 		return fmt.Errorf("%w: someone tagged isn't in the tree", ErrInvalid)
 	}
-	// A deleted person's tag is kept by ClearMediaTags; they can't be sent again until restored, so no clash.
 	if err := q.AddMediaTags(ctx, gen.AddMediaTagsParams{MediaID: id, PersonIds: people}); err != nil {
 		return fmt.Errorf("tag media: %w", err)
 	}

@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/kdelpe/family-hub/internal/database/gen"
 	"github.com/kdelpe/family-hub/internal/family"
 )
 
@@ -123,6 +124,15 @@ func TestUpdateAndDeleteMedia(t *testing.T) {
 		got, err := svc.Get(t.Context(), up.MediaID)
 		require.NoError(t, err)
 		assert.ElementsMatch(t, []uuid.UUID{rosa, jean}, []uuid.UUID{got.People[0].ID, got.People[1].ID})
+	})
+
+	t.Run("tagging someone already tagged keeps the one tag", func(t *testing.T) {
+		// What an edit meets when a person is restored between clearing the tags and adding them again.
+		require.NoError(t, tag(t.Context(), gen.New(pool), up.MediaID, []uuid.UUID{rosa}))
+
+		got, err := svc.Get(t.Context(), up.MediaID)
+		require.NoError(t, err)
+		assert.Len(t, got.People, 2)
 	})
 
 	t.Run("a profile picture can't be changed or deleted here", func(t *testing.T) {
