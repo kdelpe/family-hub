@@ -96,6 +96,14 @@ func TestUploadRefusesAnotherLength(t *testing.T) {
 	}
 }
 
+func TestUploadNeedsASize(t *testing.T) {
+	s, _ := testStorage(t)
+	for _, size := range []int64{0, -1} {
+		_, err := s.PresignPut(t.Context(), "test/x.jpg", "image/jpeg", size)
+		require.ErrorIs(t, err, ErrNoSize, size)
+	}
+}
+
 // Range is what lets a video seek (§9.2).
 func TestDownloadHonoursRange(t *testing.T) {
 	s, _ := testStorage(t)
@@ -145,8 +153,12 @@ func TestBrowserMayUploadAndDownload(t *testing.T) {
 			require.NoError(t, err)
 			_ = resp.Body.Close()
 
+			assert.Less(t, resp.StatusCode, 300, "a 2xx answer")
 			assert.Equal(t, origin, resp.Header.Get("Access-Control-Allow-Origin"))
 			assert.Contains(t, strings.ToUpper(resp.Header.Get("Access-Control-Allow-Methods")), tt.method)
+			// Without credentials, * allows any header.
+			headers := strings.ToLower(resp.Header.Get("Access-Control-Allow-Headers"))
+			assert.True(t, headers == "*" || strings.Contains(headers, "content-type"), "allowed headers %q", headers)
 		})
 	}
 }
