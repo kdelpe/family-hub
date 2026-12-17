@@ -36,12 +36,13 @@ type Counts struct {
 
 // Birthday is a coming birthday: its date this year (or next) and how many days away, never the birth year.
 type Birthday struct {
-	ID        uuid.UUID
-	FirstName string
-	LastName  *string
-	Nickname  *string
-	On        time.Time
-	InDays    int
+	ID            uuid.UUID
+	FirstName     string
+	LastName      *string
+	Nickname      *string
+	On            time.Time
+	InDays        int
+	AvatarMediaID *uuid.UUID
 }
 
 // Newcomer is someone added to the tree recently.
@@ -70,7 +71,7 @@ func (s *Service) Home(ctx context.Context, viewer Viewer, now time.Time, loc *t
 		}
 		for _, b := range born {
 			on := days[b.MonthDay]
-			home.Birthdays = append(home.Birthdays, Birthday{ID: b.ID, FirstName: b.FirstName, LastName: b.LastName, Nickname: b.Nickname, On: on.date, InDays: on.in})
+			home.Birthdays = append(home.Birthdays, Birthday{ID: b.ID, FirstName: b.FirstName, LastName: b.LastName, Nickname: b.Nickname, On: on.date, InDays: on.in, AvatarMediaID: b.AvatarMediaID})
 		}
 		slices.SortFunc(home.Birthdays, func(a, b Birthday) int {
 			return cmp.Or(cmp.Compare(a.InDays, b.InDays), cmp.Compare(a.FirstName, b.FirstName), cmp.Compare(deref(a.LastName), deref(b.LastName)))

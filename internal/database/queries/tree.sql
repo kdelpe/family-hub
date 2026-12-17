@@ -78,7 +78,7 @@ LIMIT 1;
 -- name: BirthdaysOn :many
 -- Living people whose birthday ("MM-DD") is one of the given days. Only the month and day leave the database,
 -- never the year (§5.3).
-SELECT id, first_name, last_name, nickname, to_char(birth_date, 'MM-DD')::text AS month_day
+SELECT id, first_name, last_name, nickname, avatar_media_id, to_char(birth_date, 'MM-DD')::text AS month_day
 FROM persons
 WHERE deleted_at IS NULL AND NOT is_deceased AND birth_date_precision = 'day'
   AND to_char(birth_date, 'MM-DD') = ANY(@month_days::text[]);

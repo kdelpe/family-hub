@@ -43,12 +43,13 @@ type countsResponse struct {
 }
 
 type birthdayResponse struct {
-	ID        uuid.UUID `json:"id"`
-	FirstName string    `json:"first_name"`
-	LastName  *string   `json:"last_name"`
-	Nickname  *string   `json:"nickname"`
-	On        string    `json:"on"`
-	InDays    int       `json:"in_days"`
+	ID            uuid.UUID  `json:"id"`
+	FirstName     string     `json:"first_name"`
+	LastName      *string    `json:"last_name"`
+	Nickname      *string    `json:"nickname"`
+	On            string     `json:"on"`
+	InDays        int        `json:"in_days"`
+	AvatarMediaID *uuid.UUID `json:"avatar_media_id"`
 }
 
 type newcomerResponse struct {
@@ -76,7 +77,7 @@ func (h *Home) Show(w http.ResponseWriter, r *http.Request) {
 		Counts:    countsResponse{People: home.Counts.People, Generations: home.Counts.Generations, NewThisMonth: home.Counts.NewThisMonth},
 	}
 	for _, b := range home.Birthdays {
-		resp.Birthdays = append(resp.Birthdays, birthdayResponse{ID: b.ID, FirstName: b.FirstName, LastName: b.LastName, Nickname: b.Nickname, On: b.On.Format(time.DateOnly), InDays: b.InDays})
+		resp.Birthdays = append(resp.Birthdays, birthdayResponse{ID: b.ID, FirstName: b.FirstName, LastName: b.LastName, Nickname: b.Nickname, On: b.On.Format(time.DateOnly), InDays: b.InDays, AvatarMediaID: b.AvatarMediaID})
 	}
 	for _, n := range home.Newcomers {
 		resp.Newcomers = append(resp.Newcomers, newcomerResponse{ID: n.ID, FirstName: n.FirstName, LastName: n.LastName, Nickname: n.Nickname, AddedAt: n.AddedAt, AvatarMediaID: n.AvatarMediaID})

@@ -139,18 +139,19 @@ func (q *Queries) Ancestors(ctx context.Context, arg AncestorsParams) ([]Ancesto
 }
 
 const birthdaysOn = `-- name: BirthdaysOn :many
-SELECT id, first_name, last_name, nickname, to_char(birth_date, 'MM-DD')::text AS month_day
+SELECT id, first_name, last_name, nickname, avatar_media_id, to_char(birth_date, 'MM-DD')::text AS month_day
 FROM persons
 WHERE deleted_at IS NULL AND NOT is_deceased AND birth_date_precision = 'day'
   AND to_char(birth_date, 'MM-DD') = ANY($1::text[])
 `
 
 type BirthdaysOnRow struct {
-	ID        uuid.UUID
-	FirstName string
-	LastName  *string
-	Nickname  *string
-	MonthDay  string
+	ID            uuid.UUID
+	FirstName     string
+	LastName      *string
+	Nickname      *string
+	AvatarMediaID *uuid.UUID
+	MonthDay      string
 }
 
 // Living people whose birthday ("MM-DD") is one of the given days. Only the month and day leave the database,
@@ -169,6 +170,7 @@ func (q *Queries) BirthdaysOn(ctx context.Context, monthDays []string) ([]Birthd
 			&i.FirstName,
 			&i.LastName,
 			&i.Nickname,
+			&i.AvatarMediaID,
 			&i.MonthDay,
 		); err != nil {
 			return nil, err
