@@ -1,4 +1,5 @@
 import type { PreparedPhoto } from '../api/media'
+import { drawJpeg } from './drawJpeg'
 
 // The display copy's longest side (architecture §9.1): sharp on a big screen, a fraction of a camera's original.
 export const displaySide = 2048
@@ -13,21 +14,8 @@ export async function preparePhoto(file: File): Promise<PreparedPhoto> {
     if (scale >= 1) {
       return { name: file.name, original: file, display: null, width, height }
     }
-    const canvas = document.createElement('canvas')
-    canvas.width = Math.round(width * scale)
-    canvas.height = Math.round(height * scale)
-    const context = canvas.getContext('2d')
-    if (!context) {
-      throw new Error('no canvas')
-    }
-    // JPEG has no transparency: a see-through PNG would otherwise turn black.
-    context.fillStyle = '#fff'
-    context.fillRect(0, 0, canvas.width, canvas.height)
-    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-    const display = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85))
-    if (!display) {
-      throw new Error('no display copy')
-    }
+    const to = { width: Math.round(width * scale), height: Math.round(height * scale) }
+    const display = await drawJpeg(bitmap, { x: 0, y: 0, width, height }, to, 0.85)
     return { name: file.name, original: file, display, width, height }
   } finally {
     bitmap.close()

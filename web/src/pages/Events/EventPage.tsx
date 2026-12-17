@@ -25,7 +25,8 @@ export function EventPage() {
   const event = list[at]
   const newer = list[at - 1]
   const older = list[at + 1]
-  const album = useAlbum(event ? id : null)
+  // At once with the events, not after: the album answers 404 for one that isn't there.
+  const album = useAlbum(id || null)
 
   // Newer and Older sit at the bottom; the next event starts at its top, and so does Tab from a followed link,
   // including one that's gone because the next event is at an end of the timeline (focus then falls to the body).

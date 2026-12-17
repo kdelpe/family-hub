@@ -2,17 +2,13 @@ import { type UseQueryResult, useQuery, useQueryClient } from '@tanstack/react-q
 import { type ChangeEvent, type CSSProperties, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 
-import { type AlbumItem, getAlbum, mediaKeys, uploadEventPhoto } from '../../api/media'
+import { type AlbumItem, getAlbum, linksFresh, linksRetryAfter, mediaKeys, uploadEventPhoto } from '../../api/media'
 import { useToast } from '../../components/Toaster/Toaster'
 import { errorMessage, refusedMessage } from '../../lib/errorMessage'
 import { fullName } from '../../lib/names'
 import { preparePhoto } from '../../lib/preparePhoto'
 import styles from './EventPage.module.css'
 
-// Before the links' hour runs out, so an open page never shows photos with stale ones.
-const linksFresh = 50 * 60_000
-// A photo that fails once its links are this old may have outlived them: the album is asked for again.
-const linksRetryAfter = 5 * 60_000
 // One row of prints at first (owner's pick, 2026-12-17); Show all opens the rest in place.
 const firstRow = 4
 const namesShown = 4
@@ -33,7 +29,6 @@ export function useAlbum(eventID: string | null) {
   })
 }
 
-// Asks for fresh links when a photo fails to load and the ones it has may have run out.
 function useRefreshOnError(album: Album, eventID: string) {
   const queryClient = useQueryClient()
   return () => {
@@ -44,12 +39,11 @@ function useRefreshOnError(album: Album, eventID: string) {
   }
 }
 
-// The event's first photo; a dashed frame until there is one.
 export function AlbumCover({ album, title, eventID }: { album: Album; title: string; eventID: string }) {
   const cover = album.data?.[0]
   const onError = useRefreshOnError(album, eventID)
-  // A failed read is said under the story; the cover doesn't claim there are no photos.
-  if (album.isPending || album.isError) {
+  // A failed first read is said under the story; the cover doesn't claim there are no photos.
+  if (album.data === undefined) {
     return <div className={styles.cover} />
   }
   if (!cover) {
@@ -77,7 +71,6 @@ function Shown({ item, alt, onError, className }: { item: AlbumItem; alt: string
   return <img src={item.url} alt={alt} draggable={false} onError={onError} className={className} />
 }
 
-// Everyone tagged in the album, A–Z, linked to their profiles.
 export function InThesePhotos({ album }: { album: Album }) {
   const people = new Map<string, AlbumItem['people'][number]>()
   for (const item of album.data ?? []) {
@@ -115,14 +108,16 @@ export function Album({ eventID, title, album, admin }: { eventID: string; title
   const inFirstRow = admin ? firstRow - 1 : firstRow
   const shown = all ? rest : rest.slice(0, inFirstRow)
   const onError = useRefreshOnError(album, eventID)
-  if (album.isError) {
+  // A failed refresh keeps the photos already shown.
+  if (album.data === undefined && album.isError) {
     return (
       <p role="alert" className={styles.photosNote}>
         The photos couldn’t be loaded. {errorMessage(album.error)}
       </p>
     )
   }
-  if (album.isPending || (items.length === 0 && !admin)) {
+  // A member with only a cover has nothing more to see here.
+  if (album.isPending || (rest.length === 0 && !admin)) {
     return null
   }
   return (
@@ -156,7 +151,18 @@ export function Album({ eventID, title, album, admin }: { eventID: string; title
               </figure>
             </li>
           ))}
-          {admin && <AddPhotos eventID={eventID} onDone={setStatus} />}
+          {admin && (
+            <AddPhotos
+              eventID={eventID}
+              onDone={(text, added) => {
+                setStatus(text)
+                // New photos go last; opened, the row shows them instead of hiding them behind Show all.
+                if (added > 0) {
+                  setAll(true)
+                }
+              }}
+            />
+          )}
         </ul>
       </div>
     </section>
@@ -164,7 +170,7 @@ export function Album({ eventID, title, album, admin }: { eventID: string; title
 }
 
 // A dashed print that picks photos, then puts them in one after another, so "Adding… 3 of 5" counts real progress.
-function AddPhotos({ eventID, onDone }: { eventID: string; onDone: (status: string) => void }) {
+function AddPhotos({ eventID, onDone }: { eventID: string; onDone: (status: string, added: number) => void }) {
   const queryClient = useQueryClient()
   const toast = useToast()
   const input = useRef<HTMLInputElement>(null)
@@ -177,7 +183,7 @@ function AddPhotos({ eventID, onDone }: { eventID: string; onDone: (status: stri
       mounted.current = false
     }
   }, [])
-  const tell = (text: string) => (mounted.current ? onDone(text) : toast({ text }))
+  const tell = (text: string, added: number) => (mounted.current ? onDone(text, added) : toast({ text }))
 
   async function onPick(event: ChangeEvent<HTMLInputElement>) {
     const files = [...(event.target.files ?? [])]
@@ -185,9 +191,9 @@ function AddPhotos({ eventID, onDone }: { eventID: string; onDone: (status: stri
     if (files.length === 0) {
       return
     }
-    onDone('')
+    onDone('', 0)
     let failed = 0
-    let reason = ''
+    const reasons = new Set<string>()
     for (const [i, file] of files.entries()) {
       if (mounted.current) {
         setAdding({ done: i, total: files.length })
@@ -197,14 +203,14 @@ function AddPhotos({ eventID, onDone }: { eventID: string; onDone: (status: stri
         prepared = await preparePhoto(file)
       } catch {
         failed++
-        reason = 'It couldn’t be opened. Try a JPEG or PNG.'
+        reasons.add('One couldn’t be opened: try a JPEG or PNG.')
         continue
       }
       try {
         await uploadEventPhoto(eventID, prepared)
       } catch (error) {
         failed++
-        reason = error instanceof Error ? refusedMessage(error) : errorMessage(new Error())
+        reasons.add(error instanceof Error ? refusedMessage(error) : errorMessage(new Error()))
       }
     }
     if (mounted.current) {
@@ -213,9 +219,9 @@ function AddPhotos({ eventID, onDone }: { eventID: string; onDone: (status: stri
     await queryClient.invalidateQueries({ queryKey: mediaKeys.album(eventID) })
     const added = files.length - failed
     if (failed === 0) {
-      tell(added === 1 ? 'Photo added.' : `${added} photos added.`)
+      tell(added === 1 ? 'Photo added.' : `${added} photos added.`, added)
     } else {
-      tell(`${failed === 1 ? 'One photo wasn’t' : `${failed} photos weren’t`} added. ${reason}`)
+      tell(`${failed === 1 ? 'One photo wasn’t' : `${failed} photos weren’t`} added. ${[...reasons].join(' ')}`, added)
     }
   }
 

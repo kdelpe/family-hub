@@ -7,6 +7,11 @@ export const mediaKeys = {
   album: (eventID: string) => ['media', 'album', eventID] as const,
 }
 
+// Kept a little under the links' hour, so an open page never uses a stale one.
+export const linksFresh = 50 * 60_000
+// A photo that fails once its link is this old may have outlived it (a laptop waking up): a fresh one is asked for.
+export const linksRetryAfter = 5 * 60_000
+
 export type TaggedPerson = { id: string; first_name: string; last_name: string | null; nickname: string | null }
 
 // url is the display copy's link, good for an hour (architecture §9.2).

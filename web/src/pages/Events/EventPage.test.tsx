@@ -183,6 +183,13 @@ describe('EventPage', () => {
       expect(screen.getByText('Bea, Ana, Carl')).toBeInTheDocument()
     })
 
+    it('shows a member only the cover when it is the one photo', () => {
+      renderAt('/events/thanks', { album: [photo(1)] })
+
+      expect(screen.getByRole('img', { name: 'Photo 1' })).toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: /Photos and videos/ })).not.toBeInTheDocument()
+    })
+
     it('shows a member no album section while there are no photos', () => {
       renderAt('/events/thanks')
 
@@ -205,7 +212,7 @@ describe('EventPage', () => {
     it.each([
       { name: 'all added', files: ['a.jpg', 'b.jpg'], want: '2 photos added.' },
       { name: 'one added', files: ['a.jpg'], want: 'Photo added.' },
-      { name: 'one that couldn’t be opened', files: ['a.jpg', 'broken.jpg'], want: 'One photo wasn’t added. It couldn’t be opened. Try a JPEG or PNG.' },
+      { name: 'one that couldn’t be opened', files: ['a.jpg', 'broken.jpg'], want: 'One photo wasn’t added. One couldn’t be opened: try a JPEG or PNG.' },
     ])('adds the picked photos one after another: $name', async ({ files, want }) => {
       upload.mockResolvedValue(undefined)
       renderAt('/events/thanks', { role: 'admin' })
