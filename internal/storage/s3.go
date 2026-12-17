@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -83,6 +84,20 @@ func (s *S3) PresignPut(ctx context.Context, key, contentType string, size int64
 		headers[name] = values[0]
 	}
 	return Upload{URL: req.URL, Headers: headers}, nil
+}
+
+// PublicOrigin is the scheme and host the browser loads from and uploads to, for the page's CSP. It's read off a
+// presigned link, so it follows the SDK's own choice of virtual-hosted or path-style addresses.
+func (s *S3) PublicOrigin(ctx context.Context) (string, error) {
+	link, err := s.PresignGet(ctx, "origin")
+	if err != nil {
+		return "", err
+	}
+	u, err := url.Parse(link)
+	if err != nil {
+		return "", fmt.Errorf("parse presigned url: %w", err)
+	}
+	return u.Scheme + "://" + u.Host, nil
 }
 
 func (s *S3) PresignGet(ctx context.Context, key string) (string, error) {

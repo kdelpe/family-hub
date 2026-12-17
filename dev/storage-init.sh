@@ -7,7 +7,7 @@ endpoint=${TEST_S3_ENDPOINT:?run via make}
 key_id=${TEST_S3_ACCESS_KEY_ID:?run via make}
 secret=${TEST_S3_SECRET_ACCESS_KEY:?run via make}
 origin=${TEST_S3_ORIGIN:?run via make}
-buckets="familyhub ${TEST_S3_BUCKET:?run via make}"
+buckets="${S3_BUCKET:?run via make} ${TEST_S3_BUCKET:?run via make}"
 
 # A fresh node takes a moment to take on its new layout.
 retry() {

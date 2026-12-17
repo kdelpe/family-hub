@@ -87,6 +87,36 @@ type EventPerson struct {
 	PersonID uuid.UUID
 }
 
+type MediaTag struct {
+	MediaID  uuid.UUID
+	PersonID uuid.UUID
+}
+
+type Medium struct {
+	ID               uuid.UUID
+	EventID          *uuid.UUID
+	UploaderID       *uuid.UUID
+	Kind             string
+	ForStory         bool
+	StorageKey       string
+	OriginalFilename *string
+	MimeType         string
+	SizeBytes        int64
+	DisplaySizeBytes *int64
+	Caption          *string
+	Status           string
+	ProcessingStatus string
+	Variants         []byte
+	Width            *int32
+	Height           *int32
+	DurationSeconds  *int32
+	TakenOn          *time.Time
+	TakenOnPrecision *string
+	ConfirmedAt      *time.Time
+	CreatedAt        time.Time
+	DeletedAt        *time.Time
+}
+
 type Person struct {
 	ID                 uuid.UUID
 	FirstName          string

@@ -3,13 +3,19 @@ package httpx
 
 import "net/http"
 
-// default-src doesn't cover framing, so frame-ancestors is set too.
-const contentSecurityPolicy = "default-src 'self'; frame-ancestors 'none'"
+// SecurityHeaders sets the headers every answer carries. Pages may load and upload photos from mediaOrigin, the
+// bucket's (§12), and preview one picked on the device (blob:); default-src doesn't cover framing.
+func SecurityHeaders(mediaOrigin string) func(http.Handler) http.Handler {
+	policy := "default-src 'self'; img-src 'self' blob: " + mediaOrigin + "; connect-src 'self' " + mediaOrigin + "; frame-ancestors 'none'"
+	return func(next http.Handler) http.Handler {
+		return securityHeaders(policy, next)
+	}
+}
 
-func SecurityHeaders(next http.Handler) http.Handler {
+func securityHeaders(policy string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
-		h.Set("Content-Security-Policy", contentSecurityPolicy)
+		h.Set("Content-Security-Policy", policy)
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "same-origin")
 		h.Set("X-Robots-Tag", "noindex")

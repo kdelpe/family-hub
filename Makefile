@@ -16,6 +16,13 @@ TEST_S3_ACCESS_KEY_ID     ?= GK000000000000000000000000
 TEST_S3_SECRET_ACCESS_KEY ?= 0000000000000000000000000000000000000000000000000000000000000000
 TEST_S3_PATH_STYLE        ?= true
 TEST_S3_ORIGIN            ?= http://localhost:5173
+# The app's own bucket on the same Garage, for dev-api, run and e2e.
+S3_ENDPOINT          ?= $(TEST_S3_ENDPOINT)
+S3_REGION            ?= $(TEST_S3_REGION)
+S3_BUCKET            ?= familyhub
+S3_ACCESS_KEY_ID     ?= $(TEST_S3_ACCESS_KEY_ID)
+S3_SECRET_ACCESS_KEY ?= $(TEST_S3_SECRET_ACCESS_KEY)
+S3_PATH_STYLE        ?= $(TEST_S3_PATH_STYLE)
 SMTP_HOST         ?= localhost
 SMTP_PORT         ?= 1025
 BASE_URL          ?= http://localhost:5173
@@ -27,6 +34,7 @@ E2E_ADMIN_URL     := postgres://app:app@localhost:5432/postgres?sslmode=disable
 PSQL              ?= psql
 export DATABASE_URL TEST_DATABASE_URL TEST_MAILPIT_URL SMTP_HOST SMTP_PORT BASE_URL
 export TEST_S3_ENDPOINT TEST_S3_REGION TEST_S3_BUCKET TEST_S3_ACCESS_KEY_ID TEST_S3_SECRET_ACCESS_KEY TEST_S3_PATH_STYLE TEST_S3_ORIGIN
+export S3_ENDPOINT S3_REGION S3_BUCKET S3_ACCESS_KEY_ID S3_SECRET_ACCESS_KEY S3_PATH_STYLE
 
 .PHONY: up storage-init down ui-stub dev-api dev-ui generate build ui build-go run test lint web-check e2e vuln migrate-up seed
 
@@ -76,9 +84,9 @@ build-go: ui-stub
 run: ui-stub
 	COOKIE_SECURE=false go run ./cmd $(ARGS)
 
-# Unset so no test can reach the dev database; tests use TEST_DATABASE_URL.
+# Unset so no test can reach the dev database or bucket; tests use TEST_DATABASE_URL and TEST_S3_*.
 test: ui-stub
-	env -u DATABASE_URL go test -race ./...
+	env -u DATABASE_URL -u S3_BUCKET go test -race ./...
 
 lint: ui-stub
 	@v=$$(golangci-lint version --short 2>/dev/null); \

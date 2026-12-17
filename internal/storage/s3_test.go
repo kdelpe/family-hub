@@ -1,46 +1,34 @@
-package storage
+package storage_test
 
 import (
 	"bytes"
 	"context"
 	"io"
 	"net/http"
-	"os"
 	"strings"
 	"testing"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/kdelpe/family-hub/internal/storage"
+	"github.com/kdelpe/family-hub/internal/storage/storagetest"
 )
 
-// testStorage reaches the bucket named by TEST_S3_* (local Garage via `make up`; a Lightsail bucket can be pointed
-// at the same way), skipping without it, except in CI where it must be set.
-func testStorage(t *testing.T) (*S3, string) {
+func testStorage(t *testing.T) (*storage.S3, string) {
 	t.Helper()
-	endpoint, bucket := os.Getenv("TEST_S3_ENDPOINT"), os.Getenv("TEST_S3_BUCKET")
-	if bucket == "" {
-		if os.Getenv("CI") != "" {
-			t.Fatal("TEST_S3_BUCKET must be set in CI")
-		}
-		t.Skip("TEST_S3_BUCKET not set; run `make up` and `make test`")
-	}
-	s := NewS3(Config{
-		Endpoint: endpoint, Region: os.Getenv("TEST_S3_REGION"), Bucket: bucket,
-		AccessKeyID: os.Getenv("TEST_S3_ACCESS_KEY_ID"), SecretAccessKey: os.Getenv("TEST_S3_SECRET_ACCESS_KEY"),
-		PathStyle: os.Getenv("TEST_S3_PATH_STYLE") == "true",
-	})
-	return s, os.Getenv("TEST_S3_ORIGIN")
+	return storagetest.New(t), storagetest.Origin()
 }
 
-func testKey(t *testing.T, s *S3) string {
+func testKey(t *testing.T, s *storage.S3) string {
 	t.Helper()
 	key := "test/" + uuid.NewString() + ".jpg"
 	t.Cleanup(func() { _ = s.Delete(context.Background(), key) })
 	return key
 }
 
-func put(t *testing.T, up Upload, body []byte) int {
+func put(t *testing.T, up storage.Upload, body []byte) int {
 	t.Helper()
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPut, up.URL, bytes.NewReader(body))
 	require.NoError(t, err)
@@ -65,11 +53,11 @@ func TestUploadCheckAndDelete(t *testing.T) {
 
 	got, err := s.Head(t.Context(), key)
 	require.NoError(t, err)
-	assert.Equal(t, Object{Size: int64(len(body)), ContentType: "image/jpeg"}, got)
+	assert.Equal(t, storage.Object{Size: int64(len(body)), ContentType: "image/jpeg"}, got)
 
 	require.NoError(t, s.Delete(t.Context(), key))
 	_, err = s.Head(t.Context(), key)
-	require.ErrorIs(t, err, ErrNotFound)
+	require.ErrorIs(t, err, storage.ErrNotFound)
 	require.NoError(t, s.Delete(t.Context(), key), "deleting a missing key is fine")
 }
 
@@ -91,7 +79,7 @@ func TestUploadRefusesAnotherLength(t *testing.T) {
 
 			assert.GreaterOrEqual(t, put(t, up, []byte(tt.body)), 400)
 			_, err = s.Head(t.Context(), key)
-			require.ErrorIs(t, err, ErrNotFound)
+			require.ErrorIs(t, err, storage.ErrNotFound)
 		})
 	}
 }
@@ -100,7 +88,7 @@ func TestUploadNeedsASize(t *testing.T) {
 	s, _ := testStorage(t)
 	for _, size := range []int64{0, -1} {
 		_, err := s.PresignPut(t.Context(), "test/x.jpg", "image/jpeg", size)
-		require.ErrorIs(t, err, ErrNoSize, size)
+		require.ErrorIs(t, err, storage.ErrNoSize, size)
 	}
 }
 

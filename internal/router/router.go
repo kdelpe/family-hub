@@ -26,6 +26,7 @@ type Handlers struct {
 	Access      *handler.Access
 	Home        *handler.Home
 	Events      *handler.Events
+	Media       *handler.Media
 	Stories     *handler.Stories
 	Emails      *handler.Emails
 	EmailChange *handler.EmailChange
@@ -41,6 +42,8 @@ type Middleware struct {
 	LimitStop      func(http.Handler) http.Handler
 	LimitConfirm   func(http.Handler) http.Handler
 	TrustedProxy   bool
+	// The bucket's origin (scheme and host), which pages load photos from and upload them to.
+	MediaOrigin string
 }
 
 func New(h Handlers, mw Middleware) http.Handler {
@@ -53,7 +56,7 @@ func New(h Handlers, mw Middleware) http.Handler {
 		r.Use(httpx.ClientIPFromProxy)
 	}
 	// Both outside Recover: its 500 keeps the headers set before it, and the logger records that 500.
-	r.Use(httpx.SecurityHeaders)
+	r.Use(httpx.SecurityHeaders(mw.MediaOrigin))
 	r.Use(httpx.RequestLogger(livePath, readyPath))
 	r.Use(httpx.Recover)
 	r.Use(middleware.GetHead)
@@ -95,6 +98,8 @@ func New(h Handlers, mw Middleware) http.Handler {
 			r.Get("/home", h.Home.Show)
 			r.Get("/events", h.Events.List)
 			r.Get("/events/{id}", h.Events.Get)
+			r.Get("/media/{id}", h.Media.Get)
+			r.Get("/media/{id}/url", h.Media.URL)
 			r.Get("/stories", h.Stories.List)
 			r.Get("/stories/{id}", h.Stories.Get)
 			// Admins, and a member hiding a story they tell; the handler and service check (§9.6).
@@ -138,6 +143,9 @@ func New(h Handlers, mw Middleware) http.Handler {
 				r.Post("/events", h.Events.Create)
 				r.Patch("/events/{id}", h.Events.Update)
 				r.Delete("/events/{id}", h.Events.Delete)
+				// Only admins upload for now (MEMBERS_CAN_CONTRIBUTE isn't built); confirm also checks the uploader.
+				r.Post("/media/upload-url", h.Media.CreateUpload)
+				r.Post("/media/{id}/confirm", h.Media.Confirm)
 				r.Post("/stories", h.Stories.Create)
 				r.Delete("/stories/{id}", h.Stories.Delete)
 			})

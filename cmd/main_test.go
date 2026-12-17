@@ -71,13 +71,19 @@ func TestRunCutShortBySignal(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			for _, name := range []string{"HTTP_ADDR", "AUTO_MIGRATE", "COOKIE_SECURE", "TRUSTED_PROXY", "SMTP_USER", "SMTP_PASS", "MAIL_FROM"} {
+			for _, name := range []string{
+				"HTTP_ADDR", "AUTO_MIGRATE", "COOKIE_SECURE", "TRUSTED_PROXY", "SMTP_USER", "SMTP_PASS", "MAIL_FROM",
+				"S3_ENDPOINT", "S3_PUBLIC_ENDPOINT", "S3_PATH_STYLE", "MAX_UPLOAD_BYTES",
+			} {
 				t.Setenv(name, "")
 			}
 			t.Setenv("DATABASE_URL", testdb.UnreachableURL)
 			t.Setenv("SMTP_HOST", "localhost")
 			t.Setenv("SMTP_PORT", "1025")
 			t.Setenv("BASE_URL", "http://localhost:5173")
+			for name, value := range map[string]string{"S3_REGION": "garage", "S3_BUCKET": "b", "S3_ACCESS_KEY_ID": "k", "S3_SECRET_ACCESS_KEY": "s"} {
+				t.Setenv(name, value)
+			}
 			ctx, cancel := context.WithCancel(t.Context())
 			cancel()
 

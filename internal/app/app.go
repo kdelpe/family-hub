@@ -21,9 +21,11 @@ import (
 	"github.com/kdelpe/family-hub/internal/handler"
 	"github.com/kdelpe/family-hub/internal/httpx"
 	"github.com/kdelpe/family-hub/internal/mail"
+	"github.com/kdelpe/family-hub/internal/media"
 	"github.com/kdelpe/family-hub/internal/ratelimit"
 	"github.com/kdelpe/family-hub/internal/reminder"
 	"github.com/kdelpe/family-hub/internal/router"
+	"github.com/kdelpe/family-hub/internal/storage"
 	"github.com/kdelpe/family-hub/internal/story"
 )
 
@@ -91,7 +93,10 @@ func connectAndServe(ctx context.Context, cfg config.Config) error {
 	}
 	zerolog.Ctx(ctx).Info().Str("addr", ln.Addr().String()).Msg("listening")
 	mailer := mail.NewSMTP(cfg.SMTP)
-	srv, resets := newServer(pool, mailer, cfg)
+	srv, resets, err := newServer(ctx, pool, mailer, cfg)
+	if err != nil {
+		return err
+	}
 	// Only once listening, so a start-up that fails mails no one; stopped before the pool closes.
 	remindersCtx, stopReminders := context.WithCancel(ctx)
 	remindersDone := make(chan struct{})
@@ -109,11 +114,16 @@ func connectAndServe(ctx context.Context, cfg config.Config) error {
 	return err
 }
 
-func newServer(pool *pgxpool.Pool, mailer mail.Mailer, cfg config.Config) (*http.Server, *auth.Resets) {
+func newServer(ctx context.Context, pool *pgxpool.Pool, mailer mail.Mailer, cfg config.Config) (*http.Server, *auth.Resets, error) {
 	cookie := handler.NewSessionCookie(cfg.CookieSecure)
 	svc := auth.NewService(pool, auth.NewHasher())
 	resets := auth.NewResets(svc, mailer, cfg.BaseURL)
 	familySvc := family.NewService(pool)
+	store := storage.NewS3(cfg.Media.Storage)
+	mediaOrigin, err := store.PublicOrigin(ctx)
+	if err != nil {
+		return nil, nil, fmt.Errorf("media origin: %w", err)
+	}
 	routes := router.New(
 		router.Handlers{
 			Health:      handler.NewHealth(pool),
@@ -125,6 +135,7 @@ func newServer(pool *pgxpool.Pool, mailer mail.Mailer, cfg config.Config) (*http
 			Access:      handler.NewAccess(admin.NewAccessRequests(pool)),
 			Home:        handler.NewHome(familySvc, cfg.Timezone),
 			Events:      handler.NewEvents(event.NewService(pool)),
+			Media:       handler.NewMedia(media.NewService(pool, store, cfg.Media.MaxUploadBytes)),
 			Stories:     handler.NewStories(story.NewService(pool)),
 			Emails:      handler.NewEmails(reminder.NewSettings(pool)),
 		},
@@ -138,6 +149,7 @@ func newServer(pool *pgxpool.Pool, mailer mail.Mailer, cfg config.Config) (*http
 			LimitStop:      httpx.LimitByIP(ratelimit.New(stopsPerIP, stopsPerIPWindow)),
 			LimitConfirm:   httpx.LimitByIP(ratelimit.New(confirmsPerIP, confirmsPerIPWindow)),
 			TrustedProxy:   cfg.TrustedProxy,
+			MediaOrigin:    mediaOrigin,
 		},
 	)
 	srv := &http.Server{
@@ -147,7 +159,7 @@ func newServer(pool *pgxpool.Pool, mailer mail.Mailer, cfg config.Config) (*http
 		WriteTimeout:      writeTimeout,
 		IdleTimeout:       idleTimeout,
 	}
-	return srv, resets
+	return srv, resets, nil
 }
 
 func serve(ctx context.Context, srv *http.Server, ln net.Listener, grace time.Duration) error {
