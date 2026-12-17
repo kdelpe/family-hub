@@ -119,7 +119,7 @@ type GetStoryRow struct {
 	TellerAvatarMediaID *uuid.UUID
 }
 
-// The teller is a name only, as for an event's people (§10); a teller deleted from the tree drops out.
+// The teller is a name and picture only, as for an event's people (§10); a teller deleted from the tree drops out.
 func (q *Queries) GetStory(ctx context.Context, id uuid.UUID) (GetStoryRow, error) {
 	row := q.db.QueryRow(ctx, getStory, id)
 	var i GetStoryRow
