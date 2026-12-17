@@ -32,6 +32,14 @@ func (s *Service) CreateAvatarUpload(ctx context.Context, viewer family.Viewer, 
 	if in.SizeBytes > s.maxAvatar {
 		return Upload{}, s.tooBig()
 	}
+	// Before signing, so a picture for someone deleted meanwhile leaves no upload behind.
+	exists, err := gen.New(s.pool).PersonExists(ctx, personID)
+	if err != nil {
+		return Upload{}, fmt.Errorf("check person: %w", err)
+	}
+	if !exists {
+		return Upload{}, family.ErrPersonNotFound
+	}
 	return s.CreateUpload(ctx, viewer.UserID, UploadInput{MimeType: in.MimeType, SizeBytes: in.SizeBytes})
 }
 

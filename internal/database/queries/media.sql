@@ -34,7 +34,9 @@ SELECT m.id, m.event_id, m.kind, m.storage_key, m.mime_type, m.size_bytes, m.cap
   m.created_at
 FROM media m
 LEFT JOIN events e ON e.id = m.event_id
-WHERE m.id = @id AND m.status = 'ready' AND m.deleted_at IS NULL AND (m.event_id IS NULL OR e.deleted_at IS NULL);
+WHERE m.id = @id AND m.status = 'ready' AND m.deleted_at IS NULL AND (m.event_id IS NULL OR e.deleted_at IS NULL)
+  -- A deleted person's picture goes with them, and comes back if they're restored.
+  AND NOT EXISTS (SELECT 1 FROM persons p WHERE p.avatar_media_id = m.id AND p.deleted_at IS NOT NULL);
 
 -- Names only, never dates or contacts (§10); people deleted from the tree drop out.
 -- name: ListMediaTags :many
@@ -54,3 +56,6 @@ UPDATE persons SET avatar_media_id = sqlc.narg(media_id), updated_at = now() WHE
 -- A replaced or removed picture; its bucket objects go after the grace period (§9.3).
 -- name: SoftDeleteMedia :exec
 UPDATE media SET deleted_at = now() WHERE id = @id AND deleted_at IS NULL;
+
+-- name: PersonExists :one
+SELECT EXISTS (SELECT 1 FROM persons WHERE id = @id AND deleted_at IS NULL);

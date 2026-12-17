@@ -27,6 +27,16 @@ func TestSetAndReplaceAvatar(t *testing.T) {
 	_, err := svc.Get(t.Context(), first)
 	require.ErrorIs(t, err, ErrNotFound)
 
+	// Deleting the person hides their picture; restoring them brings it back.
+	_, err = pool.Exec(t.Context(), `UPDATE persons SET deleted_at = now() WHERE id = $1`, rosa)
+	require.NoError(t, err)
+	_, err = svc.Get(t.Context(), second)
+	require.ErrorIs(t, err, ErrNotFound)
+	_, err = pool.Exec(t.Context(), `UPDATE persons SET deleted_at = NULL WHERE id = $1`, rosa)
+	require.NoError(t, err)
+	_, err = svc.Get(t.Context(), second)
+	require.NoError(t, err)
+
 	require.NoError(t, svc.RemoveAvatar(t.Context(), self, rosa))
 	assert.Nil(t, avatarOf(t, pool, rosa))
 	_, err = svc.Get(t.Context(), second)
@@ -65,6 +75,8 @@ func TestSetAvatarNeedsTheUploadAndThePerson(t *testing.T) {
 	_, err := pool.Exec(t.Context(), `UPDATE persons SET deleted_at = now() WHERE id = $1`, gone)
 	require.NoError(t, err)
 	rosa := insertPerson(t, pool, "Rosa", "Pierre")
+	_, err = svc.CreateAvatarUpload(t.Context(), adminViewer, gone, AvatarInput{MimeType: "image/jpeg", SizeBytes: 5})
+	require.ErrorIs(t, err, family.ErrPersonNotFound)
 
 	up, err := svc.CreateAvatarUpload(t.Context(), adminViewer, rosa, AvatarInput{MimeType: "image/jpeg", SizeBytes: 5})
 	require.NoError(t, err)

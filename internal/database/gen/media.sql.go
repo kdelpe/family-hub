@@ -102,6 +102,8 @@ SELECT m.id, m.event_id, m.kind, m.storage_key, m.mime_type, m.size_bytes, m.cap
 FROM media m
 LEFT JOIN events e ON e.id = m.event_id
 WHERE m.id = $1 AND m.status = 'ready' AND m.deleted_at IS NULL AND (m.event_id IS NULL OR e.deleted_at IS NULL)
+  -- A deleted person's picture goes with them, and comes back if they're restored.
+  AND NOT EXISTS (SELECT 1 FROM persons p WHERE p.avatar_media_id = m.id AND p.deleted_at IS NOT NULL)
 `
 
 type GetMediaRow struct {
@@ -259,6 +261,17 @@ func (q *Queries) LockPersonAvatar(ctx context.Context, id uuid.UUID) (*uuid.UUI
 	var avatar_media_id *uuid.UUID
 	err := row.Scan(&avatar_media_id)
 	return avatar_media_id, err
+}
+
+const personExists = `-- name: PersonExists :one
+SELECT EXISTS (SELECT 1 FROM persons WHERE id = $1 AND deleted_at IS NULL)
+`
+
+func (q *Queries) PersonExists(ctx context.Context, id uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, personExists, id)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const setPersonAvatar = `-- name: SetPersonAvatar :exec
