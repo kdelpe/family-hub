@@ -22,6 +22,9 @@ type MediaService interface {
 	CreateAvatarUpload(ctx context.Context, viewer family.Viewer, personID uuid.UUID, in media.AvatarInput) (media.Upload, error)
 	SetAvatar(ctx context.Context, viewer family.Viewer, personID, mediaID uuid.UUID, width, height *int32) error
 	RemoveAvatar(ctx context.Context, viewer family.Viewer, personID uuid.UUID) error
+	Album(ctx context.Context, eventID uuid.UUID) ([]media.AlbumItem, error)
+	Update(ctx context.Context, id uuid.UUID, patch media.Patch) (media.Media, error)
+	Delete(ctx context.Context, id uuid.UUID) error
 }
 
 // Media serves photo uploads and views (architecture §9).
@@ -68,6 +71,20 @@ type mediaResponse struct {
 	HasDisplay bool                  `json:"has_display"`
 	People     []eventPersonResponse `json:"people"`
 	CreatedAt  time.Time             `json:"created_at"`
+}
+
+type albumItemResponse struct {
+	mediaResponse
+	URL string `json:"url"`
+}
+
+type albumResponse struct {
+	Media []albumItemResponse `json:"media"`
+}
+
+type updateMediaRequest struct {
+	Caption   optional[*string]     `json:"caption"`
+	PersonIDs optional[[]uuid.UUID] `json:"person_ids"`
 }
 
 type mediaURLResponse struct {
@@ -160,6 +177,59 @@ func (m *Media) URL(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, mediaURLResponse{URL: url})
 }
 
+// List answers ?event_id= with that event's album, each photo with its display link. Other filters aren't built.
+func (m *Media) List(w http.ResponseWriter, r *http.Request) {
+	raw := r.URL.Query().Get("event_id")
+	if raw == "" {
+		httpx.Error(w, http.StatusBadRequest, "validation_error", "event_id is required")
+		return
+	}
+	eventID, err := uuid.Parse(raw)
+	if err != nil {
+		httpx.Error(w, http.StatusNotFound, "not_found", media.ErrEventNotFound.Error())
+		return
+	}
+	items, err := m.svc.Album(r.Context(), eventID)
+	if err != nil {
+		m.fail(w, r, err, "list media")
+		return
+	}
+	resp := albumResponse{Media: make([]albumItemResponse, 0, len(items))}
+	for _, item := range items {
+		resp.Media = append(resp.Media, albumItemResponse{mediaResponse: toMediaResponse(item.Media), URL: item.URL})
+	}
+	httpx.JSON(w, http.StatusOK, resp)
+}
+
+func (m *Media) Update(w http.ResponseWriter, r *http.Request) {
+	id, ok := mediaID(w, r)
+	if !ok {
+		return
+	}
+	var req updateMediaRequest
+	if !httpx.DecodeJSON(w, r, &req) {
+		return
+	}
+	item, err := m.svc.Update(r.Context(), id, media.Patch{Caption: family.Opt[*string](req.Caption), PersonIDs: family.Opt[[]uuid.UUID](req.PersonIDs)})
+	if err != nil {
+		m.fail(w, r, err, "update media")
+		return
+	}
+	httpx.JSON(w, http.StatusOK, toMediaResponse(item))
+}
+
+func (m *Media) Delete(w http.ResponseWriter, r *http.Request) {
+	id, ok := mediaID(w, r)
+	if !ok {
+		return
+	}
+	if err := m.svc.Delete(r.Context(), id); err != nil {
+		m.fail(w, r, err, "delete media")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 // AvatarUploadURL signs the upload of a new profile picture; SetAvatar then makes it the person's.
 func (m *Media) AvatarUploadURL(w http.ResponseWriter, r *http.Request) {
 	viewer, id, ok := avatarTarget(w, r)
@@ -224,7 +294,7 @@ func (m *Media) fail(w http.ResponseWriter, r *http.Request, err error, what str
 		httpx.Error(w, http.StatusNotFound, "not_found", err.Error())
 	case errors.Is(err, media.ErrInvalid):
 		httpx.Error(w, http.StatusBadRequest, "validation_error", err.Error())
-	case errors.Is(err, media.ErrNotFound):
+	case errors.Is(err, media.ErrNotFound), errors.Is(err, media.ErrEventNotFound):
 		httpx.Error(w, http.StatusNotFound, "not_found", err.Error())
 	case errors.Is(err, media.ErrNotUploaded):
 		httpx.Error(w, http.StatusConflict, "not_uploaded", err.Error())

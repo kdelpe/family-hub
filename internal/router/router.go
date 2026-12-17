@@ -98,6 +98,7 @@ func New(h Handlers, mw Middleware) http.Handler {
 			r.Get("/home", h.Home.Show)
 			r.Get("/events", h.Events.List)
 			r.Get("/events/{id}", h.Events.Get)
+			r.Get("/media", h.Media.List)
 			r.Get("/media/{id}", h.Media.Get)
 			r.Get("/media/{id}/url", h.Media.URL)
 			// Anyone may change their own picture, admins anyone's; the service checks (§4).
@@ -150,6 +151,8 @@ func New(h Handlers, mw Middleware) http.Handler {
 				// Only admins upload for now (MEMBERS_CAN_CONTRIBUTE isn't built); confirm also checks the uploader.
 				r.Post("/media/upload-url", h.Media.CreateUpload)
 				r.Post("/media/{id}/confirm", h.Media.Confirm)
+				r.Patch("/media/{id}", h.Media.Update)
+				r.Delete("/media/{id}", h.Media.Delete)
 				r.Post("/stories", h.Stories.Create)
 				r.Delete("/stories/{id}", h.Stories.Delete)
 			})
