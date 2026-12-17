@@ -80,7 +80,7 @@ family-hub/
 │   ├── family/                   # persons, relationships, tree, ancestors, cycles   (Phase 3)
 │   ├── contacts/                 # contact methods, visibility, directory            (Phase 3)
 │   ├── event/                    # timeline events and who was there; built ahead of Phase 5, media join later
-│   ├── media/                    # upload/confirm/view; worker in Phase 6            (Phase 5)
+│   ├── media/                    # upload/confirm/view (migration 000021); worker in Phase 6
 │   ├── story/                    # stories, chapters, transcripts; built ahead of Phase 5, the video joins later
 │   ├── mail/                     # Mailer interface + net/smtp impl
 │   ├── storage/                  # Storage interface + s3.go (presign, head, delete)
@@ -350,6 +350,7 @@ CREATE TABLE media (
   original_filename TEXT,                               -- display only, never used in keys
   mime_type         TEXT NOT NULL,
   size_bytes        BIGINT NOT NULL CHECK (size_bytes > 0),
+  display_size_bytes BIGINT CHECK (display_size_bytes > 0), -- the browser-made display copy, checked at confirm (§9.1)
   caption           TEXT,
   status            TEXT NOT NULL DEFAULT 'pending'
                     CHECK (status IN ('pending','ready','failed')),
@@ -558,11 +559,11 @@ Server-side checks enforce this (a member's `PATCH /api/persons/{id}` is rejecte
 | POST | `/api/events` | admin (members when `MEMBERS_CAN_CONTRIBUTE=true`, not built yet) | `{title, date?, date_precision?, location?, description?, person_ids?}` → `201` with the event. Dates as for people (§3.1), but may be in the future; tagging someone not in the tree is a `400` |
 | GET/PATCH | `/api/events/{id}` | GET: session; PATCH: admin, or the creator when contributions are enabled | Read / update. A PATCH changes only the fields sent; `null` clears one (not `title`); `date` and `date_precision` go together; `person_ids` replaces who was there |
 | DELETE | `/api/events/{id}` | admin | Soft delete → `204` |
-| POST | `/api/media/upload-url` | admin (members when `MEMBERS_CAN_CONTRIBUTE=true`) | `{filename, mime_type, size_bytes, display_size_bytes?, event_id?, for_story?}` → `{media_id, url, headers, display_url?, display_headers?}` (`display_size_bytes`: the browser-made JPEG display copy of a photo, §9.1; `for_story`: a story's recording, private until published, §9.6) |
-| POST | `/api/media/{id}/confirm` | uploader | `HeadObject` verify of the original and any display copy → `ready`; `{person_ids, caption, taken_on, taken_on_precision, width, height, duration_seconds}` (dimensions measured client-side; the worker overwrites them in Phase 6) |
+| POST | `/api/media/upload-url` | admin (members when `MEMBERS_CAN_CONTRIBUTE=true`) | `{filename, mime_type, size_bytes, display_size_bytes?, event_id?, for_story?}` → `201 {media_id, url, headers, display_url?, display_headers?}`. Built (Phase 5 PR 2) for photos: JPEG, PNG and WebP; `for_story` is refused until videos (`display_size_bytes`: the browser-made JPEG display copy of a photo, §9.1; `for_story`: a story's recording, private until published, §9.6) |
+| POST | `/api/media/{id}/confirm` | uploader | `HeadObject` verify of the original and any display copy → `ready` and `200` with the media; `409 not_uploaded` while either is missing or a different size; `404` once confirmed or for anyone else's. `{person_ids, caption, taken_on, taken_on_precision, width, height, duration_seconds}` (built so far: `person_ids`, `caption`, `width`, `height`; the date comes with the album) (dimensions measured client-side; the worker overwrites them in Phase 6) |
 | GET | `/api/media` | session | `?event_id=&person_id=&cursor=` with short-lived thumbnail URLs |
 | GET | `/api/media/{id}` | session | Metadata |
-| GET | `/api/media/{id}/url` | session | `?variant=original\|display\|poster\|mp4_720` → presigned GET (`display` falls back to the original when there is none) (supports `Range`) |
+| GET | `/api/media/{id}/url` | session | `?variant=original\|display\|poster\|mp4_720` (`display` when left out; built: `original` and `display`) → `{url}`, a presigned GET (`display` falls back to the original when there is none) (supports `Range`) |
 | PATCH | `/api/media/{id}` | uploader/admin | Caption, tags |
 | DELETE | `/api/media/{id}` | uploader/admin | Soft delete (object removal is deferred, §9) |
 | GET | `/api/stories` | session | Published stories, without chapters or transcript (`GET /api/stories/{id}` has them); `?teller_id=&topic=&q=` (`q` searches title, summary and transcript); the featured one first. `?status=draft` lists drafts instead: those the caller added or tells, or everyone's for admins (the "Your drafts" row) |
@@ -884,8 +885,8 @@ The binary has only the commands production needs; dev-only tasks live in the Ma
 | `SMTP_HOST/PORT/USER/PASS`, `MAIL_FROM` | `localhost:1025` (Mailpit, set by the Makefile), `Family Hub <noreply@family.example.com>` | Invites, password resets and the daily reminder email. Host and port are required by `serve` (no default, so a deploy without mail fails at startup) and ignored by `migrate up` and `admin create`. STARTTLS (port 587) is required for any non-loopback host; `SMTP_USER` and `SMTP_PASS` go together |
 | `S3_ENDPOINT` | `http://localhost:3900` (local Garage); empty for Lightsail | What the **server** uses |
 | `S3_PUBLIC_ENDPOINT` | `http://localhost:3900`; empty for Lightsail | What the **browser** uses; presigned URLs are signed against this host. Empty means `S3_ENDPOINT` |
-| `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_PATH_STYLE` | `us-east-2` for Lightsail, `garage` locally; `true` for local servers | Locally `make up` creates the `familyhub` and `familyhub-test` buckets and a fixed dummy dev key (`dev/storage-init.sh`, values from the Makefile) |
-| `MAX_UPLOAD_BYTES` | `2147483648` | Single-PUT cap (§9) |
+| `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_PATH_STYLE` | `us-east-2` for Lightsail, `garage` locally; `true` for local servers | Region, bucket and key are required by `serve` (like the mail settings, ignored by the other commands); the bucket's origin also goes into the CSP. Locally `make up` creates the `familyhub` and `familyhub-test` buckets and a fixed dummy dev key (`dev/storage-init.sh`, values from the Makefile) |
+| `MAX_UPLOAD_BYTES` | `2147483648` | Single-PUT cap (§9): the default, at most 5 GiB |
 | `MEMBERS_CAN_CONTRIBUTE` | `false` | Opens event creation, media upload and adding stories to members |
 | `APP_TIMEZONE` | `America/New_York` | Defines "today" for the upcoming-birthdays panel; the home page's "Good evening" follows each viewer's own clock, since the family lives in several timezones |
 | `FAMILY_NAME` | `Torres` | Shown in the menu, page titles, emails ("the <FAMILY_NAME> Family Hub"); kept out of code |
@@ -1058,7 +1059,7 @@ The image builds its own `dist/` (the placeholder until Phase 4a, then the web s
 2. Browser PUTs directly to the bucket. The response's `headers` contain only `Content-Type`; browsers forbid scripts from setting `Content-Length` and send it automatically from the file body, which must equal the signed value. A SigV4-signed `Content-Length` makes the storage service reject mismatches, which is what enforces the size cap. (confirmed on Garage and the Lightsail bucket, 2026-12-16); the `HeadObject` size check in step 3 is the backstop either way.
 3. `POST /api/media/{id}/confirm` → server calls `HeadObject`, checks it exists and `ContentLength == size_bytes` (and the same for the display copy when one was asked for), sets `status='ready'`, records tags/caption, and (Phase 6) sets `processing_status='queued'`.
 
-**Display copy (Phase 5, photos):** for an event photo the browser also makes a JPEG at most about 2048 px on the long side and sends its size as `display_size_bytes`. The upload-url response then carries a second presigned PUT (`display_url`, `display_headers`, signed the same way, key `<media_id>/display.jpg`); the browser PUTs both, and confirm checks both before setting `ready`, recording the key in `media.variants.display`. A profile picture is uploaded as one object only: the browser's square crop (about 512 px) is the original, so it needs no display copy. The Phase 6 worker later fills `display` for media that lack one.
+**Display copy (Phase 5, photos):** for an event photo the browser also makes a JPEG at most about 2048 px on the long side and sends its size as `display_size_bytes`. The upload-url response then carries a second presigned PUT (`display_url`, `display_headers`, signed the same way, key `media/<yyyy>/<uuid>/display.jpg`, beside the original); the browser PUTs both, and confirm checks both before setting `ready`, recording the key in `media.variants.display`. A profile picture is uploaded as one object only: the browser's square crop (about 512 px) is the original, so it needs no display copy. The Phase 6 worker later fills `display` for media that lack one.
 
 Single PUT is capped at 5 GiB on S3; I'd set a lower app cap (e.g. 2 GiB) and add multipart uploads only if you hit it.
 
@@ -1170,7 +1171,7 @@ For a "multi-decade" archive, this section matters more than any other.
 ## 12. Security & privacy checklist
 
 - Invite-only; enumeration-safe login, forgot-password, and access-request; the public request form never suggests or reveals names from the tree; Argon2id password hashes; single-use 256-bit emailed tokens; server-side revocable sessions, revoked on password reset (§5).
-- Security headers: strict CSP (`default-src 'self'; frame-ancestors 'none'`; `img-src`/`media-src` allow the bucket host), `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, `X-Robots-Tag: noindex`, HSTS in prod. Every `/api` answer also carries `Cache-Control: no-store`, since each depends on who is signed in and contacts must never be served from a cache (§5.2).
+- Security headers: strict CSP (`default-src 'self'; img-src 'self' blob: <bucket>; connect-src 'self' <bucket>; frame-ancestors 'none'`, where `<bucket>` is the origin presigned links point at: pages show photos from it and upload to it, and `blob:` previews a photo picked on the device; `media-src` joins with video), `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, `X-Robots-Tag: noindex`, HSTS in prod. Every `/api` answer also carries `Cache-Control: no-store`, since each depends on who is signed in and contacts must never be served from a cache (§5.2).
 - All SQL via sqlc (parameterized). JSON body size limits. Upload MIME allowlist; keys never derived from user filenames.
 - Secrets only from env/secret manager; separate S3 credentials for app vs. backup jobs; the app's key can't delete from the backup bucket.
 - Contact info is private by default, filtered server-side per viewer (§5.2), excluded from the tree payload, search and logs, and never includes the login email.

@@ -72,7 +72,7 @@ Photos live in a private Lightsail bucket in the server's Region; the browser up
 1. **Create it** on the 5 GB plan ($1/month): `aws lightsail create-bucket --bucket-name family-hub-media-<random> --bundle-id small_1_0`. The name is global, so add a few random characters. New buckets are private and encrypt what they store.
 2. **Access key:** `aws lightsail create-bucket-access-key --bucket-name <bucket>`. It works only on that bucket; the secret is shown once. A new key can take a minute before it works.
 3. **CORS**, so the site's pages may upload and download: `aws lightsail update-bucket --bucket-name <bucket> --cors file://cors.json`, with `{"rules":[{"allowedMethods":["GET","PUT"],"allowedOrigins":["https://family.example.com"],"allowedHeaders":["*"],"maxAgeSeconds":3600}]}`. Check it with `aws lightsail get-buckets --bucket-name <bucket> --include-cors`.
-4. **Settings:** in `app.env`, `S3_REGION` (the Region), `S3_BUCKET`, `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`; leave `S3_ENDPOINT` and `S3_PUBLIC_ENDPOINT` empty.
+4. **Settings:** in `app.env`, `S3_REGION` (the Region), `S3_BUCKET`, `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`; leave `S3_ENDPOINT` and `S3_PUBLIC_ENDPOINT` empty. The app won't start without them, so add them before updating to a release that has photos.
 
 ## Backups
 
