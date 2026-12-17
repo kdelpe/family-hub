@@ -7,6 +7,7 @@ import { year } from '../../lib/dates'
 import { errorMessage } from '../../lib/errorMessage'
 import { useSignedIn } from '../../lib/useSignedIn'
 import { Album, AlbumCover, InThesePhotos, useAlbum } from './Album'
+import { Viewer } from './Viewer'
 import { usePendingRemovals } from './pendingRemovals'
 import { whenItHappened } from './whenItHappened'
 import styles from './EventPage.module.css'
@@ -67,6 +68,7 @@ export function EventPage() {
             </div>
             <Album key={event.id} eventID={event.id} title={event.title} album={album} admin={admin} />
           </article>
+          <Viewer eventID={event.id} title={event.title} items={album.data ?? []} admin={admin} />
           {(newer || older) && (
             <nav aria-label="Other events" className={styles.nav}>
               <Neighbor event={newer} label="‹ Newer" />

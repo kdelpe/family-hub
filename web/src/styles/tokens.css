@@ -69,6 +69,12 @@
   --cover-hover: rgba(255, 253, 248, 0.08);
   --cover-current: rgba(255, 253, 248, 0.14);
   --cover-shade: rgba(30, 63, 54, 0.2);
+  /* The full-screen photo viewer: a dark room, whatever the theme. */
+  --viewer-bg: #141210;
+  --viewer-text: #ede6da;
+  --viewer-muted: #a89e8f;
+  --viewer-link: #8cc5b1;
+  --viewer-button: rgba(237, 230, 218, 0.1);
   /* The sky band across the top of each signed-in page: sage to peach. */
   --sky-1: #d4e5da;
   --sky-2: #e7ecd6;

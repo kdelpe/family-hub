@@ -9,6 +9,7 @@ import { errorMessage, refusedMessage } from '../../lib/errorMessage'
 import { fullName } from '../../lib/names'
 import { preparePhoto } from '../../lib/preparePhoto'
 import styles from './EventPage.module.css'
+import { useOpenPhoto } from './Viewer'
 
 // One row of prints at first (owner's pick, 2026-12-17); Show all opens the rest in place.
 const firstRow = 4
@@ -64,12 +65,18 @@ export function AlbumCover({ album, title, eventID }: { album: Album; title: str
   )
 }
 
-// A video plays where it is; before the worker (Phase 6) there are none, but the album may meet one.
+// Each opens in the viewer, which plays a video; before the worker (Phase 6) there are none, but the album may meet one.
 function Shown({ item, alt, onError, className }: { item: AlbumItem; alt: string; onError: () => void; className?: string }) {
-  if (item.kind === 'video') {
-    return <video src={item.url} aria-label={alt} controls preload="metadata" onError={onError} className={className} />
-  }
-  return <img src={item.url} alt={alt} draggable={false} onError={onError} className={className} />
+  const open = useOpenPhoto()
+  return (
+    <button type="button" onClick={() => open(item.id)} className={`${styles.opens} ${className ?? ''}`}>
+      {item.kind === 'video' ? (
+        <video src={item.url} aria-label={alt} preload="metadata" onError={onError} />
+      ) : (
+        <img src={item.url} alt={alt} draggable={false} onError={onError} />
+      )}
+    </button>
+  )
 }
 
 export function InThesePhotos({ album }: { album: Album }) {

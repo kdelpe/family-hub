@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -8,6 +8,7 @@ import { authKeys } from '../../api/auth'
 import { ApiError } from '../../api/client'
 import { eventKeys, type FamilyEvent } from '../../api/events'
 import { type AlbumItem, mediaKeys } from '../../api/media'
+import { treeKeys } from '../../api/tree'
 import { Toaster } from '../../components/Toaster/Toaster'
 import { EventPage } from './EventPage'
 import { hideEvent, unhideEvent } from './pendingRemovals'
@@ -33,7 +34,9 @@ const events = [
 ]
 
 const upload = vi.hoisted(() => vi.fn())
-vi.mock('../../api/media', async (original) => ({ ...(await original<object>()), uploadEventPhoto: upload }))
+const update = vi.hoisted(() => vi.fn())
+const remove = vi.hoisted(() => vi.fn())
+vi.mock('../../api/media', async (original) => ({ ...(await original<object>()), uploadEventPhoto: upload, updateMedia: update, deleteMedia: remove }))
 // Someone else signing in, in another tab, as the album sees it.
 const session = vi.hoisted(() => ({ generation: 0 }))
 vi.mock('../../api/auth', async (original) => ({
@@ -64,14 +67,19 @@ const photo = (n: number, over: Partial<AlbumItem> = {}): AlbumItem => ({
 })
 
 const person = (id: string, first: string, last = 'Pluviose') => ({ id, first_name: first, last_name: last, nickname: null })
+const odile = person('p1', 'Odile')
+const naika = person('p2', 'Naïka', 'Jean-Louis')
+const mackenson = person('p3', 'Mackenson', 'Jean-Louis')
+const tree = [odile, naika, mackenson]
 
 function renderAt(path: string, { album = [] as AlbumItem[], role = 'member' } = {}) {
   // Fresh for good: a refetch would fail here without a server, and swap the page for its error.
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   client.setQueryData(authKeys.me, { id: 'u1', email: 'maya.pluviose@example.com', role, person_id: null })
   client.setQueryData(eventKeys.all, events)
+  client.setQueryData(treeKeys.all, { persons: tree, relationships: [] })
   for (const e of events) {
-    client.setQueryData(mediaKeys.album(e.id), e.id === path.split('/').pop() ? album : [])
+    client.setQueryData(mediaKeys.album(e.id), e.id === path.split('?')[0]!.split('/').pop() ? album : [])
   }
   const router = createMemoryRouter(
     [
@@ -92,6 +100,8 @@ function renderAt(path: string, { album = [] as AlbumItem[], role = 'member' } =
 
 afterEach(() => {
   upload.mockReset()
+  update.mockReset()
+  remove.mockReset()
   session.generation = 0
   unhideEvent('naomie')
   unhideEvent('wedding')
@@ -266,6 +276,118 @@ describe('EventPage', () => {
       await waitFor(() => expect(screen.queryByText('Adding… 1 of 2')).not.toBeInTheDocument())
       expect(upload).toHaveBeenCalledTimes(1)
       expect(screen.queryByText(/photos? (?:were|was|added\.)/i)).not.toBeInTheDocument()
+    })
+  })
+
+  describe('its viewer', () => {
+    const three = () => [photo(1), photo(2, { people: [odile, naika] }), photo(3, { caption: null })]
+    const viewer = () => screen.getByRole('dialog')
+
+    it('opens a print full screen, with its caption and people, and moves along by arrow, key and thumbnail', async () => {
+      const router = renderAt('/events/thanks', { album: three() })
+
+      fireEvent.click(screen.getByRole('button', { name: 'Photo 2' }))
+
+      expect(await screen.findByRole('dialog', { name: 'Thanksgiving at Fritz’s: photo 2 of 3' })).toBeInTheDocument()
+      expect(router.state.location.search).toBe('?photo=m2')
+      expect(screen.getAllByText('Photo 2').length).toBeGreaterThan(0)
+      expect(screen.getByRole('link', { name: 'Odile Pluviose' })).toHaveAttribute('href', '/people/p1')
+      expect(screen.getByRole('link', { name: 'Naïka Jean-Louis' })).toHaveAttribute('href', '/people/p2')
+
+      fireEvent.click(screen.getByRole('button', { name: 'Next photo' }))
+      expect(await screen.findByRole('dialog', { name: /photo 3 of 3$/ })).toBeInTheDocument()
+      expect(screen.getByRole('img', { name: 'A photo from Thanksgiving at Fritz’s' })).toBeInTheDocument()
+
+      fireEvent.keyDown(viewer(), { key: 'ArrowRight' })
+      expect(await screen.findByRole('dialog', { name: /photo 1 of 3$/ })).toBeInTheDocument()
+
+      const thumbs = within(screen.getByRole('list', { name: 'All photos' }))
+      expect(thumbs.getByRole('button', { name: 'Photo 1' })).toHaveAttribute('aria-current', 'true')
+      fireEvent.click(thumbs.getByRole('button', { name: 'Photo 3' }))
+      expect(await screen.findByRole('dialog', { name: /photo 3 of 3$/ })).toBeInTheDocument()
+    })
+
+    it('closes on Close, back to the event page without the photo in its address', async () => {
+      const router = renderAt('/events/thanks', { album: three() })
+      fireEvent.click(screen.getByRole('button', { name: 'Photo 2' }))
+      await screen.findByRole('dialog')
+
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(router.state.location.pathname).toBe('/events/thanks')
+      expect(router.state.location.search).toBe('')
+    })
+
+    it('opens straight to the photo a link names, and closes onto its event', async () => {
+      const router = renderAt('/events/thanks?photo=m3', { album: three() })
+
+      expect(await screen.findByRole('dialog', { name: /photo 3 of 3$/ })).toBeInTheDocument()
+      fireEvent.keyDown(viewer(), { key: 'Escape' })
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(router.state.location.pathname).toBe('/events/thanks')
+      expect(router.state.location.search).toBe('')
+    })
+
+    it('gives a member nothing to edit', async () => {
+      renderAt('/events/thanks?photo=m2', { album: three() })
+
+      await screen.findByRole('dialog')
+      expect(screen.queryByRole('button', { name: 'Edit caption and people' })).not.toBeInTheDocument()
+    })
+
+    it('lets an admin change the caption and who is in it', async () => {
+      update.mockResolvedValue({ ...photo(2), caption: 'Grann and the cake', people: [naika, mackenson] })
+      renderAt('/events/thanks?photo=m2', { role: 'admin', album: three() })
+      fireEvent.click(await screen.findByRole('button', { name: 'Edit caption and people' }))
+
+      fireEvent.change(screen.getByLabelText('Caption'), { target: { value: '  Grann and the cake ' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Remove Odile Pluviose' }))
+      fireEvent.change(screen.getByLabelText('Who’s in this photo'), { target: { value: 'Mack' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Mackenson Jean-Louis' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+      await waitFor(() => expect(screen.queryByRole('heading', { name: 'Edit photo' })).not.toBeInTheDocument())
+      expect(update).toHaveBeenCalledWith('m2', { caption: 'Grann and the cake', person_ids: ['p2', 'p3'] })
+      expect(within(viewer()).getByText('Grann and the cake')).toBeInTheDocument()
+      expect(within(viewer()).getByRole('link', { name: 'Mackenson Jean-Louis' })).toBeInTheDocument()
+    })
+
+    it('clears the caption when an admin empties it', async () => {
+      update.mockResolvedValue({ ...photo(2), caption: null, people: [] })
+      renderAt('/events/thanks?photo=m2', { role: 'admin', album: three() })
+      fireEvent.click(await screen.findByRole('button', { name: 'Edit caption and people' }))
+
+      fireEvent.change(screen.getByLabelText('Caption'), { target: { value: '   ' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+      await waitFor(() => expect(update).toHaveBeenCalledWith('m2', { caption: null, person_ids: ['p1', 'p2'] }))
+    })
+
+    it('keeps the panel open and says why when a save is refused', async () => {
+      update.mockRejectedValue(new ApiError(400, 'validation_error', 'unknown person'))
+      renderAt('/events/thanks?photo=m2', { role: 'admin', album: three() })
+      fireEvent.click(await screen.findByRole('button', { name: 'Edit caption and people' }))
+
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+      expect(await screen.findByRole('alert')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Edit photo' })).toBeInTheDocument()
+    })
+
+    it('lets an admin delete a photo once they confirm, then shows the next', async () => {
+      remove.mockResolvedValue(undefined)
+      const router = renderAt('/events/thanks?photo=m2', { role: 'admin', album: three() })
+      fireEvent.click(await screen.findByRole('button', { name: 'Edit caption and people' }))
+
+      fireEvent.click(screen.getByRole('button', { name: 'Delete this photo' }))
+      expect(remove).not.toHaveBeenCalled()
+      fireEvent.click(await screen.findByRole('button', { name: 'Yes, delete' }))
+
+      await waitFor(() => expect(router.state.location.search).toBe('?photo=m3'))
+      expect(remove).toHaveBeenCalledWith('m2')
+      expect(await screen.findByRole('dialog', { name: /photo 2 of 2$/ })).toBeInTheDocument()
     })
   })
 })
