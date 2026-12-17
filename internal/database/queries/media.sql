@@ -13,7 +13,12 @@ FROM media WHERE id = @id AND status = 'pending' AND deleted_at IS NULL;
 
 -- Held while the upload is marked ready, so two confirms of the same upload can't both run.
 -- name: LockPendingMedia :one
-SELECT id FROM media WHERE id = @id AND uploader_id = @uploader_id AND status = 'pending' AND deleted_at IS NULL FOR UPDATE;
+SELECT id, event_id FROM media
+WHERE id = @id AND uploader_id = @uploader_id AND status = 'pending' AND deleted_at IS NULL FOR UPDATE;
+
+-- Held until commit, so the event can't be soft-deleted (an UPDATE) while a photo joins it.
+-- name: LockEventForMedia :one
+SELECT id FROM events WHERE id = @id AND deleted_at IS NULL FOR SHARE;
 
 -- name: ConfirmMedia :exec
 UPDATE media SET status = 'ready', confirmed_at = now(), caption = sqlc.narg(caption), width = sqlc.narg(width),
@@ -23,10 +28,13 @@ WHERE id = @id;
 -- name: AddMediaTags :exec
 INSERT INTO media_tags (media_id, person_id) SELECT @media_id, unnest(@person_ids::uuid[]);
 
--- Only what's ready and not deleted shows anywhere.
+-- Only what's ready and not deleted shows anywhere, and a deleted event's photos go with it.
 -- name: GetMedia :one
-SELECT id, event_id, kind, storage_key, mime_type, size_bytes, caption, variants, width, height, created_at
-FROM media WHERE id = @id AND status = 'ready' AND deleted_at IS NULL;
+SELECT m.id, m.event_id, m.kind, m.storage_key, m.mime_type, m.size_bytes, m.caption, m.variants, m.width, m.height,
+  m.created_at
+FROM media m
+LEFT JOIN events e ON e.id = m.event_id
+WHERE m.id = @id AND m.status = 'ready' AND m.deleted_at IS NULL AND (m.event_id IS NULL OR e.deleted_at IS NULL);
 
 -- Names only, never dates or contacts (§10); people deleted from the tree drop out.
 -- name: ListMediaTags :many

@@ -34,7 +34,9 @@ func TestCreateUploadRefusesWhatCantBeShown(t *testing.T) {
 		{name: "over the cap", in: UploadInput{MimeType: "image/jpeg", SizeBytes: testMaxUpload + 1}, wantMsg: "a photo must be 1 to 1000 bytes"},
 		{name: "an empty display copy", in: UploadInput{MimeType: "image/jpeg", SizeBytes: 10, DisplaySizeBytes: new(int64(0))}, wantMsg: "the display copy must be"},
 		{name: "a display copy as big as an original", in: UploadInput{MimeType: "image/jpeg", SizeBytes: 10, DisplaySizeBytes: new(int64(maxDisplayBytes + 1))}, wantMsg: "the display copy must be"},
-		{name: "a long file name", in: UploadInput{MimeType: "image/png", SizeBytes: 10, Filename: strings.Repeat("é", maxFilenameLength+1)}, wantMsg: "the file name is too long"},
+		{name: "a long file name", in: UploadInput{MimeType: "image/png", SizeBytes: 10, Filename: strings.Repeat("é", maxFilenameLength+1)}, wantMsg: "the file name is longer than 255"},
+		{name: "a NUL in the file name", in: UploadInput{MimeType: "image/png", SizeBytes: 10, Filename: "a\x00.png"}, wantMsg: "the file name contains a character"},
+		{name: "a line break in the file name", in: UploadInput{MimeType: "image/png", SizeBytes: 10, Filename: "a\nb.png"}, wantMsg: "the file name contains a character"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -131,6 +133,7 @@ func TestConfirmRefuses(t *testing.T) {
 		{name: "tagging someone deleted", upload: func(up Upload) { put(t, up.Original, body) }, by: admin, in: ConfirmInput{PersonIDs: []uuid.UUID{gone}}, wantErr: ErrInvalid},
 		{name: "a caption too long", upload: func(Upload) {}, by: admin, in: ConfirmInput{Caption: new(strings.Repeat("a", maxCaptionLength+1))}, wantErr: ErrInvalid},
 		{name: "a zero width", upload: func(Upload) {}, by: admin, in: ConfirmInput{Width: new(int32(0))}, wantErr: ErrInvalid},
+		{name: "a NUL in the caption", upload: func(Upload) {}, by: admin, in: ConfirmInput{Caption: new("a\x00b")}, wantErr: ErrInvalid},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -165,6 +168,39 @@ func TestConfirmOnlyOnce(t *testing.T) {
 	_, err = svc.Confirm(t.Context(), admin, up.MediaID, ConfirmInput{})
 
 	require.ErrorIs(t, err, ErrNotFound)
+}
+
+func TestADeletedEventTakesItsPhotos(t *testing.T) {
+	svc, pool, admin := newService(t)
+	body := []byte("photo")
+	upload := func() (Upload, uuid.UUID) {
+		var event uuid.UUID
+		require.NoError(t, pool.QueryRow(t.Context(), `INSERT INTO events (title) VALUES ('Wedding') RETURNING id`).Scan(&event))
+		up, err := svc.CreateUpload(t.Context(), admin, UploadInput{MimeType: "image/jpeg", SizeBytes: int64(len(body)), EventID: &event})
+		require.NoError(t, err)
+		cleanUp(t, svc, pool, up.MediaID)
+		put(t, up.Original, body)
+		return up, event
+	}
+	deleteEvent := func(event uuid.UUID) {
+		_, err := pool.Exec(t.Context(), `UPDATE events SET deleted_at = now() WHERE id = $1`, event)
+		require.NoError(t, err)
+	}
+
+	shown, event := upload()
+	_, err := svc.Confirm(t.Context(), admin, shown.MediaID, ConfirmInput{})
+	require.NoError(t, err)
+	deleteEvent(event)
+	_, err = svc.Get(t.Context(), shown.MediaID)
+	require.ErrorIs(t, err, ErrNotFound)
+	_, err = svc.URL(t.Context(), shown.MediaID, "original")
+	require.ErrorIs(t, err, ErrNotFound)
+
+	late, event := upload()
+	deleteEvent(event)
+	_, err = svc.Confirm(t.Context(), admin, late.MediaID, ConfirmInput{})
+	require.ErrorIs(t, err, ErrInvalid)
+	assert.ErrorContains(t, err, "that event was deleted")
 }
 
 func TestCreateUploadNeedsAnEventThatsThere(t *testing.T) {

@@ -97,8 +97,11 @@ func (q *Queries) EventExists(ctx context.Context, id uuid.UUID) (bool, error) {
 }
 
 const getMedia = `-- name: GetMedia :one
-SELECT id, event_id, kind, storage_key, mime_type, size_bytes, caption, variants, width, height, created_at
-FROM media WHERE id = $1 AND status = 'ready' AND deleted_at IS NULL
+SELECT m.id, m.event_id, m.kind, m.storage_key, m.mime_type, m.size_bytes, m.caption, m.variants, m.width, m.height,
+  m.created_at
+FROM media m
+LEFT JOIN events e ON e.id = m.event_id
+WHERE m.id = $1 AND m.status = 'ready' AND m.deleted_at IS NULL AND (m.event_id IS NULL OR e.deleted_at IS NULL)
 `
 
 type GetMediaRow struct {
@@ -115,7 +118,7 @@ type GetMediaRow struct {
 	CreatedAt  time.Time
 }
 
-// Only what's ready and not deleted shows anywhere.
+// Only what's ready and not deleted shows anywhere, and a deleted event's photos go with it.
 func (q *Queries) GetMedia(ctx context.Context, id uuid.UUID) (GetMediaRow, error) {
 	row := q.db.QueryRow(ctx, getMedia, id)
 	var i GetMediaRow
@@ -204,8 +207,21 @@ func (q *Queries) ListMediaTags(ctx context.Context, mediaID uuid.UUID) ([]ListM
 	return items, nil
 }
 
+const lockEventForMedia = `-- name: LockEventForMedia :one
+SELECT id FROM events WHERE id = $1 AND deleted_at IS NULL FOR SHARE
+`
+
+// Held until commit, so the event can't be soft-deleted (an UPDATE) while a photo joins it.
+func (q *Queries) LockEventForMedia(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, lockEventForMedia, id)
+	var id_2 uuid.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
 const lockPendingMedia = `-- name: LockPendingMedia :one
-SELECT id FROM media WHERE id = $1 AND uploader_id = $2 AND status = 'pending' AND deleted_at IS NULL FOR UPDATE
+SELECT id, event_id FROM media
+WHERE id = $1 AND uploader_id = $2 AND status = 'pending' AND deleted_at IS NULL FOR UPDATE
 `
 
 type LockPendingMediaParams struct {
@@ -213,10 +229,15 @@ type LockPendingMediaParams struct {
 	UploaderID *uuid.UUID
 }
 
+type LockPendingMediaRow struct {
+	ID      uuid.UUID
+	EventID *uuid.UUID
+}
+
 // Held while the upload is marked ready, so two confirms of the same upload can't both run.
-func (q *Queries) LockPendingMedia(ctx context.Context, arg LockPendingMediaParams) (uuid.UUID, error) {
+func (q *Queries) LockPendingMedia(ctx context.Context, arg LockPendingMediaParams) (LockPendingMediaRow, error) {
 	row := q.db.QueryRow(ctx, lockPendingMedia, arg.ID, arg.UploaderID)
-	var id uuid.UUID
-	err := row.Scan(&id)
-	return id, err
+	var i LockPendingMediaRow
+	err := row.Scan(&i.ID, &i.EventID)
+	return i, err
 }

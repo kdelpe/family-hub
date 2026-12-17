@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
@@ -162,12 +163,26 @@ func (s *Service) checkUpload(in UploadInput) (string, error) {
 		return "", fmt.Errorf("%w: only JPEG, PNG and WebP photos can be added", ErrInvalid)
 	case in.SizeBytes <= 0 || in.SizeBytes > s.maxUpload:
 		return "", fmt.Errorf("%w: a photo must be 1 to %d bytes", ErrInvalid, s.maxUpload)
-	case in.DisplaySizeBytes != nil && (*in.DisplaySizeBytes <= 0 || *in.DisplaySizeBytes > maxDisplayBytes):
-		return "", fmt.Errorf("%w: the display copy must be 1 to %d bytes", ErrInvalid, maxDisplayBytes)
-	case !utf8.ValidString(in.Filename) || utf8.RuneCountInString(strings.TrimSpace(in.Filename)) > maxFilenameLength:
-		return "", fmt.Errorf("%w: the file name is too long", ErrInvalid)
+	case in.DisplaySizeBytes != nil && (*in.DisplaySizeBytes <= 0 || *in.DisplaySizeBytes > min(maxDisplayBytes, s.maxUpload)):
+		return "", fmt.Errorf("%w: the display copy must be 1 to %d bytes", ErrInvalid, min(maxDisplayBytes, s.maxUpload))
 	}
-	return ext, nil
+	return ext, checkText("file name", strings.TrimSpace(in.Filename), maxFilenameLength, false)
+}
+
+// checkText refuses what Postgres can't store (NUL) and, on one line, any line break or control character.
+func checkText(name, value string, maxLength int, multiline bool) error {
+	if !utf8.ValidString(value) || strings.ContainsRune(value, 0) || (!multiline && strings.ContainsFunc(value, breaksLine)) {
+		return fmt.Errorf("%w: the %s contains a character that isn't allowed", ErrInvalid, name)
+	}
+	if utf8.RuneCountInString(value) > maxLength {
+		return fmt.Errorf("%w: the %s is longer than %d characters", ErrInvalid, name, maxLength)
+	}
+	return nil
+}
+
+// breaksLine is a control character or Unicode's own line and paragraph separators, which IsControl leaves out.
+func breaksLine(r rune) bool {
+	return unicode.IsControl(r) || r == '\u2028' || r == '\u2029'
 }
 
 // Confirm checks the bucket holds exactly what was signed for, then shows the photo. Only its uploader confirms.
@@ -194,11 +209,19 @@ func (s *Service) Confirm(ctx context.Context, uploaderID, id uuid.UUID, in Conf
 	}
 	var media Media
 	err = s.write(ctx, "confirm media", func(q *gen.Queries) error {
-		if _, err := q.LockPendingMedia(ctx, gen.LockPendingMediaParams{ID: id, UploaderID: &uploaderID}); err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				return ErrNotFound
-			}
+		pending, err := q.LockPendingMedia(ctx, gen.LockPendingMediaParams{ID: id, UploaderID: &uploaderID})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
 			return fmt.Errorf("lock pending media: %w", err)
+		}
+		if pending.EventID != nil {
+			if _, err := q.LockEventForMedia(ctx, *pending.EventID); errors.Is(err, pgx.ErrNoRows) {
+				return fmt.Errorf("%w: that event was deleted", ErrInvalid)
+			} else if err != nil {
+				return fmt.Errorf("lock event: %w", err)
+			}
 		}
 		if len(in.PersonIDs) > 0 {
 			found, err := q.LockPersonsToTag(ctx, in.PersonIDs)
@@ -209,7 +232,7 @@ func (s *Service) Confirm(ctx context.Context, uploaderID, id uuid.UUID, in Conf
 				return fmt.Errorf("%w: someone tagged isn't in the tree", ErrInvalid)
 			}
 		}
-		err := q.ConfirmMedia(ctx, gen.ConfirmMediaParams{ID: id, Caption: in.Caption, Width: in.Width, Height: in.Height})
+		err = q.ConfirmMedia(ctx, gen.ConfirmMediaParams{ID: id, Caption: in.Caption, Width: in.Width, Height: in.Height})
 		if err != nil {
 			return fmt.Errorf("confirm media: %w", err)
 		}
@@ -243,13 +266,12 @@ func (s *Service) arrived(ctx context.Context, key string, size int64) error {
 func normalizeConfirm(in ConfirmInput) (ConfirmInput, error) {
 	if in.Caption != nil {
 		caption := strings.TrimSpace(*in.Caption)
-		switch {
-		case caption == "":
+		if err := checkText("caption", caption, maxCaptionLength, true); err != nil {
+			return in, err
+		}
+		in.Caption = &caption
+		if caption == "" {
 			in.Caption = nil
-		case !utf8.ValidString(caption) || utf8.RuneCountInString(caption) > maxCaptionLength:
-			return in, fmt.Errorf("%w: a caption is at most %d characters", ErrInvalid, maxCaptionLength)
-		default:
-			in.Caption = &caption
 		}
 	}
 	for _, d := range []*int32{in.Width, in.Height} {
