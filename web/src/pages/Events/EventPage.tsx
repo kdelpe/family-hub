@@ -5,14 +5,16 @@ import { Link, useParams } from 'react-router'
 import { eventsQuery, type FamilyEvent } from '../../api/events'
 import { year } from '../../lib/dates'
 import { errorMessage } from '../../lib/errorMessage'
+import { useSignedIn } from '../../lib/useSignedIn'
+import { Album, AlbumCover, InThesePhotos, useAlbum } from './Album'
 import { usePendingRemovals } from './pendingRemovals'
 import { whenItHappened } from './whenItHappened'
 import styles from './EventPage.module.css'
 
-// One event's own page (design-notes §4.5a, owner's pick B2, 2026-11-25): a full-width cover, then the story. Its
-// photos and videos, and the viewer that opens them, come with uploads (Phase 5).
+// One event's own page (design-notes §4.5a, owner's pick 2026-12-17): the cover beside the story, then the album.
 export function EventPage() {
   const { id = '' } = useParams()
+  const admin = useSignedIn().user?.role === 'admin'
   const pageRef = useRef<HTMLElement>(null)
   // The timeline's list: usually already loaded, and it gives the events either side.
   const events = useQuery(eventsQuery)
@@ -23,6 +25,8 @@ export function EventPage() {
   const event = list[at]
   const newer = list[at - 1]
   const older = list[at + 1]
+  // At once with the events, not after: the album answers 404 for one that isn't there.
+  const album = useAlbum(id || null)
 
   // Newer and Older sit at the bottom; the next event starts at its top, and so does Tab from a followed link,
   // including one that's gone because the next event is at an end of the timeline (focus then falls to the body).
@@ -52,17 +56,16 @@ export function EventPage() {
       ) : (
         <>
           <article className={styles.album}>
-            <div className={styles.cover}>
-              <p className={styles.coverNote}>
-                <b>No photos or videos yet</b>
-                The first photo added becomes the cover.
-              </p>
+            <div className={styles.top}>
+              <AlbumCover album={album} title={event.title} eventID={event.id} />
+              <div className={styles.body}>
+                <h1 className={styles.title}>{event.title}</h1>
+                <When event={event} />
+                {event.description && <p className={styles.story}>{event.description}</p>}
+                <InThesePhotos album={album} />
+              </div>
             </div>
-            <div className={styles.body}>
-              <h1 className={styles.title}>{event.title}</h1>
-              <When event={event} />
-              {event.description && <p className={styles.story}>{event.description}</p>}
-            </div>
+            <Album key={event.id} eventID={event.id} title={event.title} album={album} admin={admin} />
           </article>
           {(newer || older) && (
             <nav aria-label="Other events" className={styles.nav}>

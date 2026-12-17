@@ -1,12 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { type ReactNode, useState } from 'react'
-import { getMediaURL, mediaKeys } from '../../api/media'
+import { getMediaURL, linksFresh, linksRetryAfter, mediaKeys } from '../../api/media'
 import styles from './Picture.module.css'
-
-// Before the link's hour runs out, so an open page never asks the bucket with a stale one.
-const linkFresh = 50 * 60_000
-// A link that fails once it's this old may have run out (a laptop waking up): one fresh one is asked for.
-const linkRetryAfter = 5 * 60_000
 
 // A person's circle: their photo once it loads, their initials (and placeholder, like the mockups' fade) until
 // then, without one or when it fails to load. className sizes it;
@@ -26,8 +21,8 @@ export function Picture({
     queryKey: mediaKeys.url(mediaID ?? ''),
     queryFn: ({ signal }) => getMediaURL(mediaID!, { signal }),
     enabled: !!mediaID,
-    staleTime: linkFresh,
-    gcTime: linkFresh,
+    staleTime: linksFresh,
+    gcTime: linksFresh,
   })
   const queryClient = useQueryClient()
   const [failed, setFailed] = useState<string | null>(null)
@@ -35,7 +30,7 @@ export function Picture({
   const [loaded, setLoaded] = useState<string | null>(null)
   const onError = (src: string) => {
     setFailed(src)
-    if (mediaID && Date.now() - link.dataUpdatedAt > linkRetryAfter) {
+    if (mediaID && Date.now() - link.dataUpdatedAt > linksRetryAfter) {
       void queryClient.invalidateQueries({ queryKey: mediaKeys.url(mediaID) })
     }
   }
