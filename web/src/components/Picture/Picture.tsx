@@ -31,6 +31,8 @@ export function Picture({
   })
   const queryClient = useQueryClient()
   const [failed, setFailed] = useState<string | null>(null)
+  // The link comes before the photo itself: the placeholder stays until the photo is on screen.
+  const [loaded, setLoaded] = useState<string | null>(null)
   const onError = (src: string) => {
     setFailed(src)
     if (mediaID && Date.now() - link.dataUpdatedAt > linkRetryAfter) {
@@ -41,8 +43,8 @@ export function Picture({
   return (
     <span aria-hidden="true" className={`${styles.picture} ${className ?? ''}`}>
       {initials}
-      {!src && placeholder}
-      {src && <img src={src} alt="" onError={() => onError(src)} className={styles.photo} />}
+      {(!src || loaded !== src) && placeholder}
+      {src && <img src={src} alt="" onLoad={() => setLoaded(src)} onError={() => onError(src)} className={styles.photo} />}
     </span>
   )
 }

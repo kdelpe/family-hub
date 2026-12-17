@@ -20,11 +20,15 @@ afterEach(() => {
 })
 
 describe('Picture', () => {
-  it('shows the photo once its link arrives, over the initials', async () => {
+  it('keeps the placeholder until the photo has loaded, then shows it over the initials', async () => {
     const { fetch, container } = renderWith(<Picture mediaID="m1" initials="RP" placeholder={<span>fade</span>} />)
 
     await vi.waitFor(() => expect(container.querySelector('img')).toHaveAttribute('src', 'https://media.example.com/m1?sig'))
     expect(fetch).toHaveBeenCalledWith('/api/media/m1/url?variant=display', expect.anything())
+    expect(screen.getByText('fade')).toBeInTheDocument()
+
+    fireEvent.load(container.querySelector('img')!)
+
     expect(screen.getByText('RP')).toBeInTheDocument()
     expect(screen.queryByText('fade')).not.toBeInTheDocument()
   })
