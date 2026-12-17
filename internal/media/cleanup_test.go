@@ -6,7 +6,6 @@ import (
 	"errors"
 	"maps"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -84,25 +83,33 @@ func TestCleanup(t *testing.T) {
 }
 
 // A bucket that refuses deletes: the row stays, so the next run tries again.
-type refusingStore struct{ storage.Storage }
+type refusingStore struct {
+	storage.Storage
+	tries *int
+}
 
-func (refusingStore) Delete(context.Context, string) error { return errors.New("bucket unreachable") }
+func (s refusingStore) Delete(context.Context, string) error {
+	*s.tries++
+	return errors.New("bucket unreachable")
+}
 
 func TestCleanupKeepsTheRowsWhenTheBucketRefuses(t *testing.T) {
 	svc, pool, admin := newService(t)
 	var ids []uuid.UUID
 	for range 3 {
-		up, err := svc.CreateUpload(t.Context(), admin, UploadInput{MimeType: "image/jpeg", SizeBytes: 5})
+		// With a display copy, so each row has two objects to try.
+		up, err := svc.CreateUpload(t.Context(), admin, UploadInput{MimeType: "image/jpeg", SizeBytes: 5, DisplaySizeBytes: new(int64(5))})
 		require.NoError(t, err)
 		_, err = pool.Exec(t.Context(), `UPDATE media SET created_at = now() - interval '25 hours' WHERE id = $1`, up.MediaID)
 		require.NoError(t, err)
 		ids = append(ids, up.MediaID)
 	}
 
-	err := NewCleanup(pool, refusingStore{svc.store}).clean(t.Context())
+	var tries int
+	err := NewCleanup(pool, refusingStore{svc.store, &tries}).clean(t.Context())
 
 	require.ErrorContains(t, err, "bucket unreachable")
-	assert.Equal(t, 1, strings.Count(err.Error(), "bucket unreachable"), "it stops at the first refusal")
+	assert.Equal(t, 1, tries, "it stops at the first refusal, display copy included")
 	for _, id := range ids {
 		assert.Equal(t, "failed", statusOf(t, pool, id), "kept for the next run")
 	}

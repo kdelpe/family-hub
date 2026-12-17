@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -81,9 +83,10 @@ func (c *Cleanup) deleteObjects(ctx context.Context, original string, variants [
 	if err := json.Unmarshal(variants, &keys); err != nil {
 		return fmt.Errorf("read variants: %w", err)
 	}
-	errs := []error{c.store.Delete(ctx, original)}
-	for _, key := range keys {
-		errs = append(errs, c.store.Delete(ctx, key))
+	for _, key := range append([]string{original}, slices.Collect(maps.Values(keys))...) {
+		if err := c.store.Delete(ctx, key); err != nil {
+			return err
+		}
 	}
-	return errors.Join(errs...)
+	return nil
 }
