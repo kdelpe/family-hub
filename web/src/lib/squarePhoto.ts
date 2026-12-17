@@ -15,6 +15,9 @@ export async function squarePhoto(file: Blob): Promise<{ picture: Blob; side: nu
     if (!context) {
       throw new Error('no canvas')
     }
+    // JPEG has no transparency: a see-through PNG would otherwise turn black.
+    context.fillStyle = '#fff'
+    context.fillRect(0, 0, side, side)
     context.drawImage(bitmap, (bitmap.width - crop) / 2, (bitmap.height - crop) / 2, crop, crop, 0, 0, side, side)
     const picture = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9))
     if (!picture) {

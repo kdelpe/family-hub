@@ -1,10 +1,12 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { getMediaURL, mediaKeys } from '../../api/media'
 import styles from './Picture.module.css'
 
 // Before the link's hour runs out, so an open page never asks the bucket with a stale one.
 const linkFresh = 50 * 60_000
+// A link that fails once it's this old may have run out (a laptop waking up): one fresh one is asked for.
+const linkRetryAfter = 5 * 60_000
 
 // A person's circle: their photo once it loads, their initials until then or without one. className sizes it;
 // hidden from screen readers, since a name always sits beside it.
@@ -16,12 +18,19 @@ export function Picture({ mediaID, initials, className }: { mediaID: string | nu
     staleTime: linkFresh,
     gcTime: linkFresh,
   })
+  const queryClient = useQueryClient()
   const [failed, setFailed] = useState<string | null>(null)
+  const onError = (src: string) => {
+    setFailed(src)
+    if (mediaID && Date.now() - link.dataUpdatedAt > linkRetryAfter) {
+      void queryClient.invalidateQueries({ queryKey: mediaKeys.url(mediaID) })
+    }
+  }
   const src = link.data !== undefined && failed !== link.data ? link.data : null
   return (
     <span aria-hidden="true" className={`${styles.picture} ${className ?? ''}`}>
       {initials}
-      {src && <img src={src} alt="" onError={() => setFailed(src)} className={styles.photo} />}
+      {src && <img src={src} alt="" onError={() => onError(src)} className={styles.photo} />}
     </span>
   )
 }

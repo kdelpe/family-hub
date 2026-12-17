@@ -12,7 +12,7 @@ import styles from './PhotoPicker.module.css'
 
 type Picked = { picture: Blob; side: number; preview: string }
 
-// Pick a photo, see its centre square in the circle, then keep it or choose another (owner's pick, 2026-12-17).
+// Pick a photo, see its centre square in the circle, then keep it or choose another (owner's pick, 2026-12-16).
 // circle sizes the picture; mine words it for the person's own profile.
 export function PhotoPicker({ person, mine, circle }: { person: Person; mine: boolean; circle?: string }) {
   const queryClient = useQueryClient()
@@ -20,11 +20,16 @@ export function PhotoPicker({ person, mine, circle }: { person: Person; mine: bo
   const [picked, setPicked] = useState<Picked | null>(null)
   const [status, setStatus] = useState('')
   const [asking, setAsking] = useState(false)
+  // What this picker last saved, until a fresh read of the person catches up (or forever, in a sheet that keeps
+  // the person it opened with), so the circle never flicks back to the old picture.
+  const [saved, setSaved] = useState<{ was: string | null; now: string | null } | null>(null)
+  const avatarID = saved && saved.was === person.avatar_media_id ? saved.now : person.avatar_media_id
   useEffect(() => () => void (picked && URL.revokeObjectURL(picked.preview)), [picked])
 
   const save = useMutation({
     mutationFn: (p: Picked) => uploadAvatar(person.id, p.picture, p.side),
-    onSuccess: async () => {
+    onSuccess: (mediaID) => {
+      setSaved({ was: person.avatar_media_id, now: mediaID })
       refreshPersonViews(queryClient)
       setPicked(null)
       setStatus('Photo saved.')
@@ -33,7 +38,8 @@ export function PhotoPicker({ person, mine, circle }: { person: Person; mine: bo
   })
   const remove = useMutation({
     mutationFn: () => removeAvatar(person.id),
-    onSuccess: async () => {
+    onSuccess: () => {
+      setSaved({ was: person.avatar_media_id, now: null })
       refreshPersonViews(queryClient)
       setAsking(false)
       setStatus('Photo removed.')
@@ -58,13 +64,13 @@ export function PhotoPicker({ person, mine, circle }: { person: Person; mine: bo
   }
 
   const choose = () => input.current?.click()
-  const has = person.avatar_media_id !== null
+  const has = avatarID !== null
   return (
     <div className={styles.picker}>
       {picked ? (
         <img src={picked.preview} alt={mine ? 'Your new photo' : `${person.first_name}’s new photo`} className={`${circle ?? ''} ${styles.preview}`} />
       ) : (
-        <Picture mediaID={person.avatar_media_id} initials={initials(person)} className={circle} />
+        <Picture mediaID={avatarID} initials={initials(person)} className={circle} />
       )}
       <input ref={input} type="file" accept="image/*" hidden onChange={onPick} />
       {picked ? (

@@ -72,6 +72,9 @@ describe('PhotoPicker', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Use this photo' }))
 
     expect(await screen.findByText('Photo saved.')).toBeInTheDocument()
+    // Even where the person shown isn't reread, like the admin's sheet.
+    expect(screen.getByRole('button', { name: 'Remove photo' })).toBeInTheDocument()
+    expect(fetch).toHaveBeenCalledWith('/api/media/m1/url?variant=display', expect.anything())
     const calls = fetch.mock.calls.map(([url, init]) => [`${init?.method} ${url}`, init?.body])
     expect(calls[0]).toEqual(['POST /api/persons/maya/avatar/upload-url', JSON.stringify({ mime_type: 'image/jpeg', size_bytes: 6 })])
     expect(calls[1]![0]).toBe(`PUT ${bucketURL}`)

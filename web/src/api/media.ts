@@ -26,6 +26,7 @@ export async function uploadAvatar(personID: string, picture: Blob, side: number
     throw new ApiError(put.status, 'upload_failed', 'the upload was refused')
   }
   await api<void>('PUT', path, { body: { media_id: signed.media_id, width: side, height: side } })
+  return signed.media_id
 }
 
 export const removeAvatar = (personID: string) =>
