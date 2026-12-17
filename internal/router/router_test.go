@@ -204,6 +204,12 @@ func TestFamilyWritesAreAdminOnly(t *testing.T) {
 		{name: "an admin can add an event", method: http.MethodPost, path: "/api/events", role: auth.RoleAdmin, wantStatus: http.StatusUnsupportedMediaType},
 		{name: "an admin can edit an event", method: http.MethodPatch, path: "/api/events/" + testID, role: auth.RoleAdmin, wantStatus: http.StatusUnsupportedMediaType},
 		{name: "an admin can delete an event", method: http.MethodDelete, path: "/api/events/42", role: auth.RoleAdmin, wantStatus: http.StatusNotFound},
+		{name: "a member can read a photo", method: http.MethodGet, path: "/api/media/42", role: auth.RoleMember, wantStatus: http.StatusNotFound},
+		{name: "a member can get a photo's link", method: http.MethodGet, path: "/api/media/42/url", role: auth.RoleMember, wantStatus: http.StatusNotFound},
+		{name: "a member can't upload a photo", method: http.MethodPost, path: "/api/media/upload-url", role: auth.RoleMember, wantStatus: http.StatusForbidden},
+		{name: "a member can't confirm a photo", method: http.MethodPost, path: "/api/media/" + testID + "/confirm", role: auth.RoleMember, wantStatus: http.StatusForbidden},
+		{name: "an admin can upload a photo", method: http.MethodPost, path: "/api/media/upload-url", role: auth.RoleAdmin, wantStatus: http.StatusUnsupportedMediaType},
+		{name: "an admin can confirm a photo", method: http.MethodPost, path: "/api/media/42/confirm", role: auth.RoleAdmin, wantStatus: http.StatusNotFound},
 		{name: "a member can read a story", method: http.MethodGet, path: "/api/stories/42", role: auth.RoleMember, wantStatus: http.StatusNotFound},
 		{name: "a member reaches a story's PATCH, to hide one they tell", method: http.MethodPatch, path: "/api/stories/" + testID, role: auth.RoleMember, wantStatus: http.StatusUnsupportedMediaType},
 		{name: "a member can't add a story", method: http.MethodPost, path: "/api/stories", role: auth.RoleMember, wantStatus: http.StatusForbidden},
@@ -247,6 +253,7 @@ func newRoutesWith(t *testing.T, sessions handler.SessionAuthenticator, perHour 
 			Access:      handler.NewAccess(mocks.NewAccessService(t)),
 			Home:        handler.NewHome(mocks.NewHomeService(t), time.UTC),
 			Events:      handler.NewEvents(mocks.NewEventService(t)),
+			Media:       handler.NewMedia(mocks.NewMediaService(t)),
 			Stories:     handler.NewStories(mocks.NewStoryService(t)),
 			Emails:      handler.NewEmails(mocks.NewEmailService(t)),
 			EmailChange: handler.NewEmailChange(mocks.NewEmailChanger(t), cookie),
@@ -261,6 +268,7 @@ func newRoutesWith(t *testing.T, sessions handler.SessionAuthenticator, perHour 
 			LimitStop:      httpx.LimitByIP(ratelimit.New(perHour, time.Hour)),
 			LimitConfirm:   httpx.LimitByIP(ratelimit.New(perHour, time.Hour)),
 			TrustedProxy:   trustedProxy,
+			MediaOrigin:    "https://media.example.com",
 		},
 	)
 }

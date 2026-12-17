@@ -16,6 +16,7 @@ packages:
       AccessService: {}
       HomeService: {}
       EventService: {}
+      MediaService: {}
       StoryService: {}
       EmailService: {}
       EmailChanger: {}
