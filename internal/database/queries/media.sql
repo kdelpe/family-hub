@@ -43,3 +43,14 @@ FROM media_tags mt
 JOIN persons p ON p.id = mt.person_id AND p.deleted_at IS NULL
 WHERE mt.media_id = @media_id
 ORDER BY lower(p.search_name), p.id;
+
+-- The person whose picture changes, locked so two changes at once can't both soft-delete the same old one.
+-- name: LockPersonAvatar :one
+SELECT avatar_media_id FROM persons WHERE id = @id AND deleted_at IS NULL FOR NO KEY UPDATE;
+
+-- name: SetPersonAvatar :exec
+UPDATE persons SET avatar_media_id = sqlc.narg(media_id), updated_at = now() WHERE id = @id;
+
+-- A replaced or removed picture; its bucket objects go after the grace period (§9.3).
+-- name: SoftDeleteMedia :exec
+UPDATE media SET deleted_at = now() WHERE id = @id AND deleted_at IS NULL;

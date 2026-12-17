@@ -241,3 +241,39 @@ func (q *Queries) LockPendingMedia(ctx context.Context, arg LockPendingMediaPara
 	err := row.Scan(&i.ID, &i.EventID)
 	return i, err
 }
+
+const lockPersonAvatar = `-- name: LockPersonAvatar :one
+SELECT avatar_media_id FROM persons WHERE id = $1 AND deleted_at IS NULL FOR NO KEY UPDATE
+`
+
+// The person whose picture changes, locked so two changes at once can't both soft-delete the same old one.
+func (q *Queries) LockPersonAvatar(ctx context.Context, id uuid.UUID) (*uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, lockPersonAvatar, id)
+	var avatar_media_id *uuid.UUID
+	err := row.Scan(&avatar_media_id)
+	return avatar_media_id, err
+}
+
+const setPersonAvatar = `-- name: SetPersonAvatar :exec
+UPDATE persons SET avatar_media_id = $1, updated_at = now() WHERE id = $2
+`
+
+type SetPersonAvatarParams struct {
+	MediaID *uuid.UUID
+	ID      uuid.UUID
+}
+
+func (q *Queries) SetPersonAvatar(ctx context.Context, arg SetPersonAvatarParams) error {
+	_, err := q.db.Exec(ctx, setPersonAvatar, arg.MediaID, arg.ID)
+	return err
+}
+
+const softDeleteMedia = `-- name: SoftDeleteMedia :exec
+UPDATE media SET deleted_at = now() WHERE id = $1 AND deleted_at IS NULL
+`
+
+// A replaced or removed picture; its bucket objects go after the grace period (§9.3).
+func (q *Queries) SoftDeleteMedia(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, softDeleteMedia, id)
+	return err
+}
