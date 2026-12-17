@@ -340,7 +340,8 @@ Title **Events**. Segmented **Timeline / Media**, plus two buttons shown to admi
 
 Owner's picks, 2026-11-25: layout **B2, full-width cover**, and the **full-screen viewer** for its photos. Clicking anywhere on a timeline card opens its page (the title is the link; an admin's × stays above it), and Events stays lit in the menu.
 
-- **‹ Events** back to the timeline. On the album paper: the **cover**, the event's first photo across the full width, with the title and *date · place* on it over a soft shade; then the story, *In these photos: …* (names from the photos' tags), and the rest of its photos and videos as mounted prints with their captions.
+- **‹ Events** back to the timeline. On the album paper (owner's pick, 2026-12-17, replacing the full-width cover): the **cover**, the event's first photo in a 4:3 print of at most 460px, with the title, *date · place*, the story and *In these photos: …* (names from the photos' tags) beside it; they stack on a phone. Under them, **Photos and videos · N** and its photos and videos as mounted prints (photo corners, a slight tilt, an italic caption and who's in it): **one row of four** (two by two on a phone), then **Show all N photos**, which opens the rest in place. Videos show a play button and their length.
+- **Admins** get **Add photos** beside the count, with *Adding… 3 of 5* and a bar while uploads run; an album with no photos yet shows a dashed *Add photos or videos* print instead. A caption and who's in a photo are edited in the viewer.
 - **Until uploads arrive (Phase 5)**, the cover is a dashed frame, *No photos or videos yet* / *The first photo added becomes the cover.*, with the title, date · place and story under it.
 - Under the album, links to the events either side on the timeline: **‹ Newer** and **Older ›**, each with its title · year; none at either end.
 - An event that isn't there (removed, or a wrong link): *This event isn't in the album. It may have been removed.*
