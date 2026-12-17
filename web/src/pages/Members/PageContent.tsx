@@ -10,6 +10,7 @@ import {
   type RequestKind,
   requestKinds,
 } from '../../api/contacts'
+import { Picture } from '../../components/Picture/Picture'
 import { AskButton } from '../../components/AskButton/AskButton'
 import { CheckPill } from '../../components/CheckPill/CheckPill'
 import { LogoMark } from '../../components/Logo/Logo'
@@ -257,17 +258,16 @@ function Head({
   paused,
   remembered = false,
 }: {
-  person: { first_name: string; last_name: string | null; nickname: string | null }
+  person: { first_name: string; last_name: string | null; nickname: string | null; avatar_media_id?: string | null }
   relation: string | null
   paused: boolean
   remembered?: boolean
 }) {
   return (
     <div className={styles.head}>
-      <span aria-hidden="true" className={`${styles.portrait} ${remembered ? styles.sepia : ''}`}>
-        {initials(person)}
-        <PhotoFade person={person} paused={paused} />
-      </span>
+      <Picture mediaID={person.avatar_media_id} initials={initials(person)} className={`${styles.portrait} ${remembered ? styles.sepia : ''}`}>
+        {!person.avatar_media_id && <PhotoFade person={person} paused={paused} />}
+      </Picture>
       <h2 className={styles.name}>{fullName(person)}</h2>
       {person.nickname && <span className={styles.nickname}>“{person.nickname}”</span>}
       {relation && <span className={styles.relation}>{relation}</span>}

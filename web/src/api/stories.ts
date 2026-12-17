@@ -1,7 +1,13 @@
 import { api } from './client'
 import type { DatePrecision } from './events'
 
-export type StoryPerson = { id: string; first_name: string; last_name: string | null; nickname: string | null }
+export type StoryPerson = {
+  id: string
+  first_name: string
+  last_name: string | null
+  nickname: string | null
+  avatar_media_id?: string | null
+}
 
 // recorded_on is "YYYY-MM-DD", to be read with its precision. Lists leave out chapters and transcript.
 export type Story = {

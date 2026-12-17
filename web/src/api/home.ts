@@ -3,7 +3,7 @@ import { api } from './client'
 // A coming birthday: its date this year (or next) and how far off, never the birth year.
 export type Birthday = { id: string; first_name: string; last_name: string | null; nickname: string | null; on: string; in_days: number }
 
-export type Newcomer = { id: string; first_name: string; last_name: string | null; nickname: string | null; added_at: string }
+export type Newcomer = { id: string; first_name: string; last_name: string | null; nickname: string | null; added_at: string; avatar_media_id?: string | null }
 
 export type Counts = { people: number; generations: number; new_this_month: number }
 

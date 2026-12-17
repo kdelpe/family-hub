@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { getMediaURL, mediaKeys } from '../../api/media'
 import styles from './Picture.module.css'
 
@@ -10,11 +10,21 @@ const linkRetryAfter = 5 * 60_000
 
 // A person's circle: their photo once it loads, their initials until then or without one. className sizes it;
 // hidden from screen readers, since a name always sits beside it.
-export function Picture({ mediaID, initials, className }: { mediaID: string | null; initials: string; className?: string }) {
+export function Picture({
+  mediaID,
+  initials,
+  className,
+  children,
+}: {
+  mediaID: string | null | undefined
+  initials: string
+  className?: string
+  children?: ReactNode
+}) {
   const link = useQuery({
     queryKey: mediaKeys.url(mediaID ?? ''),
     queryFn: ({ signal }) => getMediaURL(mediaID!, { signal }),
-    enabled: mediaID !== null,
+    enabled: !!mediaID,
     staleTime: linkFresh,
     gcTime: linkFresh,
   })
@@ -30,6 +40,7 @@ export function Picture({ mediaID, initials, className }: { mediaID: string | nu
   return (
     <span aria-hidden="true" className={`${styles.picture} ${className ?? ''}`}>
       {initials}
+      {children}
       {src && <img src={src} alt="" onError={() => onError(src)} className={styles.photo} />}
     </span>
   )

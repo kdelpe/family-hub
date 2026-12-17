@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode, type Ref, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 
+import { Picture } from '../../components/Picture/Picture'
 import { familySummaryQuery } from '../../api/family'
 import { type TreePerson, treeQuery } from '../../api/tree'
 import { FamilyStrip } from '../../components/FamilyStrip/FamilyStrip'
@@ -1153,10 +1154,10 @@ function Person({
     >
       <div data-card className={classes}>
         <button ref={buttonRef} type="button" className={styles.center} onClick={onCenter}>
-          <span aria-hidden="true" className={isFocus ? `${styles.avatar} ${styles.focusAvatar}` : styles.avatar}>
-            {initials(person)}
-            <PhotoFade person={person} paused={paused} />
-          </span>
+          <Picture mediaID={person.avatar_media_id} initials={initials(person)} className={isFocus ? `${styles.avatar} ${styles.focusAvatar}` : styles.avatar}>
+            {/* The mockups' placeholder fade, only until the person has a photo. */}
+            {!person.avatar_media_id && <PhotoFade person={person} paused={paused} />}
+          </Picture>
           <span className={styles.name}>{fullName(person)}</span>
           {person.nickname && <span className={styles.nickname}>“{person.nickname}”</span>}
           {sub && <span className={styles.sub}>{sub}</span>}

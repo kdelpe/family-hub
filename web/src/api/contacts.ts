@@ -52,6 +52,7 @@ export type DirectoryEntry = {
   nickname: string | null
   side: TreePerson['side']
   has_account: boolean
+  avatar_media_id?: string | null
   contacts: Contact[]
 }
 
