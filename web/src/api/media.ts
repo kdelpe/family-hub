@@ -1,4 +1,8 @@
+import { sameSession } from './auth'
 import { api, ApiError, networkErrorStatus } from './client'
+
+// Thrown when someone else signs in mid-upload, so nothing more goes in under their name.
+export class SessionChanged extends Error {}
 
 type SignedUpload = { media_id: string; url: string; headers: Record<string, string> }
 
@@ -31,8 +35,15 @@ export const getAlbum = (eventID: string, { signal }: { signal?: AbortSignal } =
 
 export type PreparedPhoto = { name: string; original: Blob; display: Blob | null; width: number; height: number }
 
-// Signs both objects, puts them straight in the bucket, then confirms; the photo shows only once confirmed.
-export async function uploadEventPhoto(eventID: string, photo: PreparedPhoto) {
+// Signs both objects, puts them straight in the bucket, then confirms; the photo shows only once confirmed. since is
+// the session it was started in, checked before each step.
+export async function uploadEventPhoto(eventID: string, photo: PreparedPhoto, since: number) {
+  const stillSame = () => {
+    if (!sameSession(since)) {
+      throw new SessionChanged()
+    }
+  }
+  stillSame()
   const signed = await api<SignedUpload & { display_url?: string; display_headers?: Record<string, string> }>('POST', '/media/upload-url', {
     body: {
       filename: photo.name,
@@ -42,10 +53,13 @@ export async function uploadEventPhoto(eventID: string, photo: PreparedPhoto) {
       event_id: eventID,
     },
   })
+  stillSame()
   await put(signed.url, signed.headers, photo.original)
   if (photo.display && signed.display_url && signed.display_headers) {
+    stillSame()
     await put(signed.display_url, signed.display_headers, photo.display)
   }
+  stillSame()
   await api('POST', `/media/${encodeURIComponent(signed.media_id)}/confirm`, { body: { width: photo.width, height: photo.height } })
 }
 

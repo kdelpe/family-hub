@@ -2,7 +2,8 @@ import { type UseQueryResult, useQuery, useQueryClient } from '@tanstack/react-q
 import { type ChangeEvent, type CSSProperties, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 
-import { type AlbumItem, getAlbum, linksFresh, linksRetryAfter, mediaKeys, uploadEventPhoto } from '../../api/media'
+import { sameSession, sessionGeneration } from '../../api/auth'
+import { type AlbumItem, getAlbum, linksFresh, linksRetryAfter, mediaKeys, SessionChanged, uploadEventPhoto } from '../../api/media'
 import { useToast } from '../../components/Toaster/Toaster'
 import { errorMessage, refusedMessage } from '../../lib/errorMessage'
 import { fullName } from '../../lib/names'
@@ -191,10 +192,15 @@ function AddPhotos({ eventID, onDone }: { eventID: string; onDone: (status: stri
     if (files.length === 0) {
       return
     }
+    // Another tab may sign someone else in meanwhile: what's left then stops, and nobody is told of it.
+    const since = sessionGeneration()
     onDone('', 0)
     let failed = 0
     const reasons = new Set<string>()
     for (const [i, file] of files.entries()) {
+      if (!sameSession(since)) {
+        break
+      }
       if (mounted.current) {
         setAdding({ done: i, total: files.length })
       }
@@ -207,14 +213,20 @@ function AddPhotos({ eventID, onDone }: { eventID: string; onDone: (status: stri
         continue
       }
       try {
-        await uploadEventPhoto(eventID, prepared)
+        await uploadEventPhoto(eventID, prepared, since)
       } catch (error) {
+        if (error instanceof SessionChanged) {
+          break
+        }
         failed++
         reasons.add(error instanceof Error ? refusedMessage(error) : errorMessage(new Error()))
       }
     }
     if (mounted.current) {
       setAdding(null)
+    }
+    if (!sameSession(since)) {
+      return
     }
     await queryClient.invalidateQueries({ queryKey: mediaKeys.album(eventID) })
     const added = files.length - failed
@@ -231,7 +243,7 @@ function AddPhotos({ eventID, onDone }: { eventID: string; onDone: (status: stri
       <button type="button" disabled={adding !== null} onClick={() => input.current?.click()}>
         {adding ? (
           <>
-            <progress value={adding.done} max={adding.total} className={styles.bar} />
+            <progress value={adding.done} max={adding.total} aria-label="Photos added so far" className={styles.bar} />
             Adding… {adding.done + 1} of {adding.total}
           </>
         ) : (

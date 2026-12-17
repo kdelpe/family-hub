@@ -33,6 +33,13 @@ const events = [
 
 const upload = vi.hoisted(() => vi.fn())
 vi.mock('../../api/media', async (original) => ({ ...(await original<object>()), uploadEventPhoto: upload }))
+// Someone else signing in, in another tab, as the album sees it.
+const session = vi.hoisted(() => ({ generation: 0 }))
+vi.mock('../../api/auth', async (original) => ({
+  ...(await original<object>()),
+  sessionGeneration: () => session.generation,
+  sameSession: (since: number | undefined) => since === session.generation,
+}))
 vi.mock('../../lib/preparePhoto', () => ({
   preparePhoto: (file: File) =>
     file.name === 'broken.jpg' ? Promise.reject(new Error('unreadable')) : Promise.resolve({ name: file.name, original: file, display: null, width: 4, height: 3 }),
@@ -52,7 +59,8 @@ const photo = (n: number, over: Partial<AlbumItem> = {}): AlbumItem => ({
 const person = (id: string, first: string, last = 'Pluviose') => ({ id, first_name: first, last_name: last, nickname: null })
 
 function renderAt(path: string, { album = [] as AlbumItem[], role = 'member' } = {}) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  // Fresh for good: a refetch would fail here without a server, and swap the page for its error.
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   client.setQueryData(authKeys.me, { id: 'u1', email: 'maya.pluviose@example.com', role, person_id: null })
   client.setQueryData(eventKeys.all, events)
   for (const e of events) {
@@ -77,6 +85,7 @@ function renderAt(path: string, { album = [] as AlbumItem[], role = 'member' } =
 
 afterEach(() => {
   upload.mockReset()
+  session.generation = 0
   unhideEvent('naomie')
   unhideEvent('wedding')
 })
@@ -222,6 +231,21 @@ describe('EventPage', () => {
 
       await waitFor(() => expect(screen.getByRole('status', { name: '' })).toHaveTextContent(want))
       expect(upload.mock.calls.map(([event, p]) => [event, p.name])).toEqual(files.filter((f) => f !== 'broken.jpg').map((f) => ['thanks', f]))
+    })
+
+    it('stops adding, and says nothing, once someone else signs in', async () => {
+      // The first photo goes in; someone else signs in before the second.
+      upload.mockImplementation(async () => {
+        session.generation++
+      })
+      renderAt('/events/thanks', { role: 'admin' })
+      const input = document.querySelector<HTMLInputElement>('input[type=file]')!
+
+      fireEvent.change(input, { target: { files: ['a.jpg', 'b.jpg'].map((f) => new File(['x'], f, { type: 'image/jpeg' })) } })
+
+      await waitFor(() => expect(upload).toHaveBeenCalledTimes(1))
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Add photos or videos' })).toBeEnabled())
+      expect(screen.queryByText(/photos? (?:were|was|added\.)/i)).not.toBeInTheDocument()
     })
   })
 })
