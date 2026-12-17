@@ -101,7 +101,9 @@ func TestAvatarRefusals(t *testing.T) {
 	adminViewer := family.Viewer{UserID: admin, IsAdmin: true}
 	rosa := insertPerson(t, pool, "Rosa", "Pierre")
 
-	_, err := svc.CreateAvatarUpload(t.Context(), adminViewer, rosa, AvatarInput{MimeType: "image/jpeg", SizeBytes: maxAvatarBytes + 1})
+	// Under the test service's upload cap, so the general upload can sign more than a picture may hold.
+	svc.maxAvatar = 100
+	_, err := svc.CreateAvatarUpload(t.Context(), adminViewer, rosa, AvatarInput{MimeType: "image/jpeg", SizeBytes: 101})
 	require.ErrorIs(t, err, ErrInvalid)
 
 	var event uuid.UUID
@@ -117,4 +119,14 @@ func TestAvatarRefusals(t *testing.T) {
 	assert.Nil(t, avatarOf(t, pool, rosa))
 	_, err = svc.Get(t.Context(), up.MediaID)
 	require.ErrorIs(t, err, ErrNotFound, "still pending, so its own confirm can take it")
+
+	// A photo signed through the general upload must keep to the picture's cap too.
+	big, err := svc.CreateUpload(t.Context(), admin, UploadInput{MimeType: "image/jpeg", SizeBytes: 101})
+	require.NoError(t, err)
+	cleanUp(t, svc, pool, big.MediaID)
+	put(t, big.Original, make([]byte, 101))
+	err = svc.SetAvatar(t.Context(), adminViewer, rosa, big.MediaID, nil, nil)
+	require.ErrorIs(t, err, ErrInvalid)
+	assert.ErrorContains(t, err, "at most 100 bytes")
+	assert.Nil(t, avatarOf(t, pool, rosa))
 }

@@ -220,7 +220,7 @@ func (q *Queries) LockEventForMedia(ctx context.Context, id uuid.UUID) (uuid.UUI
 }
 
 const lockPendingMedia = `-- name: LockPendingMedia :one
-SELECT id, event_id FROM media
+SELECT id, event_id, size_bytes FROM media
 WHERE id = $1 AND uploader_id = $2 AND status = 'pending' AND deleted_at IS NULL FOR UPDATE
 `
 
@@ -230,15 +230,16 @@ type LockPendingMediaParams struct {
 }
 
 type LockPendingMediaRow struct {
-	ID      uuid.UUID
-	EventID *uuid.UUID
+	ID        uuid.UUID
+	EventID   *uuid.UUID
+	SizeBytes int64
 }
 
 // Held while the upload is marked ready, so two confirms of the same upload can't both run.
 func (q *Queries) LockPendingMedia(ctx context.Context, arg LockPendingMediaParams) (LockPendingMediaRow, error) {
 	row := q.db.QueryRow(ctx, lockPendingMedia, arg.ID, arg.UploaderID)
 	var i LockPendingMediaRow
-	err := row.Scan(&i.ID, &i.EventID)
+	err := row.Scan(&i.ID, &i.EventID, &i.SizeBytes)
 	return i, err
 }
 

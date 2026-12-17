@@ -29,8 +29,8 @@ func (s *Service) CreateAvatarUpload(ctx context.Context, viewer family.Viewer, 
 	if !mayChange(viewer, personID) {
 		return Upload{}, ErrForbidden
 	}
-	if in.SizeBytes > maxAvatarBytes {
-		return Upload{}, fmt.Errorf("%w: a picture is at most %d MB", ErrInvalid, maxAvatarBytes>>20)
+	if in.SizeBytes > s.maxAvatar {
+		return Upload{}, s.tooBig()
 	}
 	return s.CreateUpload(ctx, viewer.UserID, UploadInput{MimeType: in.MimeType, SizeBytes: in.SizeBytes})
 }
@@ -40,10 +40,14 @@ func (s *Service) SetAvatar(ctx context.Context, viewer family.Viewer, personID,
 	if !mayChange(viewer, personID) {
 		return ErrForbidden
 	}
-	_, err := s.confirm(ctx, viewer.UserID, mediaID, ConfirmInput{Width: width, Height: height}, func(q *gen.Queries, eventID *uuid.UUID) error {
+	_, err := s.confirm(ctx, viewer.UserID, mediaID, ConfirmInput{Width: width, Height: height}, func(q *gen.Queries, pending gen.LockPendingMediaRow) error {
 		// An event photo stays the album's: replacing the picture later would delete it from there.
-		if eventID != nil {
+		if pending.EventID != nil {
 			return fmt.Errorf("%w: that photo belongs to an event", ErrInvalid)
+		}
+		// Also for a photo signed through the general upload, which allows far more.
+		if pending.SizeBytes > s.maxAvatar {
+			return s.tooBig()
 		}
 		return replaceAvatar(ctx, q, personID, &mediaID)
 	})
@@ -80,4 +84,11 @@ func replaceAvatar(ctx context.Context, q *gen.Queries, personID uuid.UUID, medi
 
 func mayChange(viewer family.Viewer, personID uuid.UUID) bool {
 	return viewer.IsAdmin || (viewer.PersonID != nil && *viewer.PersonID == personID)
+}
+
+func (s *Service) tooBig() error {
+	if s.maxAvatar >= 1<<20 {
+		return fmt.Errorf("%w: a picture is at most %d MB", ErrInvalid, s.maxAvatar>>20)
+	}
+	return fmt.Errorf("%w: a picture is at most %d bytes", ErrInvalid, s.maxAvatar)
 }
