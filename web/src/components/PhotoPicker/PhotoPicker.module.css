@@ -13,6 +13,7 @@
 }
 
 .use {
+  margin: 8px 0 4px;
   height: 36px;
   padding: 0 16px;
   border: 0;
@@ -23,10 +24,6 @@
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-}
-
-.use {
-  margin: 8px 0 4px;
 }
 
 /* A 44px tap each, stacked without overlapping (design-notes §1.3). */
