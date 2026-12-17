@@ -66,7 +66,13 @@ func (c *Cleanup) clean(ctx context.Context) error {
 		return errors.Join(append(errs, fmt.Errorf("list media to purge: %w", err))...)
 	}
 	for _, row := range rows {
-		if err := c.deleteObjects(ctx, row.StorageKey, row.Variants); err != nil {
+		variants := map[string]string{}
+		// Only this row can't be purged, so the others go on.
+		if err := json.Unmarshal(row.Variants, &variants); err != nil {
+			errs = append(errs, fmt.Errorf("purge media %s: read variants: %w", row.ID, err))
+			continue
+		}
+		if err := c.deleteObjects(ctx, row.StorageKey, variants); err != nil {
 			errs = append(errs, fmt.Errorf("purge media %s: %w", row.ID, err))
 			break
 		}
@@ -78,12 +84,8 @@ func (c *Cleanup) clean(ctx context.Context) error {
 }
 
 // Deleting a key that isn't there succeeds, so an upload that never arrived is no error.
-func (c *Cleanup) deleteObjects(ctx context.Context, original string, variants []byte) error {
-	keys := map[string]string{}
-	if err := json.Unmarshal(variants, &keys); err != nil {
-		return fmt.Errorf("read variants: %w", err)
-	}
-	for _, key := range append([]string{original}, slices.Collect(maps.Values(keys))...) {
+func (c *Cleanup) deleteObjects(ctx context.Context, original string, variants map[string]string) error {
+	for _, key := range append([]string{original}, slices.Collect(maps.Values(variants))...) {
 		if err := c.store.Delete(ctx, key); err != nil {
 			return err
 		}
