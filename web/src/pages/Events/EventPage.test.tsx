@@ -1,11 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { authKeys } from '../../api/auth'
 import { eventKeys, type FamilyEvent } from '../../api/events'
+import { type AlbumItem, mediaKeys } from '../../api/media'
+import { Toaster } from '../../components/Toaster/Toaster'
 import { EventPage } from './EventPage'
 import { hideEvent, unhideEvent } from './pendingRemovals'
 import { Events } from './Events'
@@ -29,10 +31,33 @@ const events = [
   event({ id: 'wedding', title: 'Jean-Robert & Nadège’s wedding', date: '1984', date_precision: 'year' }),
 ]
 
-function renderAt(path: string) {
+const upload = vi.hoisted(() => vi.fn())
+vi.mock('../../api/media', async (original) => ({ ...(await original<object>()), uploadEventPhoto: upload }))
+vi.mock('../../lib/preparePhoto', () => ({
+  preparePhoto: (file: File) =>
+    file.name === 'broken.jpg' ? Promise.reject(new Error('unreadable')) : Promise.resolve({ name: file.name, original: file, display: null, width: 4, height: 3 }),
+}))
+
+const photo = (n: number, over: Partial<AlbumItem> = {}): AlbumItem => ({
+  id: `m${n}`,
+  kind: 'photo',
+  caption: `Photo ${n}`,
+  width: 4000,
+  height: 3000,
+  people: [],
+  url: `https://media.example.com/m${n}`,
+  ...over,
+})
+
+const person = (id: string, first: string, last = 'Pluviose') => ({ id, first_name: first, last_name: last, nickname: null })
+
+function renderAt(path: string, { album = [] as AlbumItem[], role = 'member' } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  client.setQueryData(authKeys.me, { id: 'u1', email: 'maya.pluviose@example.com', role: 'member', person_id: null })
+  client.setQueryData(authKeys.me, { id: 'u1', email: 'maya.pluviose@example.com', role, person_id: null })
   client.setQueryData(eventKeys.all, events)
+  for (const e of events) {
+    client.setQueryData(mediaKeys.album(e.id), e.id === path.split('/').pop() ? album : [])
+  }
   const router = createMemoryRouter(
     [
       { path: '/events', element: <Events /> },
@@ -42,13 +67,16 @@ function renderAt(path: string) {
   )
   render(
     <QueryClientProvider client={client}>
-      <RouterProvider router={router} />
+      <Toaster>
+        <RouterProvider router={router} />
+      </Toaster>
     </QueryClientProvider>,
   )
   return router
 }
 
 afterEach(() => {
+  upload.mockReset()
   unhideEvent('naomie')
   unhideEvent('wedding')
 })
@@ -121,5 +149,66 @@ describe('EventPage', () => {
 
     expect(router.state.location.pathname).toBe('/events/naomie')
     expect(screen.getByRole('heading', { level: 1, name: 'Naomie is born' })).toBeInTheDocument()
+  })
+
+  describe('its album', () => {
+    it('shows the first photo as the cover, then one row of prints, then the rest on Show all', () => {
+      renderAt('/events/thanks', { album: [1, 2, 3, 4, 5, 6, 7].map((n) => photo(n)) })
+
+      expect(screen.getByRole('img', { name: 'Photo 1' })).toHaveAttribute('src', 'https://media.example.com/m1')
+      expect(screen.queryByText('No photos or videos yet')).not.toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Photos and videos · 7' })).toBeInTheDocument()
+      expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Photo 2', 'Photo 3', 'Photo 4', 'Photo 5'])
+
+      fireEvent.click(screen.getByRole('button', { name: 'Show all 7 photos' }))
+
+      expect(screen.getAllByRole('listitem')).toHaveLength(6)
+      expect(screen.queryByRole('button', { name: /Show all/ })).not.toBeInTheDocument()
+    })
+
+    it('names everyone in the photos once, A–Z, linked to their profiles', () => {
+      const [ana, bea, carl, dan, eve] = [person('p1', 'Ana'), person('p2', 'Bea'), person('p3', 'Carl'), person('p4', 'Dan'), person('p5', 'Eve')]
+      renderAt('/events/thanks', { album: [photo(1, { people: [eve, bea] }), photo(2, { people: [bea, ana, carl] }), photo(3, { people: [dan] })] })
+
+      const names = screen.getByText(/In these photos:/)
+      expect(names).toHaveTextContent('In these photos: Ana Pluviose, Bea Pluviose, Carl Pluviose, Dan Pluviose and 1 more')
+      expect(screen.getByRole('link', { name: 'Ana Pluviose' })).toHaveAttribute('href', '/people/p1')
+      expect(screen.getByText('Bea, Ana, Carl')).toBeInTheDocument()
+    })
+
+    it('shows a member no album section while there are no photos', () => {
+      renderAt('/events/thanks')
+
+      expect(screen.getByText('No photos or videos yet')).toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: /Photos and videos/ })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Add photos' })).not.toBeInTheDocument()
+    })
+
+    it('gives an admin Add photos and, in an empty album, a dashed print that opens the same picker', () => {
+      renderAt('/events/thanks', { role: 'admin' })
+      const input = document.querySelector<HTMLInputElement>('input[type=file]')!
+      const opened = vi.spyOn(input, 'click')
+
+      fireEvent.click(screen.getByRole('button', { name: 'Add photos or videos' }))
+
+      expect(screen.getByRole('button', { name: 'Add photos' })).toBeInTheDocument()
+      expect(opened).toHaveBeenCalled()
+      expect(input).toHaveAttribute('accept', 'image/jpeg,image/png,image/webp')
+    })
+
+    it.each([
+      { name: 'all added', files: ['a.jpg', 'b.jpg'], want: '2 photos added.' },
+      { name: 'one added', files: ['a.jpg'], want: 'Photo added.' },
+      { name: 'one that couldn’t be opened', files: ['a.jpg', 'broken.jpg'], want: 'One photo wasn’t added. It couldn’t be opened. Try a JPEG or PNG.' },
+    ])('adds the picked photos one after another: $name', async ({ files, want }) => {
+      upload.mockResolvedValue(undefined)
+      renderAt('/events/thanks', { role: 'admin' })
+      const input = document.querySelector<HTMLInputElement>('input[type=file]')!
+
+      fireEvent.change(input, { target: { files: files.map((f) => new File(['x'], f, { type: 'image/jpeg' })) } })
+
+      await waitFor(() => expect(screen.getByRole('status', { name: '' })).toHaveTextContent(want))
+      expect(upload.mock.calls.map(([event, p]) => [event, p.name])).toEqual(files.filter((f) => f !== 'broken.jpg').map((f) => ['thanks', f]))
+    })
   })
 })
