@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { type ChangeEvent, useEffect, useRef, useState } from 'react'
+import { onSessionEnded, sameSession, sessionGeneration } from '../../api/auth'
 import { removeAvatar, uploadAvatar } from '../../api/media'
 import type { Person } from '../../api/persons'
 import { errorMessage } from '../../lib/errorMessage'
@@ -8,6 +9,7 @@ import { refreshPersonViews } from '../../lib/personViews'
 import { squarePhoto } from '../../lib/squarePhoto'
 import { ConfirmDialog } from '../ConfirmDialog/ConfirmDialog'
 import { Picture } from '../Picture/Picture'
+import { useToast } from '../Toaster/Toaster'
 import styles from './PhotoPicker.module.css'
 
 type Picked = { picture: Blob; side: number; preview: string }
@@ -16,7 +18,20 @@ type Picked = { picture: Blob; side: number; preview: string }
 // circle sizes the picture; mine words it for the person's own profile.
 export function PhotoPicker({ person, mine, circle }: { person: Person; mine: boolean; circle?: string }) {
   const queryClient = useQueryClient()
+  const toast = useToast()
   const input = useRef<HTMLInputElement>(null)
+  const chooseButton = useRef<HTMLButtonElement>(null)
+  // Only the latest pick counts: an older photo that takes longer to open mustn't replace it.
+  const picks = useRef(0)
+  // A save can outlive the picker (Continue, Cancel or closing the sheet), so its result then goes to a toast.
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+  const tell = (text: string) => (mounted.current ? setStatus(text) : toast({ text }))
   const [picked, setPicked] = useState<Picked | null>(null)
   const [status, setStatus] = useState('')
   const [asking, setAsking] = useState(false)
@@ -28,17 +43,29 @@ export function PhotoPicker({ person, mine, circle }: { person: Person; mine: bo
 
   const save = useMutation({
     mutationFn: (p: Picked) => uploadAvatar(person.id, p.picture, p.side),
-    onSuccess: (mediaID) => {
+    onMutate: sessionGeneration,
+    onSuccess: (mediaID, _, since) => {
+      if (!sameSession(since)) {
+        return
+      }
       setSaved({ was: person.avatar_media_id, now: mediaID })
       refreshPersonViews(queryClient)
       setPicked(null)
-      setStatus('Photo saved.')
+      tell('Photo saved.')
     },
-    onError: (error) => setStatus(`The photo wasn’t saved. ${errorMessage(error)}`),
+    onError: (error, picked, since) => {
+      onSessionEnded(queryClient)(error, picked, since)
+      tell(`The photo wasn’t saved. ${errorMessage(error)}`)
+    },
   })
   const remove = useMutation({
     mutationFn: () => removeAvatar(person.id),
-    onSuccess: () => {
+    onMutate: sessionGeneration,
+    onError: onSessionEnded(queryClient),
+    onSuccess: (_, __, since) => {
+      if (!sameSession(since)) {
+        return
+      }
       setSaved({ was: person.avatar_media_id, now: null })
       refreshPersonViews(queryClient)
       setAsking(false)
@@ -54,12 +81,17 @@ export function PhotoPicker({ person, mine, circle }: { person: Person; mine: bo
     if (!file) {
       return
     }
+    const pick = ++picks.current
     setStatus('')
     try {
       const square = await squarePhoto(file)
-      setPicked({ ...square, preview: URL.createObjectURL(square.picture) })
+      if (pick === picks.current) {
+        setPicked({ ...square, preview: URL.createObjectURL(square.picture) })
+      }
     } catch {
-      setStatus('That photo couldn’t be opened. Try a JPEG or PNG.')
+      if (pick === picks.current) {
+        setStatus('That photo couldn’t be opened. Try a JPEG or PNG.')
+      }
     }
   }
 
@@ -84,7 +116,7 @@ export function PhotoPicker({ person, mine, circle }: { person: Person; mine: bo
         </>
       ) : (
         <>
-          <button type="button" disabled={busy} onClick={choose} className={styles.link}>
+          <button ref={chooseButton} type="button" disabled={busy} onClick={choose} className={styles.link}>
             {has ? 'Change photo' : 'Add a photo'}
           </button>
           {has && (
@@ -106,6 +138,8 @@ export function PhotoPicker({ person, mine, circle }: { person: Person; mine: bo
         busy={remove.isPending}
         error={remove.error ? errorMessage(remove.error) : undefined}
         onYes={() => remove.mutate()}
+        // Remove photo is gone once it worked; Add a photo stands in its place.
+        focusAfterClose={() => chooseButton.current}
         onCancel={() => {
           remove.reset()
           setAsking(false)

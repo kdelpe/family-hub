@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Person } from '../../api/persons'
 import { squarePhoto } from '../../lib/squarePhoto'
+import { Toaster } from '../Toaster/Toaster'
 import { PhotoPicker } from './PhotoPicker'
 
 vi.mock('../../lib/squarePhoto', () => ({ squarePhoto: vi.fn() }))
@@ -36,17 +37,18 @@ function renderPicker(person: Person, answers: Record<string, () => Promise<Resp
   })
   vi.stubGlobal('fetch', fetch)
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(
+  const tree = (shown: boolean) => (
     <QueryClientProvider client={client}>
-      <PhotoPicker person={person} mine />
-    </QueryClientProvider>,
+      <Toaster>{shown && <PhotoPicker person={person} mine />}</Toaster>
+    </QueryClientProvider>
   )
-  return fetch
+  const { rerender } = render(tree(true))
+  return Object.assign(fetch, { close: () => rerender(tree(false)) })
 }
 
-function pick() {
+function pick(name = 'me.heic') {
   const input = document.querySelector<HTMLInputElement>('input[type="file"]')!
-  fireEvent.change(input, { target: { files: [new File(['raw'], 'me.heic', { type: 'image/heic' })] } })
+  fireEvent.change(input, { target: { files: [new File(['raw'], name, { type: 'image/heic' })] } })
 }
 
 beforeEach(() => {
@@ -106,6 +108,40 @@ describe('PhotoPicker', () => {
     expect(screen.getByRole('button', { name: 'Add a photo' })).toBeInTheDocument()
   })
 
+  it('keeps the latest pick when an older photo takes longer to open', async () => {
+    let finishOlder: (value: { picture: Blob; side: number }) => void = () => {}
+    vi.mocked(squarePhoto)
+      .mockReturnValueOnce(new Promise((resolve) => (finishOlder = resolve)))
+      .mockResolvedValueOnce({ picture: new Blob(['newer'], { type: 'image/jpeg' }), side: 400 })
+    vi.mocked(URL.createObjectURL).mockImplementation((blob) => `blob:${(blob as Blob).size}`)
+    renderPicker(maya, {})
+
+    pick('older.jpg')
+    pick('newer.jpg')
+    expect(await screen.findByRole('img', { name: 'Your new photo' })).toHaveAttribute('src', 'blob:5')
+    finishOlder({ picture: new Blob(['old'], { type: 'image/jpeg' }), side: 512 })
+
+    await vi.waitFor(() => expect(squarePhoto).toHaveBeenCalledTimes(2))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(screen.getByRole('img', { name: 'Your new photo' })).toHaveAttribute('src', 'blob:5')
+  })
+
+  it('tells a toast when the picker closed before the save finished', async () => {
+    let answer: (response: Response) => void = () => {}
+    const fetch = renderPicker(maya, {
+      'POST /api/persons/maya/avatar/upload-url': () => json(201, { media_id: 'm1', url: bucketURL, headers: {} }),
+      [`PUT ${bucketURL}`]: () => new Promise((resolve) => (answer = resolve)),
+    })
+    pick()
+    fireEvent.click(await screen.findByRole('button', { name: 'Use this photo' }))
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
+
+    fetch.close()
+    answer(new Response(null, { status: 403 }))
+
+    expect(await screen.findByText(/^The photo wasn’t saved\./)).toBeInTheDocument()
+  })
+
   it('shows the picture, and removes it once asked', async () => {
     const fetch = renderPicker(
       { ...maya, avatar_media_id: 'm1' },
@@ -121,6 +157,7 @@ describe('PhotoPicker', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Yes, remove' }))
 
     expect(await screen.findByText('Photo removed.')).toBeInTheDocument()
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Add a photo' })).toHaveFocus())
     expect(fetch).toHaveBeenCalledWith('/api/persons/maya/avatar', expect.objectContaining({ method: 'DELETE' }))
   })
 })
