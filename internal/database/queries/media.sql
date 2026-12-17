@@ -13,7 +13,7 @@ FROM media WHERE id = @id AND status = 'pending' AND deleted_at IS NULL;
 
 -- Held while the upload is marked ready, so two confirms of the same upload can't both run.
 -- name: LockPendingMedia :one
-SELECT id, event_id, size_bytes FROM media
+SELECT id, event_id, size_bytes, display_size_bytes FROM media
 WHERE id = @id AND uploader_id = @uploader_id AND status = 'pending' AND deleted_at IS NULL FOR UPDATE;
 
 -- Held until commit, so the event can't be soft-deleted (an UPDATE) while a photo joins it.

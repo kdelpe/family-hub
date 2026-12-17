@@ -49,6 +49,10 @@ func (s *Service) SetAvatar(ctx context.Context, viewer family.Viewer, personID,
 		if pending.SizeBytes > s.maxAvatar {
 			return s.tooBig()
 		}
+		// Pages show the display copy, which the cap above doesn't cover; a picture is one object.
+		if pending.DisplaySizeBytes != nil {
+			return fmt.Errorf("%w: a picture has no display copy", ErrInvalid)
+		}
 		return replaceAvatar(ctx, q, personID, &mediaID)
 	})
 	return err

@@ -129,4 +129,14 @@ func TestAvatarRefusals(t *testing.T) {
 	require.ErrorIs(t, err, ErrInvalid)
 	assert.ErrorContains(t, err, "at most 100 bytes")
 	assert.Nil(t, avatarOf(t, pool, rosa))
+
+	withCopy, err := svc.CreateUpload(t.Context(), admin, UploadInput{MimeType: "image/jpeg", SizeBytes: 5, DisplaySizeBytes: new(int64(500))})
+	require.NoError(t, err)
+	cleanUp(t, svc, pool, withCopy.MediaID)
+	put(t, withCopy.Original, []byte("small"))
+	put(t, *withCopy.Display, make([]byte, 500))
+	err = svc.SetAvatar(t.Context(), adminViewer, rosa, withCopy.MediaID, nil, nil)
+	require.ErrorIs(t, err, ErrInvalid)
+	assert.ErrorContains(t, err, "no display copy")
+	assert.Nil(t, avatarOf(t, pool, rosa))
 }
