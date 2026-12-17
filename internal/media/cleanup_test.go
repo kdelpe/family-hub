@@ -2,7 +2,11 @@ package media
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"maps"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -84,17 +88,24 @@ type refusingStore struct{ storage.Storage }
 
 func (refusingStore) Delete(context.Context, string) error { return errors.New("bucket unreachable") }
 
-func TestCleanupKeepsTheRowWhenTheBucketRefuses(t *testing.T) {
+func TestCleanupKeepsTheRowsWhenTheBucketRefuses(t *testing.T) {
 	svc, pool, admin := newService(t)
-	up, err := svc.CreateUpload(t.Context(), admin, UploadInput{MimeType: "image/jpeg", SizeBytes: 5})
-	require.NoError(t, err)
-	_, err = pool.Exec(t.Context(), `UPDATE media SET created_at = now() - interval '25 hours' WHERE id = $1`, up.MediaID)
-	require.NoError(t, err)
+	var ids []uuid.UUID
+	for range 3 {
+		up, err := svc.CreateUpload(t.Context(), admin, UploadInput{MimeType: "image/jpeg", SizeBytes: 5})
+		require.NoError(t, err)
+		_, err = pool.Exec(t.Context(), `UPDATE media SET created_at = now() - interval '25 hours' WHERE id = $1`, up.MediaID)
+		require.NoError(t, err)
+		ids = append(ids, up.MediaID)
+	}
 
-	err = NewCleanup(pool, refusingStore{svc.store}).clean(t.Context())
+	err := NewCleanup(pool, refusingStore{svc.store}).clean(t.Context())
 
 	require.ErrorContains(t, err, "bucket unreachable")
-	assert.Equal(t, "failed", statusOf(t, pool, up.MediaID))
+	assert.Equal(t, 1, strings.Count(err.Error(), "bucket unreachable"), "it stops at the first refusal")
+	for _, id := range ids {
+		assert.Equal(t, "failed", statusOf(t, pool, id), "kept for the next run")
+	}
 }
 
 func statusOf(t *testing.T, pool *pgxpool.Pool, id uuid.UUID) string {
@@ -118,10 +129,9 @@ func objectKeys(t *testing.T, pool *pgxpool.Pool) map[uuid.UUID][]string {
 		var key string
 		var variants []byte
 		require.NoError(t, rows.Scan(&id, &key, &variants))
-		keys[id] = []string{key}
-		if display := variantKey(variants, displayVariant); display != "" {
-			keys[id] = append(keys[id], display)
-		}
+		byName := map[string]string{}
+		require.NoError(t, json.Unmarshal(variants, &byName))
+		keys[id] = append([]string{key}, slices.Collect(maps.Values(byName))...)
 	}
 	require.NoError(t, rows.Err())
 	return keys

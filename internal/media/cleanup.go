@@ -34,22 +34,24 @@ func NewCleanup(pool *pgxpool.Pool, store storage.Storage) *Cleanup {
 	return &Cleanup{q: gen.New(pool), store: store, now: time.Now}
 }
 
+// Run cleans once at start too: restarts within the hour (a release day's deploys) would otherwise put it off each time.
 func (c *Cleanup) Run(ctx context.Context) {
 	ticker := time.NewTicker(cleanupInterval)
 	defer ticker.Stop()
 	for {
+		if err := c.clean(ctx); err != nil && ctx.Err() == nil {
+			zerolog.Ctx(ctx).Warn().Err(err).Msg("media cleanup")
+		}
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			if err := c.clean(ctx); err != nil && ctx.Err() == nil {
-				zerolog.Ctx(ctx).Warn().Err(err).Msg("media cleanup")
-			}
 		}
 	}
 }
 
 // clean purges what it can; a photo whose objects couldn't be deleted keeps its row, so the next run tries again.
+// It stops at the first bucket error: when the bucket is down, every other row would only fail the same way.
 func (c *Cleanup) clean(ctx context.Context) error {
 	now := c.now()
 	var errs []error
@@ -64,7 +66,7 @@ func (c *Cleanup) clean(ctx context.Context) error {
 	for _, row := range rows {
 		if err := c.deleteObjects(ctx, row.StorageKey, row.Variants); err != nil {
 			errs = append(errs, fmt.Errorf("purge media %s: %w", row.ID, err))
-			continue
+			break
 		}
 		if err := c.q.PurgeMedia(ctx, gen.PurgeMediaParams{ID: row.ID, DeletedBefore: &deletedBefore}); err != nil {
 			errs = append(errs, fmt.Errorf("purge media %s: %w", row.ID, err))

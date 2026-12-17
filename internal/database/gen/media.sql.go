@@ -279,7 +279,7 @@ func (q *Queries) MarkAbandonedUploads(ctx context.Context, before time.Time) (i
 const mediaToPurge = `-- name: MediaToPurge :many
 SELECT id, storage_key, variants FROM media
 WHERE status = 'failed' OR deleted_at < $1
-ORDER BY created_at, id
+ORDER BY random()
 LIMIT $2
 `
 
@@ -294,7 +294,8 @@ type MediaToPurgeRow struct {
 	Variants   []byte
 }
 
-// Failed uploads at once; deleted photos only after the grace period (§9.3).
+// Failed uploads at once; deleted photos only after the grace period (§9.3). In random order, so rows whose
+// objects keep refusing to go can't hold the rest back run after run.
 func (q *Queries) MediaToPurge(ctx context.Context, arg MediaToPurgeParams) ([]MediaToPurgeRow, error) {
 	rows, err := q.db.Query(ctx, mediaToPurge, arg.DeletedBefore, arg.MaxRows)
 	if err != nil {

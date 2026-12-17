@@ -64,11 +64,12 @@ SELECT EXISTS (SELECT 1 FROM persons WHERE id = @id AND deleted_at IS NULL);
 -- name: MarkAbandonedUploads :execrows
 UPDATE media SET status = 'failed' WHERE status = 'pending' AND created_at < @before;
 
--- Failed uploads at once; deleted photos only after the grace period (§9.3).
+-- Failed uploads at once; deleted photos only after the grace period (§9.3). In random order, so rows whose
+-- objects keep refusing to go can't hold the rest back run after run.
 -- name: MediaToPurge :many
 SELECT id, storage_key, variants FROM media
 WHERE status = 'failed' OR deleted_at < @deleted_before
-ORDER BY created_at, id
+ORDER BY random()
 LIMIT @max_rows;
 
 -- Only once its bucket objects are gone; the same test again, in case it changed since it was listed.
