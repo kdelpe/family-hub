@@ -85,7 +85,7 @@ func (q *Queries) DeleteContact(ctx context.Context, arg DeleteContactParams) (i
 }
 
 const directoryPersons = `-- name: DirectoryPersons :many
-SELECT p.id, p.first_name, p.last_name, p.nickname, p.side,
+SELECT p.id, p.first_name, p.last_name, p.nickname, p.side, p.avatar_media_id,
   EXISTS (SELECT 1 FROM users u WHERE u.person_id = p.id AND u.disabled_at IS NULL) AS has_account
 FROM persons p
 WHERE p.deleted_at IS NULL AND NOT p.is_deceased
@@ -101,12 +101,13 @@ type DirectoryPersonsParams struct {
 }
 
 type DirectoryPersonsRow struct {
-	ID         uuid.UUID
-	FirstName  string
-	LastName   *string
-	Nickname   *string
-	Side       *string
-	HasAccount bool
+	ID            uuid.UUID
+	FirstName     string
+	LastName      *string
+	Nickname      *string
+	Side          *string
+	AvatarMediaID *uuid.UUID
+	HasAccount    bool
 }
 
 // The directory: every living person in the tree, for the Members book (design-notes §4.3), best matches first when searched.
@@ -126,6 +127,7 @@ func (q *Queries) DirectoryPersons(ctx context.Context, arg DirectoryPersonsPara
 			&i.LastName,
 			&i.Nickname,
 			&i.Side,
+			&i.AvatarMediaID,
 			&i.HasAccount,
 		); err != nil {
 			return nil, err

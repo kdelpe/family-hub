@@ -178,14 +178,15 @@ type treeResponse struct {
 }
 
 type treePersonResponse struct {
-	ID         uuid.UUID `json:"id"`
-	FirstName  string    `json:"first_name"`
-	LastName   *string   `json:"last_name"`
-	Nickname   *string   `json:"nickname"`
-	Side       *string   `json:"side"`
-	Gender     *string   `json:"gender"`
-	IsDeceased bool      `json:"is_deceased"`
-	BioExcerpt *string   `json:"bio_excerpt"`
+	ID            uuid.UUID  `json:"id"`
+	FirstName     string     `json:"first_name"`
+	LastName      *string    `json:"last_name"`
+	Nickname      *string    `json:"nickname"`
+	Side          *string    `json:"side"`
+	Gender        *string    `json:"gender"`
+	IsDeceased    bool       `json:"is_deceased"`
+	BioExcerpt    *string    `json:"bio_excerpt"`
+	AvatarMediaID *uuid.UUID `json:"avatar_media_id"`
 }
 
 // treeLinkResponse is a relationshipResponse without the notes.

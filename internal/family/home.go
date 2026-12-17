@@ -46,11 +46,12 @@ type Birthday struct {
 
 // Newcomer is someone added to the tree recently.
 type Newcomer struct {
-	ID        uuid.UUID
-	FirstName string
-	LastName  *string
-	Nickname  *string
-	AddedAt   time.Time
+	ID            uuid.UUID
+	FirstName     string
+	LastName      *string
+	Nickname      *string
+	AddedAt       time.Time
+	AvatarMediaID *uuid.UUID
 }
 
 // Home reads the birthdays coming up and the people added lately, other than the viewer. Today is now's date
@@ -79,7 +80,7 @@ func (s *Service) Home(ctx context.Context, viewer Viewer, now time.Time, loc *t
 			return fmt.Errorf("added since: %w", err)
 		}
 		for _, a := range added {
-			home.Newcomers = append(home.Newcomers, Newcomer{ID: a.ID, FirstName: a.FirstName, LastName: a.LastName, Nickname: a.Nickname, AddedAt: a.CreatedAt})
+			home.Newcomers = append(home.Newcomers, Newcomer{ID: a.ID, FirstName: a.FirstName, LastName: a.LastName, Nickname: a.Nickname, AddedAt: a.CreatedAt, AvatarMediaID: a.AvatarMediaID})
 		}
 		local := now.In(loc)
 		counts, err := q.FamilyCounts(ctx, time.Date(local.Year(), local.Month(), 1, 0, 0, 0, 0, loc))

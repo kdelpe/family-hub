@@ -31,7 +31,7 @@ func TestHome(t *testing.T) {
 			Counts:    family.Counts{People: 26, Generations: 6, NewThisMonth: 3},
 		}, wantStatus: http.StatusOK,
 			wantBody: `{"birthdays":[{"id":"` + testPersonID.String() + `","first_name":"Nadège","last_name":"Pluviose","nickname":null,"on":"2026-11-19","in_days":6}],
-				"newcomers":[{"id":"` + otherPersonID.String() + `","first_name":"Naomie","last_name":null,"nickname":null,"added_at":"2026-11-10T15:04:05Z"}],
+				"newcomers":[{"id":"` + otherPersonID.String() + `","first_name":"Naomie","last_name":null,"nickname":null,"added_at":"2026-11-10T15:04:05Z","avatar_media_id":null}],
 				"counts":{"people":26,"generations":6,"new_this_month":3}}`},
 		{name: "nothing coming up", wantStatus: http.StatusOK, wantBody: `{"birthdays":[],"newcomers":[],"counts":{"people":0,"generations":0,"new_this_month":0}}`},
 		{name: "database error", homeErr: errors.New("db down"), wantStatus: http.StatusInternalServerError, wantBody: internalBody},

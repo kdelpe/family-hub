@@ -52,11 +52,12 @@ type birthdayResponse struct {
 }
 
 type newcomerResponse struct {
-	ID        uuid.UUID `json:"id"`
-	FirstName string    `json:"first_name"`
-	LastName  *string   `json:"last_name"`
-	Nickname  *string   `json:"nickname"`
-	AddedAt   time.Time `json:"added_at"`
+	ID            uuid.UUID  `json:"id"`
+	FirstName     string     `json:"first_name"`
+	LastName      *string    `json:"last_name"`
+	Nickname      *string    `json:"nickname"`
+	AddedAt       time.Time  `json:"added_at"`
+	AvatarMediaID *uuid.UUID `json:"avatar_media_id"`
 }
 
 func (h *Home) Show(w http.ResponseWriter, r *http.Request) {
@@ -78,7 +79,7 @@ func (h *Home) Show(w http.ResponseWriter, r *http.Request) {
 		resp.Birthdays = append(resp.Birthdays, birthdayResponse{ID: b.ID, FirstName: b.FirstName, LastName: b.LastName, Nickname: b.Nickname, On: b.On.Format(time.DateOnly), InDays: b.InDays})
 	}
 	for _, n := range home.Newcomers {
-		resp.Newcomers = append(resp.Newcomers, newcomerResponse{ID: n.ID, FirstName: n.FirstName, LastName: n.LastName, Nickname: n.Nickname, AddedAt: n.AddedAt})
+		resp.Newcomers = append(resp.Newcomers, newcomerResponse{ID: n.ID, FirstName: n.FirstName, LastName: n.LastName, Nickname: n.Nickname, AddedAt: n.AddedAt, AvatarMediaID: n.AvatarMediaID})
 	}
 	httpx.JSON(w, http.StatusOK, resp)
 }

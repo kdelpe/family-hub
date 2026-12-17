@@ -4,10 +4,8 @@
 SELECT p.id, p.first_name, p.middle_name, p.last_name, p.nickname, p.maiden_name, p.side, p.birth_place, p.gender,
   -- sqlc types a function result as never NULL, so a hidden or missing date comes back as ''.
   coalesce(masked_birth_date(p, @viewer_is_admin::boolean, sqlc.narg(viewer_person_id)::uuid), '')::text AS birth_date,
-  p.birth_date_precision, p.death_date, p.death_date_precision, p.is_deceased, p.bio, avatar.id AS avatar_media_id
+  p.birth_date_precision, p.death_date, p.death_date_precision, p.is_deceased, p.bio, p.avatar_media_id
 FROM persons p
--- Only a picture that's ready and not deleted shows.
-LEFT JOIN media avatar ON avatar.id = p.avatar_media_id AND avatar.status = 'ready' AND avatar.deleted_at IS NULL
 WHERE p.deleted_at IS NULL
   AND (@q::text = '' OR p.search_name ILIKE '%' || @q_like::text || '%' ESCAPE '\' OR p.search_name % @q::text
     OR p.nickname ILIKE '%' || @q_like::text || '%' ESCAPE '\' OR p.nickname % @q::text)
@@ -19,19 +17,15 @@ LIMIT @max_rows;
 -- name: GetPerson :one
 SELECT p.id, p.first_name, p.middle_name, p.last_name, p.nickname, p.maiden_name, p.side, p.birth_place, p.gender,
   coalesce(masked_birth_date(p, @viewer_is_admin::boolean, sqlc.narg(viewer_person_id)::uuid), '')::text AS birth_date,
-  p.birth_date_precision, p.death_date, p.death_date_precision, p.is_deceased, p.bio, avatar.id AS avatar_media_id
+  p.birth_date_precision, p.death_date, p.death_date_precision, p.is_deceased, p.bio, p.avatar_media_id
 FROM persons p
--- Only a picture that's ready and not deleted shows.
-LEFT JOIN media avatar ON avatar.id = p.avatar_media_id AND avatar.status = 'ready' AND avatar.deleted_at IS NULL
 WHERE p.id = @id AND p.deleted_at IS NULL;
 
 -- name: GetPersons :many
 SELECT p.id, p.first_name, p.middle_name, p.last_name, p.nickname, p.maiden_name, p.side, p.birth_place, p.gender,
   coalesce(masked_birth_date(p, @viewer_is_admin::boolean, sqlc.narg(viewer_person_id)::uuid), '')::text AS birth_date,
-  p.birth_date_precision, p.death_date, p.death_date_precision, p.is_deceased, p.bio, avatar.id AS avatar_media_id
+  p.birth_date_precision, p.death_date, p.death_date_precision, p.is_deceased, p.bio, p.avatar_media_id
 FROM persons p
--- Only a picture that's ready and not deleted shows.
-LEFT JOIN media avatar ON avatar.id = p.avatar_media_id AND avatar.status = 'ready' AND avatar.deleted_at IS NULL
 WHERE p.id = ANY(@ids::uuid[]) AND p.deleted_at IS NULL
 ORDER BY lower(p.search_name), p.id;
 

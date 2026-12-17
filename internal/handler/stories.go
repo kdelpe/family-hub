@@ -60,10 +60,11 @@ type storyResponse struct {
 }
 
 type storyPersonResponse struct {
-	ID        uuid.UUID `json:"id"`
-	FirstName string    `json:"first_name"`
-	LastName  *string   `json:"last_name"`
-	Nickname  *string   `json:"nickname"`
+	ID            uuid.UUID  `json:"id"`
+	FirstName     string     `json:"first_name"`
+	LastName      *string    `json:"last_name"`
+	Nickname      *string    `json:"nickname"`
+	AvatarMediaID *uuid.UUID `json:"avatar_media_id"`
 }
 
 type storiesResponse struct {

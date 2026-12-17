@@ -20,11 +20,14 @@ func TestSetAndReplaceAvatar(t *testing.T) {
 
 	first := setAvatar(t, svc, pool, self, rosa)
 	assert.Equal(t, &first, avatarOf(t, pool, rosa))
+	tree, err := family.NewService(pool).Tree(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, &first, tree.Persons[0].AvatarMediaID, "the tree, Members book, Home and Stories read the same column")
 
 	// An admin may change anyone's; the one replaced is soft-deleted, so it no longer shows.
 	second := setAvatar(t, svc, pool, family.Viewer{UserID: admin, IsAdmin: true}, rosa)
 	assert.Equal(t, &second, avatarOf(t, pool, rosa))
-	_, err := svc.Get(t.Context(), first)
+	_, err = svc.Get(t.Context(), first)
 	require.ErrorIs(t, err, ErrNotFound)
 
 	// Deleting the person hides their picture; restoring them brings it back.

@@ -65,9 +65,8 @@ func (q *Queries) CreatePerson(ctx context.Context, arg CreatePersonParams) (uui
 const getPerson = `-- name: GetPerson :one
 SELECT p.id, p.first_name, p.middle_name, p.last_name, p.nickname, p.maiden_name, p.side, p.birth_place, p.gender,
   coalesce(masked_birth_date(p, $1::boolean, $2::uuid), '')::text AS birth_date,
-  p.birth_date_precision, p.death_date, p.death_date_precision, p.is_deceased, p.bio, avatar.id AS avatar_media_id
+  p.birth_date_precision, p.death_date, p.death_date_precision, p.is_deceased, p.bio, p.avatar_media_id
 FROM persons p
-LEFT JOIN media avatar ON avatar.id = p.avatar_media_id AND avatar.status = 'ready' AND avatar.deleted_at IS NULL
 WHERE p.id = $3 AND p.deleted_at IS NULL
 `
 
@@ -96,7 +95,6 @@ type GetPersonRow struct {
 	AvatarMediaID      *uuid.UUID
 }
 
-// Only a picture that's ready and not deleted shows.
 func (q *Queries) GetPerson(ctx context.Context, arg GetPersonParams) (GetPersonRow, error) {
 	row := q.db.QueryRow(ctx, getPerson, arg.ViewerIsAdmin, arg.ViewerPersonID, arg.ID)
 	var i GetPersonRow
@@ -124,9 +122,8 @@ func (q *Queries) GetPerson(ctx context.Context, arg GetPersonParams) (GetPerson
 const getPersons = `-- name: GetPersons :many
 SELECT p.id, p.first_name, p.middle_name, p.last_name, p.nickname, p.maiden_name, p.side, p.birth_place, p.gender,
   coalesce(masked_birth_date(p, $1::boolean, $2::uuid), '')::text AS birth_date,
-  p.birth_date_precision, p.death_date, p.death_date_precision, p.is_deceased, p.bio, avatar.id AS avatar_media_id
+  p.birth_date_precision, p.death_date, p.death_date_precision, p.is_deceased, p.bio, p.avatar_media_id
 FROM persons p
-LEFT JOIN media avatar ON avatar.id = p.avatar_media_id AND avatar.status = 'ready' AND avatar.deleted_at IS NULL
 WHERE p.id = ANY($3::uuid[]) AND p.deleted_at IS NULL
 ORDER BY lower(p.search_name), p.id
 `
@@ -156,7 +153,6 @@ type GetPersonsRow struct {
 	AvatarMediaID      *uuid.UUID
 }
 
-// Only a picture that's ready and not deleted shows.
 func (q *Queries) GetPersons(ctx context.Context, arg GetPersonsParams) ([]GetPersonsRow, error) {
 	rows, err := q.db.Query(ctx, getPersons, arg.ViewerIsAdmin, arg.ViewerPersonID, arg.Ids)
 	if err != nil {
@@ -199,9 +195,8 @@ const listPersons = `-- name: ListPersons :many
 SELECT p.id, p.first_name, p.middle_name, p.last_name, p.nickname, p.maiden_name, p.side, p.birth_place, p.gender,
   -- sqlc types a function result as never NULL, so a hidden or missing date comes back as ''.
   coalesce(masked_birth_date(p, $1::boolean, $2::uuid), '')::text AS birth_date,
-  p.birth_date_precision, p.death_date, p.death_date_precision, p.is_deceased, p.bio, avatar.id AS avatar_media_id
+  p.birth_date_precision, p.death_date, p.death_date_precision, p.is_deceased, p.bio, p.avatar_media_id
 FROM persons p
-LEFT JOIN media avatar ON avatar.id = p.avatar_media_id AND avatar.status = 'ready' AND avatar.deleted_at IS NULL
 WHERE p.deleted_at IS NULL
   AND ($3::text = '' OR p.search_name ILIKE '%' || $4::text || '%' ESCAPE '\' OR p.search_name % $3::text
     OR p.nickname ILIKE '%' || $4::text || '%' ESCAPE '\' OR p.nickname % $3::text)
@@ -241,7 +236,6 @@ type ListPersonsRow struct {
 }
 
 // Every read selects explicit columns and the masked birth date, never birth_date itself (§10).
-// Only a picture that's ready and not deleted shows.
 func (q *Queries) ListPersons(ctx context.Context, arg ListPersonsParams) ([]ListPersonsRow, error) {
 	rows, err := q.db.Query(ctx, listPersons,
 		arg.ViewerIsAdmin,

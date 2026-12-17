@@ -428,7 +428,9 @@ CREATE UNIQUE INDEX uq_users_person ON users(person_id) WHERE person_id IS NOT N
 -- Deferred FKs (break the creation-order cycles)
 ALTER TABLE users   ADD CONSTRAINT fk_users_person   FOREIGN KEY (person_id)       REFERENCES persons(id) ON DELETE SET NULL;
 ALTER TABLE persons ADD CONSTRAINT fk_persons_avatar FOREIGN KEY (avatar_media_id) REFERENCES media(id)   ON DELETE SET NULL;
--- Built: 000022_add_person_avatars adds the column with this FK. Person reads return it only while the photo is ready and not deleted.
+-- Built: 000022_add_person_avatars adds the column with this FK. It always names a ready photo, so every read of people (the person,
+-- the tree, the Members book, Home, Stories) takes it as is: only SetAvatar writes it, and only replacing or removing a picture
+-- soft-deletes one, in the same transaction. A future delete of a standalone photo must clear it too.
 
 -- Birth-date masking (§5.2). Every query that returns people to a browser calls this;
 -- birth_date is never selected directly. Returns ISO 8601, with "--MM-DD" meaning "no year".
