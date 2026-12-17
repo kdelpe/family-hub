@@ -65,6 +65,10 @@ export function PhotoPicker({ person, mine, circle }: { person: Person; mine: bo
       tell('Photo saved.')
     },
     onError: (error, picked, since) => {
+      // Someone else may be signed in by now; the note is only for the one who saved.
+      if (!sameSession(since)) {
+        return
+      }
       onSessionEnded(queryClient)(error, picked, since)
       tell(`The photo wasn’t saved. ${errorMessage(error)}`)
     },
@@ -98,7 +102,8 @@ export function PhotoPicker({ person, mine, circle }: { person: Person; mine: bo
     setStatus('')
     try {
       const square = await squarePhoto(file)
-      if (pick === picks.current) {
+      // Closed meanwhile: a preview made now would never be released.
+      if (pick === picks.current && mounted.current) {
         setPicked({ ...square, preview: URL.createObjectURL(square.picture) })
       }
     } catch {
