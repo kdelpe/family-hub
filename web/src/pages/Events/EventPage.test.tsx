@@ -5,6 +5,7 @@ import { RouterProvider } from 'react-router/dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { authKeys } from '../../api/auth'
+import { ApiError } from '../../api/client'
 import { eventKeys, type FamilyEvent } from '../../api/events'
 import { type AlbumItem, mediaKeys } from '../../api/media'
 import { Toaster } from '../../components/Toaster/Toaster'
@@ -39,6 +40,12 @@ vi.mock('../../api/auth', async (original) => ({
   ...(await original<object>()),
   sessionGeneration: () => session.generation,
   sameSession: (since: number | undefined) => since === session.generation,
+  // A 401 ends the session, as the real one does.
+  onSessionEnded: () => (error: { status?: number }) => {
+    if (error.status === 401) {
+      session.generation++
+    }
+  },
 }))
 vi.mock('../../lib/preparePhoto', () => ({
   preparePhoto: (file: File) =>
@@ -245,6 +252,19 @@ describe('EventPage', () => {
 
       await waitFor(() => expect(upload).toHaveBeenCalledTimes(1))
       await waitFor(() => expect(screen.getByRole('button', { name: 'Add photos or videos' })).toBeEnabled())
+      expect(screen.queryByText(/photos? (?:were|was|added\.)/i)).not.toBeInTheDocument()
+    })
+
+    it('stops adding once a photo finds the session ended', async () => {
+      upload.mockRejectedValue(new ApiError(401, 'unauthorized', 'sign in'))
+      renderAt('/events/thanks', { role: 'admin' })
+      const input = document.querySelector<HTMLInputElement>('input[type=file]')!
+
+      fireEvent.change(input, { target: { files: ['a.jpg', 'b.jpg'].map((f) => new File(['x'], f, { type: 'image/jpeg' })) } })
+
+      await waitFor(() => expect(upload).toHaveBeenCalledTimes(1))
+      await waitFor(() => expect(screen.queryByText('Adding… 1 of 2')).not.toBeInTheDocument())
+      expect(upload).toHaveBeenCalledTimes(1)
       expect(screen.queryByText(/photos? (?:were|was|added\.)/i)).not.toBeInTheDocument()
     })
   })

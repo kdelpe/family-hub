@@ -5,6 +5,7 @@ import { directoryKeys } from '../api/contacts'
 import { eventKeys } from '../api/events'
 import { familyKeys } from '../api/family'
 import { homeKeys } from '../api/home'
+import { mediaKeys } from '../api/media'
 import { storyKeys } from '../api/stories'
 import { treeKeys } from '../api/tree'
 
@@ -20,6 +21,8 @@ export function refreshPersonViews(queryClient: QueryClient) {
     homeKeys.all,
     eventKeys.all,
     storyKeys.all,
+    // Albums name who's in their photos.
+    mediaKeys.albums,
   ]) {
     void queryClient.invalidateQueries({ queryKey })
   }

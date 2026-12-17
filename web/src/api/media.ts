@@ -8,6 +8,7 @@ type SignedUpload = { media_id: string; url: string; headers: Record<string, str
 
 export const mediaKeys = {
   url: (id: string) => ['media', id, 'url'] as const,
+  albums: ['media', 'album'] as const,
   album: (eventID: string) => ['media', 'album', eventID] as const,
 }
 

@@ -2,7 +2,7 @@ import { type UseQueryResult, useQuery, useQueryClient } from '@tanstack/react-q
 import { type ChangeEvent, type CSSProperties, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 
-import { sameSession, sessionGeneration } from '../../api/auth'
+import { onSessionEnded, sameSession, sessionGeneration } from '../../api/auth'
 import { type AlbumItem, getAlbum, linksFresh, linksRetryAfter, mediaKeys, SessionChanged, uploadEventPhoto } from '../../api/media'
 import { useToast } from '../../components/Toaster/Toaster'
 import { errorMessage, refusedMessage } from '../../lib/errorMessage'
@@ -218,6 +218,13 @@ function AddPhotos({ eventID, onDone }: { eventID: string; onDone: (status: stri
         if (error instanceof SessionChanged) {
           break
         }
+        // Signed out (a 401): sends them to sign in, and the session change below ends the batch.
+        if (error instanceof Error) {
+          onSessionEnded(queryClient)(error, undefined, since)
+          if (!sameSession(since)) {
+            break
+          }
+        }
         failed++
         reasons.add(error instanceof Error ? refusedMessage(error) : errorMessage(new Error()))
       }
@@ -229,6 +236,10 @@ function AddPhotos({ eventID, onDone }: { eventID: string; onDone: (status: stri
       return
     }
     await queryClient.invalidateQueries({ queryKey: mediaKeys.album(eventID) })
+    // Someone else may have signed in while the album was read again.
+    if (!sameSession(since)) {
+      return
+    }
     const added = files.length - failed
     if (failed === 0) {
       tell(added === 1 ? 'Photo added.' : `${added} photos added.`, added)
