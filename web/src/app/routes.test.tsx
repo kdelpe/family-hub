@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -112,6 +112,7 @@ it.each(['/people', '/directory'])('%s, which Members replaced, lands on Members
   renderAt(path)
 
   const menu = await screen.findByRole('navigation', { name: 'Main' })
-  expect(await within(menu).findByRole('link', { name: 'Members' })).toHaveAttribute('aria-current', 'page')
-  expect(screen.getByRole('heading', { level: 1, name: 'Members' })).toBeInTheDocument()
+  // The menu shows before the redirect lands, so wait for it rather than checking once.
+  await waitFor(() => expect(within(menu).getByRole('link', { name: 'Members' })).toHaveAttribute('aria-current', 'page'))
+  expect(await screen.findByRole('heading', { level: 1, name: 'Members' })).toBeInTheDocument()
 })
