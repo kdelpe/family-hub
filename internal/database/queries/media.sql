@@ -75,3 +75,33 @@ LIMIT @max_rows;
 -- Only once its bucket objects are gone; the same test again, in case it changed since it was listed.
 -- name: PurgeMedia :exec
 DELETE FROM media WHERE id = @id AND (status = 'failed' OR deleted_at < @deleted_before);
+
+-- An event's album, in the order photos were added: the first is its cover (design notes §4.5a).
+-- name: ListEventMedia :many
+SELECT id, event_id, kind, storage_key, mime_type, size_bytes, caption, variants, width, height, created_at
+FROM media
+WHERE event_id = @event_id AND status = 'ready' AND deleted_at IS NULL
+ORDER BY created_at, id;
+
+-- Everyone tagged across an event's album at once, so the album is one read.
+-- name: ListEventMediaTags :many
+SELECT mt.media_id, p.id, p.first_name, p.last_name, p.nickname
+FROM media_tags mt
+JOIN media m ON m.id = mt.media_id
+JOIN persons p ON p.id = mt.person_id AND p.deleted_at IS NULL
+WHERE m.event_id = @event_id AND m.status = 'ready' AND m.deleted_at IS NULL
+ORDER BY lower(p.search_name), p.id;
+
+-- Only an event's photo, never a profile picture: those change through the avatar routes, which keep
+-- persons.avatar_media_id in step.
+-- name: LockEventMedia :one
+SELECT m.id FROM media m
+JOIN events e ON e.id = m.event_id AND e.deleted_at IS NULL
+WHERE m.id = @id AND m.status = 'ready' AND m.deleted_at IS NULL
+FOR NO KEY UPDATE OF m;
+
+-- name: SetMediaCaption :exec
+UPDATE media SET caption = sqlc.narg(caption) WHERE id = @id;
+
+-- name: ClearMediaTags :exec
+DELETE FROM media_tags WHERE media_id = @media_id;

@@ -26,6 +26,15 @@ func (q *Queries) AddMediaTags(ctx context.Context, arg AddMediaTagsParams) erro
 	return err
 }
 
+const clearMediaTags = `-- name: ClearMediaTags :exec
+DELETE FROM media_tags WHERE media_id = $1
+`
+
+func (q *Queries) ClearMediaTags(ctx context.Context, mediaID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, clearMediaTags, mediaID)
+	return err
+}
+
 const confirmMedia = `-- name: ConfirmMedia :exec
 UPDATE media SET status = 'ready', confirmed_at = now(), caption = $1, width = $2,
   height = $3
@@ -168,6 +177,104 @@ func (q *Queries) GetPendingMedia(ctx context.Context, id uuid.UUID) (GetPending
 	return i, err
 }
 
+const listEventMedia = `-- name: ListEventMedia :many
+SELECT id, event_id, kind, storage_key, mime_type, size_bytes, caption, variants, width, height, created_at
+FROM media
+WHERE event_id = $1 AND status = 'ready' AND deleted_at IS NULL
+ORDER BY created_at, id
+`
+
+type ListEventMediaRow struct {
+	ID         uuid.UUID
+	EventID    *uuid.UUID
+	Kind       string
+	StorageKey string
+	MimeType   string
+	SizeBytes  int64
+	Caption    *string
+	Variants   []byte
+	Width      *int32
+	Height     *int32
+	CreatedAt  time.Time
+}
+
+// An event's album, in the order photos were added: the first is its cover (design notes §4.5a).
+func (q *Queries) ListEventMedia(ctx context.Context, eventID *uuid.UUID) ([]ListEventMediaRow, error) {
+	rows, err := q.db.Query(ctx, listEventMedia, eventID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListEventMediaRow
+	for rows.Next() {
+		var i ListEventMediaRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.EventID,
+			&i.Kind,
+			&i.StorageKey,
+			&i.MimeType,
+			&i.SizeBytes,
+			&i.Caption,
+			&i.Variants,
+			&i.Width,
+			&i.Height,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listEventMediaTags = `-- name: ListEventMediaTags :many
+SELECT mt.media_id, p.id, p.first_name, p.last_name, p.nickname
+FROM media_tags mt
+JOIN media m ON m.id = mt.media_id
+JOIN persons p ON p.id = mt.person_id AND p.deleted_at IS NULL
+WHERE m.event_id = $1 AND m.status = 'ready' AND m.deleted_at IS NULL
+ORDER BY lower(p.search_name), p.id
+`
+
+type ListEventMediaTagsRow struct {
+	MediaID   uuid.UUID
+	ID        uuid.UUID
+	FirstName string
+	LastName  *string
+	Nickname  *string
+}
+
+// Everyone tagged across an event's album at once, so the album is one read.
+func (q *Queries) ListEventMediaTags(ctx context.Context, eventID *uuid.UUID) ([]ListEventMediaTagsRow, error) {
+	rows, err := q.db.Query(ctx, listEventMediaTags, eventID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListEventMediaTagsRow
+	for rows.Next() {
+		var i ListEventMediaTagsRow
+		if err := rows.Scan(
+			&i.MediaID,
+			&i.ID,
+			&i.FirstName,
+			&i.LastName,
+			&i.Nickname,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listMediaTags = `-- name: ListMediaTags :many
 SELECT p.id, p.first_name, p.last_name, p.nickname
 FROM media_tags mt
@@ -216,6 +323,22 @@ SELECT id FROM events WHERE id = $1 AND deleted_at IS NULL FOR SHARE
 // Held until commit, so the event can't be soft-deleted (an UPDATE) while a photo joins it.
 func (q *Queries) LockEventForMedia(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, lockEventForMedia, id)
+	var id_2 uuid.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
+const lockEventMedia = `-- name: LockEventMedia :one
+SELECT m.id FROM media m
+JOIN events e ON e.id = m.event_id AND e.deleted_at IS NULL
+WHERE m.id = $1 AND m.status = 'ready' AND m.deleted_at IS NULL
+FOR NO KEY UPDATE OF m
+`
+
+// Only an event's photo, never a profile picture: those change through the avatar routes, which keep
+// persons.avatar_media_id in step.
+func (q *Queries) LockEventMedia(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, lockEventMedia, id)
 	var id_2 uuid.UUID
 	err := row.Scan(&id_2)
 	return id_2, err
@@ -339,6 +462,20 @@ type PurgeMediaParams struct {
 // Only once its bucket objects are gone; the same test again, in case it changed since it was listed.
 func (q *Queries) PurgeMedia(ctx context.Context, arg PurgeMediaParams) error {
 	_, err := q.db.Exec(ctx, purgeMedia, arg.ID, arg.DeletedBefore)
+	return err
+}
+
+const setMediaCaption = `-- name: SetMediaCaption :exec
+UPDATE media SET caption = $1 WHERE id = $2
+`
+
+type SetMediaCaptionParams struct {
+	Caption *string
+	ID      uuid.UUID
+}
+
+func (q *Queries) SetMediaCaption(ctx context.Context, arg SetMediaCaptionParams) error {
+	_, err := q.db.Exec(ctx, setMediaCaption, arg.Caption, arg.ID)
 	return err
 }
 
