@@ -64,6 +64,10 @@ func (cfg Config) options(endpoint string) func(*s3.Options) {
 }
 
 func (s *S3) PresignPut(ctx context.Context, key, contentType string, size int64) (Upload, error) {
+	// The signer leaves a zero length unsigned, and the link would then take any size.
+	if size <= 0 {
+		return Upload{}, fmt.Errorf("presign put: size %d: %w", size, ErrNoSize)
+	}
 	req, err := s.presign.PresignPutObject(ctx, &s3.PutObjectInput{
 		Bucket: aws.String(s.bucket), Key: aws.String(key), ContentType: aws.String(contentType), ContentLength: aws.Int64(size),
 	}, s3.WithPresignExpires(putLifetime))

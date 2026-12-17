@@ -27,4 +27,7 @@ type Object struct {
 	ContentType string
 }
 
-var ErrNotFound = errors.New("storage: no such object")
+var (
+	ErrNotFound = errors.New("storage: no such object")
+	ErrNoSize   = errors.New("storage: an upload needs a size above zero")
+)
