@@ -19,5 +19,16 @@ services:
     image: axllent/mailpit:v1.34.1
     ports: ["127.0.0.1:1025:1025", "127.0.0.1:8025:8025"]
 
+  # S3-compatible stand-in for the Lightsail bucket; `make up` sets up its key and buckets (dev/storage-init.sh).
+  storage:
+    image: dxflrs/garage:v2.6.0
+    ports: ["127.0.0.1:3900:3900"]
+    volumes: ["./dev/garage.toml:/etc/garage.toml:ro", "garage:/var/lib/garage"]
+    healthcheck:
+      test: ["CMD", "/garage", "status"]
+      interval: 2s
+      retries: 15
+
 volumes:
   pgdata: {}
+  garage: {}

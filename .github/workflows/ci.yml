@@ -64,6 +64,12 @@ jobs:
       - name: Vulnerability check
         run: make vuln
 
+      # Not a service: Garage needs its config file, which exists only after checkout. Same setup as `make up`.
+      - name: Local storage server
+        run: |
+          docker compose up -d --wait storage
+          make storage-init
+
       - name: Test
         run: make test
 

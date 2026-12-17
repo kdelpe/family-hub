@@ -45,7 +45,7 @@ A private, invite-only, multi-generational family archive: interactive family tr
 | Logs | zerolog | JSON on stderr; each request's logger travels in its context (`zerolog.Ctx`) |
 | DB access | pgx v5 pool + **sqlc** | Typed queries from `.sql` files; no runtime reflection. Generated types are plain Go: `uuid.UUID` (`github.com/google/uuid`), `time.Time`, `time.Duration` for intervals, and pointers for nullable columns (`sqlc.yaml` overrides) |
 | Migrations | golang-migrate, embedded, pgx v5 driver | Auto-run gated by `AUTO_MIGRATE` |
-| Storage | S3 API via aws-sdk-go-v2 | Lightsail object storage in prod (2026-12-15, §9.5); local server chosen in the spike |
+| Storage | S3 API via aws-sdk-go-v2 | Lightsail object storage in prod (2026-12-15, §9.5); Garage locally and in CI (spike, 2026-12-16) |
 | Mail | SMTP (`net/smtp`) behind a `Mailer` interface | Mailpit local; Amazon SES SMTP in production (§14) |
 | Frontend | React 19 + TypeScript + Vite, TanStack Query, Motion, Radix UI | Focus-view family tree (§7); plain CSS, look and pages from `docs/design/` |
 | Jobs | Postgres queue (`FOR UPDATE SKIP LOCKED`) in-process | No Redis/SQS needed at this scale; added in Phase 6 |
@@ -83,7 +83,7 @@ family-hub/
 │   ├── media/                    # upload/confirm/view; worker in Phase 6            (Phase 5)
 │   ├── story/                    # stories, chapters, transcripts; built ahead of Phase 5, the video joins later
 │   ├── mail/                     # Mailer interface + net/smtp impl
-│   ├── storage/                  # Storage interface + s3.go (presign, head, delete)    (Phase 5)
+│   ├── storage/                  # Storage interface + s3.go (presign, head, delete)
 │   ├── database/
 │   │   ├── db.go                 # pgxpool setup
 │   │   ├── migrate.go            # embedded golang-migrate runner
@@ -109,12 +109,13 @@ family-hub/
 │       ├── styles/               # tokens.css (design-notes §1.1 variables), base.css, fonts.css
 │       ├── assets/fonts/         # the bundled woff2 files (their OFL licenses ship from public/licenses/)
 │       └── lib/                  # small pure helpers (e.g. date + precision formatting)
+├── dev/                          # local Garage config + storage-init.sh (key, buckets, CORS), run by `make up`
 ├── deploy/                       # compose.yaml (production), Caddyfile, settings templates, first-deploy, update, mail and backup steps
 ├── docs/
 │   └── architecture-v3.md        # the design; kept current as decisions change
 ├── CLAUDE.md                     # working rules (branches, commits, approach)
 ├── README.md  .gitignore  .env.example
-├── compose.yaml                  # postgres, mailpit, storage
+├── compose.yaml                  # postgres, mailpit, storage (Garage)
 └── Dockerfile  .dockerignore  Makefile  sqlc.yaml  .mockery.yml  .golangci.yml  go.mod
 ```
 
@@ -881,9 +882,9 @@ The binary has only the commands production needs; dev-only tasks live in the Ma
 | `TRUSTED_PROXY` | `false` | Takes the client IP from the last `X-Forwarded-For` entry, the one the proxy appended |
 | `COOKIE_SECURE` | `true` | `false` for local http |
 | `SMTP_HOST/PORT/USER/PASS`, `MAIL_FROM` | `localhost:1025` (Mailpit, set by the Makefile), `Family Hub <noreply@family.example.com>` | Invites, password resets and the daily reminder email. Host and port are required by `serve` (no default, so a deploy without mail fails at startup) and ignored by `migrate up` and `admin create`. STARTTLS (port 587) is required for any non-loopback host; `SMTP_USER` and `SMTP_PASS` go together |
-| `S3_ENDPOINT` | `http://storage:9000` | What the **server** uses |
-| `S3_PUBLIC_ENDPOINT` | `http://localhost:9000` | What the **browser** uses; presigned URLs are signed against this host |
-| `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_PATH_STYLE` | `us-east-2` for Lightsail; `true` for local servers | |
+| `S3_ENDPOINT` | `http://localhost:3900` (local Garage); empty for Lightsail | What the **server** uses |
+| `S3_PUBLIC_ENDPOINT` | `http://localhost:3900`; empty for Lightsail | What the **browser** uses; presigned URLs are signed against this host. Empty means `S3_ENDPOINT` |
+| `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_PATH_STYLE` | `us-east-2` for Lightsail, `garage` locally; `true` for local servers | Locally `make up` creates the `familyhub` and `familyhub-test` buckets and a fixed dummy dev key (`dev/storage-init.sh`, values from the Makefile) |
 | `MAX_UPLOAD_BYTES` | `2147483648` | Single-PUT cap (§9) |
 | `MEMBERS_CAN_CONTRIBUTE` | `false` | Opens event creation, media upload and adding stories to members |
 | `APP_TIMEZONE` | `America/New_York` | Defines "today" for the upcoming-birthdays panel; the home page's "Good evening" follows each viewer's own clock, since the family lives in several timezones |
@@ -982,9 +983,12 @@ services:
   mailpit:                       # catches outgoing mail; UI on :8025
     image: axllent/mailpit:v1.33.1
     ports: ["127.0.0.1:1025:1025", "127.0.0.1:8025:8025"]
-  storage:                       # added in Phase 5: S3-compatible server chosen then (see §9.5)
-    # image: ...
-volumes: { pgdata: {} }
+  storage:                       # Garage, S3-compatible (§9.5); `make up` runs dev/storage-init.sh
+    image: dxflrs/garage:v2.6.0
+    ports: ["127.0.0.1:3900:3900"]
+    volumes: ["./dev/garage.toml:/etc/garage.toml:ro", "garage:/var/lib/garage"]
+    healthcheck: { test: ["CMD", "/garage", "status"], interval: 2s, retries: 15 }
+volumes: { pgdata: {}, garage: {} }
 ```
 
 ### 8.3 Dockerfile (shape)
@@ -1051,7 +1055,7 @@ The image builds its own `dist/` (the placeholder until Phase 4a, then the web s
 ### 9.1 Upload
 
 1. `POST /api/media/upload-url {filename, mime_type, size_bytes, event_id?, for_story?}`. Server validates the MIME against an allowlist (`image/jpeg`, `image/png`, `image/webp`, `image/heic`, `image/tiff` for flatbed scans of old photos, `video/mp4`, `video/quicktime`; TIFF and HEIC are shown through the Phase 6 JPEG variant, since browsers can't display TIFF; until that worker exists, `image/heic`, `image/tiff` and `video/quicktime` are refused for every upload, because nothing could show them yet) and `size_bytes <= MAX_UPLOAD_BYTES`; inserts a `pending` row with key `media/<yyyy>/<uuid>/original.<ext>` (extension derived from MIME, **never** from the filename); returns a presigned PUT (15 min) that signs `Content-Type` and `Content-Length`.
-2. Browser PUTs directly to the bucket. The response's `headers` contain only `Content-Type`; browsers forbid scripts from setting `Content-Length` and send it automatically from the file body, which must equal the signed value. A SigV4-signed `Content-Length` makes the storage service reject mismatches, which is what enforces the size cap. **(verify on the local server and on the Lightsail bucket in the Phase 5 storage spike)**; the `HeadObject` size check in step 3 is the backstop either way.
+2. Browser PUTs directly to the bucket. The response's `headers` contain only `Content-Type`; browsers forbid scripts from setting `Content-Length` and send it automatically from the file body, which must equal the signed value. A SigV4-signed `Content-Length` makes the storage service reject mismatches, which is what enforces the size cap. (confirmed on Garage and the Lightsail bucket, 2026-12-16); the `HeadObject` size check in step 3 is the backstop either way.
 3. `POST /api/media/{id}/confirm` → server calls `HeadObject`, checks it exists and `ContentLength == size_bytes` (and the same for the display copy when one was asked for), sets `status='ready'`, records tags/caption, and (Phase 6) sets `processing_status='queued'`.
 
 **Display copy (Phase 5, photos):** for an event photo the browser also makes a JPEG at most about 2048 px on the long side and sends its size as `display_size_bytes`. The upload-url response then carries a second presigned PUT (`display_url`, `display_headers`, signed the same way, key `<media_id>/display.jpg`); the browser PUTs both, and confirm checks both before setting `ready`, recording the key in `media.variants.display`. A profile picture is uploaded as one object only: the browser's square crop (about 512 px) is the original, so it needs no display copy. The Phase 6 worker later fills `display` for media that lack one.
@@ -1079,7 +1083,7 @@ In-process goroutine(s) polling `SELECT ... WHERE processing_status='queued' FOR
 
 ### 9.5 Object storage
 
-**Production (owner, 2026-12-15): a Lightsail object storage bucket** in the project's Region (us-east-2), beside the server: flat price (about $1/month for 5 GB), managed in the same console, S3 API. It replaces R2, which was chosen before everything moved to AWS; Amazon S3 in the same Region is the fallback if the spike finds a gap. **(verify in the spike: Lightsail buckets' CORS for browser PUT/GET, presigned PUT honouring a signed `Content-Length`, and `Range` on GET.)** The bucket is private; the app holds an access key scoped to it, in `app.env` only.
+**Production (owner, 2026-12-15): a Lightsail object storage bucket** in the project's Region (us-east-2), beside the server: flat price (about $1/month for 5 GB), managed in the same console, S3 API. It replaces R2, which was chosen before everything moved to AWS; the storage spike found no gap, so the Amazon S3 fallback wasn't needed. The spike confirmed CORS for browser PUT/GET, a presigned PUT honouring the signed `Content-Length`, and `Range` on GET (2026-12-16, below). The bucket is private; the app holds an access key scoped to it, in `app.env` only.
 
 **Photos first (owner, 2026-12-15):** Phase 5 starts with photos only; video waits. Planned PRs: (1) storage spike + `storage` package + local server in compose; (2) upload / confirm / view API (§9.1–9.2), image types only; (3) profile pictures on My profile and, for admins, on anyone's profile, replacing initials wherever a person shows; (4) event photos and the album; (5) bucket backup (§13). The browser shrinks photos before upload with `<canvas>` (no new dependency): profile pictures cropped square to about 512 px; event photos keep the original plus a display copy (about 2048 px), so pages stay fast without the Phase 6 worker. iOS usually hands the browser a JPEG when a photo is picked **(verify)**; a HEIC that still arrives is refused with a clear message until Phase 6.
 
@@ -1087,10 +1091,9 @@ The signed-in app's premium look (as done for the pages before sign-in) comes af
 
 **Local development:**
 
-Nothing before Phase 5 stores files, so until then the local stack is just Postgres and Mailpit.
+**Garage (storage spike, 2026-12-16)** runs locally in compose and in CI: maintained, one small image, S3 API. MinIO, the V2 default, was out: its Docker images are gone from Docker Hub. `make up` (and CI, through compose) runs `dev/storage-init.sh` with the Makefile's `TEST_S3_*` values, which gives the one node a role, imports a fixed dummy dev key, creates the `familyhub` and `familyhub-test` buckets and sets their CORS rule for the Vite origin (with `curl --aws-sigv4`, as Garage's own tool has no CORS command). It sits behind the `storage.Storage` interface, so the choice is cheap to reverse.
 
-
-MinIO was the V2 default. Its community edition is in maintenance mode and has been source-only (no new Docker images) since about October 2025. Candidates: a **pinned last MinIO image** (current lean: dev-only, so being frozen matters little), **Garage** (fallback; maintained, lightweight), RustFS (newer, less proven), SeaweedFS (heavier than needed), or no local server and a dev bucket (loses offline dev). The spike runs the same checks against a real Lightsail bucket too, since its behavior is what matters in production. Whatever is chosen sits behind the `storage.Storage` interface, so the choice is cheap to reverse. The spike must prove: presigned PUT with signed `Content-Length`, `HeadObject`, presigned GET with `Range`, and browser CORS.
+`internal/storage` tests prove the four capabilities against the bucket that `TEST_S3_*` names (Garage via `make test`; a Lightsail bucket can be pointed at the same way): presigned PUT refuses any other length than the signed `Content-Length`, `HeadObject` (a missing key is `ErrNotFound`), presigned GET honours `Range`, and the browser's CORS preflight passes for PUT and GET. The SDK's default request checksums are turned off (`WhenRequired`): a browser can't compute them for a presigned PUT. **Passed on Garage and on the production Lightsail bucket (2026-12-16)**, so the plain-S3 fallback isn't needed. On Lightsail: CORS is set with `aws lightsail update-bucket --cors` (steps in `deploy/README.md`), objects are encrypted at rest (SSE-S3), and a new bucket key took about a minute before it worked.
 
 ### 9.6 Stories (Phase 5b)
 
@@ -1256,5 +1259,5 @@ Real family data gets entered from Phase 4 onward, so Phase 4c deploys with back
 
 **Still open, but not blocking until later**
 
-- **Local storage server:** settled by the storage spike at the start of Phase 5 (§9.5).
+- **Local storage server (settled 2026-12-16):** Garage (§9.5).
 - **Mail provider and sending domain (settled 2026-12-05):** Amazon SES in the project's Region over SMTP, and a dedicated domain registered at Cloudflare Registrar with auto-renew on, listed in the handover note. Records and steps in `deploy/README.md`.
