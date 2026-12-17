@@ -8,6 +8,7 @@ import (
 	"context"
 
 	"github.com/google/uuid"
+	"github.com/kdelpe/family-hub/internal/family"
 	"github.com/kdelpe/family-hub/internal/media"
 	mock "github.com/stretchr/testify/mock"
 )
@@ -122,6 +123,84 @@ func (_c *MediaService_Confirm_Call) Return(media1 media.Media, err error) *Medi
 }
 
 func (_c *MediaService_Confirm_Call) RunAndReturn(run func(ctx context.Context, uploaderID uuid.UUID, id uuid.UUID, in media.ConfirmInput) (media.Media, error)) *MediaService_Confirm_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// CreateAvatarUpload provides a mock function for the type MediaService
+func (_mock *MediaService) CreateAvatarUpload(ctx context.Context, viewer family.Viewer, personID uuid.UUID, in media.AvatarInput) (media.Upload, error) {
+	ret := _mock.Called(ctx, viewer, personID, in)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CreateAvatarUpload")
+	}
+
+	var r0 media.Upload
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, family.Viewer, uuid.UUID, media.AvatarInput) (media.Upload, error)); ok {
+		return returnFunc(ctx, viewer, personID, in)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, family.Viewer, uuid.UUID, media.AvatarInput) media.Upload); ok {
+		r0 = returnFunc(ctx, viewer, personID, in)
+	} else {
+		r0 = ret.Get(0).(media.Upload)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, family.Viewer, uuid.UUID, media.AvatarInput) error); ok {
+		r1 = returnFunc(ctx, viewer, personID, in)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MediaService_CreateAvatarUpload_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreateAvatarUpload'
+type MediaService_CreateAvatarUpload_Call struct {
+	*mock.Call
+}
+
+// CreateAvatarUpload is a helper method to define mock.On call
+//   - ctx context.Context
+//   - viewer family.Viewer
+//   - personID uuid.UUID
+//   - in media.AvatarInput
+func (_e *MediaService_Expecter) CreateAvatarUpload(ctx any, viewer any, personID any, in any) *MediaService_CreateAvatarUpload_Call {
+	return &MediaService_CreateAvatarUpload_Call{Call: _e.mock.On("CreateAvatarUpload", ctx, viewer, personID, in)}
+}
+
+func (_c *MediaService_CreateAvatarUpload_Call) Run(run func(ctx context.Context, viewer family.Viewer, personID uuid.UUID, in media.AvatarInput)) *MediaService_CreateAvatarUpload_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 family.Viewer
+		if args[1] != nil {
+			arg1 = args[1].(family.Viewer)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 media.AvatarInput
+		if args[3] != nil {
+			arg3 = args[3].(media.AvatarInput)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MediaService_CreateAvatarUpload_Call) Return(upload media.Upload, err error) *MediaService_CreateAvatarUpload_Call {
+	_c.Call.Return(upload, err)
+	return _c
+}
+
+func (_c *MediaService_CreateAvatarUpload_Call) RunAndReturn(run func(ctx context.Context, viewer family.Viewer, personID uuid.UUID, in media.AvatarInput) (media.Upload, error)) *MediaService_CreateAvatarUpload_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -260,6 +339,150 @@ func (_c *MediaService_Get_Call) Return(media1 media.Media, err error) *MediaSer
 }
 
 func (_c *MediaService_Get_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID) (media.Media, error)) *MediaService_Get_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// RemoveAvatar provides a mock function for the type MediaService
+func (_mock *MediaService) RemoveAvatar(ctx context.Context, viewer family.Viewer, personID uuid.UUID) error {
+	ret := _mock.Called(ctx, viewer, personID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RemoveAvatar")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, family.Viewer, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, viewer, personID)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MediaService_RemoveAvatar_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RemoveAvatar'
+type MediaService_RemoveAvatar_Call struct {
+	*mock.Call
+}
+
+// RemoveAvatar is a helper method to define mock.On call
+//   - ctx context.Context
+//   - viewer family.Viewer
+//   - personID uuid.UUID
+func (_e *MediaService_Expecter) RemoveAvatar(ctx any, viewer any, personID any) *MediaService_RemoveAvatar_Call {
+	return &MediaService_RemoveAvatar_Call{Call: _e.mock.On("RemoveAvatar", ctx, viewer, personID)}
+}
+
+func (_c *MediaService_RemoveAvatar_Call) Run(run func(ctx context.Context, viewer family.Viewer, personID uuid.UUID)) *MediaService_RemoveAvatar_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 family.Viewer
+		if args[1] != nil {
+			arg1 = args[1].(family.Viewer)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MediaService_RemoveAvatar_Call) Return(err error) *MediaService_RemoveAvatar_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MediaService_RemoveAvatar_Call) RunAndReturn(run func(ctx context.Context, viewer family.Viewer, personID uuid.UUID) error) *MediaService_RemoveAvatar_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SetAvatar provides a mock function for the type MediaService
+func (_mock *MediaService) SetAvatar(ctx context.Context, viewer family.Viewer, personID uuid.UUID, mediaID uuid.UUID, width *int32, height *int32) error {
+	ret := _mock.Called(ctx, viewer, personID, mediaID, width, height)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetAvatar")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, family.Viewer, uuid.UUID, uuid.UUID, *int32, *int32) error); ok {
+		r0 = returnFunc(ctx, viewer, personID, mediaID, width, height)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MediaService_SetAvatar_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetAvatar'
+type MediaService_SetAvatar_Call struct {
+	*mock.Call
+}
+
+// SetAvatar is a helper method to define mock.On call
+//   - ctx context.Context
+//   - viewer family.Viewer
+//   - personID uuid.UUID
+//   - mediaID uuid.UUID
+//   - width *int32
+//   - height *int32
+func (_e *MediaService_Expecter) SetAvatar(ctx any, viewer any, personID any, mediaID any, width any, height any) *MediaService_SetAvatar_Call {
+	return &MediaService_SetAvatar_Call{Call: _e.mock.On("SetAvatar", ctx, viewer, personID, mediaID, width, height)}
+}
+
+func (_c *MediaService_SetAvatar_Call) Run(run func(ctx context.Context, viewer family.Viewer, personID uuid.UUID, mediaID uuid.UUID, width *int32, height *int32)) *MediaService_SetAvatar_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 family.Viewer
+		if args[1] != nil {
+			arg1 = args[1].(family.Viewer)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 uuid.UUID
+		if args[3] != nil {
+			arg3 = args[3].(uuid.UUID)
+		}
+		var arg4 *int32
+		if args[4] != nil {
+			arg4 = args[4].(*int32)
+		}
+		var arg5 *int32
+		if args[5] != nil {
+			arg5 = args[5].(*int32)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+			arg5,
+		)
+	})
+	return _c
+}
+
+func (_c *MediaService_SetAvatar_Call) Return(err error) *MediaService_SetAvatar_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MediaService_SetAvatar_Call) RunAndReturn(run func(ctx context.Context, viewer family.Viewer, personID uuid.UUID, mediaID uuid.UUID, width *int32, height *int32) error) *MediaService_SetAvatar_Call {
 	_c.Call.Return(run)
 	return _c
 }

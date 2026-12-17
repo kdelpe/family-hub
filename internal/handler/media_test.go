@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/mock"
 
 	"github.com/kdelpe/family-hub/internal/auth"
+	"github.com/kdelpe/family-hub/internal/family"
 	"github.com/kdelpe/family-hub/internal/handler"
 	"github.com/kdelpe/family-hub/internal/handler/mocks"
 	"github.com/kdelpe/family-hub/internal/media"
@@ -178,4 +179,81 @@ func mediaIDOr(id string) string {
 		return testMediaID.String()
 	}
 	return id
+}
+
+func TestAvatarUploadURL(t *testing.T) {
+	tests := []struct {
+		name       string
+		body       string
+		createErr  error
+		wantCall   bool
+		wantStatus int
+		wantBody   string
+	}{
+		{name: "signed", body: `{"mime_type":"image/jpeg","size_bytes":4096}`, wantCall: true, wantStatus: http.StatusCreated,
+			wantBody: `{"media_id":"` + testMediaID.String() + `","url":"https://media.example.com/o?sig","headers":{"Content-Type":"image/jpeg"}}`},
+		{name: "someone else's", body: `{"mime_type":"image/jpeg","size_bytes":4096}`, wantCall: true, createErr: media.ErrForbidden,
+			wantStatus: http.StatusForbidden, wantBody: `{"error":{"code":"forbidden","message":"you can only change your own picture"}}`},
+		{name: "a display copy isn't taken", body: `{"mime_type":"image/jpeg","size_bytes":4096,"display_size_bytes":10}`, wantStatus: http.StatusBadRequest, wantBody: badJSONBody},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc := mocks.NewMediaService(t)
+			if tt.wantCall {
+				svc.EXPECT().CreateAvatarUpload(mock.Anything, memberViewer, testPersonID, media.AvatarInput{MimeType: "image/jpeg", SizeBytes: 4096}).
+					Return(media.Upload{MediaID: testMediaID, Original: testUpload}, tt.createErr)
+			}
+			req := httptest.NewRequest(http.MethodPost, "/api/persons/"+testPersonID.String()+"/avatar/upload-url", strings.NewReader(tt.body))
+			req.Header.Set("Content-Type", "application/json")
+
+			rec := serveWith(t, memberSession, handler.NewMedia(svc).AvatarUploadURL, withURLParam(req, "id", testPersonID.String()))
+
+			assertBody(t, rec, tt.wantStatus, tt.wantBody)
+		})
+	}
+}
+
+func TestSetAndRemoveAvatar(t *testing.T) {
+	tests := []struct {
+		name       string
+		remove     bool
+		err        error
+		wantStatus int
+		wantBody   string
+	}{
+		{name: "set", wantStatus: http.StatusNoContent},
+		{name: "set, not arrived", err: media.ErrNotUploaded, wantStatus: http.StatusConflict,
+			wantBody: `{"error":{"code":"not_uploaded","message":"the upload hasn't arrived in full"}}`},
+		{name: "set on someone deleted", err: family.ErrPersonNotFound, wantStatus: http.StatusNotFound, wantBody: personNotFoundBody},
+		{name: "removed", remove: true, wantStatus: http.StatusNoContent},
+		{name: "remove someone else's", remove: true, err: media.ErrForbidden, wantStatus: http.StatusForbidden,
+			wantBody: `{"error":{"code":"forbidden","message":"you can only change your own picture"}}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc := mocks.NewMediaService(t)
+			path := "/api/persons/" + testPersonID.String() + "/avatar"
+			var req *http.Request
+			var serve http.HandlerFunc
+			if tt.remove {
+				svc.EXPECT().RemoveAvatar(mock.Anything, memberViewer, testPersonID).Return(tt.err)
+				req, serve = httptest.NewRequest(http.MethodDelete, path, nil), handler.NewMedia(svc).RemoveAvatar
+			} else {
+				svc.EXPECT().SetAvatar(mock.Anything, memberViewer, testPersonID, testMediaID, new(int32(512)), new(int32(512))).Return(tt.err)
+				req = httptest.NewRequest(http.MethodPut, path, strings.NewReader(`{"media_id":"`+testMediaID.String()+`","width":512,"height":512}`))
+				req.Header.Set("Content-Type", "application/json")
+				serve = handler.NewMedia(svc).SetAvatar
+			}
+
+			rec := serveWith(t, memberSession, serve, withURLParam(req, "id", testPersonID.String()))
+
+			if tt.wantBody == "" {
+				if rec.Code != tt.wantStatus {
+					t.Fatalf("status %d, want %d: %s", rec.Code, tt.wantStatus, rec.Body)
+				}
+				return
+			}
+			assertBody(t, rec, tt.wantStatus, tt.wantBody)
+		})
+	}
 }
