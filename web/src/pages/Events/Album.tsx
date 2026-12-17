@@ -1,11 +1,10 @@
 import { type UseQueryResult, useQuery, useQueryClient } from '@tanstack/react-query'
-import { type ChangeEvent, type CSSProperties, type RefObject, useEffect, useRef, useState } from 'react'
+import { type ChangeEvent, type CSSProperties, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 
-import { ApiError } from '../../api/client'
 import { type AlbumItem, getAlbum, mediaKeys, uploadEventPhoto } from '../../api/media'
 import { useToast } from '../../components/Toaster/Toaster'
-import { errorMessage } from '../../lib/errorMessage'
+import { errorMessage, refusedMessage } from '../../lib/errorMessage'
 import { fullName } from '../../lib/names'
 import { preparePhoto } from '../../lib/preparePhoto'
 import styles from './EventPage.module.css'
@@ -39,15 +38,18 @@ function useRefreshOnError(album: Album, eventID: string) {
   const queryClient = useQueryClient()
   return () => {
     if (Date.now() - album.dataUpdatedAt > linksRetryAfter) {
-      void queryClient.invalidateQueries({ queryKey: mediaKeys.album(eventID) })
+      // Not cancelling one under way: every expired photo fails at once, and one fresh read serves them all.
+      void queryClient.invalidateQueries({ queryKey: mediaKeys.album(eventID) }, { cancelRefetch: false })
     }
   }
 }
 
 // The event's first photo; a dashed frame until there is one.
-export function AlbumCover({ album, title }: { album: Album; title: string }) {
+export function AlbumCover({ album, title, eventID }: { album: Album; title: string; eventID: string }) {
   const cover = album.data?.[0]
-  if (album.isPending) {
+  const onError = useRefreshOnError(album, eventID)
+  // A failed read is said under the story; the cover doesn't claim there are no photos.
+  if (album.isPending || album.isError) {
     return <div className={styles.cover} />
   }
   if (!cover) {
@@ -62,9 +64,17 @@ export function AlbumCover({ album, title }: { album: Album; title: string }) {
   }
   return (
     <div className={styles.cover}>
-      <img src={cover.url} alt={cover.caption ?? `The cover of ${title}`} draggable={false} className={styles.coverPhoto} />
+      <Shown item={cover} alt={cover.caption ?? `The cover of ${title}`} onError={onError} className={styles.coverPhoto} />
     </div>
   )
+}
+
+// A video plays where it is; before the worker (Phase 6) there are none, but the album may meet one.
+function Shown({ item, alt, onError, className }: { item: AlbumItem; alt: string; onError: () => void; className?: string }) {
+  if (item.kind === 'video') {
+    return <video src={item.url} aria-label={alt} controls preload="metadata" onError={onError} className={className} />
+  }
+  return <img src={item.url} alt={alt} draggable={false} onError={onError} className={className} />
 }
 
 // Everyone tagged in the album, A–Z, linked to their profiles.
@@ -95,13 +105,15 @@ export function InThesePhotos({ album }: { album: Album }) {
   )
 }
 
-// The prints after the cover, and for admins, adding more.
+// The prints after the cover. For admins the row ends with a dashed print that adds more (owner, 2026-12-17).
 export function Album({ eventID, title, album, admin }: { eventID: string; title: string; album: Album; admin: boolean }) {
   const [all, setAll] = useState(false)
-  const picker = useRef<HTMLInputElement>(null)
+  const [status, setStatus] = useState('')
   const items = album.data ?? []
   const rest = items.slice(1)
-  const shown = all ? rest : rest.slice(0, firstRow)
+  // The Add print takes the row's last place, so the row stays one row.
+  const inFirstRow = admin ? firstRow - 1 : firstRow
+  const shown = all ? rest : rest.slice(0, inFirstRow)
   const onError = useRefreshOnError(album, eventID)
   if (album.isError) {
     return (
@@ -115,18 +127,26 @@ export function Album({ eventID, title, album, admin }: { eventID: string; title
   }
   return (
     <section aria-labelledby="album-heading" className={styles.photos}>
-      <div className={styles.photosHead}>
+      <div className={styles.photosLabel}>
         <h2 id="album-heading" className={styles.photosTitle}>
           Photos and videos · {items.length}
         </h2>
-        {admin && <AddPhotos eventID={eventID} input={picker} />}
+        {/* Beside the count rather than under the row, so the page fits one screen (owner, 2026-12-17). */}
+        {!all && rest.length > inFirstRow && (
+          <button type="button" onClick={() => setAll(true)} className={styles.showAll}>
+            Show all {items.length} photos
+          </button>
+        )}
+        <span role="status" className={styles.addStatus}>
+          {status}
+        </span>
       </div>
-      {(shown.length > 0 || items.length === 0) && (
+      <div className={styles.printsBox}>
         <ul className={styles.prints}>
           {shown.map((item, i) => (
             <li key={item.id} className={styles.print} style={{ '--tilt': tilts[i % tilts.length] } as CSSProperties}>
               <figure>
-                <img src={item.url} alt={item.caption ?? `A photo from ${title}`} draggable={false} onError={onError} />
+                <Shown item={item} alt={item.caption ?? `A photo from ${title}`} onError={onError} />
                 {(item.caption || item.people.length > 0) && (
                   <figcaption>
                     {item.caption}
@@ -136,34 +156,19 @@ export function Album({ eventID, title, album, admin }: { eventID: string; title
               </figure>
             </li>
           ))}
-          {items.length === 0 && (
-            <li className={styles.addPrint}>
-              <button type="button" onClick={() => picker.current?.click()}>
-                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                  <path d="M12 5v14M5 12h14" />
-                </svg>
-                Add photos or videos
-              </button>
-            </li>
-          )}
+          {admin && <AddPhotos eventID={eventID} onDone={setStatus} />}
         </ul>
-      )}
-      {!all && rest.length > firstRow && (
-        <button type="button" onClick={() => setAll(true)} className={`pill ${styles.showAll}`}>
-          Show all {items.length} photos
-        </button>
-      )}
+      </div>
     </section>
   )
 }
 
-// Picks photos, then puts them in one after another, so "Adding… 3 of 5" counts real progress.
-// input is the album's, so the empty album's dashed print opens the same picker.
-function AddPhotos({ eventID, input }: { eventID: string; input: RefObject<HTMLInputElement | null> }) {
+// A dashed print that picks photos, then puts them in one after another, so "Adding… 3 of 5" counts real progress.
+function AddPhotos({ eventID, onDone }: { eventID: string; onDone: (status: string) => void }) {
   const queryClient = useQueryClient()
   const toast = useToast()
+  const input = useRef<HTMLInputElement>(null)
   const [adding, setAdding] = useState<{ done: number; total: number } | null>(null)
-  const [status, setStatus] = useState('')
   // Adding outlives the page (Back, another event): the result then goes to a toast.
   const mounted = useRef(true)
   useEffect(() => {
@@ -172,7 +177,7 @@ function AddPhotos({ eventID, input }: { eventID: string; input: RefObject<HTMLI
       mounted.current = false
     }
   }, [])
-  const tell = (text: string) => (mounted.current ? setStatus(text) : toast({ text }))
+  const tell = (text: string) => (mounted.current ? onDone(text) : toast({ text }))
 
   async function onPick(event: ChangeEvent<HTMLInputElement>) {
     const files = [...(event.target.files ?? [])]
@@ -180,18 +185,26 @@ function AddPhotos({ eventID, input }: { eventID: string; input: RefObject<HTMLI
     if (files.length === 0) {
       return
     }
-    setStatus('')
+    onDone('')
     let failed = 0
     let reason = ''
     for (const [i, file] of files.entries()) {
       if (mounted.current) {
         setAdding({ done: i, total: files.length })
       }
+      let prepared
       try {
-        await uploadEventPhoto(eventID, await preparePhoto(file))
+        prepared = await preparePhoto(file)
+      } catch {
+        failed++
+        reason = 'It couldn’t be opened. Try a JPEG or PNG.'
+        continue
+      }
+      try {
+        await uploadEventPhoto(eventID, prepared)
       } catch (error) {
         failed++
-        reason = error instanceof ApiError ? errorMessage(error) : 'It couldn’t be opened. Try a JPEG or PNG.'
+        reason = error instanceof Error ? refusedMessage(error) : errorMessage(new Error())
       }
     }
     if (mounted.current) {
@@ -207,20 +220,23 @@ function AddPhotos({ eventID, input }: { eventID: string; input: RefObject<HTMLI
   }
 
   return (
-    <div className={styles.add}>
-      {adding && (
-        <span className={styles.adding}>
-          <progress value={adding.done} max={adding.total} className={styles.bar} />
-          Adding… {adding.done + 1} of {adding.total}
-        </span>
-      )}
-      <span role="status" className={styles.addStatus}>
-        {status}
-      </span>
+    <li className={styles.addPrint}>
       <input ref={input} type="file" accept={photoTypes} multiple hidden onChange={onPick} />
-      <button type="button" disabled={adding !== null} onClick={() => input.current?.click()} className="pill">
-        Add photos
+      <button type="button" disabled={adding !== null} onClick={() => input.current?.click()}>
+        {adding ? (
+          <>
+            <progress value={adding.done} max={adding.total} className={styles.bar} />
+            Adding… {adding.done + 1} of {adding.total}
+          </>
+        ) : (
+          <>
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            Add photos or videos
+          </>
+        )}
       </button>
-    </div>
+    </li>
   )
 }

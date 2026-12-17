@@ -166,6 +166,13 @@ describe('EventPage', () => {
       expect(screen.queryByRole('button', { name: /Show all/ })).not.toBeInTheDocument()
     })
 
+    it('ends an admin’s row with the dashed Add print, so it shows three photos', () => {
+      renderAt('/events/thanks', { role: 'admin', album: [1, 2, 3, 4, 5, 6, 7].map((n) => photo(n)) })
+
+      expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Photo 2', 'Photo 3', 'Photo 4', 'Add photos or videos'])
+      expect(screen.queryByRole('button', { name: 'Add photos' })).not.toBeInTheDocument()
+    })
+
     it('names everyone in the photos once, A–Z, linked to their profiles', () => {
       const [ana, bea, carl, dan, eve] = [person('p1', 'Ana'), person('p2', 'Bea'), person('p3', 'Carl'), person('p4', 'Dan'), person('p5', 'Eve')]
       renderAt('/events/thanks', { album: [photo(1, { people: [eve, bea] }), photo(2, { people: [bea, ana, carl] }), photo(3, { people: [dan] })] })
@@ -181,17 +188,16 @@ describe('EventPage', () => {
 
       expect(screen.getByText('No photos or videos yet')).toBeInTheDocument()
       expect(screen.queryByRole('heading', { name: /Photos and videos/ })).not.toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: 'Add photos' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Add photos or videos' })).not.toBeInTheDocument()
     })
 
-    it('gives an admin Add photos and, in an empty album, a dashed print that opens the same picker', () => {
+    it('gives an admin, in an empty album, the dashed print that opens the picker', () => {
       renderAt('/events/thanks', { role: 'admin' })
       const input = document.querySelector<HTMLInputElement>('input[type=file]')!
       const opened = vi.spyOn(input, 'click')
 
       fireEvent.click(screen.getByRole('button', { name: 'Add photos or videos' }))
 
-      expect(screen.getByRole('button', { name: 'Add photos' })).toBeInTheDocument()
       expect(opened).toHaveBeenCalled()
       expect(input).toHaveAttribute('accept', 'image/jpeg,image/png,image/webp')
     })

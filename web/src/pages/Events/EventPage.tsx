@@ -56,7 +56,7 @@ export function EventPage() {
         <>
           <article className={styles.album}>
             <div className={styles.top}>
-              <AlbumCover album={album} title={event.title} />
+              <AlbumCover album={album} title={event.title} eventID={event.id} />
               <div className={styles.body}>
                 <h1 className={styles.title}>{event.title}</h1>
                 <When event={event} />

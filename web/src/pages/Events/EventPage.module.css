@@ -1,8 +1,9 @@
+/* Tight enough that one row of prints and Newer / Older fit a laptop screen (owner, 2026-12-17). */
 .page {
-  padding: 32px 40px;
+  padding: 24px 32px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 12px;
 }
 
 /* Focused only to move Tab back to the top after Newer or Older. */
@@ -12,8 +13,25 @@
 
 .back {
   align-self: flex-start;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
   font-weight: 600;
   text-decoration: none;
+}
+
+/* Beside the menu, ‹ Events goes up onto the account picture's line (owner, 2026-12-17), so the album and
+   Newer / Older fit one screen. Above the account bar, which spans the width, so it stays clickable. */
+@media (min-width: 801px) {
+  .page {
+    margin-top: -22px;
+    padding-top: 0;
+  }
+
+  .back {
+    position: relative;
+    z-index: 6;
+  }
 }
 
 .back:hover {
@@ -42,13 +60,13 @@
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: 24px;
-  padding: 24px 24px 0;
+  gap: 20px;
+  padding: 20px 20px 0;
 }
 
 .cover {
   flex: 1 1 340px;
-  max-width: 460px;
+  max-width: 320px;
   aspect-ratio: 4 / 3;
   overflow: hidden;
   display: grid;
@@ -100,7 +118,7 @@
 .title {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: 34px;
+  font-size: 30px;
   font-weight: 500;
   line-height: 1.12;
   text-wrap: balance;
@@ -134,15 +152,15 @@
 
 /* The prints after the cover: one row of four, then Show all. */
 .photos {
-  padding: 20px 24px 28px;
+  padding: 16px 20px 20px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
 }
 
 .photosNote {
   margin: 0;
-  padding: 20px 24px 28px;
+  padding: 16px 20px 20px;
 }
 
 .photosHead {
@@ -153,6 +171,13 @@
   gap: 12px;
 }
 
+.photosLabel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+
 .photosTitle {
   margin: 0;
   font-size: 13px;
@@ -160,23 +185,6 @@
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--muted);
-}
-
-.add {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
-  margin-left: auto;
-}
-
-.adding {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 15px;
-  color: var(--text-2);
 }
 
 .bar {
@@ -212,17 +220,17 @@
 
 .prints {
   margin: 0;
-  padding: 6px 4px;
+  padding: 4px;
   list-style: none;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 28px 24px;
+  gap: 22px 20px;
 }
 
 /* A print mounted with photo corners, set slightly askew, as on the timeline. */
 .print {
   position: relative;
-  padding: 8px 8px 0;
+  padding: 6px 6px 0;
   border-radius: 3px;
   background: var(--surface);
   box-shadow:
@@ -255,7 +263,7 @@
 
 .print figure {
   margin: 0;
-  padding-bottom: 8px;
+  padding-bottom: 6px;
 }
 
 .print img {
@@ -267,9 +275,9 @@
 }
 
 .print figcaption {
-  padding: 8px 2px 2px;
+  padding: 6px 2px 2px;
   font-family: var(--font-serif);
-  font-size: 15px;
+  font-size: 14px;
   font-style: italic;
   line-height: 1.35;
   color: var(--text-2);
@@ -285,7 +293,7 @@
   color: var(--muted);
 }
 
-/* An empty album's first print: a dashed place that opens the picker. */
+/* The row's last print, for admins: a dashed place that opens the picker and shows the upload's progress. */
 .addPrint button {
   width: 100%;
   aspect-ratio: 1 / 1.16;
@@ -304,8 +312,29 @@
   cursor: pointer;
 }
 
+.addPrint button:disabled {
+  color: var(--text-2);
+  cursor: progress;
+}
+
+/* Narrow enough that one row and Newer / Older fit a laptop screen. */
+.printsBox {
+  max-width: 760px;
+}
+
 .showAll {
-  align-self: center;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.showAll:hover {
+  text-decoration: underline;
 }
 
 .nav {
@@ -318,7 +347,7 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  padding: 10px 14px;
+  padding: 8px 14px;
   border-radius: 14px;
   border: 1px solid var(--border);
   background: var(--surface);
