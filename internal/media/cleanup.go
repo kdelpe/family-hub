@@ -1,0 +1,87 @@
+package media
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/rs/zerolog"
+
+	"github.com/kdelpe/family-hub/internal/database/gen"
+	"github.com/kdelpe/family-hub/internal/storage"
+)
+
+const (
+	cleanupInterval = time.Hour
+	// Far past the upload link's 15 minutes, so nobody is still sending one.
+	abandonedAfter = 24 * time.Hour
+	// A deleted photo can still be recovered from the bucket until then (§9.3).
+	purgeAfter = 30 * 24 * time.Hour
+	purgeBatch = 100
+)
+
+// Cleanup fails uploads never confirmed and removes failed and long-deleted photos from the bucket (§9.3).
+type Cleanup struct {
+	q     *gen.Queries
+	store storage.Storage
+	now   func() time.Time
+}
+
+func NewCleanup(pool *pgxpool.Pool, store storage.Storage) *Cleanup {
+	return &Cleanup{q: gen.New(pool), store: store, now: time.Now}
+}
+
+func (c *Cleanup) Run(ctx context.Context) {
+	ticker := time.NewTicker(cleanupInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if err := c.clean(ctx); err != nil && ctx.Err() == nil {
+				zerolog.Ctx(ctx).Warn().Err(err).Msg("media cleanup")
+			}
+		}
+	}
+}
+
+// clean purges what it can; a photo whose objects couldn't be deleted keeps its row, so the next run tries again.
+func (c *Cleanup) clean(ctx context.Context) error {
+	now := c.now()
+	var errs []error
+	if _, err := c.q.MarkAbandonedUploads(ctx, now.Add(-abandonedAfter)); err != nil {
+		errs = append(errs, fmt.Errorf("mark abandoned uploads: %w", err))
+	}
+	deletedBefore := now.Add(-purgeAfter)
+	rows, err := c.q.MediaToPurge(ctx, gen.MediaToPurgeParams{DeletedBefore: &deletedBefore, MaxRows: purgeBatch})
+	if err != nil {
+		return errors.Join(append(errs, fmt.Errorf("list media to purge: %w", err))...)
+	}
+	for _, row := range rows {
+		if err := c.deleteObjects(ctx, row.StorageKey, row.Variants); err != nil {
+			errs = append(errs, fmt.Errorf("purge media %s: %w", row.ID, err))
+			continue
+		}
+		if err := c.q.PurgeMedia(ctx, gen.PurgeMediaParams{ID: row.ID, DeletedBefore: &deletedBefore}); err != nil {
+			errs = append(errs, fmt.Errorf("purge media %s: %w", row.ID, err))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// Deleting a key that isn't there succeeds, so an upload that never arrived is no error.
+func (c *Cleanup) deleteObjects(ctx context.Context, original string, variants []byte) error {
+	keys := map[string]string{}
+	if err := json.Unmarshal(variants, &keys); err != nil {
+		return fmt.Errorf("read variants: %w", err)
+	}
+	errs := []error{c.store.Delete(ctx, original)}
+	for _, key := range keys {
+		errs = append(errs, c.store.Delete(ctx, key))
+	}
+	return errors.Join(errs...)
+}
