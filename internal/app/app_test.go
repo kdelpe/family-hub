@@ -27,7 +27,7 @@ func TestServerAnswersReadyUntilCanceled(t *testing.T) {
 	cfg := config.Config{CookieSecure: true, Timezone: time.UTC, Media: config.Media{Storage: storage.Config{
 		Region: "us-east-2", Bucket: "b", AccessKeyID: "k", SecretAccessKey: "s",
 	}}}
-	srv, resets, err := newServer(ctx, pool, mail.NewSMTP(mail.SMTPConfig{}), cfg)
+	srv, resets, err := newServer(ctx, pool, mail.NewSMTP(mail.SMTPConfig{}), storage.NewS3(cfg.Media.Storage), cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { resets.Close(time.Second) })
 	go func() { done <- serve(ctx, srv, ln, time.Second) }()

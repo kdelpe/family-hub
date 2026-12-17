@@ -93,10 +93,21 @@ func connectAndServe(ctx context.Context, cfg config.Config) error {
 	}
 	zerolog.Ctx(ctx).Info().Str("addr", ln.Addr().String()).Msg("listening")
 	mailer := mail.NewSMTP(cfg.SMTP)
-	srv, resets, err := newServer(ctx, pool, mailer, cfg)
+	store := storage.NewS3(cfg.Media.Storage)
+	srv, resets, err := newServer(ctx, pool, mailer, store, cfg)
 	if err != nil {
 		return err
 	}
+	mediaCleanupCtx, stopMediaCleanup := context.WithCancel(ctx)
+	mediaCleanupDone := make(chan struct{})
+	go func() {
+		defer close(mediaCleanupDone)
+		media.NewCleanup(pool, store).Run(mediaCleanupCtx)
+	}()
+	defer func() {
+		stopMediaCleanup()
+		<-mediaCleanupDone
+	}()
 	// Only once listening, so a start-up that fails mails no one; stopped before the pool closes.
 	remindersCtx, stopReminders := context.WithCancel(ctx)
 	remindersDone := make(chan struct{})
@@ -114,12 +125,11 @@ func connectAndServe(ctx context.Context, cfg config.Config) error {
 	return err
 }
 
-func newServer(ctx context.Context, pool *pgxpool.Pool, mailer mail.Mailer, cfg config.Config) (*http.Server, *auth.Resets, error) {
+func newServer(ctx context.Context, pool *pgxpool.Pool, mailer mail.Mailer, store *storage.S3, cfg config.Config) (*http.Server, *auth.Resets, error) {
 	cookie := handler.NewSessionCookie(cfg.CookieSecure)
 	svc := auth.NewService(pool, auth.NewHasher())
 	resets := auth.NewResets(svc, mailer, cfg.BaseURL)
 	familySvc := family.NewService(pool)
-	store := storage.NewS3(cfg.Media.Storage)
 	mediaOrigin, err := store.PublicOrigin(ctx)
 	if err != nil {
 		return nil, nil, fmt.Errorf("media origin: %w", err)

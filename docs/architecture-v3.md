@@ -1075,8 +1075,8 @@ Single PUT is capped at 5 GiB on S3; I'd set a lower app cap (e.g. 2 GiB) and ad
 
 ### 9.3 Orphans and deletion
 
-- Hourly sweep: `pending` rows older than 24 h → delete object if present, mark `failed`.
-- Soft delete sets `deleted_at`; a daily job deletes bucket objects only after a 30-day grace period. Bucket lifecycle rule aborts incomplete multipart uploads.
+- Built (`media.Cleanup`, one hourly job beside the auth cleanup): `pending` rows older than 24 h are marked `failed` (confirm locks the row first, so one confirmed meanwhile stays `ready`); then `failed` rows at once, and soft-deleted ones after a 30-day grace period, lose their bucket objects (original and every variant) and then their row, 100 a run in random order, so rows that keep failing can't hold the rest back. A photo whose objects can't be deleted keeps its row, so the next run tries again; a run stops at the first bucket error. It also runs once at start, since deploys reset the hour. Purging deletes for good only while bucket versioning is off (Lightsail's default): turned on (§11), a delete leaves the old version behind, so it would need a rule expiring noncurrent versions. A deleted person's picture is not purged: restoring them brings it back.
+- Soft delete sets `deleted_at`. Uploads are single presigned PUTs, so there are no multipart uploads to abort.
 - Bucket CORS: allow `PUT`/`GET`/`HEAD` from `BASE_URL`, expose `ETag`.
 
 ### 9.4 Processing worker (Phase 6)

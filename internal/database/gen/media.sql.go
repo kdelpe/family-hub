@@ -263,6 +263,59 @@ func (q *Queries) LockPersonAvatar(ctx context.Context, id uuid.UUID) (*uuid.UUI
 	return avatar_media_id, err
 }
 
+const markAbandonedUploads = `-- name: MarkAbandonedUploads :execrows
+UPDATE media SET status = 'failed' WHERE status = 'pending' AND created_at < $1
+`
+
+// Uploads never confirmed (§9.3). Confirm locks the row first, so one confirmed meanwhile stays ready.
+func (q *Queries) MarkAbandonedUploads(ctx context.Context, before time.Time) (int64, error) {
+	result, err := q.db.Exec(ctx, markAbandonedUploads, before)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const mediaToPurge = `-- name: MediaToPurge :many
+SELECT id, storage_key, variants FROM media
+WHERE status = 'failed' OR deleted_at < $1
+ORDER BY random()
+LIMIT $2
+`
+
+type MediaToPurgeParams struct {
+	DeletedBefore *time.Time
+	MaxRows       int32
+}
+
+type MediaToPurgeRow struct {
+	ID         uuid.UUID
+	StorageKey string
+	Variants   []byte
+}
+
+// Failed uploads at once; deleted photos only after the grace period (§9.3). In random order, so rows whose
+// objects keep refusing to go can't hold the rest back run after run.
+func (q *Queries) MediaToPurge(ctx context.Context, arg MediaToPurgeParams) ([]MediaToPurgeRow, error) {
+	rows, err := q.db.Query(ctx, mediaToPurge, arg.DeletedBefore, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []MediaToPurgeRow
+	for rows.Next() {
+		var i MediaToPurgeRow
+		if err := rows.Scan(&i.ID, &i.StorageKey, &i.Variants); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const personExists = `-- name: PersonExists :one
 SELECT EXISTS (SELECT 1 FROM persons WHERE id = $1 AND deleted_at IS NULL)
 `
@@ -272,6 +325,21 @@ func (q *Queries) PersonExists(ctx context.Context, id uuid.UUID) (bool, error) 
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const purgeMedia = `-- name: PurgeMedia :exec
+DELETE FROM media WHERE id = $1 AND (status = 'failed' OR deleted_at < $2)
+`
+
+type PurgeMediaParams struct {
+	ID            uuid.UUID
+	DeletedBefore *time.Time
+}
+
+// Only once its bucket objects are gone; the same test again, in case it changed since it was listed.
+func (q *Queries) PurgeMedia(ctx context.Context, arg PurgeMediaParams) error {
+	_, err := q.db.Exec(ctx, purgeMedia, arg.ID, arg.DeletedBefore)
+	return err
 }
 
 const setPersonAvatar = `-- name: SetPersonAvatar :exec
