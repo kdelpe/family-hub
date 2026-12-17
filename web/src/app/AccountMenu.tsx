@@ -7,11 +7,24 @@ import { errorMessage } from '../lib/errorMessage'
 import { useMotionPaused } from '../lib/motion'
 import { useTheme } from '../lib/theme'
 import { useSignInBusy, useSignOut } from '../lib/useSignOut'
+import { Picture } from '../components/Picture/Picture'
 import styles from './AccountMenu.module.css'
 import { MenuIcon } from '../components/MenuIcon/MenuIcon'
 
 // design-notes §2.1: your picture at the top right, opening a floating sheet on the right (owner's pick C, 2026-11-25).
-export function AccountMenu({ initials, name, waiting, linked }: { initials: string; name: string; waiting: number; linked: boolean }) {
+export function AccountMenu({
+  initials,
+  pictureID,
+  name,
+  waiting,
+  linked,
+}: {
+  initials: string
+  pictureID: string | null
+  name: string
+  waiting: number
+  linked: boolean
+}) {
   const [open, setOpen] = useState(false)
   const [paused] = useMotionPaused()
   const [theme, setTheme] = useTheme()
@@ -69,7 +82,7 @@ export function AccountMenu({ initials, name, waiting, linked }: { initials: str
         onClick={() => setOpen(true)}
         className={styles.picture}
       >
-        {initials}
+        <Picture mediaID={pictureID} initials={initials} className={styles.face} />
         {waiting > 0 && (
           <span aria-hidden="true" className={styles.dot}>
             {waiting}
@@ -83,9 +96,7 @@ export function AccountMenu({ initials, name, waiting, linked }: { initials: str
           <div data-still={paused || undefined} className={sheet.scrim} onClick={close} />
           <div ref={panel} role="dialog" aria-modal="true" aria-label="Your account" onKeyDown={onKeyDown} data-still={paused || undefined} className={`${sheet.panel} ${styles.panel}`}>
             <div className={styles.who}>
-              <span aria-hidden="true" className={`${styles.picture} ${styles.large}`}>
-                {initials}
-              </span>
+              <Picture mediaID={pictureID} initials={initials} className={`${styles.picture} ${styles.large}`} />
               <span>
                 <span className={styles.name}>{name}</span>
                 <Link to="/profile" onClick={() => setOpen(false)} className={styles.profile}>

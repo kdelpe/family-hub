@@ -16,6 +16,15 @@
   cursor: pointer;
 }
 
+/* Inside the button, so the photo is clipped to the circle but the request count isn't. */
+.face {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+
 button.picture:hover,
 button.picture[aria-expanded='true'] {
   box-shadow: 0 0 0 3px var(--accent-tint);

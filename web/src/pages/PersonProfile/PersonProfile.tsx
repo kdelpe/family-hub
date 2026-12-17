@@ -12,6 +12,7 @@ import { birthday, lifespan, year } from '../../lib/dates'
 import { errorMessage } from '../../lib/errorMessage'
 import { familyGroups } from '../../lib/familyGroups'
 import { familyLinks, type FamilyLinks } from '../../lib/familyLinks'
+import { Picture } from '../../components/Picture/Picture'
 import { completeName, fullName, initials } from '../../lib/names'
 import { gendered, relationsTo } from '../../lib/relation'
 import { useSignedIn } from '../../lib/useSignedIn'
@@ -94,9 +95,7 @@ export function PersonProfile() {
       </Link>
 
       <section aria-labelledby="pp-name" className={styles.hero}>
-        <div aria-hidden="true" className={styles.portrait}>
-          {initials(p)}
-        </div>
+        <Picture mediaID={p.avatar_media_id} initials={initials(p)} className={styles.portrait} />
         <div className={styles.words}>
           {relation && <span className={styles.relation}>{relation}</span>}
           <h1 id="pp-name" className={styles.name}>

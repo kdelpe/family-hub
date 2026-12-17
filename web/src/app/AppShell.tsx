@@ -202,6 +202,7 @@ export function AppShell() {
             {user.role === 'admin' && narrow && <AdminDrawer />}
             <AccountMenu
               initials={person ? initials(person) : (user.email[0] ?? '?').toUpperCase()}
+              pictureID={person?.avatar_media_id ?? null}
               name={person ? `${person.first_name} ${person.last_name ?? ''}`.trim() : user.email}
               waiting={waiting}
               linked={person !== null && person !== undefined}

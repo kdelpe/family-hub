@@ -102,6 +102,8 @@ SELECT m.id, m.event_id, m.kind, m.storage_key, m.mime_type, m.size_bytes, m.cap
 FROM media m
 LEFT JOIN events e ON e.id = m.event_id
 WHERE m.id = $1 AND m.status = 'ready' AND m.deleted_at IS NULL AND (m.event_id IS NULL OR e.deleted_at IS NULL)
+  -- A deleted person's picture goes with them, and comes back if they're restored.
+  AND NOT EXISTS (SELECT 1 FROM persons p WHERE p.avatar_media_id = m.id AND p.deleted_at IS NOT NULL)
 `
 
 type GetMediaRow struct {
@@ -220,7 +222,7 @@ func (q *Queries) LockEventForMedia(ctx context.Context, id uuid.UUID) (uuid.UUI
 }
 
 const lockPendingMedia = `-- name: LockPendingMedia :one
-SELECT id, event_id FROM media
+SELECT id, event_id, size_bytes, display_size_bytes FROM media
 WHERE id = $1 AND uploader_id = $2 AND status = 'pending' AND deleted_at IS NULL FOR UPDATE
 `
 
@@ -230,14 +232,68 @@ type LockPendingMediaParams struct {
 }
 
 type LockPendingMediaRow struct {
-	ID      uuid.UUID
-	EventID *uuid.UUID
+	ID               uuid.UUID
+	EventID          *uuid.UUID
+	SizeBytes        int64
+	DisplaySizeBytes *int64
 }
 
 // Held while the upload is marked ready, so two confirms of the same upload can't both run.
 func (q *Queries) LockPendingMedia(ctx context.Context, arg LockPendingMediaParams) (LockPendingMediaRow, error) {
 	row := q.db.QueryRow(ctx, lockPendingMedia, arg.ID, arg.UploaderID)
 	var i LockPendingMediaRow
-	err := row.Scan(&i.ID, &i.EventID)
+	err := row.Scan(
+		&i.ID,
+		&i.EventID,
+		&i.SizeBytes,
+		&i.DisplaySizeBytes,
+	)
 	return i, err
+}
+
+const lockPersonAvatar = `-- name: LockPersonAvatar :one
+SELECT avatar_media_id FROM persons WHERE id = $1 AND deleted_at IS NULL FOR NO KEY UPDATE
+`
+
+// The person whose picture changes, locked so two changes at once can't both soft-delete the same old one.
+func (q *Queries) LockPersonAvatar(ctx context.Context, id uuid.UUID) (*uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, lockPersonAvatar, id)
+	var avatar_media_id *uuid.UUID
+	err := row.Scan(&avatar_media_id)
+	return avatar_media_id, err
+}
+
+const personExists = `-- name: PersonExists :one
+SELECT EXISTS (SELECT 1 FROM persons WHERE id = $1 AND deleted_at IS NULL)
+`
+
+func (q *Queries) PersonExists(ctx context.Context, id uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, personExists, id)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const setPersonAvatar = `-- name: SetPersonAvatar :exec
+UPDATE persons SET avatar_media_id = $1, updated_at = now() WHERE id = $2
+`
+
+type SetPersonAvatarParams struct {
+	MediaID *uuid.UUID
+	ID      uuid.UUID
+}
+
+func (q *Queries) SetPersonAvatar(ctx context.Context, arg SetPersonAvatarParams) error {
+	_, err := q.db.Exec(ctx, setPersonAvatar, arg.MediaID, arg.ID)
+	return err
+}
+
+const softDeleteMedia = `-- name: SoftDeleteMedia :exec
+UPDATE media SET deleted_at = now() WHERE id = $1 AND deleted_at IS NULL
+`
+
+// A replaced or removed picture; its bucket objects go after the grace period (§9.3).
+func (q *Queries) SoftDeleteMedia(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, softDeleteMedia, id)
+	return err
 }

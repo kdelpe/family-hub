@@ -138,6 +138,7 @@ type Person struct {
 	UpdatedAt          time.Time
 	DeletedAt          *time.Time
 	Nickname           *string
+	AvatarMediaID      *uuid.UUID
 }
 
 type Relationship struct {

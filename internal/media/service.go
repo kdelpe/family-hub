@@ -47,11 +47,12 @@ type Service struct {
 	pool        *pgxpool.Pool
 	store       storage.Storage
 	maxUpload   int64
+	maxAvatar   int64
 	lockTimeout time.Duration
 }
 
 func NewService(pool *pgxpool.Pool, store storage.Storage, maxUploadBytes int64) *Service {
-	return &Service{pool: pool, store: store, maxUpload: maxUploadBytes, lockTimeout: auth.LockTimeout}
+	return &Service{pool: pool, store: store, maxUpload: maxUploadBytes, maxAvatar: maxAvatarBytes, lockTimeout: auth.LockTimeout}
 }
 
 // UploadInput describes a photo about to be uploaded. DisplaySizeBytes is the browser-made display copy, if any.
@@ -100,7 +101,8 @@ type Person struct {
 	Nickname  *string
 }
 
-// CreateUpload is admin-only for now; the router checks the role.
+// CreateUpload signs an upload. Event photos are admin-only for now (the router checks); profile pictures go
+// through CreateAvatarUpload, which checks whose they are.
 func (s *Service) CreateUpload(ctx context.Context, uploaderID uuid.UUID, in UploadInput) (Upload, error) {
 	ext, err := s.checkUpload(in)
 	if err != nil {
@@ -187,6 +189,11 @@ func breaksLine(r rune) bool {
 
 // Confirm checks the bucket holds exactly what was signed for, then shows the photo. Only its uploader confirms.
 func (s *Service) Confirm(ctx context.Context, uploaderID, id uuid.UUID, in ConfirmInput) (Media, error) {
+	return s.confirm(ctx, uploaderID, id, in, nil)
+}
+
+// confirm runs then, if given, in the same transaction once the photo is locked and before it's marked ready.
+func (s *Service) confirm(ctx context.Context, uploaderID, id uuid.UUID, in ConfirmInput, then func(q *gen.Queries, pending gen.LockPendingMediaRow) error) (Media, error) {
 	row, err := gen.New(s.pool).GetPendingMedia(ctx, id)
 	// Anyone else's is not found, whatever they send.
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && (row.UploaderID == nil || *row.UploaderID != uploaderID)) {
@@ -221,6 +228,11 @@ func (s *Service) Confirm(ctx context.Context, uploaderID, id uuid.UUID, in Conf
 				return fmt.Errorf("%w: that event was deleted", ErrInvalid)
 			} else if err != nil {
 				return fmt.Errorf("lock event: %w", err)
+			}
+		}
+		if then != nil {
+			if err := then(q, pending); err != nil {
+				return err
 			}
 		}
 		if len(in.PersonIDs) > 0 {

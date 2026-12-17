@@ -25,6 +25,7 @@ const rose: Person = {
   death_date_precision: null,
   is_deceased: false,
   bio: 'Taught third grade for thirty years.',
+  avatar_media_id: null,
 }
 
 const withLogin = [

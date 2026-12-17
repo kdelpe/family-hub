@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/kdelpe/family-hub/internal/auth"
+	"github.com/kdelpe/family-hub/internal/family"
 	"github.com/kdelpe/family-hub/internal/httpx"
 	"github.com/kdelpe/family-hub/internal/media"
 )
@@ -18,6 +19,9 @@ type MediaService interface {
 	Confirm(ctx context.Context, uploaderID, id uuid.UUID, in media.ConfirmInput) (media.Media, error)
 	Get(ctx context.Context, id uuid.UUID) (media.Media, error)
 	URL(ctx context.Context, id uuid.UUID, variant string) (string, error)
+	CreateAvatarUpload(ctx context.Context, viewer family.Viewer, personID uuid.UUID, in media.AvatarInput) (media.Upload, error)
+	SetAvatar(ctx context.Context, viewer family.Viewer, personID, mediaID uuid.UUID, width, height *int32) error
+	RemoveAvatar(ctx context.Context, viewer family.Viewer, personID uuid.UUID) error
 }
 
 // Media serves photo uploads and views (architecture §9).
@@ -68,6 +72,17 @@ type mediaResponse struct {
 
 type mediaURLResponse struct {
 	URL string `json:"url"`
+}
+
+type avatarUploadRequest struct {
+	MimeType  string `json:"mime_type"`
+	SizeBytes int64  `json:"size_bytes"`
+}
+
+type setAvatarRequest struct {
+	MediaID uuid.UUID `json:"media_id"`
+	Width   *int32    `json:"width"`
+	Height  *int32    `json:"height"`
 }
 
 func (m *Media) CreateUpload(w http.ResponseWriter, r *http.Request) {
@@ -145,9 +160,68 @@ func (m *Media) URL(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, mediaURLResponse{URL: url})
 }
 
+// AvatarUploadURL signs the upload of a new profile picture; SetAvatar then makes it the person's.
+func (m *Media) AvatarUploadURL(w http.ResponseWriter, r *http.Request) {
+	viewer, id, ok := avatarTarget(w, r)
+	if !ok {
+		return
+	}
+	var req avatarUploadRequest
+	if !httpx.DecodeJSON(w, r, &req) {
+		return
+	}
+	up, err := m.svc.CreateAvatarUpload(r.Context(), viewer, id, media.AvatarInput(req))
+	if err != nil {
+		m.fail(w, r, err, "avatar upload")
+		return
+	}
+	httpx.JSON(w, http.StatusCreated, uploadURLResponse{MediaID: up.MediaID, URL: up.Original.URL, Headers: up.Original.Headers})
+}
+
+func (m *Media) SetAvatar(w http.ResponseWriter, r *http.Request) {
+	viewer, id, ok := avatarTarget(w, r)
+	if !ok {
+		return
+	}
+	var req setAvatarRequest
+	if !httpx.DecodeJSON(w, r, &req) {
+		return
+	}
+	if err := m.svc.SetAvatar(r.Context(), viewer, id, req.MediaID, req.Width, req.Height); err != nil {
+		m.fail(w, r, err, "set avatar")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (m *Media) RemoveAvatar(w http.ResponseWriter, r *http.Request) {
+	viewer, id, ok := avatarTarget(w, r)
+	if !ok {
+		return
+	}
+	if err := m.svc.RemoveAvatar(r.Context(), viewer, id); err != nil {
+		m.fail(w, r, err, "remove avatar")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func avatarTarget(w http.ResponseWriter, r *http.Request) (family.Viewer, uuid.UUID, bool) {
+	viewer, ok := currentViewer(w, r)
+	if !ok {
+		return family.Viewer{}, uuid.Nil, false
+	}
+	id, ok := personID(w, r)
+	return viewer, id, ok
+}
+
 func (m *Media) fail(w http.ResponseWriter, r *http.Request, err error, what string) {
 	switch {
 	case clientGone(r):
+	case errors.Is(err, media.ErrForbidden):
+		httpx.Error(w, http.StatusForbidden, "forbidden", err.Error())
+	case errors.Is(err, family.ErrPersonNotFound):
+		httpx.Error(w, http.StatusNotFound, "not_found", err.Error())
 	case errors.Is(err, media.ErrInvalid):
 		httpx.Error(w, http.StatusBadRequest, "validation_error", err.Error())
 	case errors.Is(err, media.ErrNotFound):

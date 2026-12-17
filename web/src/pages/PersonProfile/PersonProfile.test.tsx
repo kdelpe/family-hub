@@ -51,6 +51,7 @@ const full = (id: string, over: Partial<Person> = {}): Person => ({
   death_date_precision: null,
   is_deceased: false,
   bio: null,
+  avatar_media_id: null,
   ...over,
 })
 

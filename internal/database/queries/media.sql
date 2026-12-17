@@ -13,7 +13,7 @@ FROM media WHERE id = @id AND status = 'pending' AND deleted_at IS NULL;
 
 -- Held while the upload is marked ready, so two confirms of the same upload can't both run.
 -- name: LockPendingMedia :one
-SELECT id, event_id FROM media
+SELECT id, event_id, size_bytes, display_size_bytes FROM media
 WHERE id = @id AND uploader_id = @uploader_id AND status = 'pending' AND deleted_at IS NULL FOR UPDATE;
 
 -- Held until commit, so the event can't be soft-deleted (an UPDATE) while a photo joins it.
@@ -34,7 +34,9 @@ SELECT m.id, m.event_id, m.kind, m.storage_key, m.mime_type, m.size_bytes, m.cap
   m.created_at
 FROM media m
 LEFT JOIN events e ON e.id = m.event_id
-WHERE m.id = @id AND m.status = 'ready' AND m.deleted_at IS NULL AND (m.event_id IS NULL OR e.deleted_at IS NULL);
+WHERE m.id = @id AND m.status = 'ready' AND m.deleted_at IS NULL AND (m.event_id IS NULL OR e.deleted_at IS NULL)
+  -- A deleted person's picture goes with them, and comes back if they're restored.
+  AND NOT EXISTS (SELECT 1 FROM persons p WHERE p.avatar_media_id = m.id AND p.deleted_at IS NOT NULL);
 
 -- Names only, never dates or contacts (§10); people deleted from the tree drop out.
 -- name: ListMediaTags :many
@@ -43,3 +45,17 @@ FROM media_tags mt
 JOIN persons p ON p.id = mt.person_id AND p.deleted_at IS NULL
 WHERE mt.media_id = @media_id
 ORDER BY lower(p.search_name), p.id;
+
+-- The person whose picture changes, locked so two changes at once can't both soft-delete the same old one.
+-- name: LockPersonAvatar :one
+SELECT avatar_media_id FROM persons WHERE id = @id AND deleted_at IS NULL FOR NO KEY UPDATE;
+
+-- name: SetPersonAvatar :exec
+UPDATE persons SET avatar_media_id = sqlc.narg(media_id), updated_at = now() WHERE id = @id;
+
+-- A replaced or removed picture; its bucket objects go after the grace period (§9.3).
+-- name: SoftDeleteMedia :exec
+UPDATE media SET deleted_at = now() WHERE id = @id AND deleted_at IS NULL;
+
+-- name: PersonExists :one
+SELECT EXISTS (SELECT 1 FROM persons WHERE id = @id AND deleted_at IS NULL);

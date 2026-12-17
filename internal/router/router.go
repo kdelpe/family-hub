@@ -100,6 +100,10 @@ func New(h Handlers, mw Middleware) http.Handler {
 			r.Get("/events/{id}", h.Events.Get)
 			r.Get("/media/{id}", h.Media.Get)
 			r.Get("/media/{id}/url", h.Media.URL)
+			// Anyone may change their own picture, admins anyone's; the service checks (§4).
+			r.Post("/persons/{id}/avatar/upload-url", h.Media.AvatarUploadURL)
+			r.Put("/persons/{id}/avatar", h.Media.SetAvatar)
+			r.Delete("/persons/{id}/avatar", h.Media.RemoveAvatar)
 			r.Get("/stories", h.Stories.List)
 			r.Get("/stories/{id}", h.Stories.Get)
 			// Admins, and a member hiding a story they tell; the handler and service check (§9.6).
