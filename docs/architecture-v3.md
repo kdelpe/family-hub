@@ -1065,7 +1065,7 @@ Single PUT is capped at 5 GiB on S3; I'd set a lower app cap (e.g. 2 GiB) and ad
 
 ### 9.2 Viewing
 
-`GET /api/media/{id}/url?variant=` returns a presigned GET (1 h) for the chosen variant. `GET /api/media` embeds thumbnail URLs so a grid is one request. Video seeking works because the bucket honors `Range`. Presigned URLs aren't browser-cacheable across expiry, which is acceptable for a family-sized library. Grids, thumbnails and the photo viewer use `display`; the original is fetched only for download. Media without a display copy (none in Phase 5's own uploads) fall back to the original. Until the Phase 6 worker exists videos show a placeholder tile.
+`GET /api/media/{id}/url?variant=` returns a presigned GET (1 h) for the chosen variant. `GET /api/media` embeds thumbnail URLs so a grid is one request. Video seeking works because the bucket honors `Range`. Presigned URLs aren't browser-cacheable across expiry, which is acceptable for a family-sized library. Grids, thumbnails and the photo viewer use `display`; the original is fetched only for download. Media without a display copy (none in Phase 5's own uploads) fall back to the original. A deleted event's photos stop showing with it (an event is only soft-deleted, so its foreign key doesn't fire), and a photo can't be confirmed into an event deleted meanwhile. Until the Phase 6 worker exists videos show a placeholder tile.
 
 ### 9.3 Orphans and deletion
 
