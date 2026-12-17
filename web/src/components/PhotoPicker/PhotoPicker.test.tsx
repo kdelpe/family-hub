@@ -160,6 +160,16 @@ describe('PhotoPicker', () => {
     expect(await screen.findByText(/^The photo wasn’t saved\./)).toBeInTheDocument()
   })
 
+  it('returns focus to Remove photo when the question is cancelled', async () => {
+    renderPicker({ ...maya, avatar_media_id: 'm1' }, {})
+    const remove = screen.getByRole('button', { name: 'Remove photo' })
+    remove.focus()
+    fireEvent.click(remove)
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
+
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Remove photo' })).toHaveFocus())
+  })
+
   it('shows the picture, and removes it once asked', async () => {
     const fetch = renderPicker(
       { ...maya, avatar_media_id: 'm1' },

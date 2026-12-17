@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { type ChangeEvent, useEffect, useRef, useState } from 'react'
 import { onSessionEnded, sameSession, sessionGeneration } from '../../api/auth'
 import { removeAvatar, uploadAvatar } from '../../api/media'
-import type { Person } from '../../api/persons'
+import { type Person, personKeys } from '../../api/persons'
 import { errorMessage } from '../../lib/errorMessage'
 import { initials } from '../../lib/names'
 import { refreshPersonViews } from '../../lib/personViews'
@@ -32,6 +32,14 @@ export function PhotoPicker({ person, mine, circle }: { person: Person; mine: bo
     }
   }, [])
   const tell = (text: string) => (mounted.current ? setStatus(text) : toast({ text }))
+  // At once, so a page that closes the picker right after (Cancel, Save) doesn't show the old picture meanwhile.
+  const show = (avatar: string | null) => {
+    setSaved({ was: person.avatar_media_id, now: avatar })
+    queryClient.setQueryData<Person>(personKeys.one(person.id), (old) => old && { ...old, avatar_media_id: avatar })
+    refreshPersonViews(queryClient)
+  }
+  // Only after a removal: Remove photo is gone then, while on Cancel it's still there to go back to.
+  const removed = useRef(false)
   const [picked, setPicked] = useState<Picked | null>(null)
   const [status, setStatus] = useState('')
   const [asking, setAsking] = useState(false)
@@ -52,8 +60,7 @@ export function PhotoPicker({ person, mine, circle }: { person: Person; mine: bo
       if (!sameSession(since)) {
         return
       }
-      setSaved({ was: person.avatar_media_id, now: mediaID })
-      refreshPersonViews(queryClient)
+      show(mediaID)
       setPicked(null)
       tell('Photo saved.')
     },
@@ -70,10 +77,10 @@ export function PhotoPicker({ person, mine, circle }: { person: Person; mine: bo
       if (!sameSession(since)) {
         return
       }
-      setSaved({ was: person.avatar_media_id, now: null })
-      refreshPersonViews(queryClient)
+      show(null)
+      removed.current = true
       setAsking(false)
-      setStatus('Photo removed.')
+      tell('Photo removed.')
     },
   })
   const busy = save.isPending || remove.isPending
@@ -143,9 +150,11 @@ export function PhotoPicker({ person, mine, circle }: { person: Person; mine: bo
         no="Cancel"
         busy={remove.isPending}
         error={remove.error ? errorMessage(remove.error) : undefined}
-        onYes={() => remove.mutate()}
-        // Remove photo is gone once it worked; Add a photo stands in its place.
-        focusAfterClose={() => chooseButton.current}
+        onYes={() => {
+          removed.current = false
+          remove.mutate()
+        }}
+        focusAfterClose={() => (removed.current ? chooseButton.current : null)}
         onCancel={() => {
           remove.reset()
           setAsking(false)
