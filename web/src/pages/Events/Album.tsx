@@ -195,56 +195,61 @@ function AddPhotos({ eventID, onDone }: { eventID: string; onDone: (status: stri
     // Another tab may sign someone else in meanwhile: what's left then stops, and nobody is told of it.
     const since = sessionGeneration()
     onDone('', 0)
-    let failed = 0
-    const reasons = new Set<string>()
-    for (const [i, file] of files.entries()) {
-      if (!sameSession(since)) {
-        break
-      }
-      if (mounted.current) {
-        setAdding({ done: i, total: files.length })
-      }
-      let prepared
-      try {
-        prepared = await preparePhoto(file)
-      } catch {
-        failed++
-        reasons.add('One couldn’t be opened: try a JPEG or PNG.')
-        continue
-      }
-      try {
-        await uploadEventPhoto(eventID, prepared, since)
-      } catch (error) {
-        if (error instanceof SessionChanged) {
+    // Busy until the result is told, the album's refresh included, so a second batch can't start meanwhile and have
+    // this one's result replace its own.
+    try {
+      let failed = 0
+      const reasons = new Set<string>()
+      for (const [i, file] of files.entries()) {
+        if (!sameSession(since)) {
           break
         }
-        // Signed out (a 401): sends them to sign in, and the session change below ends the batch.
-        if (error instanceof Error) {
-          onSessionEnded(queryClient)(error, undefined, since)
-          if (!sameSession(since)) {
+        if (mounted.current) {
+          setAdding({ done: i, total: files.length })
+        }
+        let prepared
+        try {
+          prepared = await preparePhoto(file)
+        } catch {
+          failed++
+          reasons.add('One couldn’t be opened: try a JPEG or PNG.')
+          continue
+        }
+        try {
+          await uploadEventPhoto(eventID, prepared, since)
+        } catch (error) {
+          if (error instanceof SessionChanged) {
             break
           }
+          // Signed out (a 401): sends them to sign in, and the session change below ends the batch.
+          if (error instanceof Error) {
+            onSessionEnded(queryClient)(error, undefined, since)
+            if (!sameSession(since)) {
+              break
+            }
+          }
+          failed++
+          reasons.add(error instanceof Error ? refusedMessage(error) : errorMessage(new Error()))
         }
-        failed++
-        reasons.add(error instanceof Error ? refusedMessage(error) : errorMessage(new Error()))
       }
-    }
-    if (mounted.current) {
-      setAdding(null)
-    }
-    if (!sameSession(since)) {
-      return
-    }
-    await queryClient.invalidateQueries({ queryKey: mediaKeys.album(eventID) })
-    // Someone else may have signed in while the album was read again.
-    if (!sameSession(since)) {
-      return
-    }
-    const added = files.length - failed
-    if (failed === 0) {
-      tell(added === 1 ? 'Photo added.' : `${added} photos added.`, added)
-    } else {
-      tell(`${failed === 1 ? 'One photo wasn’t' : `${failed} photos weren’t`} added. ${[...reasons].join(' ')}`, added)
+      if (!sameSession(since)) {
+        return
+      }
+      await queryClient.invalidateQueries({ queryKey: mediaKeys.album(eventID) })
+      // Someone else may have signed in while the album was read again.
+      if (!sameSession(since)) {
+        return
+      }
+      const added = files.length - failed
+      if (failed === 0) {
+        tell(added === 1 ? 'Photo added.' : `${added} photos added.`, added)
+      } else {
+        tell(`${failed === 1 ? 'One photo wasn’t' : `${failed} photos weren’t`} added. ${[...reasons].join(' ')}`, added)
+      }
+    } finally {
+      if (mounted.current) {
+        setAdding(null)
+      }
     }
   }
 
