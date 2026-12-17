@@ -49,6 +49,74 @@ func (_m *MediaService) EXPECT() *MediaService_Expecter {
 	return &MediaService_Expecter{mock: &_m.Mock}
 }
 
+// Album provides a mock function for the type MediaService
+func (_mock *MediaService) Album(ctx context.Context, eventID uuid.UUID) ([]media.AlbumItem, error) {
+	ret := _mock.Called(ctx, eventID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Album")
+	}
+
+	var r0 []media.AlbumItem
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) ([]media.AlbumItem, error)); ok {
+		return returnFunc(ctx, eventID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) []media.AlbumItem); ok {
+		r0 = returnFunc(ctx, eventID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]media.AlbumItem)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, eventID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MediaService_Album_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Album'
+type MediaService_Album_Call struct {
+	*mock.Call
+}
+
+// Album is a helper method to define mock.On call
+//   - ctx context.Context
+//   - eventID uuid.UUID
+func (_e *MediaService_Expecter) Album(ctx any, eventID any) *MediaService_Album_Call {
+	return &MediaService_Album_Call{Call: _e.mock.On("Album", ctx, eventID)}
+}
+
+func (_c *MediaService_Album_Call) Run(run func(ctx context.Context, eventID uuid.UUID)) *MediaService_Album_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MediaService_Album_Call) Return(albumItems []media.AlbumItem, err error) *MediaService_Album_Call {
+	_c.Call.Return(albumItems, err)
+	return _c
+}
+
+func (_c *MediaService_Album_Call) RunAndReturn(run func(ctx context.Context, eventID uuid.UUID) ([]media.AlbumItem, error)) *MediaService_Album_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Confirm provides a mock function for the type MediaService
 func (_mock *MediaService) Confirm(ctx context.Context, uploaderID uuid.UUID, id uuid.UUID, in media.ConfirmInput) (media.Media, error) {
 	ret := _mock.Called(ctx, uploaderID, id, in)
@@ -273,6 +341,63 @@ func (_c *MediaService_CreateUpload_Call) Return(upload media.Upload, err error)
 }
 
 func (_c *MediaService_CreateUpload_Call) RunAndReturn(run func(ctx context.Context, uploaderID uuid.UUID, in media.UploadInput) (media.Upload, error)) *MediaService_CreateUpload_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Delete provides a mock function for the type MediaService
+func (_mock *MediaService) Delete(ctx context.Context, id uuid.UUID) error {
+	ret := _mock.Called(ctx, id)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Delete")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, id)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MediaService_Delete_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Delete'
+type MediaService_Delete_Call struct {
+	*mock.Call
+}
+
+// Delete is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id uuid.UUID
+func (_e *MediaService_Expecter) Delete(ctx any, id any) *MediaService_Delete_Call {
+	return &MediaService_Delete_Call{Call: _e.mock.On("Delete", ctx, id)}
+}
+
+func (_c *MediaService_Delete_Call) Run(run func(ctx context.Context, id uuid.UUID)) *MediaService_Delete_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MediaService_Delete_Call) Return(err error) *MediaService_Delete_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MediaService_Delete_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID) error) *MediaService_Delete_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -555,6 +680,78 @@ func (_c *MediaService_URL_Call) Return(s string, err error) *MediaService_URL_C
 }
 
 func (_c *MediaService_URL_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, variant string) (string, error)) *MediaService_URL_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Update provides a mock function for the type MediaService
+func (_mock *MediaService) Update(ctx context.Context, id uuid.UUID, patch media.Patch) (media.Media, error) {
+	ret := _mock.Called(ctx, id, patch)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Update")
+	}
+
+	var r0 media.Media
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, media.Patch) (media.Media, error)); ok {
+		return returnFunc(ctx, id, patch)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, media.Patch) media.Media); ok {
+		r0 = returnFunc(ctx, id, patch)
+	} else {
+		r0 = ret.Get(0).(media.Media)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, media.Patch) error); ok {
+		r1 = returnFunc(ctx, id, patch)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MediaService_Update_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Update'
+type MediaService_Update_Call struct {
+	*mock.Call
+}
+
+// Update is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id uuid.UUID
+//   - patch media.Patch
+func (_e *MediaService_Expecter) Update(ctx any, id any, patch any) *MediaService_Update_Call {
+	return &MediaService_Update_Call{Call: _e.mock.On("Update", ctx, id, patch)}
+}
+
+func (_c *MediaService_Update_Call) Run(run func(ctx context.Context, id uuid.UUID, patch media.Patch)) *MediaService_Update_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 media.Patch
+		if args[2] != nil {
+			arg2 = args[2].(media.Patch)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MediaService_Update_Call) Return(media1 media.Media, err error) *MediaService_Update_Call {
+	_c.Call.Return(media1, err)
+	return _c
+}
+
+func (_c *MediaService_Update_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, patch media.Patch) (media.Media, error)) *MediaService_Update_Call {
 	_c.Call.Return(run)
 	return _c
 }

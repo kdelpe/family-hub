@@ -257,3 +257,84 @@ func TestSetAndRemoveAvatar(t *testing.T) {
 		})
 	}
 }
+
+func TestListMedia(t *testing.T) {
+	tests := []struct {
+		name       string
+		query      string
+		albumErr   error
+		wantStatus int
+		wantBody   string
+	}{
+		{name: "an event's album", query: "?event_id=" + testEventID.String(), wantStatus: http.StatusOK,
+			wantBody: `{"media":[` + strings.TrimSuffix(testMediaBody, "}") + `,"url":"https://media.example.com/d?sig"}]}`},
+		{name: "a missing or deleted event", query: "?event_id=" + testEventID.String(), albumErr: media.ErrEventNotFound,
+			wantStatus: http.StatusNotFound, wantBody: `{"error":{"code":"not_found","message":"event not found"}}`},
+		{name: "no event", query: "", wantStatus: http.StatusBadRequest,
+			wantBody: `{"error":{"code":"validation_error","message":"event_id is required"}}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc := mocks.NewMediaService(t)
+			if tt.query != "" {
+				svc.EXPECT().Album(mock.Anything, testEventID).Return([]media.AlbumItem{{Media: testMedia, URL: "https://media.example.com/d?sig"}}, tt.albumErr)
+			}
+			req := httptest.NewRequest(http.MethodGet, "/api/media"+tt.query, nil)
+
+			rec := serveAs(t, auth.RoleMember, handler.NewMedia(svc).List, req)
+
+			assertBody(t, rec, tt.wantStatus, tt.wantBody)
+		})
+	}
+}
+
+func TestUpdateMedia(t *testing.T) {
+	tests := []struct {
+		name      string
+		body      string
+		wantPatch media.Patch
+	}{
+		{name: "a new caption", body: `{"caption":"At the beach"}`,
+			wantPatch: media.Patch{Caption: family.Opt[*string]{Set: true, Value: new("At the beach")}}},
+		{name: "the caption cleared", body: `{"caption":null}`,
+			wantPatch: media.Patch{Caption: family.Opt[*string]{Set: true}}},
+		{name: "new people only", body: `{"person_ids":["` + testPersonID.String() + `"]}`,
+			wantPatch: media.Patch{PersonIDs: family.Opt[[]uuid.UUID]{Set: true, Value: []uuid.UUID{testPersonID}}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc := mocks.NewMediaService(t)
+			svc.EXPECT().Update(mock.Anything, testMediaID, tt.wantPatch).Return(testMedia, nil)
+			req := withURLParam(httptest.NewRequest(http.MethodPatch, "/api/media/"+testMediaID.String(), strings.NewReader(tt.body)), "id", testMediaID.String())
+			req.Header.Set("Content-Type", "application/json")
+
+			rec := serveAs(t, auth.RoleAdmin, handler.NewMedia(svc).Update, req)
+
+			assertBody(t, rec, http.StatusOK, testMediaBody)
+		})
+	}
+}
+
+func TestDeleteMedia(t *testing.T) {
+	tests := []struct {
+		name       string
+		deleteErr  error
+		wantStatus int
+	}{
+		{name: "deleted", wantStatus: http.StatusNoContent},
+		{name: "not an event photo, or gone", deleteErr: media.ErrNotFound, wantStatus: http.StatusNotFound},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc := mocks.NewMediaService(t)
+			svc.EXPECT().Delete(mock.Anything, testMediaID).Return(tt.deleteErr)
+			req := withURLParam(httptest.NewRequest(http.MethodDelete, "/api/media/"+testMediaID.String(), nil), "id", testMediaID.String())
+
+			rec := serveAs(t, auth.RoleAdmin, handler.NewMedia(svc).Delete, req)
+
+			if rec.Code != tt.wantStatus {
+				t.Fatalf("status %d, want %d: %s", rec.Code, tt.wantStatus, rec.Body)
+			}
+		})
+	}
+}
