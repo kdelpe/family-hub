@@ -71,7 +71,10 @@ func TestRunCutShortBySignal(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			for _, name := range []string{"HTTP_ADDR", "AUTO_MIGRATE", "COOKIE_SECURE", "TRUSTED_PROXY", "SMTP_USER", "SMTP_PASS", "MAIL_FROM"} {
+			for _, name := range []string{
+				"HTTP_ADDR", "AUTO_MIGRATE", "COOKIE_SECURE", "TRUSTED_PROXY", "SMTP_USER", "SMTP_PASS", "MAIL_FROM",
+				"S3_ENDPOINT", "S3_PUBLIC_ENDPOINT", "S3_PATH_STYLE", "MAX_UPLOAD_BYTES",
+			} {
 				t.Setenv(name, "")
 			}
 			t.Setenv("DATABASE_URL", testdb.UnreachableURL)
