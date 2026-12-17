@@ -38,6 +38,10 @@ export function PhotoPicker({ person, mine, circle }: { person: Person; mine: bo
   // What this picker last saved, until a fresh read of the person catches up (or forever, in a sheet that keeps
   // the person it opened with), so the circle never flicks back to the old picture.
   const [saved, setSaved] = useState<{ was: string | null; now: string | null } | null>(null)
+  // Once a read shows the save, it's no longer needed; kept, a later change made elsewhere would bring it back.
+  if (saved && saved.was !== saved.now && person.avatar_media_id === saved.now) {
+    setSaved(null)
+  }
   const avatarID = saved && saved.was === person.avatar_media_id ? saved.now : person.avatar_media_id
   useEffect(() => () => void (picked && URL.revokeObjectURL(picked.preview)), [picked])
 
@@ -82,6 +86,8 @@ export function PhotoPicker({ person, mine, circle }: { person: Person; mine: bo
       return
     }
     const pick = ++picks.current
+    // So the old crop can't be saved while the new one opens.
+    setPicked(null)
     setStatus('')
     try {
       const square = await squarePhoto(file)

@@ -37,13 +37,13 @@ function renderPicker(person: Person, answers: Record<string, () => Promise<Resp
   })
   vi.stubGlobal('fetch', fetch)
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const tree = (shown: boolean) => (
+  const tree = (shown: Person | null) => (
     <QueryClientProvider client={client}>
-      <Toaster>{shown && <PhotoPicker person={person} mine />}</Toaster>
+      <Toaster>{shown && <PhotoPicker person={shown} mine />}</Toaster>
     </QueryClientProvider>
   )
-  const { rerender } = render(tree(true))
-  return Object.assign(fetch, { close: () => rerender(tree(false)) })
+  const { rerender } = render(tree(person))
+  return Object.assign(fetch, { close: () => rerender(tree(null)), show: (p: Person) => rerender(tree(p)) })
 }
 
 function pick(name = 'me.heic') {
@@ -84,6 +84,23 @@ describe('PhotoPicker', () => {
     expect(calls[2]).toEqual(['PUT /api/persons/maya/avatar', JSON.stringify({ media_id: 'm1', width: 512, height: 512 })])
   })
 
+  it('follows a later change made elsewhere once a read has caught up with the save', async () => {
+    const fetch = renderPicker(maya, {
+      'POST /api/persons/maya/avatar/upload-url': () => json(201, { media_id: 'm1', url: bucketURL, headers: {} }),
+      [`PUT ${bucketURL}`]: () => Promise.resolve(new Response(null, { status: 200 })),
+      'PUT /api/persons/maya/avatar': () => Promise.resolve(new Response(null, { status: 204 })),
+    })
+    pick()
+    fireEvent.click(await screen.findByRole('button', { name: 'Use this photo' }))
+    await screen.findByText('Photo saved.')
+
+    fetch.show({ ...maya, avatar_media_id: 'm1' })
+    // An admin removed it meanwhile, and the person was read again.
+    fetch.show(maya)
+
+    expect(screen.getByRole('button', { name: 'Add a photo' })).toBeInTheDocument()
+  })
+
   it('keeps the old picture when the bucket refuses the upload', async () => {
     const fetch = renderPicker(maya, {
       'POST /api/persons/maya/avatar/upload-url': () => json(201, { media_id: 'm1', url: bucketURL, headers: {} }),
@@ -118,6 +135,7 @@ describe('PhotoPicker', () => {
 
     pick('older.jpg')
     pick('newer.jpg')
+    expect(screen.queryByRole('button', { name: 'Use this photo' })).not.toBeInTheDocument()
     expect(await screen.findByRole('img', { name: 'Your new photo' })).toHaveAttribute('src', 'blob:5')
     finishOlder({ picture: new Blob(['old'], { type: 'image/jpeg' }), side: 512 })
 
