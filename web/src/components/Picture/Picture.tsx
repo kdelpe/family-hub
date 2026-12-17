@@ -44,7 +44,10 @@ export function Picture({
     <span aria-hidden="true" className={`${styles.picture} ${className ?? ''}`}>
       {initials}
       {(!src || loaded !== src) && placeholder}
-      {src && <img src={src} alt="" onLoad={() => setLoaded(src)} onError={() => onError(src)} className={styles.photo} />}
+      {/* Not draggable: a drag on a portrait turns the Members book's page or moves the tree. */}
+      {src && (
+        <img src={src} alt="" draggable={false} onLoad={() => setLoaded(src)} onError={() => onError(src)} className={styles.photo} />
+      )}
     </span>
   )
 }

@@ -28,6 +28,7 @@ describe('Picture', () => {
     expect(screen.getByText('fade')).toBeInTheDocument()
 
     fireEvent.load(container.querySelector('img')!)
+    expect(container.querySelector('img')).toHaveAttribute('draggable', 'false')
 
     expect(screen.getByText('RP')).toBeInTheDocument()
     expect(screen.queryByText('fade')).not.toBeInTheDocument()
