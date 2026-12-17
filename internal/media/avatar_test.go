@@ -95,3 +95,26 @@ func avatarOf(t *testing.T, pool *pgxpool.Pool, personID uuid.UUID) *uuid.UUID {
 	require.NoError(t, err)
 	return got.AvatarMediaID
 }
+
+func TestAvatarRefusals(t *testing.T) {
+	svc, pool, admin := newService(t)
+	adminViewer := family.Viewer{UserID: admin, IsAdmin: true}
+	rosa := insertPerson(t, pool, "Rosa", "Pierre")
+
+	_, err := svc.CreateAvatarUpload(t.Context(), adminViewer, rosa, AvatarInput{MimeType: "image/jpeg", SizeBytes: maxAvatarBytes + 1})
+	require.ErrorIs(t, err, ErrInvalid)
+
+	var event uuid.UUID
+	require.NoError(t, pool.QueryRow(t.Context(), `INSERT INTO events (title) VALUES ('Wedding') RETURNING id`).Scan(&event))
+	body := []byte("album photo")
+	up, err := svc.CreateUpload(t.Context(), admin, UploadInput{MimeType: "image/jpeg", SizeBytes: int64(len(body)), EventID: &event})
+	require.NoError(t, err)
+	cleanUp(t, svc, pool, up.MediaID)
+	put(t, up.Original, body)
+	err = svc.SetAvatar(t.Context(), adminViewer, rosa, up.MediaID, nil, nil)
+	require.ErrorIs(t, err, ErrInvalid)
+	assert.ErrorContains(t, err, "belongs to an event")
+	assert.Nil(t, avatarOf(t, pool, rosa))
+	_, err = svc.Get(t.Context(), up.MediaID)
+	require.ErrorIs(t, err, ErrNotFound, "still pending, so its own confirm can take it")
+}

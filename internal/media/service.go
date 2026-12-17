@@ -100,7 +100,8 @@ type Person struct {
 	Nickname  *string
 }
 
-// CreateUpload is admin-only for now; the router checks the role.
+// CreateUpload signs an upload. Event photos are admin-only for now (the router checks); profile pictures go
+// through CreateAvatarUpload, which checks whose they are.
 func (s *Service) CreateUpload(ctx context.Context, uploaderID uuid.UUID, in UploadInput) (Upload, error) {
 	ext, err := s.checkUpload(in)
 	if err != nil {
@@ -190,8 +191,8 @@ func (s *Service) Confirm(ctx context.Context, uploaderID, id uuid.UUID, in Conf
 	return s.confirm(ctx, uploaderID, id, in, nil)
 }
 
-// confirm runs then, if given, in the same transaction once the photo is ready.
-func (s *Service) confirm(ctx context.Context, uploaderID, id uuid.UUID, in ConfirmInput, then func(q *gen.Queries) error) (Media, error) {
+// confirm runs then, if given, in the same transaction once the photo is locked and before it's marked ready.
+func (s *Service) confirm(ctx context.Context, uploaderID, id uuid.UUID, in ConfirmInput, then func(q *gen.Queries, eventID *uuid.UUID) error) (Media, error) {
 	row, err := gen.New(s.pool).GetPendingMedia(ctx, id)
 	// Anyone else's is not found, whatever they send.
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && (row.UploaderID == nil || *row.UploaderID != uploaderID)) {
@@ -228,6 +229,11 @@ func (s *Service) confirm(ctx context.Context, uploaderID, id uuid.UUID, in Conf
 				return fmt.Errorf("lock event: %w", err)
 			}
 		}
+		if then != nil {
+			if err := then(q, pending.EventID); err != nil {
+				return err
+			}
+		}
 		if len(in.PersonIDs) > 0 {
 			found, err := q.LockPersonsToTag(ctx, in.PersonIDs)
 			if err != nil {
@@ -244,11 +250,6 @@ func (s *Service) confirm(ctx context.Context, uploaderID, id uuid.UUID, in Conf
 		if len(in.PersonIDs) > 0 {
 			if err := q.AddMediaTags(ctx, gen.AddMediaTagsParams{MediaID: id, PersonIds: in.PersonIDs}); err != nil {
 				return fmt.Errorf("tag media: %w", err)
-			}
-		}
-		if then != nil {
-			if err := then(q); err != nil {
-				return err
 			}
 		}
 		media, err = get(ctx, q, id)

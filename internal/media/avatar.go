@@ -15,6 +15,9 @@ import (
 // ErrForbidden: only admins change someone else's picture; anyone may change their own (§4).
 var ErrForbidden = errors.New("you can only change your own picture")
 
+// A square crop of about 512 px is well under this; it keeps a picture shown on every page small.
+const maxAvatarBytes = 5 << 20
+
 // AvatarInput is the browser's square crop of the picked photo (about 512 px, §9.5).
 type AvatarInput struct {
 	MimeType  string
@@ -26,6 +29,9 @@ func (s *Service) CreateAvatarUpload(ctx context.Context, viewer family.Viewer, 
 	if !mayChange(viewer, personID) {
 		return Upload{}, ErrForbidden
 	}
+	if in.SizeBytes > maxAvatarBytes {
+		return Upload{}, fmt.Errorf("%w: a picture is at most %d MB", ErrInvalid, maxAvatarBytes>>20)
+	}
 	return s.CreateUpload(ctx, viewer.UserID, UploadInput{MimeType: in.MimeType, SizeBytes: in.SizeBytes})
 }
 
@@ -34,7 +40,11 @@ func (s *Service) SetAvatar(ctx context.Context, viewer family.Viewer, personID,
 	if !mayChange(viewer, personID) {
 		return ErrForbidden
 	}
-	_, err := s.confirm(ctx, viewer.UserID, mediaID, ConfirmInput{Width: width, Height: height}, func(q *gen.Queries) error {
+	_, err := s.confirm(ctx, viewer.UserID, mediaID, ConfirmInput{Width: width, Height: height}, func(q *gen.Queries, eventID *uuid.UUID) error {
+		// An event photo stays the album's: replacing the picture later would delete it from there.
+		if eventID != nil {
+			return fmt.Errorf("%w: that photo belongs to an event", ErrInvalid)
+		}
 		return replaceAvatar(ctx, q, personID, &mediaID)
 	})
 	return err
