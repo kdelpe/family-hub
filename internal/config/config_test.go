@@ -1,6 +1,7 @@
 package config
 
 import (
+	"maps"
 	netmail "net/mail"
 	"strings"
 	"testing"
@@ -9,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/kdelpe/family-hub/internal/mail"
+	"github.com/kdelpe/family-hub/internal/storage"
 )
 
 const validDatabaseURL = "postgres://app:secret@localhost:5432/familyhub?sslmode=disable"
@@ -454,6 +456,56 @@ func TestLoadTimezone(t *testing.T) {
 			}
 			require.NoError(t, err)
 			assert.Equal(t, tt.want, loc.String())
+		})
+	}
+}
+
+func TestLoadMedia(t *testing.T) {
+	lightsail := map[string]string{
+		"S3_REGION": "us-east-2", "S3_BUCKET": "family-hub-media", "S3_ACCESS_KEY_ID": "AK", "S3_SECRET_ACCESS_KEY": "secret",
+	}
+	with := func(changes map[string]string) func(string) string {
+		env := maps.Clone(lightsail)
+		maps.Copy(env, changes)
+		return func(name string) string { return env[name] }
+	}
+	tests := []struct {
+		name    string
+		env     func(string) string
+		want    Media
+		wantErr string
+	}{
+		{
+			name: "a Lightsail bucket", env: with(nil),
+			want: Media{Storage: storage.Config{Region: "us-east-2", Bucket: "family-hub-media", AccessKeyID: "AK", SecretAccessKey: "secret"}, MaxUploadBytes: 2 << 30},
+		},
+		{
+			name: "the local Garage",
+			env:  with(map[string]string{"S3_ENDPOINT": "http://localhost:3900", "S3_PUBLIC_ENDPOINT": "http://localhost:3900/", "S3_PATH_STYLE": "true", "MAX_UPLOAD_BYTES": "1000"}),
+			want: Media{Storage: storage.Config{
+				Endpoint: "http://localhost:3900", PublicEndpoint: "http://localhost:3900/", Region: "us-east-2", Bucket: "family-hub-media",
+				AccessKeyID: "AK", SecretAccessKey: "secret", PathStyle: true,
+			}, MaxUploadBytes: 1000},
+		},
+		{name: "no bucket", env: with(map[string]string{"S3_BUCKET": " "}), wantErr: "S3_BUCKET is required"},
+		{name: "no key", env: with(map[string]string{"S3_ACCESS_KEY_ID": "", "S3_SECRET_ACCESS_KEY": ""}), wantErr: "S3_ACCESS_KEY_ID is required"},
+		{name: "an endpoint with a path", env: with(map[string]string{"S3_ENDPOINT": "http://localhost:3900/bucket"}), wantErr: "S3_ENDPOINT must be an http(s) origin"},
+		{name: "an endpoint without a scheme", env: with(map[string]string{"S3_PUBLIC_ENDPOINT": "localhost:3900"}), wantErr: "S3_PUBLIC_ENDPOINT must be an http(s) origin"},
+		{name: "path style not a boolean", env: with(map[string]string{"S3_PATH_STYLE": "yes"}), wantErr: "S3_PATH_STYLE"},
+		{name: "an upload cap past 5 GiB", env: with(map[string]string{"MAX_UPLOAD_BYTES": "5368709121"}), wantErr: "MAX_UPLOAD_BYTES must be"},
+		{name: "an upload cap of zero", env: with(map[string]string{"MAX_UPLOAD_BYTES": "0"}), wantErr: "MAX_UPLOAD_BYTES must be"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := LoadMedia(tt.env)
+
+			if tt.wantErr != "" {
+				require.ErrorContains(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
 		})
 	}
 }

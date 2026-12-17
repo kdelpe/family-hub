@@ -78,6 +78,9 @@ func TestRunCutShortBySignal(t *testing.T) {
 			t.Setenv("SMTP_HOST", "localhost")
 			t.Setenv("SMTP_PORT", "1025")
 			t.Setenv("BASE_URL", "http://localhost:5173")
+			for name, value := range map[string]string{"S3_REGION": "garage", "S3_BUCKET": "b", "S3_ACCESS_KEY_ID": "k", "S3_SECRET_ACCESS_KEY": "s"} {
+				t.Setenv(name, value)
+			}
 			ctx, cancel := context.WithCancel(t.Context())
 			cancel()
 

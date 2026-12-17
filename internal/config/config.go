@@ -8,16 +8,21 @@ import (
 	netmail "net/mail"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/kdelpe/family-hub/internal/mail"
+	"github.com/kdelpe/family-hub/internal/storage"
 )
 
 const (
-	defaultMailFrom = "Family Hub <noreply@family.example.com>"
-	defaultTimezone = "America/New_York"
+	defaultMailFrom       = "Family Hub <noreply@family.example.com>"
+	defaultTimezone       = "America/New_York"
+	defaultMaxUploadBytes = 2 << 30
+	// A single PUT; S3 allows up to 5 GiB (§9.1).
+	maxUploadBytes  = 5 << 30
 	implicitTLSPort = "465"
 	maxHostLen      = 253
 	maxLabelLen     = 63
@@ -39,6 +44,13 @@ type Config struct {
 	BaseURL string
 	// Timezone is the family's (APP_TIMEZONE): it sets "today" for upcoming birthdays (§5.3).
 	Timezone *time.Location
+	Media    Media
+}
+
+// Media is where photos go (§9.5) and how big one upload may be.
+type Media struct {
+	Storage        storage.Config
+	MaxUploadBytes int64
 }
 
 // Load reads settings through getenv (os.Getenv outside tests) and reports every problem at once.
@@ -180,6 +192,57 @@ func LoadBaseURL(getenv func(string) string) (string, error) {
 		origin += ":" + port
 	}
 	return origin, nil
+}
+
+// LoadMedia reads the bucket settings. The endpoints stay empty on AWS; locally they name the Garage from compose.
+func LoadMedia(getenv func(string) string) (Media, error) {
+	cfg := Media{Storage: storage.Config{
+		Endpoint:        strings.TrimSpace(getenv("S3_ENDPOINT")),
+		PublicEndpoint:  strings.TrimSpace(getenv("S3_PUBLIC_ENDPOINT")),
+		Region:          strings.TrimSpace(getenv("S3_REGION")),
+		Bucket:          strings.TrimSpace(getenv("S3_BUCKET")),
+		AccessKeyID:     strings.TrimSpace(getenv("S3_ACCESS_KEY_ID")),
+		SecretAccessKey: getenv("S3_SECRET_ACCESS_KEY"),
+	}}
+	var errs []error
+	for name, value := range map[string]string{
+		"S3_REGION": cfg.Storage.Region, "S3_BUCKET": cfg.Storage.Bucket,
+		"S3_ACCESS_KEY_ID": cfg.Storage.AccessKeyID, "S3_SECRET_ACCESS_KEY": cfg.Storage.SecretAccessKey,
+	} {
+		if value == "" {
+			errs = append(errs, fmt.Errorf("%s is required", name))
+		}
+	}
+	for name, value := range map[string]string{"S3_ENDPOINT": cfg.Storage.Endpoint, "S3_PUBLIC_ENDPOINT": cfg.Storage.PublicEndpoint} {
+		if value != "" && !endpointURL(value) {
+			errs = append(errs, fmt.Errorf("%s must be an http(s) origin like http://localhost:3900, without a path", name))
+		}
+	}
+	pathStyle, err := parseBool("S3_PATH_STYLE", getenv("S3_PATH_STYLE"), false)
+	if err != nil {
+		errs = append(errs, err)
+	}
+	cfg.Storage.PathStyle = pathStyle
+	cfg.MaxUploadBytes = defaultMaxUploadBytes
+	if raw := strings.TrimSpace(getenv("MAX_UPLOAD_BYTES")); raw != "" {
+		n, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || n <= 0 || n > maxUploadBytes {
+			errs = append(errs, fmt.Errorf("MAX_UPLOAD_BYTES must be a whole number of bytes from 1 to %d (5 GiB)", maxUploadBytes))
+		} else {
+			cfg.MaxUploadBytes = n
+		}
+	}
+	if len(errs) > 0 {
+		slices.SortFunc(errs, func(a, b error) int { return strings.Compare(a.Error(), b.Error()) })
+		return Media{}, fmt.Errorf("invalid media config: %w", errors.Join(errs...))
+	}
+	return cfg, nil
+}
+
+func endpointURL(raw string) bool {
+	u, err := url.Parse(raw)
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != "" && u.User == nil &&
+		(u.Path == "" || u.Path == "/") && u.RawQuery == "" && u.Fragment == ""
 }
 
 // LoadTimezone reads APP_TIMEZONE, an IANA name like America/New_York (the default).

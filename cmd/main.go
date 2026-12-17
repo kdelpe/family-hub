@@ -84,12 +84,14 @@ func serve(ctx context.Context) error {
 	smtp, smtpErr := config.LoadSMTP(os.Getenv)
 	baseURL, baseURLErr := config.LoadBaseURL(os.Getenv)
 	timezone, timezoneErr := config.LoadTimezone(os.Getenv)
-	if err := errors.Join(err, smtpErr, baseURLErr, timezoneErr); err != nil {
+	media, mediaErr := config.LoadMedia(os.Getenv)
+	if err := errors.Join(err, smtpErr, baseURLErr, timezoneErr, mediaErr); err != nil {
 		return fmt.Errorf("serve: %w", err)
 	}
 	cfg.SMTP = smtp
 	cfg.BaseURL = baseURL
 	cfg.Timezone = timezone
+	cfg.Media = media
 	if err := app.Run(ctx, cfg); err != nil {
 		return fmt.Errorf("serve: %w", err)
 	}
