@@ -28,7 +28,8 @@ type closeAccountRequest struct {
 	RemoveContacts  bool   `json:"remove_contacts"`
 }
 
-// Close answers 204 and clears the cookie: the login, and every session of it, is gone.
+// Close answers 204 and leaves the cookie, as email confirmation does: its session is gone already, and the admin
+// emails sent before the answer leave time for another tab to sign someone in, whose new cookie this mustn't clear.
 func (a *Account) Close(w http.ResponseWriter, r *http.Request) {
 	session, ok := CurrentSession(r.Context())
 	if !ok {
@@ -45,7 +46,6 @@ func (a *Account) Close(w http.ResponseWriter, r *http.Request) {
 	var limited *auth.RateLimitedError
 	switch {
 	case err == nil:
-		a.cookie.clear(w)
 		w.WriteHeader(http.StatusNoContent)
 	case clientGone(r):
 	case errors.As(err, &limited):

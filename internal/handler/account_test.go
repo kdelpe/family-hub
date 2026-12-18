@@ -29,7 +29,7 @@ func TestCloseAccount(t *testing.T) {
 		wantStatus int
 		wantBody   string
 	}{
-		{name: "closed, and signed out here", session: true, body: good, wantClose: true, wantStatus: http.StatusNoContent},
+		{name: "closed, its session gone", session: true, body: good, wantClose: true, wantStatus: http.StatusNoContent},
 		{name: "wrong current password", session: true, body: good, wantClose: true, closeErr: auth.ErrInvalidCredentials, wantStatus: http.StatusBadRequest,
 			wantBody: errBody("wrong_password", "current password is incorrect")},
 		{name: "the last admin", session: true, body: good, wantClose: true, closeErr: auth.ErrLastAdmin, wantStatus: http.StatusConflict,
@@ -68,10 +68,7 @@ func TestCloseAccount(t *testing.T) {
 
 			assert.Equal(t, tt.wantStatus, rec.Code)
 			if tt.wantStatus == http.StatusNoContent {
-				cookies := rec.Result().Cookies()
-				if assert.Len(t, cookies, 1) {
-					assert.Equal(t, -1, cookies[0].MaxAge, "this browser is signed out")
-				}
+				assert.Empty(t, rec.Result().Cookies(), "left for a sign-in in another tab meanwhile")
 				return
 			}
 			assert.JSONEq(t, tt.wantBody, rec.Body.String())
