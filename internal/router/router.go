@@ -30,6 +30,7 @@ type Handlers struct {
 	Stories     *handler.Stories
 	Emails      *handler.Emails
 	EmailChange *handler.EmailChange
+	Account     *handler.Account
 }
 
 type Middleware struct {
@@ -89,6 +90,7 @@ func New(h Handlers, mw Middleware) http.Handler {
 			r.Get("/auth/me", h.Auth.Me)
 			r.Post("/auth/password/change", h.Auth.ChangePassword)
 			r.Post("/auth/email/change", h.EmailChange.Request)
+			r.Post("/auth/account/close", h.Account.Close)
 			r.Get("/persons", h.Family.SearchPersons)
 			r.Get("/persons/{id}", h.Family.GetPerson)
 			r.Get("/persons/{id}/ancestors", h.Family.Ancestors)

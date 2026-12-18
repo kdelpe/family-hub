@@ -65,6 +65,7 @@ func TestRoutes(t *testing.T) {
 		{name: "requesting access needs no session", method: http.MethodPost, path: "/api/access-requests", wantStatus: http.StatusUnsupportedMediaType, wantType: "application/json"},
 		{name: "the stop link needs no session", method: http.MethodPost, path: "/api/emails/stop", wantStatus: http.StatusUnsupportedMediaType, wantType: "application/json"},
 		{name: "changing your email needs a session", method: http.MethodPost, path: "/api/auth/email/change", wantStatus: http.StatusUnauthorized, wantType: "application/json"},
+		{name: "closing your account needs a session", method: http.MethodPost, path: "/api/auth/account/close", wantStatus: http.StatusUnauthorized, wantType: "application/json"},
 		{name: "confirming a new email needs no session", method: http.MethodPost, path: "/api/auth/email/confirm", wantStatus: http.StatusUnsupportedMediaType, wantType: "application/json"},
 		{name: "the stop link is never a GET", method: http.MethodGet, path: "/api/emails/stop", wantStatus: http.StatusMethodNotAllowed, wantType: "application/json"},
 		{name: "the email setting needs a session", method: http.MethodGet, path: "/api/me/emails", wantStatus: http.StatusUnauthorized, wantType: "application/json"},
@@ -265,6 +266,7 @@ func newRoutesWith(t *testing.T, sessions handler.SessionAuthenticator, perHour 
 			Stories:     handler.NewStories(mocks.NewStoryService(t)),
 			Emails:      handler.NewEmails(mocks.NewEmailService(t)),
 			EmailChange: handler.NewEmailChange(mocks.NewEmailChanger(t), cookie),
+			Account:     handler.NewAccount(mocks.NewAccountCloser(t), cookie),
 		},
 		router.Middleware{
 			RequireSession: handler.NewSessionGate(sessions, cookie).Require,
