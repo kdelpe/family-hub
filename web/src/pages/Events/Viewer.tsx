@@ -327,7 +327,9 @@ function EditPanel({ eventID, item, onClose, onDeleted }: { eventID: string; ite
       if (!sameSession(since)) {
         return
       }
-      // A read of the album already under way may hold the old words; it's dropped, not let to overwrite these.
+      // A read of the album already under way may hold the old words; it's dropped, not let to overwrite these, and
+      // read again below, since it may have been fetching fresh links for expired ones.
+      const reading = queryClient.isFetching({ queryKey: albumKey, exact: true }) > 0
       await queryClient.cancelQueries({ queryKey: albumKey, exact: true })
       if (!sameSession(since)) {
         return
@@ -338,6 +340,9 @@ function EditPanel({ eventID, item, onClose, onDeleted }: { eventID: string; ite
         (old) => old?.map((i) => (i.id === item.id ? { ...i, caption: saved.caption, people: saved.people } : i)),
         { updatedAt: queryClient.getQueryState(albumKey)?.dataUpdatedAt },
       )
+      if (reading) {
+        void queryClient.invalidateQueries({ queryKey: albumKey, exact: true })
+      }
       if (live.current) {
         onClose()
       }

@@ -565,5 +565,22 @@ describe('EventPage', () => {
       expect(screen.queryByText('That photo isn’t in this album any more.')).not.toBeInTheDocument()
       expect(router.state.location.pathname).toBe('/events')
     })
+
+    it('reads the album again after a save that stopped a read under way', async () => {
+      update.mockResolvedValue({ ...photo(2), caption: 'Grann' })
+      const media = await import('../../api/media')
+      const read = vi.spyOn(media, 'getAlbum')
+      read.mockReturnValueOnce(new Promise(() => {}))
+      renderAt('/events/thanks?photo=m2', { role: 'admin', album: three() })
+      fireEvent.click(await screen.findByRole('button', { name: 'Edit caption and people' }))
+      void client.refetchQueries({ queryKey: mediaKeys.album('thanks') })
+      await waitFor(() => expect(read).toHaveBeenCalledTimes(1))
+
+      fireEvent.change(screen.getByLabelText('Caption'), { target: { value: 'Grann' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+      await waitFor(() => expect(read).toHaveBeenCalledTimes(2))
+      read.mockRestore()
+    })
   })
 })
