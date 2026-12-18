@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -72,9 +72,11 @@ const naika = person('p2', 'Naïka', 'Jean-Louis')
 const mackenson = person('p3', 'Mackenson', 'Jean-Louis')
 const tree = [odile, naika, mackenson]
 
+let client: QueryClient
+
 function renderAt(path: string, { album = [] as AlbumItem[], role = 'member' } = {}) {
   // Fresh for good: a refetch would fail here without a server, and swap the page for its error.
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
+  client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   client.setQueryData(authKeys.me, { id: 'u1', email: 'maya.pluviose@example.com', role, person_id: null })
   client.setQueryData(eventKeys.all, events)
   client.setQueryData(treeKeys.all, { persons: tree, relationships: [] })
@@ -433,6 +435,46 @@ describe('EventPage', () => {
       fireEvent.keyDown(within(viewer()).getByLabelText('The toast'), { key: 'ArrowRight' })
 
       expect(screen.getByRole('dialog', { name: /photo 2 of 3$/ })).toBeInTheDocument()
+    })
+
+    it('leaves a photo another admin deleted, and says so', async () => {
+      const router = renderAt('/events/thanks?photo=m2', { album: three() })
+      await screen.findByRole('dialog')
+
+      act(() => client.setQueryData(mediaKeys.album('thanks'), [photo(1), photo(3)]))
+
+      expect(await screen.findByText('That photo was just deleted.')).toBeInTheDocument()
+      await waitFor(() => expect(router.state.location.search).toBe(''))
+    })
+
+    it('keeps the album’s link age when a save changes only words', async () => {
+      update.mockResolvedValue({ ...photo(2), caption: 'Grann', people: [] })
+      renderAt('/events/thanks?photo=m2', { role: 'admin', album: three() })
+      const before = client.getQueryState(mediaKeys.album('thanks'))!.dataUpdatedAt
+      fireEvent.click(await screen.findByRole('button', { name: 'Edit caption and people' }))
+
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+      await waitFor(() => expect(within(viewer()).getByText('Grann')).toBeInTheDocument())
+      expect(client.getQueryState(mediaKeys.album('thanks'))!.dataUpdatedAt).toBe(before)
+    })
+
+    it('leaves the screen alone when a delete finishes after the viewer was closed', async () => {
+      let finish = () => {}
+      remove.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)))
+      const router = renderAt('/events/thanks', { role: 'admin', album: three() })
+      fireEvent.click(screen.getByRole('button', { name: 'Photo 2' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Edit caption and people' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Delete this photo' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Yes, delete' }))
+
+      await act(() => router.navigate(-1))
+      await act(async () => finish())
+
+      await waitFor(() => expect(client.getQueryData<AlbumItem[]>(mediaKeys.album('thanks'))?.map((i) => i.id)).toEqual(['m1', 'm3']))
+      expect(router.state.location.pathname).toBe('/events/thanks')
+      expect(router.state.location.search).toBe('')
+      expect(screen.queryByRole('dialog', { name: /photo/ })).not.toBeInTheDocument()
     })
   })
 })

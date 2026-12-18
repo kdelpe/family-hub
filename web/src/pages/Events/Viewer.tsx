@@ -56,15 +56,16 @@ export function Viewer({
   }
   const editing = item !== undefined && editingID === item.id
 
-  // A link to a photo since deleted, or from another event, opens the event and says so. One shown here and then
-  // deleted isn't such a link: the viewer is already moving off it.
+  // A photo gone from the album (a link to one deleted, or another admin deleting the one shown) leaves the address
+  // and says so; one deleted here is skipped, since the viewer is already moving off it.
   const shown = useRef(new Set<string>())
+  const deletedHere = useRef(new Set<string>())
   useEffect(() => {
     if (item) {
       shown.current.add(item.id)
-    } else if (loaded && photoID !== null && !shown.current.has(photoID)) {
+    } else if (loaded && photoID !== null && !deletedHere.current.has(photoID)) {
       setParams({}, { replace: true })
-      toast({ text: 'That photo isn’t in this album any more.' })
+      toast({ text: shown.current.has(photoID) ? 'That photo was just deleted.' : 'That photo isn’t in this album any more.' })
     }
   }, [item, loaded, photoID, setParams, toast])
 
@@ -217,6 +218,7 @@ export function Viewer({
                   onClose={() => setEditingID((id) => (id === item.id ? null : id))}
                   // Moves off the photo before the album drops it, so it never reads as a link to a missing one.
                   onDeleted={async () => {
+                    deletedHere.current.add(item.id)
                     const rest = items.filter((i) => i.id !== item.id)
                     const next = rest[Math.min(at, rest.length - 1)]
                     if (next) {
@@ -258,6 +260,15 @@ function EditPanel({ eventID, item, onClose, onDeleted }: { eventID: string; ite
   const [people, setPeople] = useState<TaggedPerson[]>(item.people)
   const [asking, setAsking] = useState(false)
   const albumKey = mediaKeys.album(eventID)
+  // A save or delete can finish after the panel is gone (Back, or reopened afresh): the album still learns of it,
+  // but the screen is left as it now is.
+  const live = useRef(true)
+  useEffect(() => {
+    live.current = true
+    return () => {
+      live.current = false
+    }
+  }, [])
 
   const save = useMutation({
     mutationFn: () => updateMedia(item.id, { caption: caption.trim() || null, person_ids: people.map((p) => p.id) }),
@@ -267,10 +278,15 @@ function EditPanel({ eventID, item, onClose, onDeleted }: { eventID: string; ite
       if (!sameSession(since)) {
         return
       }
-      queryClient.setQueryData<AlbumItem[]>(albumKey, (old) =>
-        old?.map((i) => (i.id === item.id ? { ...i, caption: saved.caption, people: saved.people } : i)),
+      // The links are as old as before, so their age stays the album's, for the refresh when one expires.
+      queryClient.setQueryData<AlbumItem[]>(
+        albumKey,
+        (old) => old?.map((i) => (i.id === item.id ? { ...i, caption: saved.caption, people: saved.people } : i)),
+        { updatedAt: queryClient.getQueryState(albumKey)?.dataUpdatedAt },
       )
-      onClose()
+      if (live.current) {
+        onClose()
+      }
     },
   })
   const remove = useMutation({
@@ -281,8 +297,10 @@ function EditPanel({ eventID, item, onClose, onDeleted }: { eventID: string; ite
       if (!sameSession(since)) {
         return
       }
-      setAsking(false)
-      await onDeleted()
+      if (live.current) {
+        setAsking(false)
+        await onDeleted()
+      }
       queryClient.setQueryData<AlbumItem[]>(albumKey, (old) => old?.filter((i) => i.id !== item.id))
       void queryClient.invalidateQueries({ queryKey: albumKey })
     },

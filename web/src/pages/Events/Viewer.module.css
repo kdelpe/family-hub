@@ -1,14 +1,15 @@
 .overlay {
   position: fixed;
   inset: 0;
-  z-index: 50;
+  /* Over the phone's tab bar (30), under a confirmation asked from it (40). */
+  z-index: 36;
   background: var(--viewer-bg);
 }
 
 .viewer {
   position: fixed;
   inset: 0;
-  z-index: 51;
+  z-index: 37;
   display: flex;
   color: var(--viewer-text);
 }
@@ -79,6 +80,10 @@
 }
 
 .under {
+  /* A long caption or many thumbnails scroll here, so the photo keeps its room and every control stays reachable. */
+  flex: none;
+  max-height: 40%;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   align-items: center;
