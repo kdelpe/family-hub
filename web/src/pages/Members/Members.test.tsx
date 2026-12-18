@@ -61,7 +61,19 @@ const people: DirectoryEntry[] = [
       method({ id: 'c4', kind: 'email', value: 'hidden@example.com', visibility: 'hidden' }),
     ],
   },
-  { id: 'maya', first_name: 'Maya', last_name: 'Pluviose', nickname: null, side: 'both', has_account: true, contacts: [] },
+  {
+    id: 'maya',
+    first_name: 'Maya',
+    last_name: 'Pluviose',
+    nickname: null,
+    side: 'both',
+    has_account: true,
+    contacts: [
+      method({ id: 'm1', kind: 'email', value: 'maya.p@example.com' }),
+      method({ id: 'm2', kind: 'email', value: 'maya.private@example.com', visibility: 'hidden' }),
+      method({ id: 'm3', kind: 'phone', value: '(555) 010-7788', visibility: 'on_request' }),
+    ],
+  },
   {
     id: 'nadege',
     first_name: 'Nadège',
@@ -468,16 +480,21 @@ describe('Members', () => {
     expect(fritz.getByRole('link', { name: 'Open profile of Fritz Pluviose›' })).toHaveAttribute('href', '/people/fritz')
   })
 
-  it('offers to ask for what isn’t shared, and shows your own page and someone not on the hub', async () => {
+  it('offers to ask for what isn’t shared, shows your own page as the family sees it, and someone not on the hub', async () => {
     await renderPage()
     openBook()
     press('Next ▶')
     press('Next ▶')
 
     const spread = within(book())
-    expect(spread.getByText('This is your page.')).toBeInTheDocument()
-    expect(spread.getByText('You')).toBeInTheDocument()
-    expect(spread.getByRole('link', { name: 'Edit in My profile ›' })).toHaveAttribute('href', '/profile')
+    const own = within(spread.getByRole('heading', { name: 'Maya Pluviose' }).closest<HTMLElement>('[data-page]')!)
+    expect(own.getByText('You')).toBeInTheDocument()
+    expect(own.getByRole('link', { name: 'Email Maya' })).toHaveAttribute('href', 'mailto:maya.p@example.com')
+    expect(own.queryByText('maya.private@example.com')).not.toBeInTheDocument()
+    expect(own.getByText('Phone number on request')).toBeInTheDocument()
+    expect(own.queryByText(/7788/)).not.toBeInTheDocument()
+    expect(own.queryByRole('button', { name: /^Request/ })).not.toBeInTheDocument()
+    expect(own.queryByText('This is your page.')).not.toBeInTheDocument()
     expect(spread.getByRole('button', { name: 'Request address' })).toBeInTheDocument()
     expect(spread.getByText('Phone number requested')).toBeInTheDocument()
 

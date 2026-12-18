@@ -91,7 +91,7 @@ export function PageContent({ book, index, outer, viewerId, paused, goTo }: Prop
 function Body({ page, book, viewerId, paused, goTo }: { page: BookPage } & Omit<Props, 'index' | 'outer'>) {
   switch (page.kind) {
     case 'person':
-      return <PersonPage entry={page.living.entry} relation={page.living.relation} self={page.living.entry.id === viewerId} paused={paused} />
+      return <PersonPage entry={page.living.entry} relation={page.living.entry.id === viewerId ? 'You' : page.living.relation} paused={paused} />
     case 'memorial': {
       const { person, relation } = page.remembered
       return (
@@ -287,94 +287,80 @@ function Section({ label, children }: { label: string; children: React.ReactNode
   )
 }
 
-function PersonPage({ entry, relation, self, paused }: { entry: DirectoryEntry; relation: string | null; self: boolean; paused: boolean }) {
+function PersonPage({ entry, relation, paused }: { entry: DirectoryEntry; relation: string | null; paused: boolean }) {
   const rows = entry.contacts.filter((c): c is ContactMethod => !isRequestable(c))
   const family = rows.filter((c) => c.visibility === 'family')
   const emails = family.filter((c) => c.kind === 'email')
   const socials = family.filter((c) => c.kind === 'social' || c.kind === 'other')
   // The values stay on the profile: the book never prints them (design-notes §4.3).
   const sharedWithYou = requestKinds.filter((k) => rows.some((c) => c.shared_with_you && kindOf(c) === k))
-  // An admin gets these rows in full and can't ask, so they only learn what's there to ask for.
+  // An admin, or you on your own page, gets these rows in full and can't ask, so only learns what's there to ask for.
   const onRequest = requestKinds.filter((k) => rows.some((c) => c.visibility === 'on_request' && !c.shared_with_you && kindOf(c) === k))
   const asks = entry.contacts.filter(isRequestable).sort((a, b) => requestKinds.indexOf(a.kind) - requestKinds.indexOf(b.kind))
   const shown = emails.length + socials.length + sharedWithYou.length + onRequest.length + asks.length > 0
 
   return (
     <div className={styles.personPage}>
-      <Head person={entry} relation={self ? 'You' : relation} paused={paused} />
+      <Head person={entry} relation={relation} paused={paused} />
       <Link to={`/people/${entry.id}`} className={styles.openProfile}>
         Open profile <span className="visually-hidden">of {fullName(entry)}</span>›
       </Link>
       <div aria-hidden="true" className={styles.rule} />
       <div className={styles.reach}>
-        {self ? (
-          <div className={styles.yourPage}>
-            <span className={styles.yourPageTitle}>This is your page.</span>
-            <span className={styles.boxText}>
-              Family see only what you choose to share. Phone numbers and addresses stay private until you say yes.
-            </span>
-            <Link to="/profile" className={styles.boxLink}>
-              Edit in My profile ›
-            </Link>
-          </div>
-        ) : (
-          <>
-            {emails.length > 0 && (
-              <Section label="Email">
-                {emails.map((c) => (
-                  <span key={c.id} className={styles.emailRow}>
-                    <span className={styles.emailValue}>{c.value}</span>
-                    {mailto(c.value) && (
-                      <a
-                        href={mailto(c.value)}
-                        className={`pill tap ${styles.emailButton}`}
-                        aria-label={emails.length > 1 ? `Email ${entry.first_name} at ${c.value}` : `Email ${entry.first_name}`}
-                      >
-                        Email
-                      </a>
-                    )}
-                  </span>
-                ))}
-              </Section>
-            )}
-            {socials.length > 0 && (
-              <Section label="Find them on">
-                {socials.map((c) => {
-                  // The platform's name, so a label like "Old account" never hides where the link goes.
-                  const platformName = c.kind === 'other' || c.platform === 'other' ? (c.label ?? 'Other') : platformLabel(c.platform)
-                  // A value the server won't link (an "Other" account) still shows, as text.
-                  const label = c.href ? platformName : `${platformName}: ${c.value}`
-                  return c.href ? (
-                    <a key={c.id} href={c.href} target="_blank" rel="noopener noreferrer" aria-label={`${entry.first_name} on ${label}`} className={`pill tap ${styles.social}`}>
-                      {linkIcon}
-                      {label}
-                    </a>
-                  ) : (
-                    <span key={c.id} className={styles.social}>
-                      {linkIcon}
-                      {label}
-                    </span>
-                  )
-                })}
-              </Section>
-            )}
-            {(asks.length > 0 || sharedWithYou.length > 0 || onRequest.length > 0) && (
-              <Section label="Ask to share">
-                {sharedWithYou.map((k) => (
-                  <CheckPill key={k} size="small" to={`/people/${entry.id}`}>
-                    {kindWords[k]} shared with you
-                  </CheckPill>
-                ))}
-                {asks.map((c) => (
-                  <AskButton key={c.kind} personId={entry.id} kind={c.kind} asked={c.my_request_status === 'requested'} size="small" />
-                ))}
-                {onRequest.length > 0 && <span className={styles.onRequest}>{onRequestWords(onRequest)} on request</span>}
-              </Section>
-            )}
-            {!entry.has_account && !shown && (
-              <div className={styles.notOnHub}>Not on the hub yet, so there’s nothing to share here.</div>
-            )}
-          </>
+        {emails.length > 0 && (
+          <Section label="Email">
+            {emails.map((c) => (
+              <span key={c.id} className={styles.emailRow}>
+                <span className={styles.emailValue}>{c.value}</span>
+                {mailto(c.value) && (
+                  <a
+                    href={mailto(c.value)}
+                    className={`pill tap ${styles.emailButton}`}
+                    aria-label={emails.length > 1 ? `Email ${entry.first_name} at ${c.value}` : `Email ${entry.first_name}`}
+                  >
+                    Email
+                  </a>
+                )}
+              </span>
+            ))}
+          </Section>
+        )}
+        {socials.length > 0 && (
+          <Section label="Find them on">
+            {socials.map((c) => {
+              // The platform's name, so a label like "Old account" never hides where the link goes.
+              const platformName = c.kind === 'other' || c.platform === 'other' ? (c.label ?? 'Other') : platformLabel(c.platform)
+              // A value the server won't link (an "Other" account) still shows, as text.
+              const label = c.href ? platformName : `${platformName}: ${c.value}`
+              return c.href ? (
+                <a key={c.id} href={c.href} target="_blank" rel="noopener noreferrer" aria-label={`${entry.first_name} on ${label}`} className={`pill tap ${styles.social}`}>
+                  {linkIcon}
+                  {label}
+                </a>
+              ) : (
+                <span key={c.id} className={styles.social}>
+                  {linkIcon}
+                  {label}
+                </span>
+              )
+            })}
+          </Section>
+        )}
+        {(asks.length > 0 || sharedWithYou.length > 0 || onRequest.length > 0) && (
+          <Section label="Ask to share">
+            {sharedWithYou.map((k) => (
+              <CheckPill key={k} size="small" to={`/people/${entry.id}`}>
+                {kindWords[k]} shared with you
+              </CheckPill>
+            ))}
+            {asks.map((c) => (
+              <AskButton key={c.kind} personId={entry.id} kind={c.kind} asked={c.my_request_status === 'requested'} size="small" />
+            ))}
+            {onRequest.length > 0 && <span className={styles.onRequest}>{onRequestWords(onRequest)} on request</span>}
+          </Section>
+        )}
+        {!entry.has_account && !shown && (
+          <div className={styles.notOnHub}>Not on the hub yet, so there’s nothing to share here.</div>
         )}
       </div>
     </div>
