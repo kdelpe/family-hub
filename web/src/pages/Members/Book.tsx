@@ -520,8 +520,13 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
   const stackRight = stop === 0 || stop === last ? 0 : Math.min(maxStack, 3 + Math.round((last - stop) * 0.8))
 
   return (
-    <div className={`${styles.bookArea} ${paused || reduced ? styles.still : ''} ${single ? styles.single : ''}`}>
-      <span aria-hidden="true" className={`${styles.table} ${pickUp ? styles.tableArrive : ''}`} />
+    <div className={`${styles.bookArea} ${paused || reduced ? styles.still : ''} ${single ? styles.single : ''} ${pickUp ? styles.arriving : ''}`}>
+      <span aria-hidden="true" className={`${styles.table} ${pickUp ? styles.tableArrive : ''}`}>
+        <span className={`${styles.leg} ${styles.legBackLeft}`} />
+        <span className={`${styles.leg} ${styles.legBackRight}`} />
+        <span className={`${styles.leg} ${styles.legFrontLeft}`} />
+        <span className={`${styles.leg} ${styles.legFrontRight}`} />
+      </span>
       <div
         className={`${styles.book} ${!single && tgtStop === 0 ? styles.closedStart : ''} ${!single && tgtStop === last ? styles.closedEnd : ''} ${pickUp ? styles.pickUp : ''}`}
         // The board arrives as a cover lands, which is sooner on a quick turn.

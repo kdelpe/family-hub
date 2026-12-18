@@ -87,13 +87,66 @@
   bottom: 4px;
 }
 
+/* Four legs: the front pair under the front edge, the back pair further in, shorter and paler with distance, behind
+   the top. Once the view moves in, only the tops of the front legs stay in sight. */
+.leg {
+  position: absolute;
+  top: calc(100% - 2px);
+  width: 24px;
+  height: 230px;
+  border-radius: 0 0 5px 5px;
+  background: linear-gradient(to right, color-mix(in srgb, var(--table-front) 85%, black), var(--table-front) 40%, color-mix(in srgb, var(--table-front) 80%, black));
+}
+
+.legFrontLeft {
+  left: 2.5%;
+}
+
+.legFrontRight {
+  right: 2.5%;
+}
+
+.legBackLeft,
+.legBackRight {
+  z-index: -1;
+  top: calc(100% - 40px);
+  width: 16px;
+  height: 170px;
+  filter: brightness(1.12) saturate(0.85);
+}
+
+.legBackLeft {
+  left: 13%;
+}
+
+.legBackRight {
+  right: 13%;
+}
+
 /* On arrival it's first seen from above, the whole top flat under the book, before the view tilts down to the table. */
 .tableArrive::before {
   animation: table-from-above 2.2s cubic-bezier(0.45, 0.05, 0.3, 1) both;
 }
 
-.tableArrive::after {
+.tableArrive::after,
+.tableArrive .leg {
   animation: table-edge-in 2.2s ease both;
+}
+
+/* Meanwhile the view stands back, so the whole table shows on its legs, then moves in as the book stands up. */
+.arriving {
+  transform-origin: 50% 0;
+  animation: view-in 2.2s cubic-bezier(0.45, 0.05, 0.3, 1) both;
+}
+
+@keyframes view-in {
+  0%,
+  58% {
+    scale: 0.7;
+  }
+  to {
+    scale: none;
+  }
 }
 
 @keyframes table-from-above {
@@ -162,18 +215,15 @@
   from {
     opacity: 0;
     rotate: none;
-    scale: 0.8;
   }
   8% {
     opacity: 1;
   }
   27% {
     rotate: none;
-    scale: 0.8;
   }
   58% {
     rotate: x 78deg;
-    scale: none;
     translate: none;
   }
   74% {
@@ -1624,8 +1674,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .arriving,
   .tableArrive::before,
-  .tableArrive::after {
+  .tableArrive::after,
+  .tableArrive .leg {
     animation: none;
   }
 
