@@ -36,7 +36,15 @@ const events = [
 const upload = vi.hoisted(() => vi.fn())
 const update = vi.hoisted(() => vi.fn())
 const remove = vi.hoisted(() => vi.fn())
-vi.mock('../../api/media', async (original) => ({ ...(await original<object>()), uploadEventPhoto: upload, updateMedia: update, deleteMedia: remove }))
+// The server's album: by default whatever the page already holds.
+const server = vi.hoisted(() => ({ album: null as unknown[] | null }))
+vi.mock('../../api/media', async (original) => ({
+  ...(await original<object>()),
+  uploadEventPhoto: upload,
+  updateMedia: update,
+  deleteMedia: remove,
+  getAlbum: (eventID: string) => Promise.resolve(server.album ?? client.getQueryData(['media', 'album', eventID]) ?? []),
+}))
 // Someone else signing in, in another tab, as the album sees it.
 const session = vi.hoisted(() => ({ generation: 0 }))
 vi.mock('../../api/auth', async (original) => ({
@@ -101,6 +109,7 @@ function renderAt(path: string, { album = [] as AlbumItem[], role = 'member' } =
 }
 
 afterEach(() => {
+  server.album = null
   upload.mockReset()
   update.mockReset()
   remove.mockReset()
@@ -364,13 +373,14 @@ describe('EventPage', () => {
       fireEvent.change(screen.getByLabelText('Caption'), { target: { value: '   ' } })
       fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
-      await waitFor(() => expect(update).toHaveBeenCalledWith('m2', { caption: null, person_ids: ['p1', 'p2'] }))
+      await waitFor(() => expect(update).toHaveBeenCalledWith('m2', { caption: null }))
     })
 
     it('keeps the panel open and says why when a save is refused', async () => {
       update.mockRejectedValue(new ApiError(400, 'validation_error', 'unknown person'))
       renderAt('/events/thanks?photo=m2', { role: 'admin', album: three() })
       fireEvent.click(await screen.findByRole('button', { name: 'Edit caption and people' }))
+      fireEvent.change(screen.getByLabelText('Caption'), { target: { value: 'Grann' } })
 
       fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
@@ -452,6 +462,7 @@ describe('EventPage', () => {
       renderAt('/events/thanks?photo=m2', { role: 'admin', album: three() })
       const before = client.getQueryState(mediaKeys.album('thanks'))!.dataUpdatedAt
       fireEvent.click(await screen.findByRole('button', { name: 'Edit caption and people' }))
+      fireEvent.change(screen.getByLabelText('Caption'), { target: { value: 'Grann' } })
 
       fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
@@ -475,6 +486,58 @@ describe('EventPage', () => {
       expect(router.state.location.pathname).toBe('/events/thanks')
       expect(router.state.location.search).toBe('')
       expect(screen.queryByRole('dialog', { name: /photo/ })).not.toBeInTheDocument()
+    })
+
+    it('reads the album again before calling a linked photo missing, and opens it if it was only new', async () => {
+      server.album = [...three(), photo(4)]
+      renderAt('/events/thanks?photo=m4', { album: three() })
+
+      expect(await screen.findByRole('dialog', { name: /photo 4 of 4$/ })).toBeInTheDocument()
+    })
+
+    it('keeps the link when the album can’t be read again', async () => {
+      const media = await import('../../api/media')
+      vi.spyOn(media, 'getAlbum').mockRejectedValueOnce(new ApiError(500, 'internal', 'down'))
+      server.album = null
+      const router = renderAt('/events/thanks?photo=m9', { album: three() })
+
+      await waitFor(() => expect(client.getQueryState(mediaKeys.album('thanks'))?.status).toBe('error'))
+      expect(router.state.location.search).toBe('?photo=m9')
+      expect(screen.queryByText('That photo isn’t in this album any more.')).not.toBeInTheDocument()
+    })
+
+    it('sends only what the admin changed, and nothing when nothing did', async () => {
+      update.mockResolvedValue({ ...photo(2), people: [naika] })
+      renderAt('/events/thanks?photo=m2', { role: 'admin', album: three() })
+      fireEvent.click(await screen.findByRole('button', { name: 'Edit caption and people' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+      await waitFor(() => expect(screen.queryByRole('heading', { name: 'Edit photo' })).not.toBeInTheDocument())
+      expect(update).not.toHaveBeenCalled()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Edit caption and people' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Remove Odile Pluviose' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+      await waitFor(() => expect(update).toHaveBeenCalledWith('m2', { person_ids: ['p2'] }))
+    })
+
+    it('holds the fields while saving, and moves focus into the panel and back', async () => {
+      let finish: (value: unknown) => void = () => {}
+      update.mockReturnValue(new Promise((resolve) => (finish = resolve)))
+      renderAt('/events/thanks?photo=m2', { role: 'admin', album: three() })
+      const edit = await screen.findByRole('button', { name: 'Edit caption and people' })
+      fireEvent.click(edit)
+
+      expect(screen.getByLabelText('Caption')).toHaveFocus()
+      expect(screen.getByRole('button', { name: 'Close' }).closest('[inert]')).not.toBeNull()
+      fireEvent.change(screen.getByLabelText('Caption'), { target: { value: 'Grann' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+      await waitFor(() => expect(screen.getByLabelText('Caption')).toBeDisabled())
+      expect(screen.getByRole('button', { name: 'Remove Odile Pluviose' })).toBeDisabled()
+
+      await act(async () => finish({ ...photo(2), caption: 'Grann' }))
+
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Edit caption and people' })).toHaveFocus())
     })
   })
 })

@@ -44,6 +44,7 @@ export function Viewer({
   const location = useLocation()
   const navigate = useNavigate()
   const toast = useToast()
+  const queryClient = useQueryClient()
   // Kept by photo, so Back, a link or moving along never leaves a panel open on another one.
   const [editingID, setEditingID] = useState<string | null>(null)
   const swipeFrom = useRef<number | null>(null)
@@ -57,17 +58,40 @@ export function Viewer({
   const editing = item !== undefined && editingID === item.id
 
   // A photo gone from the album (a link to one deleted, or another admin deleting the one shown) leaves the address
-  // and says so; one deleted here is skipped, since the viewer is already moving off it.
+  // and says so; one deleted here is skipped, since the viewer is already moving off it. The album is read again
+  // first, since the one at hand may be from before the photo was added; a failed read keeps the link.
   const shown = useRef(new Set<string>())
   const deletedHere = useRef(new Set<string>())
+  const asked = useRef(photoID)
   useEffect(() => {
+    asked.current = photoID
     if (item) {
       shown.current.add(item.id)
-    } else if (loaded && photoID !== null && !deletedHere.current.has(photoID)) {
+      return
+    }
+    if (!loaded || photoID === null || deletedHere.current.has(photoID)) {
+      return
+    }
+    const albumKey = mediaKeys.album(eventID)
+    void queryClient.refetchQueries({ queryKey: albumKey, exact: true }).then(() => {
+      const album = queryClient.getQueryState<AlbumItem[]>(albumKey)
+      if (asked.current !== photoID || album?.status !== 'success' || album.data?.some((i) => i.id === photoID)) {
+        return
+      }
       setParams({}, { replace: true })
       toast({ text: shown.current.has(photoID) ? 'That photo was just deleted.' : 'That photo isn’t in this album any more.' })
+    })
+  }, [item, loaded, photoID, eventID, queryClient, setParams, toast])
+
+  // Back to the button that opened the panel once it closes, while the photo stays.
+  const editButton = useRef<HTMLButtonElement>(null)
+  const wasEditing = useRef(false)
+  useEffect(() => {
+    if (wasEditing.current && !editing) {
+      editButton.current?.focus()
     }
-  }, [item, loaded, photoID, setParams, toast])
+    wasEditing.current = editing
+  }, [editing])
 
   const close = async () => {
     // Opened from the album: Back is the same as closing. Opened from a link: there's nothing to go back to.
@@ -141,7 +165,8 @@ export function Viewer({
         >
           {item && (
             <>
-              <div className={styles.main}>
+              {/* While editing, the panel alone takes input: on a phone it covers all this. */}
+              <div className={styles.main} inert={editing}>
                 <div className={styles.bar}>
                   <Dialog.Title className={styles.count}>
                     <span className="visually-hidden">{`${title}: photo`}</span> {`${at + 1} of ${items.length}`}
@@ -186,7 +211,7 @@ export function Viewer({
                   {item.caption && <p className={styles.caption}>{item.caption}</p>}
                   <With people={item.people} />
                   {admin && !editing && (
-                    <button type="button" onClick={() => setEditingID(item.id)} className={styles.edit}>
+                    <button ref={editButton} type="button" onClick={() => setEditingID(item.id)} className={styles.edit}>
                       Edit caption and people
                     </button>
                   )}
@@ -270,11 +295,31 @@ function EditPanel({ eventID, item, onClose, onDeleted }: { eventID: string; ite
     }
   }, [])
 
+  const captionField = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => {
+    captionField.current?.focus()
+  }, [])
+
+  // Only what this admin changed is sent, so another admin's change to the other field since stays.
+  const changes = () => {
+    const body: { caption?: string | null; person_ids?: string[] } = {}
+    const newCaption = caption.trim() || null
+    if (newCaption !== item.caption) {
+      body.caption = newCaption
+    }
+    const ids = people.map((p) => p.id)
+    if (ids.join() !== item.people.map((p) => p.id).join()) {
+      body.person_ids = ids
+    }
+    return body
+  }
   const save = useMutation({
-    mutationFn: () => updateMedia(item.id, { caption: caption.trim() || null, person_ids: people.map((p) => p.id) }),
+    mutationFn: (body: ReturnType<typeof changes>) => updateMedia(item.id, body),
     onMutate: sessionGeneration,
     onError: onSessionEnded(queryClient),
-    onSuccess: (saved, _, since) => {
+    onSuccess: async (saved, _, since) => {
+      // A read of the album already under way may hold the old words; it's dropped, not let to overwrite these.
+      await queryClient.cancelQueries({ queryKey: albumKey, exact: true })
       if (!sameSession(since)) {
         return
       }
@@ -320,22 +365,31 @@ function EditPanel({ eventID, item, onClose, onDeleted }: { eventID: string; ite
       <form
         onSubmit={(event) => {
           event.preventDefault()
-          save.mutate()
+          const body = changes()
+          if (Object.keys(body).length === 0) {
+            onClose()
+          } else {
+            save.mutate(body)
+          }
         }}
         className={styles.form}
       >
-        <div className={styles.field}>
-          <label htmlFor="photo-caption">Caption</label>
-          <textarea
-            id="photo-caption"
-            rows={3}
-            maxLength={maxCaptionLength}
-            value={caption}
-            onChange={(event) => setCaption(event.target.value)}
-            className={styles.input}
-          />
-        </div>
-        <PeopleField people={people} setPeople={setPeople} />
+        {/* Held while saving: a change made then would be lost when the panel closes. */}
+        <fieldset disabled={busy} className={styles.fields}>
+          <div className={styles.field}>
+            <label htmlFor="photo-caption">Caption</label>
+            <textarea
+              ref={captionField}
+              id="photo-caption"
+              rows={3}
+              maxLength={maxCaptionLength}
+              value={caption}
+              onChange={(event) => setCaption(event.target.value)}
+              className={styles.input}
+            />
+          </div>
+          <PeopleField people={people} setPeople={setPeople} />
+        </fieldset>
         {save.error && (
           <p role="alert" className={styles.error}>
             {refusedMessage(save.error)}
