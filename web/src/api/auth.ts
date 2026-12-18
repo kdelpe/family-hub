@@ -133,6 +133,10 @@ export const logout = () => api<void>('POST', '/auth/logout')
 export const changePassword = (currentPassword: string, newPassword: string) =>
   api<void>('POST', '/auth/password/change', { body: { current_password: currentPassword, new_password: newPassword } })
 
+// Deletes this login and signs it out everywhere; the person it's linked to stays in the tree (architecture §5).
+export const closeAccount = (currentPassword: string, removeContacts: boolean) =>
+  api<void>('POST', '/auth/account/close', { body: { current_password: currentPassword, remove_contacts: removeContacts } })
+
 // Nothing changes yet: a link goes to the new address (architecture §5, Change email).
 export const requestEmailChange = (currentPassword: string, newEmail: string) =>
   api<void>('POST', '/auth/email/change', { body: { current_password: currentPassword, new_email: newEmail } })
