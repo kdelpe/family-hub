@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -13,12 +14,13 @@ import (
 	"github.com/kdelpe/family-hub/internal/mail"
 )
 
-// LastAdminLockKey serializes every change that could leave no admin who can sign in (Members & invites, closing).
-const LastAdminLockKey = 7_004_001
-
 const (
-	closedSubject = "%s closed their family hub account"
-	closedBody    = `Bonjou,
+	// Serializes every change that could leave no admin who can sign in (Members & invites, closing).
+	lastAdminLockKey = 7_004_001
+	// For all the admin emails together, so a slow mail server can't hold the answer once per admin.
+	adminMailTimeout = 20 * time.Second
+	closedSubject    = "%s closed their family hub account"
+	closedBody       = `Bonjou,
 
 %s closed their account on the family hub. Their place in the family tree stays; %s.
 
@@ -64,7 +66,9 @@ func (c *AccountClosures) Close(ctx context.Context, in CloseAccountInput) error
 	if err != nil {
 		return err
 	}
-	c.tellAdmins(context.WithoutCancel(ctx), closed)
+	mailCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), adminMailTimeout)
+	defer cancel()
+	c.tellAdmins(mailCtx, closed)
 	return nil
 }
 
@@ -79,31 +83,34 @@ func (s *Service) closeAccount(ctx context.Context, in CloseAccountInput, sessio
 	}
 	defer func() { _ = tx.Rollback(context.Background()) }()
 	qtx := gen.New(tx)
-	if err := s.lockUnchanged(ctx, tx, qtx, found, in.UserID, session); err != nil {
+	locked, err := s.lockUnchanged(ctx, tx, qtx, found, in.UserID, session)
+	if err != nil {
 		return closedAccount{}, err
 	}
-	user, err := qtx.GetUser(ctx, in.UserID)
-	if err != nil {
-		return closedAccount{}, fmt.Errorf("get user: %w", err)
-	}
-	if user.Role == RoleAdmin {
-		if err := RequireAnotherAdmin(ctx, tx, qtx); err != nil {
+	if locked.Role == RoleAdmin {
+		if err := RequireAnotherAdmin(ctx, tx, qtx, ErrLastAdmin); err != nil {
 			return closedAccount{}, err
 		}
 	}
-	closed := closedAccount{name: found.Email}
-	switch person, err := qtx.LinkedPersonName(ctx, in.UserID); {
-	case errors.Is(err, pgx.ErrNoRows):
-	case err != nil:
-		return closedAccount{}, fmt.Errorf("get linked person: %w", err)
-	default:
-		closed.name = DisplayName(person.FirstName, person.LastName, person.Nickname)
-	}
-	if in.RemoveContacts && user.PersonID != nil {
-		if _, err := qtx.DeletePersonContacts(ctx, *user.PersonID); err != nil {
-			return closedAccount{}, fmt.Errorf("delete contacts: %w", err)
+	closed := closedAccount{name: locked.Email}
+	if locked.PersonID != nil {
+		// A person deleted from the tree since isn't named: they're no longer there to stay.
+		switch person, err := qtx.PersonName(ctx, *locked.PersonID); {
+		case errors.Is(err, pgx.ErrNoRows):
+		case err != nil:
+			return closedAccount{}, fmt.Errorf("get linked person: %w", err)
+		default:
+			closed.name = DisplayName(person.FirstName, person.LastName, person.Nickname)
 		}
-		closed.removedContacts = true
+		if _, err := qtx.DeletePersonContactRequests(ctx, *locked.PersonID); err != nil {
+			return closedAccount{}, fmt.Errorf("delete contact requests: %w", err)
+		}
+		if in.RemoveContacts {
+			if _, err := qtx.DeletePersonContacts(ctx, *locked.PersonID); err != nil {
+				return closedAccount{}, fmt.Errorf("delete contacts: %w", err)
+			}
+			closed.removedContacts = true
+		}
 	}
 	if closed.admins, err = qtx.UsableAdminEmailsExcept(ctx, in.UserID); err != nil {
 		return closedAccount{}, fmt.Errorf("list admins: %w", err)
@@ -130,9 +137,9 @@ func (c *AccountClosures) tellAdmins(ctx context.Context, closed closedAccount) 
 	}
 }
 
-// RequireAnotherAdmin refuses a change that would leave no admin who can sign in; call it inside tx.
-func RequireAnotherAdmin(ctx context.Context, tx pgx.Tx, q *gen.Queries) error {
-	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, int64(LastAdminLockKey)); err != nil {
+// RequireAnotherAdmin answers refusal when a change would leave no admin who can sign in; call it inside tx.
+func RequireAnotherAdmin(ctx context.Context, tx pgx.Tx, q *gen.Queries, refusal error) error {
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, int64(lastAdminLockKey)); err != nil {
 		return fmt.Errorf("lock admins: %w", err)
 	}
 	// Counted after the lock, so it sees a change that held it before.
@@ -141,18 +148,7 @@ func RequireAnotherAdmin(ctx context.Context, tx pgx.Tx, q *gen.Queries) error {
 		return fmt.Errorf("count admins: %w", err)
 	}
 	if admins <= 1 {
-		return ErrLastAdmin
+		return refusal
 	}
 	return nil
-}
-
-// DisplayName is how the app writes a name in a line of text: Jean-Robert Pluviose “Ti Bob”.
-func DisplayName(first string, last, nickname *string) string {
-	name := mail.OneLine(FullName(first, last))
-	if nickname != nil {
-		if n := mail.OneLine(*nickname); n != "" {
-			name += " “" + n + "”"
-		}
-	}
-	return name
 }

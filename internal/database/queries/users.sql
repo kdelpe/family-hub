@@ -113,7 +113,5 @@ SELECT email FROM users
 WHERE role = 'admin' AND disabled_at IS NULL AND password_hash IS NOT NULL AND id <> @id
 ORDER BY email;
 
--- name: LinkedPersonName :one
-SELECT p.first_name, p.last_name, p.nickname
-FROM users u JOIN persons p ON p.id = u.person_id
-WHERE u.id = @id;
+-- name: PersonName :one
+SELECT first_name, last_name, nickname FROM persons WHERE id = @id AND deleted_at IS NULL;

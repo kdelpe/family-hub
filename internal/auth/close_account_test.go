@@ -24,6 +24,11 @@ func TestCloseAccount(t *testing.T) {
 		otherAdmin = `INSERT INTO users (email, role, password_hash, password_changed_at)
 			VALUES ('admin@example.com', 'admin', 'x', now()), ('invited-admin@example.com', 'admin', NULL, NULL)`
 		makeAdmin = `UPDATE users SET role = 'admin' WHERE email = 'test@example.com'`
+		// The admin was shown Odile's phone, and still waits on her address.
+		asked = `INSERT INTO contact_requests (requester_id, person_id, kind, status)
+			SELECT a.id, u.person_id, k, s FROM users a, users u, (VALUES ('phone', 'shared'), ('address', 'pending')) v(k, s)
+			WHERE a.email = 'admin@example.com' AND u.email = 'test@example.com'`
+		personDeleted = `UPDATE persons SET deleted_at = now()`
 	)
 	tests := []struct {
 		name         string
@@ -36,13 +41,15 @@ func TestCloseAccount(t *testing.T) {
 		wantSubject  string
 		wantBody     string
 	}{
-		{name: "a member closes, keeping their contacts on file", setup: []string{linked, otherAdmin}, current: testPassword,
+		{name: "a member closes, keeping their contacts on file", setup: []string{linked, otherAdmin, asked}, current: testPassword,
 			wantMailTo: []string{"admin@example.com"}, wantContacts: 2,
 			wantSubject: "Odile Pluviose “Dodo” closed their family hub account", wantBody: "their sign-in was removed."},
 		{name: "a member closes and removes their contacts", setup: []string{linked, otherAdmin}, current: testPassword, removeAll: true,
 			wantMailTo: []string{"admin@example.com"}, wantContacts: 0, wantBody: "their sign-in and contact details were removed."},
 		{name: "a login not linked to anyone is named by its email", setup: []string{otherAdmin}, current: testPassword,
 			wantMailTo: []string{"admin@example.com"}, wantSubject: "test@example.com closed their family hub account"},
+		{name: "a person deleted from the tree since isn't named", setup: []string{linked, otherAdmin, personDeleted}, current: testPassword,
+			wantMailTo: []string{"admin@example.com"}, wantContacts: 2, wantSubject: "test@example.com closed their family hub account"},
 		{name: "an admin closes while another admin can sign in", setup: []string{makeAdmin, otherAdmin}, current: testPassword,
 			wantMailTo: []string{"admin@example.com"}},
 		{name: "the last admin who can sign in can't", setup: []string{makeAdmin, linked,
@@ -79,8 +86,11 @@ func TestCloseAccount(t *testing.T) {
 			if gone {
 				assert.Zero(t, count(t, pool, `SELECT count(*) FROM sessions`), "every session of it")
 			}
+			if gone {
+				assert.Zero(t, count(t, pool, `SELECT count(*) FROM contact_requests`), "requests for their details, which nobody is left to answer")
+			}
 			if personID != nil {
-				assert.Equal(t, 1, count(t, pool, `SELECT count(*) FROM persons WHERE deleted_at IS NULL`), "their place in the tree stays")
+				assert.Equal(t, 1, count(t, pool, `SELECT count(*) FROM persons`), "their place in the tree stays")
 				assert.Equal(t, tt.wantContacts, count(t, pool, `SELECT count(*) FROM contact_methods`))
 			}
 			var to []string

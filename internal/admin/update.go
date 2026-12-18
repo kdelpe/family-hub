@@ -85,7 +85,7 @@ func (s *Users) update(ctx context.Context, in UpdateInput, email string) (Accou
 	}
 	// A new email clears the credentials too, so it also takes away an admin who can sign in.
 	if locked.Role == auth.RoleAdmin && locked.DisabledAt == nil && locked.SetUp && (role != auth.RoleAdmin || disabled || emailChanged) {
-		if err := requireAnotherAdmin(ctx, tx, q); err != nil {
+		if err := auth.RequireAnotherAdmin(ctx, tx, q, ErrLastAdmin); err != nil {
 			return Account{}, err
 		}
 	}
@@ -159,16 +159,6 @@ func linkPerson(ctx context.Context, q *gen.Queries, userID uuid.UUID, personID 
 
 func samePerson(a, b *uuid.UUID) bool {
 	return (a == nil && b == nil) || (a != nil && b != nil && *a == *b)
-}
-
-func requireAnotherAdmin(ctx context.Context, tx pgx.Tx, q *gen.Queries) error {
-	if err := auth.RequireAnotherAdmin(ctx, tx, q); err != nil {
-		if errors.Is(err, auth.ErrLastAdmin) {
-			return ErrLastAdmin
-		}
-		return err
-	}
-	return nil
 }
 
 func revoke(ctx context.Context, q *gen.Queries, id uuid.UUID) error {

@@ -270,25 +270,6 @@ func (q *Queries) GetUserPersonID(ctx context.Context, id uuid.UUID) (*uuid.UUID
 	return person_id, err
 }
 
-const linkedPersonName = `-- name: LinkedPersonName :one
-SELECT p.first_name, p.last_name, p.nickname
-FROM users u JOIN persons p ON p.id = u.person_id
-WHERE u.id = $1
-`
-
-type LinkedPersonNameRow struct {
-	FirstName string
-	LastName  *string
-	Nickname  *string
-}
-
-func (q *Queries) LinkedPersonName(ctx context.Context, id uuid.UUID) (LinkedPersonNameRow, error) {
-	row := q.db.QueryRow(ctx, linkedPersonName, id)
-	var i LinkedPersonNameRow
-	err := row.Scan(&i.FirstName, &i.LastName, &i.Nickname)
-	return i, err
-}
-
 const listUsers = `-- name: ListUsers :many
 SELECT u.id, u.email, u.role, u.disabled_at, u.last_login_at, u.created_at,
   (u.password_hash IS NOT NULL)::boolean AS set_up, u.person_id, coalesce(p.first_name, '')::text AS person_first_name, p.last_name AS person_last_name, p.nickname AS person_nickname,
@@ -425,6 +406,23 @@ func (q *Queries) LockUserLink(ctx context.Context, id uuid.UUID) (*uuid.UUID, e
 	var person_id *uuid.UUID
 	err := row.Scan(&person_id)
 	return person_id, err
+}
+
+const personName = `-- name: PersonName :one
+SELECT first_name, last_name, nickname FROM persons WHERE id = $1 AND deleted_at IS NULL
+`
+
+type PersonNameRow struct {
+	FirstName string
+	LastName  *string
+	Nickname  *string
+}
+
+func (q *Queries) PersonName(ctx context.Context, id uuid.UUID) (PersonNameRow, error) {
+	row := q.db.QueryRow(ctx, personName, id)
+	var i PersonNameRow
+	err := row.Scan(&i.FirstName, &i.LastName, &i.Nickname)
+	return i, err
 }
 
 const recordLogin = `-- name: RecordLogin :one
