@@ -28,8 +28,8 @@ type TabDrag = { nav: HTMLElement; id: number; start: number; cur: number; y0: n
 const turnMs = 920
 // Turns queued by quick clicks run at twice the speed, so the book keeps up with them.
 const fastMs = 470
-// On arrival the book is picked up off the table (Members.module.css, 1 s), then opens itself.
-const arrivalMs = 1150
+// On arrival the book is seen from above, then picked up off the table (Members.module.css, 2.2 s), then opens itself.
+export const arrivalMs = 2350
 // Start again rewinds the whole book in about this long, however many pages it has, at no more than this a turn.
 const rewindTotalMs = 700
 const rewindMinMs = 50
@@ -175,10 +175,11 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
     return () => window.clearTimeout(wait)
   }, [turn, stop])
 
-  // Arriving, the closed book is picked up off the table before it opens (owner's call).
-  const [pickUp, setPickUp] = useState(!reduced && stop === 0)
-  // Reduced motion coming on cancels it for good, so turning it off later can't replay it on another page.
-  if (pickUp && reduced) {
+  // Arriving, the closed book is picked up off the table before it opens (owner's call); not with motion paused.
+  const [pickUp, setPickUp] = useState(!reduced && !paused && stop === 0)
+  // Reduced motion or Pause motion coming on cancels it for good, so turning it off later can't replay it on another
+  // page; so does a turn (a key pressed meanwhile), which then plays on the book standing up.
+  if (pickUp && (reduced || paused || turn)) {
     setPickUp(false)
   }
   // Until it opens itself, the line saying how to open it is kept out of sight (owner's call); it's there for a cover
@@ -198,6 +199,8 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
         flipTo(1)
       }
       setArriving(false)
+      // In case its animation never ended (canceled), which would leave the book closed to presses.
+      setPickUp(false)
     }
   })
   useEffect(() => {
@@ -520,7 +523,13 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
   const stackRight = stop === 0 || stop === last ? 0 : Math.min(maxStack, 3 + Math.round((last - stop) * 0.8))
 
   return (
-    <div className={`${styles.bookArea} ${paused || reduced ? styles.still : ''} ${single ? styles.single : ''}`}>
+    <div className={`${styles.bookArea} ${paused || reduced ? styles.still : ''} ${single ? styles.single : ''} ${pickUp ? styles.arriving : ''}`}>
+      <span aria-hidden="true" className={`${styles.table} ${pickUp ? styles.tableArrive : ''}`}>
+        <span className={`${styles.leg} ${styles.legBackLeft}`} />
+        <span className={`${styles.leg} ${styles.legBackRight}`} />
+        <span className={`${styles.leg} ${styles.legFrontLeft}`} />
+        <span className={`${styles.leg} ${styles.legFrontRight}`} />
+      </span>
       <div
         className={`${styles.book} ${!single && tgtStop === 0 ? styles.closedStart : ''} ${!single && tgtStop === last ? styles.closedEnd : ''} ${pickUp ? styles.pickUp : ''}`}
         // The board arrives as a cover lands, which is sooner on a quick turn.

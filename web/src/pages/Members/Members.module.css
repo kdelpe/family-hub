@@ -29,6 +29,21 @@
   line-height: normal;
 }
 
+/* The area the page sits in, behind the account row too: here the book is in a room, lit by a lamp over the table,
+   in place of the site's sky band. */
+:has(> .main) {
+  background:
+    radial-gradient(ellipse 50% 42% at 50% 60%, var(--lamp-glow), transparent 72%),
+    radial-gradient(ellipse 85% 75% at 50% 52%, transparent 55%, var(--wall-shade)),
+    linear-gradient(to bottom, var(--wall-top), var(--wall-bottom));
+}
+
+/* Doubled, so it outranks the shell's own rule whichever stylesheet loads first. */
+:has(> .main.main)::before,
+:has(> .main.main)::after {
+  display: none;
+}
+
 /* ---- The book ---- */
 
 /* Room on the right for the letter tabs, which stick out of the book. */
@@ -40,6 +55,154 @@
   align-items: center;
   gap: 16px;
   padding-right: 34px;
+  position: relative;
+  isolation: isolate;
+}
+
+/* The table the book stands on: a top that recedes behind the book's lower half, and its front edge below the buttons. */
+.table {
+  position: absolute;
+  z-index: -1;
+  /* Centred on the book, not on the room kept for the letter tabs. */
+  left: calc(50% - 17px);
+  bottom: -26px;
+  width: min(1040px, 112%);
+  height: 50%;
+  translate: -50% 0;
+  pointer-events: none;
+}
+
+.table::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 16px;
+  border-radius: 28px 28px 0 0;
+  transform-origin: 50% 100%;
+  transform: perspective(1000px) rotateX(50deg);
+  background:
+    linear-gradient(to bottom, rgba(255, 245, 225, 0.28), transparent 55%),
+    repeating-linear-gradient(to bottom, transparent 0 9px, var(--table-grain) 9px 10px, transparent 10px 23px, var(--table-grain) 23px 25px),
+    var(--table-wood);
+  box-shadow: inset 0 3px 0 var(--table-edge);
+}
+
+.table::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 16px;
+  border-radius: 0 0 8px 8px;
+  background: linear-gradient(to bottom, var(--table-front), color-mix(in srgb, var(--table-front) 80%, black));
+  box-shadow: 0 16px 28px -12px rgba(60, 38, 18, 0.45);
+}
+
+/* On a phone the tab bar covers the bottom of the page, so the table ends above it. */
+.single .table {
+  bottom: 4px;
+}
+
+/* Four legs: the front pair under the front edge, the back pair further in, shorter and paler with distance, behind
+   the top. Once the view moves in, only the tops of the front legs stay in sight. */
+.leg {
+  position: absolute;
+  top: calc(100% - 2px);
+  width: 24px;
+  height: 230px;
+  border-radius: 0 0 5px 5px;
+  background: linear-gradient(to right, color-mix(in srgb, var(--table-front) 85%, black), var(--table-front) 40%, color-mix(in srgb, var(--table-front) 80%, black));
+}
+
+.legFrontLeft {
+  left: 2.5%;
+}
+
+.legFrontRight {
+  right: 2.5%;
+}
+
+.legBackLeft,
+.legBackRight {
+  z-index: -1;
+  top: calc(100% - 40px);
+  width: 16px;
+  height: 170px;
+  filter: brightness(1.12) saturate(0.85);
+}
+
+.legBackLeft {
+  left: 13%;
+}
+
+.legBackRight {
+  right: 13%;
+}
+
+/* On arrival it's first seen from above, the whole top flat under the book, before the view tilts down to the table. */
+.tableArrive::before {
+  animation: table-from-above 2.2s cubic-bezier(0.45, 0.05, 0.3, 1) both;
+}
+
+.tableArrive::after,
+.tableArrive .leg {
+  animation: table-edge-in 2.2s ease both;
+}
+
+/* Meanwhile the view stands back, so the whole table shows on its legs, then moves in as the book stands up. */
+.arriving {
+  /* Its size keeps changing meanwhile, so a press couldn't tell which half it landed on. */
+  pointer-events: none;
+  transform-origin: 50% 0;
+  animation: view-in 2.2s cubic-bezier(0.45, 0.05, 0.3, 1) both;
+}
+
+/* Looking down, the scene sits in the middle of the window; as the view tilts, it settles to where the table stands. */
+@keyframes view-in {
+  0%,
+  27% {
+    scale: 0.7;
+    translate: 0 90px;
+  }
+  58% {
+    scale: 0.7;
+    translate: none;
+  }
+  to {
+    scale: none;
+  }
+}
+
+@keyframes table-from-above {
+  from {
+    opacity: 0;
+    top: -125%;
+    transform: perspective(1000px) rotateX(0deg);
+  }
+  8% {
+    opacity: 1;
+  }
+  27% {
+    top: -125%;
+    transform: perspective(1000px) rotateX(0deg);
+  }
+  58%,
+  to {
+    opacity: 1;
+    top: 0;
+    transform: perspective(1000px) rotateX(50deg);
+  }
+}
+
+@keyframes table-edge-in {
+  0%,
+  35% {
+    opacity: 0;
+  }
+  58%,
+  to {
+    opacity: 1;
+  }
 }
 
 .book {
@@ -66,21 +229,38 @@
 
 /* Lying flat on the table, it tilts up to face you; the separate properties keep the closed book's shift. */
 .pickUp {
-  animation: pick-up 1s cubic-bezier(0.2, 0.75, 0.25, 1) both;
+  transform-origin: 50% 100%;
+  animation: pick-up 2.2s cubic-bezier(0.4, 0.1, 0.3, 1) both;
 }
 
+/* Seen from above lying on the table, it tilts away with the table as the view comes down, then pops up to face you,
+   rocking a touch past upright before it settles (owner's call, 2026-12-18). */
 @keyframes pick-up {
   from {
     opacity: 0;
-    translate: 0 40px;
-    rotate: x 62deg;
-    scale: 0.9;
+    rotate: none;
+  }
+  8% {
+    opacity: 1;
+  }
+  27% {
+    rotate: none;
+  }
+  58% {
+    rotate: x 78deg;
+    translate: none;
+  }
+  74% {
+    translate: 0 -14px;
+  }
+  88% {
+    rotate: x -5deg;
+    translate: 0 -4px;
   }
   to {
     opacity: 1;
     translate: none;
     rotate: none;
-    scale: none;
   }
 }
 

@@ -64,6 +64,16 @@
   --cover-hinge: rgba(0, 0, 0, 0.28);
   --cover-hinge-soft: rgba(0, 0, 0, 0.05);
   --cover-sheen: rgba(255, 240, 200, 0.16);
+  /* The table the Members book is picked up from (owner's call, 2026-12-18): honey wood. */
+  --table-wood: #b98b5d;
+  --table-grain: rgba(92, 56, 24, 0.14);
+  --table-edge: #d2aa7c;
+  --table-front: #946a44;
+  /* The Members room behind the table (owner's call, 2026-12-18): a warm wall in lamp light, shaded at the edges. */
+  --wall-top: #efe5d4;
+  --wall-bottom: #e9dcc6;
+  --lamp-glow: rgba(255, 238, 205, 0.75);
+  --wall-shade: rgba(110, 80, 50, 0.16);
   --cover-text-shadow: rgba(0, 0, 0, 0.25);
   /* The menu as the Members book's cover (owner's pick, 2026-11-25): its text, gold frame and lit current page. */
   --cover-deep: #244a40;
