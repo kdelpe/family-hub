@@ -25,7 +25,7 @@ export function CloseAccountCard({ email, linked }: { email: string; linked: boo
   }, [open])
 
   return (
-    <section aria-labelledby="ca-title">
+    <section aria-labelledby="ca-title" className={sheet.danger}>
       <h2 id="ca-title" className={sheet.groupLabel}>
         Close account
       </h2>
@@ -154,7 +154,7 @@ function CloseForm({ email, linked, onCancel }: { email: string; linked: boolean
         </p>
       )}
       <div className={styles.actions}>
-        <button ref={submit} type="submit" aria-disabled={close.isPending || signInBusy || undefined} className={`pill ${styles.save}`}>
+        <button ref={submit} type="submit" aria-disabled={close.isPending || signInBusy || undefined} className={`pill ${styles.save} ${sheet.dangerButton}`}>
           Close my account
         </button>
         <button
@@ -177,6 +177,7 @@ function CloseForm({ email, linked, onCancel }: { email: string; linked: boolean
         yes={close.isPending ? 'Closing…' : 'Yes, close it'}
         no="Keep my account"
         busy={close.isPending}
+        danger
         onYes={() => close.mutate()}
         onCancel={() => setConfirming(false)}
         focusAfterClose={() => submit.current}

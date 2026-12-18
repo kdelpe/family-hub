@@ -11,6 +11,8 @@ type Props = {
   yes: string
   no: string
   busy: boolean
+  // For what can't be undone: the yes button turns red.
+  danger?: boolean
   error?: string
   onYes: () => void
   onCancel: () => void
@@ -18,7 +20,7 @@ type Props = {
   focusAfterClose?: () => HTMLElement | null
 }
 
-export function ConfirmDialog({ open, question, note, yes, no, busy, error, onYes, onCancel, focusAfterClose }: Props) {
+export function ConfirmDialog({ open, question, note, yes, no, busy, danger, error, onYes, onCancel, focusAfterClose }: Props) {
   const yesRef = useRef<HTMLButtonElement>(null)
   // Radix only returns focus to its own Trigger, which this doesn't use.
   const opener = useRef<Element | null>(null)
@@ -89,7 +91,7 @@ export function ConfirmDialog({ open, question, note, yes, no, busy, error, onYe
                     type="button"
                     onClick={() => live.current && !busy && onYes()}
                     aria-disabled={busy || undefined}
-                    className={`pill ${styles.yes}`}
+                    className={danger ? `pill ${styles.yes} ${styles.danger}` : `pill ${styles.yes}`}
                   >
                     {yes}
                   </button>

@@ -23,6 +23,11 @@
   --switch-off: #8a8070;
   --switch-knob: #ffffff;
   --warning-tint: #f6e3d4;
+  /* Actions that can't be undone, like closing an account. */
+  --danger: #a3352a;
+  --danger-hover: #852a21;
+  --on-danger: #ffffff;
+  --danger-border: #e3b5ad;
   /* The account picture's request count, like an unread count. */
   --notice: #b5532f;
   /* The date on each Events print, as written in ink on an album page. */
@@ -209,6 +214,10 @@
   --pill-cream: rgb(24 30 50 / 78%);
   --input-border: #5f6885;
   --warning-tint: #4b302b;
+  --danger: #f0998c;
+  --danger-hover: #f6b6ac;
+  --on-danger: #2a1512;
+  --danger-border: #7a3a33;
   --accent-hover: #bfe0d1;
   --avatar: #3a4260;
   --divider: rgb(255 255 255 / 12%);

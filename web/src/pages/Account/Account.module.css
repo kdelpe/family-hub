@@ -200,3 +200,30 @@
   font-size: 13px;
   color: var(--muted);
 }
+
+.danger .groupLabel,
+.danger .rowTitle,
+.danger .rowAction {
+  color: var(--danger);
+}
+
+.danger .rowTitle {
+  font-weight: 600;
+}
+
+.danger .sheet {
+  border-color: var(--danger-border);
+}
+
+.danger .dangerButton {
+  background: var(--danger);
+  color: var(--on-danger);
+}
+
+.danger .dangerButton:hover {
+  background: var(--danger-hover);
+}
+
+.danger .keepOrRemove input {
+  accent-color: var(--danger);
+}
