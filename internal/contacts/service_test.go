@@ -147,12 +147,73 @@ func TestOnRequestWaitsForALoginBeingTakenAway(t *testing.T) {
 	}
 }
 
+func TestOwnWritesWaitForAClosingAccount(t *testing.T) {
+	closes := map[string]string{
+		"closed":   `DELETE FROM users WHERE id = $1`,
+		"unlinked": `UPDATE users SET person_id = NULL WHERE id = $1`,
+	}
+	writes := map[string]func(ctx context.Context, svc *Service, me family.Viewer, maya, phone uuid.UUID) error{
+		"adding": func(ctx context.Context, svc *Service, me family.Viewer, maya, _ uuid.UUID) error {
+			_, err := svc.Create(ctx, me, maya, ContactInput{Kind: "address", Value: "Jacmel"})
+			return err
+		},
+		"editing": func(ctx context.Context, svc *Service, me family.Viewer, maya, phone uuid.UUID) error {
+			_, err := svc.Update(ctx, me, maya, phone, ContactPatch{Label: family.Opt[*string]{Set: true, Value: new("Mobile")}})
+			return err
+		},
+		"deleting": func(ctx context.Context, svc *Service, me family.Viewer, maya, phone uuid.UUID) error {
+			return svc.Delete(ctx, me, maya, phone)
+		},
+	}
+
+	for closeName, closeLogin := range closes {
+		for writeName, write := range writes {
+			t.Run(writeName+", login "+closeName, func(t *testing.T) {
+				svc, pool := newService(t)
+				maya := insertPerson(t, pool, "Maya")
+				login := linkLogin(t, pool, maya, "maya@example.com")
+				me := family.Viewer{UserID: login, PersonID: &maya}
+				phone, err := svc.Create(t.Context(), me, maya, ContactInput{Kind: "phone", Value: "+1 555 010 0000"})
+				require.NoError(t, err)
+				closing, err := pool.Begin(t.Context())
+				require.NoError(t, err)
+				t.Cleanup(func() { _ = closing.Rollback(context.Background()) })
+				_, err = closing.Exec(t.Context(), closeLogin, login)
+				require.NoError(t, err)
+				var closingPID int
+				require.NoError(t, closing.QueryRow(t.Context(), `SELECT pg_backend_pid()`).Scan(&closingPID))
+
+				done := make(chan error, 1)
+				go func() { done <- write(t.Context(), svc, me, maya, phone.ID) }()
+				require.Eventually(t, func() bool {
+					var blocked bool
+					require.NoError(t, pool.QueryRow(t.Context(), `SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid)))`, closingPID).Scan(&blocked))
+					return blocked
+				}, 5*time.Second, 10*time.Millisecond, "the write waits on the login's row")
+				require.NoError(t, closing.Commit(t.Context()))
+
+				wantErr := ErrNotYours
+				if closeName == "closed" {
+					wantErr = ErrLoginGone
+				}
+				require.ErrorIs(t, <-done, wantErr)
+				var rows int
+				require.NoError(t, pool.QueryRow(t.Context(), `SELECT count(*) FROM contact_methods WHERE label IS NULL`).Scan(&rows))
+				assert.Equal(t, 1, rows, "only the phone, unchanged")
+			})
+		}
+	}
+}
+
 func TestWrites(t *testing.T) {
 	svc, pool := newService(t)
 	maya, rosa, gone := insertPerson(t, pool, "Maya"), insertPerson(t, pool, "Rosa"), insertPerson(t, pool, "Gone")
 	_, err := pool.Exec(t.Context(), `UPDATE persons SET deleted_at = now() WHERE id = $1`, gone)
 	require.NoError(t, err)
-	me := family.Viewer{PersonID: &maya}
+	login := linkLogin(t, pool, maya, "maya@example.com")
+	_, err = pool.Exec(t.Context(), `UPDATE users SET disabled_at = now() WHERE id = $1`, login)
+	require.NoError(t, err)
+	me := family.Viewer{UserID: login, PersonID: &maya}
 	phone := ContactInput{Kind: "phone", Value: "+1 555 010 0000"}
 
 	created, err := svc.Create(t.Context(), me, maya, phone)
@@ -162,8 +223,9 @@ func TestWrites(t *testing.T) {
 	_, err = svc.Update(t.Context(), me, maya, created.ID, ContactPatch{
 		Label: family.Opt[*string]{Set: true, Value: new("Mobile")}, Visibility: family.Opt[string]{Set: true, Value: "on_request"},
 	})
-	require.ErrorIs(t, err, ErrInvalidContact, "Maya has no login yet, so nobody could answer")
-	linkLogin(t, pool, maya, "maya@example.com")
+	require.ErrorIs(t, err, ErrInvalidContact, "Maya's login is disabled, so nobody could answer")
+	_, err = pool.Exec(t.Context(), `UPDATE users SET disabled_at = NULL WHERE id = $1`, login)
+	require.NoError(t, err)
 	updated, err := svc.Update(t.Context(), me, maya, created.ID, ContactPatch{
 		Label: family.Opt[*string]{Set: true, Value: new("Mobile")}, Visibility: family.Opt[string]{Set: true, Value: "on_request"},
 	})
@@ -383,7 +445,7 @@ func TestDirectorySearchRules(t *testing.T) {
 func TestEditingKeepsALinkSavedUnderTheOlderRule(t *testing.T) {
 	svc, pool := newService(t)
 	maya := insertPerson(t, pool, "Maya")
-	me := family.Viewer{PersonID: &maya}
+	me := family.Viewer{UserID: linkLogin(t, pool, maya, "maya@example.com"), PersonID: &maya}
 	var id uuid.UUID
 	// A post link passed the looser check that came before profile links (§5.2).
 	err := pool.QueryRow(t.Context(), `INSERT INTO contact_methods (person_id, kind, platform, value, visibility)

@@ -139,6 +139,7 @@ func newServer(ctx context.Context, pool *pgxpool.Pool, mailer mail.Mailer, stor
 			Health:      handler.NewHealth(pool),
 			Auth:        handler.NewAuth(svc, resets, cookie),
 			EmailChange: handler.NewEmailChange(auth.NewEmailChanges(svc, mailer, cfg.BaseURL), cookie),
+			Account:     handler.NewAccount(auth.NewAccountClosures(svc, mailer), cookie),
 			Admin:       handler.NewAdmin(admin.NewUsers(pool, mailer, cfg.BaseURL)),
 			Family:      handler.NewFamily(familySvc),
 			Contacts:    handler.NewContacts(contacts.NewService(pool)),

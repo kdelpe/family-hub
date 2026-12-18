@@ -84,6 +84,31 @@ func (q *Queries) DeleteContact(ctx context.Context, arg DeleteContactParams) (i
 	return result.RowsAffected(), nil
 }
 
+const deletePersonContactRequests = `-- name: DeletePersonContactRequests :execrows
+DELETE FROM contact_requests WHERE person_id = $1
+`
+
+// Asked of a login that's gone: nobody is left to answer, and an old share mustn't show details added later.
+func (q *Queries) DeletePersonContactRequests(ctx context.Context, personID uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deletePersonContactRequests, personID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deletePersonContacts = `-- name: DeletePersonContacts :execrows
+DELETE FROM contact_methods WHERE person_id = $1
+`
+
+func (q *Queries) DeletePersonContacts(ctx context.Context, personID uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deletePersonContacts, personID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const directoryPersons = `-- name: DirectoryPersons :many
 SELECT p.id, p.first_name, p.last_name, p.nickname, p.side, p.avatar_media_id,
   EXISTS (SELECT 1 FROM users u WHERE u.person_id = p.id AND u.disabled_at IS NULL) AS has_account

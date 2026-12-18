@@ -130,7 +130,7 @@ func (s *Service) requestEmailChange(ctx context.Context, in ChangeEmailInput, n
 	}
 	defer func() { _ = tx.Rollback(context.Background()) }()
 	qtx := gen.New(tx)
-	if err := s.lockUnchanged(ctx, tx, qtx, found, in.UserID, session); err != nil {
+	if _, err := s.lockUnchanged(ctx, tx, qtx, found, in.UserID, session); err != nil {
 		return "", err
 	}
 	taken, err := qtx.EmailTaken(ctx, newEmail)

@@ -88,6 +88,17 @@ func (q *Queries) CreateInvitedUser(ctx context.Context, arg CreateInvitedUserPa
 	return id, err
 }
 
+const deleteUser = `-- name: DeleteUser :exec
+DELETE FROM users WHERE id = $1
+`
+
+// Closing an account (§5): its sessions, links, contact requests and reminder records go with it; what it made stays,
+// without its maker. The person it was linked to stays in the tree.
+func (q *Queries) DeleteUser(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteUser, id)
+	return err
+}
+
 const emailTaken = `-- name: EmailTaken :one
 SELECT EXISTS (SELECT 1 FROM users WHERE email = $1)
 `
@@ -397,6 +408,23 @@ func (q *Queries) LockUserLink(ctx context.Context, id uuid.UUID) (*uuid.UUID, e
 	return person_id, err
 }
 
+const personName = `-- name: PersonName :one
+SELECT first_name, last_name, nickname FROM persons WHERE id = $1 AND deleted_at IS NULL
+`
+
+type PersonNameRow struct {
+	FirstName string
+	LastName  *string
+	Nickname  *string
+}
+
+func (q *Queries) PersonName(ctx context.Context, id uuid.UUID) (PersonNameRow, error) {
+	row := q.db.QueryRow(ctx, personName, id)
+	var i PersonNameRow
+	err := row.Scan(&i.FirstName, &i.LastName, &i.Nickname)
+	return i, err
+}
+
 const recordLogin = `-- name: RecordLogin :one
 UPDATE users u
 SET last_login_at = now(), password_hash = coalesce($1, u.password_hash)
@@ -461,4 +489,31 @@ type SetUserPersonParams struct {
 func (q *Queries) SetUserPerson(ctx context.Context, arg SetUserPersonParams) error {
 	_, err := q.db.Exec(ctx, setUserPerson, arg.PersonID, arg.ID)
 	return err
+}
+
+const usableAdminEmailsExcept = `-- name: UsableAdminEmailsExcept :many
+SELECT email FROM users
+WHERE role = 'admin' AND disabled_at IS NULL AND password_hash IS NOT NULL AND id <> $1
+ORDER BY email
+`
+
+// Who's told of a closed account: admins who can sign in, other than the one closing it.
+func (q *Queries) UsableAdminEmailsExcept(ctx context.Context, id uuid.UUID) ([]string, error) {
+	rows, err := q.db.Query(ctx, usableAdminEmailsExcept, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var email string
+		if err := rows.Scan(&email); err != nil {
+			return nil, err
+		}
+		items = append(items, email)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

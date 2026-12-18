@@ -86,13 +86,6 @@ func (s *Service) PreviewLink(ctx context.Context, token string) (LinkPreview, e
 	return preview, nil
 }
 
-func FullName(first string, last *string) string {
-	if last == nil {
-		return first
-	}
-	return first + " " + *last
-}
-
 // usableToken finds a link that works now for one of purposes; using it re-checks under the user's row lock.
 func (s *Service) usableToken(ctx context.Context, token string, purposes ...string) (gen.GetUsableTokenRow, error) {
 	raw, ok := decodeToken(token)

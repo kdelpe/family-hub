@@ -164,7 +164,7 @@ func resolveSender(ctx context.Context, q *gen.Queries, sentBy uuid.UUID, fromPe
 		}
 		s.FromPersonID = nil
 	}
-	if adminPerson != nil && !samePerson(adminPerson, s.FromPersonID) {
+	if adminPerson != nil && !auth.SamePerson(adminPerson, s.FromPersonID) {
 		if s.approver, err = senderName(ctx, q, adminPerson); err != nil {
 			return sender{}, err
 		}

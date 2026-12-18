@@ -23,6 +23,7 @@ var (
 	ErrContactNotFound = errors.New("contact method not found")
 	ErrInvalidContact  = errors.New("invalid contact method")
 	ErrNotYours        = errors.New("members can change only their own contact methods")
+	ErrLoginGone       = errors.New("this login was closed")
 	ErrNotLinked       = errors.New("your login isn't linked to anyone in the tree yet")
 )
 
@@ -219,7 +220,7 @@ func (s *Service) Create(ctx context.Context, viewer family.Viewer, personID uui
 		return Contact{}, err
 	}
 	var created Contact
-	err := s.lockPerson(ctx, "create contact", personID, func(q *gen.Queries) error {
+	err := s.lockPerson(ctx, "create contact", viewer, personID, func(q *gen.Queries) error {
 		if err := checkRequestable(ctx, q, personID, c); err != nil {
 			return err
 		}
@@ -250,7 +251,7 @@ func (s *Service) Update(ctx context.Context, viewer family.Viewer, personID, id
 		return Contact{}, ErrNotYours
 	}
 	var updated Contact
-	err := s.lockPerson(ctx, "update contact", personID, func(q *gen.Queries) error {
+	err := s.lockPerson(ctx, "update contact", viewer, personID, func(q *gen.Queries) error {
 		row, err := q.GetContact(ctx, gen.GetContactParams{ID: id, PersonID: personID})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrContactNotFound
@@ -294,7 +295,7 @@ func (s *Service) Delete(ctx context.Context, viewer family.Viewer, personID, id
 	if !canSeeAll(viewer, personID) {
 		return ErrNotYours
 	}
-	return s.lockPerson(ctx, "delete contact", personID, func(q *gen.Queries) error {
+	return s.lockPerson(ctx, "delete contact", viewer, personID, func(q *gen.Queries) error {
 		n, err := q.DeleteContact(ctx, gen.DeleteContactParams{ID: id, PersonID: personID})
 		if err != nil {
 			return fmt.Errorf("delete contact: %w", err)
@@ -326,7 +327,7 @@ func checkRequestable(ctx context.Context, q *gen.Queries, personID uuid.UUID, c
 }
 
 // lockPerson runs fn in a transaction holding the person, so a delete can't land mid-write.
-func (s *Service) lockPerson(ctx context.Context, what string, personID uuid.UUID, fn func(q *gen.Queries) error) error {
+func (s *Service) lockPerson(ctx context.Context, what string, viewer family.Viewer, personID uuid.UUID, fn func(q *gen.Queries) error) error {
 	return s.tx(ctx, what, func(q *gen.Queries) error {
 		found, err := q.LockPersonForContacts(ctx, personID)
 		if err != nil {
@@ -335,8 +336,28 @@ func (s *Service) lockPerson(ctx context.Context, what string, personID uuid.UUI
 		if !found {
 			return family.ErrPersonNotFound
 		}
+		if viewer.PersonID != nil && *viewer.PersonID == personID {
+			if err := stillLinked(ctx, q, viewer.UserID, personID); err != nil {
+				return err
+			}
+		}
 		return fn(q)
 	})
+}
+
+// stillLinked holds the login until the commit, so a closing account either waits for this write and removes
+// what it added, or has already gone and this write is refused. Person, then login: the order requests use.
+func stillLinked(ctx context.Context, q *gen.Queries, userID, personID uuid.UUID) error {
+	linked, err := q.LockUserLink(ctx, userID)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return ErrLoginGone
+	case err != nil:
+		return fmt.Errorf("lock login: %w", err)
+	case linked == nil || *linked != personID:
+		return ErrNotYours
+	}
+	return nil
 }
 
 // read runs fn on one snapshot, so the person check and the rows agree.

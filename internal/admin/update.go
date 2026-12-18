@@ -13,11 +13,6 @@ import (
 	"github.com/kdelpe/family-hub/internal/mail"
 )
 
-const (
-	// Serializes the changes that can remove an enabled admin, so two can't each leave the other as the last.
-	lastAdminLockKey = 7_004_001
-)
-
 var (
 	ErrUserNotFound        = errors.New("user not found")
 	ErrNoChanges           = errors.New("nothing to change")
@@ -90,7 +85,7 @@ func (s *Users) update(ctx context.Context, in UpdateInput, email string) (Accou
 	}
 	// A new email clears the credentials too, so it also takes away an admin who can sign in.
 	if locked.Role == auth.RoleAdmin && locked.DisabledAt == nil && locked.SetUp && (role != auth.RoleAdmin || disabled || emailChanged) {
-		if err := requireAnotherAdmin(ctx, tx, q); err != nil {
+		if err := auth.RequireAnotherAdmin(ctx, tx, q, ErrLastAdmin); err != nil {
 			return Account{}, err
 		}
 	}
@@ -107,7 +102,7 @@ func (s *Users) update(ctx context.Context, in UpdateInput, email string) (Accou
 			return Account{}, fmt.Errorf("set role and disabled: %w", err)
 		}
 	}
-	if in.SetPerson && !samePerson(in.PersonID, locked.PersonID) {
+	if in.SetPerson && !auth.SamePerson(in.PersonID, locked.PersonID) {
 		if err := linkPerson(ctx, q, in.ID, in.PersonID); err != nil {
 			return Account{}, err
 		}
@@ -158,25 +153,6 @@ func linkPerson(ctx context.Context, q *gen.Queries, userID uuid.UUID, personID 
 	}
 	if err != nil {
 		return fmt.Errorf("link person: %w", err)
-	}
-	return nil
-}
-
-func samePerson(a, b *uuid.UUID) bool {
-	return (a == nil && b == nil) || (a != nil && b != nil && *a == *b)
-}
-
-func requireAnotherAdmin(ctx context.Context, tx pgx.Tx, q *gen.Queries) error {
-	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, int64(lastAdminLockKey)); err != nil {
-		return fmt.Errorf("lock admins: %w", err)
-	}
-	// Counted after the lock, so it sees a change that held it before.
-	admins, err := q.CountUsableAdmins(ctx)
-	if err != nil {
-		return fmt.Errorf("count admins: %w", err)
-	}
-	if admins <= 1 {
-		return ErrLastAdmin
 	}
 	return nil
 }

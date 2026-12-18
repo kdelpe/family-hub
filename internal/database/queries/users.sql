@@ -101,3 +101,17 @@ SELECT p.first_name FROM users u JOIN persons p ON p.id = u.person_id AND p.dele
 -- Keeps the password, unlike ChangeEmail: the person proved it and confirmed the new address (§5).
 -- name: ChangeOwnEmail :exec
 UPDATE users SET email = @email, email_stop_token = gen_random_uuid() WHERE id = @id;
+
+-- Closing an account (§5): its sessions, links, contact requests and reminder records go with it; what it made stays,
+-- without its maker. The person it was linked to stays in the tree.
+-- name: DeleteUser :exec
+DELETE FROM users WHERE id = @id;
+
+-- Who's told of a closed account: admins who can sign in, other than the one closing it.
+-- name: UsableAdminEmailsExcept :many
+SELECT email FROM users
+WHERE role = 'admin' AND disabled_at IS NULL AND password_hash IS NOT NULL AND id <> @id
+ORDER BY email;
+
+-- name: PersonName :one
+SELECT first_name, last_name, nickname FROM persons WHERE id = @id AND deleted_at IS NULL;

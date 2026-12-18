@@ -69,3 +69,10 @@ RETURNING id, kind, platform, label, value, visibility;
 
 -- name: DeleteContact :execrows
 DELETE FROM contact_methods WHERE id = @id AND person_id = @person_id;
+
+-- name: DeletePersonContacts :execrows
+DELETE FROM contact_methods WHERE person_id = @person_id;
+
+-- Asked of a login that's gone: nobody is left to answer, and an old share mustn't show details added later.
+-- name: DeletePersonContactRequests :execrows
+DELETE FROM contact_requests WHERE person_id = @person_id;

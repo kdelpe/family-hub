@@ -135,24 +135,24 @@ func (s *Service) checkCurrentPassword(ctx context.Context, q *gen.Queries, user
 }
 
 // lockUnchanged locks the user and checks nothing changed since found was read and the session is still live.
-func (s *Service) lockUnchanged(ctx context.Context, tx pgx.Tx, qtx *gen.Queries, found gen.GetUserPasswordRow, userID uuid.UUID, session gen.SessionActiveParams) error {
+func (s *Service) lockUnchanged(ctx context.Context, tx pgx.Tx, qtx *gen.Queries, found gen.GetUserPasswordRow, userID uuid.UUID, session gen.SessionActiveParams) (gen.LockUserRow, error) {
 	// A reset, email change or disable that committed since the verify wins.
 	locked, err := s.lockUser(ctx, tx, qtx, userID)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
-		return ErrNoSession
+		return locked, ErrNoSession
 	case err != nil:
-		return err
+		return locked, err
 	case locked.DisabledAt != nil:
-		return ErrNoSession
+		return locked, ErrNoSession
 	case locked.Email != found.Email || locked.PasswordChangedAt == nil || !locked.PasswordChangedAt.Equal(*found.PasswordChangedAt):
-		return errCredentialsChanged
+		return locked, errCredentialsChanged
 	}
 	// Signed out or expired since the session gate.
 	if err := activeOrNoSession(qtx.LockActiveSession(ctx, gen.LockActiveSessionParams(session))); err != nil {
-		return err
+		return locked, err
 	}
-	return activeOrNoSession(qtx.SessionActive(ctx, session))
+	return locked, activeOrNoSession(qtx.SessionActive(ctx, session))
 }
 
 func (s *Service) changePassword(ctx context.Context, in ChangePasswordInput, session gen.SessionActiveParams) error {
@@ -174,7 +174,7 @@ func (s *Service) changePassword(ctx context.Context, in ChangePasswordInput, se
 	}
 	defer func() { _ = tx.Rollback(context.Background()) }()
 	qtx := gen.New(tx)
-	if err := s.lockUnchanged(ctx, tx, qtx, found, in.UserID, session); err != nil {
+	if _, err := s.lockUnchanged(ctx, tx, qtx, found, in.UserID, session); err != nil {
 		return err
 	}
 	if err := qtx.SetPassword(ctx, gen.SetPasswordParams{ID: in.UserID, PasswordHash: hash}); err != nil {

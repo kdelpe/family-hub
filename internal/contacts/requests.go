@@ -64,7 +64,7 @@ func (s *Service) Ask(ctx context.Context, viewer family.Viewer, personID uuid.U
 	}
 	var status string
 	// The person and their login are held, so a delete or disable can't land between the checks and the insert.
-	err := s.lockPerson(ctx, "ask for contact", personID, func(q *gen.Queries) error {
+	err := s.lockPerson(ctx, "ask for contact", viewer, personID, func(q *gen.Queries) error {
 		answerable, err := q.PersonHasLogin(ctx, &personID)
 		if err != nil {
 			return fmt.Errorf("check login: %w", err)
