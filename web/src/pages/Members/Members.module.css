@@ -29,6 +29,20 @@
   line-height: normal;
 }
 
+/* The area the page sits in, behind the account row too: here the book is in a room, lit by a lamp over the table,
+   in place of the site's sky band. */
+:has(> .main) {
+  background:
+    radial-gradient(ellipse 50% 42% at 50% 60%, var(--lamp-glow), transparent 72%),
+    radial-gradient(ellipse 85% 75% at 50% 52%, transparent 55%, var(--wall-shade)),
+    linear-gradient(to bottom, var(--wall-top), var(--wall-bottom));
+}
+
+:has(> .main)::before,
+:has(> .main)::after {
+  display: none;
+}
+
 /* ---- The book ---- */
 
 /* Room on the right for the letter tabs, which stick out of the book. */
