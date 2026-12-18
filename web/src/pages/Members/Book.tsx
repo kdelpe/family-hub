@@ -177,8 +177,9 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
 
   // Arriving, the closed book is picked up off the table before it opens (owner's call); not with motion paused.
   const [pickUp, setPickUp] = useState(!reduced && !paused && stop === 0)
-  // Reduced motion coming on cancels it for good, so turning it off later can't replay it on another page.
-  if (pickUp && reduced) {
+  // Reduced motion or Pause motion coming on cancels it for good, so turning it off later can't replay it on another
+  // page; so does a turn (a key pressed meanwhile), which then plays on the book standing up.
+  if (pickUp && (reduced || paused || turn)) {
     setPickUp(false)
   }
   // Until it opens itself, the line saying how to open it is kept out of sight (owner's call); it's there for a cover
@@ -198,6 +199,8 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
         flipTo(1)
       }
       setArriving(false)
+      // In case its animation never ended (canceled), which would leave the book closed to presses.
+      setPickUp(false)
     }
   })
   useEffect(() => {
