@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 
-import { closeAccount, endSession, onSessionEnded, sessionGeneration } from '../../api/auth'
+import { closeAccount, endSession, onSessionEnded, sameSession, sessionGeneration } from '../../api/auth'
 import { ApiError } from '../../api/client'
 import { ConfirmDialog } from '../../components/ConfirmDialog/ConfirmDialog'
 import { PasswordInput } from '../../components/PasswordInput/PasswordInput'
@@ -77,11 +77,17 @@ function CloseForm({ email, linked, onCancel }: { email: string; linked: boolean
     mutationKey: signInKey,
     mutationFn: () => closeAccount(current, removeContacts),
     onMutate: sessionGeneration,
-    // The login is gone. Off this page first, so the shell isn't left to refetch as nobody.
-    onSuccess: async () => {
+    // The login is gone. Off this page first, so the shell isn't left to refetch as nobody. Someone signed in
+    // from another tab meanwhile has the page and the data now, so a late answer leaves them alone.
+    onSuccess: async (_data, _variables, since) => {
+      if (!sameSession(since)) {
+        return
+      }
       const notice: SignInNotice = { notice: 'closed', email: '' }
       await navigate('/auth/login', { replace: true, state: notice })
-      endSession(queryClient)
+      if (sameSession(since)) {
+        endSession(queryClient)
+      }
     },
     onError: (error, variables, since) => {
       setConfirming(false)

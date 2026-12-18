@@ -5,7 +5,7 @@ import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { authKeys, type User } from '../../api/auth'
+import { authKeys, startSession, type User } from '../../api/auth'
 import { type ContactMethod, contactKeys, contactRequestKeys } from '../../api/contacts'
 import { type Person, personKeys } from '../../api/persons'
 import { AccountMenu } from '../../app/AccountMenu'
@@ -321,6 +321,30 @@ describe('MyProfile', () => {
     expect(JSON.parse(fetch.mock.calls.at(-1)![1]!.body as string)).toEqual({ current_password: 'not it', remove_contacts: true })
     expect(router.state.location.state).toEqual({ notice: 'closed', email: '' })
     expect(client.getQueryData(personKeys.one('maya'))).toBeUndefined()
+  })
+
+  it('leaves alone whoever signed in from another tab while the account was closing', async () => {
+    const { fetch, client, router } = renderPage({}, {}, maya, <Account />)
+    const answer = fetch.getMockImplementation()!
+    let finish: () => void = () => {}
+    fetch.mockImplementation((url, init) =>
+      url === '/api/auth/account/close'
+        ? new Promise<Response>((resolve) => (finish = () => resolve(new Response(null, { status: 204 }))))
+        : answer(url, init),
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close my account' }))
+    fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'mine' } })
+    fireEvent.click(within(screen.getByRole('form', { name: 'Close my account' })).getByRole('button', { name: 'Close my account' }))
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Yes, close it' }))
+    await vi.waitFor(() => expect(sent(fetch, 'POST', '/api/auth/account/close')).toBeDefined())
+    const rosa: User = { id: 'r', email: 'rosa@example.com', role: 'member', person_id: null }
+    act(() => startSession(client, rosa))
+    await act(async () => finish())
+    await settled(client)
+
+    expect(router.state.location.pathname).toBe('/profile')
+    expect(client.getQueryData(authKeys.me)).toEqual(rosa)
   })
 
   it('says why the last admin can’t close, and offers no contact choice to a login linked to no one', async () => {
