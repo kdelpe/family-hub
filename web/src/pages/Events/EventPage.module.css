@@ -84,9 +84,47 @@
   box-shadow: none;
 }
 
+.opens {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+
+.opens video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+
 .coverPhoto {
+  height: 100%;
+}
+
+/* Marks a video among the prints; it plays in the viewer. */
+.plays {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--scrim);
+  color: var(--on-accent);
+}
+
+.coverPhoto img,
+.coverPhoto video {
   width: 100%;
   height: 100%;
+  aspect-ratio: auto;
   object-fit: cover;
 }
 

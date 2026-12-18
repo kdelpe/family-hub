@@ -6,7 +6,8 @@ import { eventsQuery, type FamilyEvent } from '../../api/events'
 import { year } from '../../lib/dates'
 import { errorMessage } from '../../lib/errorMessage'
 import { useSignedIn } from '../../lib/useSignedIn'
-import { Album, AlbumCover, InThesePhotos, useAlbum } from './Album'
+import { Album, AlbumCover, InThesePhotos, useAlbum, useRefreshOnError } from './Album'
+import { Viewer } from './Viewer'
 import { usePendingRemovals } from './pendingRemovals'
 import { whenItHappened } from './whenItHappened'
 import styles from './EventPage.module.css'
@@ -27,6 +28,7 @@ export function EventPage() {
   const older = list[at + 1]
   // At once with the events, not after: the album answers 404 for one that isn't there.
   const album = useAlbum(id || null)
+  const refreshAlbum = useRefreshOnError(album, id)
 
   // Newer and Older sit at the bottom; the next event starts at its top, and so does Tab from a followed link,
   // including one that's gone because the next event is at an end of the timeline (focus then falls to the body).
@@ -67,6 +69,14 @@ export function EventPage() {
             </div>
             <Album key={event.id} eventID={event.id} title={event.title} album={album} admin={admin} />
           </article>
+          <Viewer
+            eventID={event.id}
+            title={event.title}
+            items={album.data ?? []}
+            loaded={album.data !== undefined}
+            admin={admin}
+            onBroken={refreshAlbum}
+          />
           {(newer || older) && (
             <nav aria-label="Other events" className={styles.nav}>
               <Neighbor event={newer} label="‹ Newer" />

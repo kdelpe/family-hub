@@ -93,3 +93,9 @@ export async function uploadAvatar(personID: string, picture: Blob, side: number
 
 export const removeAvatar = (personID: string) =>
   api<void>('DELETE', `/persons/${encodeURIComponent(personID)}/avatar`)
+
+// Only what's sent changes; person_ids replaces everyone tagged. Answers with the photo, without its link.
+export const updateMedia = (id: string, body: { caption?: string | null; person_ids?: string[] }) =>
+  api<Omit<AlbumItem, 'url'>>('PATCH', `/media/${encodeURIComponent(id)}`, { body })
+
+export const deleteMedia = (id: string) => api<void>('DELETE', `/media/${encodeURIComponent(id)}`)
