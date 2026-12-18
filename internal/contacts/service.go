@@ -23,6 +23,7 @@ var (
 	ErrContactNotFound = errors.New("contact method not found")
 	ErrInvalidContact  = errors.New("invalid contact method")
 	ErrNotYours        = errors.New("members can change only their own contact methods")
+	ErrLoginGone       = errors.New("this login was closed")
 	ErrNotLinked       = errors.New("your login isn't linked to anyone in the tree yet")
 )
 
@@ -350,7 +351,7 @@ func stillLinked(ctx context.Context, q *gen.Queries, userID, personID uuid.UUID
 	linked, err := q.LockUserLink(ctx, userID)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
-		return ErrNotYours
+		return ErrLoginGone
 	case err != nil:
 		return fmt.Errorf("lock login: %w", err)
 	case linked == nil || *linked != personID:

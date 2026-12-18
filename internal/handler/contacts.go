@@ -332,6 +332,8 @@ func (c *Contacts) fail(w http.ResponseWriter, r *http.Request, err error, what 
 		httpx.Error(w, http.StatusConflict, "conflict", err.Error())
 	case errors.Is(err, family.ErrPersonNotFound), errors.Is(err, contacts.ErrContactNotFound), errors.Is(err, contacts.ErrRequestNotFound):
 		httpx.Error(w, http.StatusNotFound, "not_found", err.Error())
+	case errors.Is(err, contacts.ErrLoginGone):
+		unauthorized(w)
 	case errors.Is(err, contacts.ErrNotYours), errors.Is(err, contacts.ErrNotLinked):
 		httpx.Error(w, http.StatusForbidden, "forbidden", err.Error())
 	case errors.Is(err, auth.ErrBusy):

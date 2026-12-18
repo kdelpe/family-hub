@@ -83,9 +83,25 @@ func (s *Service) closeAccount(ctx context.Context, in CloseAccountInput, sessio
 	}
 	defer func() { _ = tx.Rollback(context.Background()) }()
 	qtx := gen.New(tx)
+	// Person, then login, the order contact writes take: deleting the login also locks the people it made.
+	before, err := qtx.GetUser(ctx, in.UserID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return closedAccount{}, ErrNoSession
+	}
+	if err != nil {
+		return closedAccount{}, fmt.Errorf("get user: %w", err)
+	}
+	if before.PersonID != nil {
+		if _, err := qtx.LockPersonForContacts(ctx, *before.PersonID); err != nil {
+			return closedAccount{}, fmt.Errorf("lock person: %w", err)
+		}
+	}
 	locked, err := s.lockUnchanged(ctx, tx, qtx, found, in.UserID, session)
 	if err != nil {
 		return closedAccount{}, err
+	}
+	if !samePerson(before.PersonID, locked.PersonID) {
+		return closedAccount{}, ErrBusy
 	}
 	if locked.Role == RoleAdmin {
 		if err := RequireAnotherAdmin(ctx, tx, qtx, ErrLastAdmin); err != nil {
@@ -126,12 +142,14 @@ func (s *Service) closeAccount(ctx context.Context, in CloseAccountInput, sessio
 }
 
 func (c *AccountClosures) tellAdmins(ctx context.Context, closed closedAccount) {
-	removed := "Their sign-in was removed"
-	if closed.removedContacts {
-		removed = "Their sign-in and contact details were removed"
-	}
-	if closed.inTree {
-		removed = "Their place in the family tree stays; t" + removed[1:]
+	var removed string
+	switch {
+	case closed.inTree && closed.removedContacts:
+		removed = "Their place in the family tree stays; their sign-in and contact details were removed"
+	case closed.inTree:
+		removed = "Their place in the family tree stays; their sign-in was removed"
+	default:
+		removed = "Their sign-in was removed"
 	}
 	body := fmt.Sprintf(closedBody, closed.name, removed)
 	var wg sync.WaitGroup
@@ -139,7 +157,7 @@ func (c *AccountClosures) tellAdmins(ctx context.Context, closed closedAccount) 
 		wg.Go(func() {
 			sendCtx, cancel := context.WithTimeout(ctx, adminMailTimeout)
 			defer cancel()
-			if err := c.mailer.Send(sendCtx, mail.Message{To: to, Subject: fmt.Sprintf(closedSubject, shortened(closed.name, maxSubjectName)), Body: body}); err != nil {
+			if err := c.mailer.Send(sendCtx, mail.Message{To: to, Subject: fmt.Sprintf(closedSubject, mail.Shortened(closed.name, maxSubjectName)), Body: body}); err != nil {
 				zerolog.Ctx(ctx).Error().Err(err).Msg("tell an admin of a closed account")
 			}
 		})
@@ -147,10 +165,6 @@ func (c *AccountClosures) tellAdmins(ctx context.Context, closed closedAccount) 
 	wg.Wait()
 }
 
-func shortened(s string, maxRunes int) string {
-	r := []rune(s)
-	if len(r) <= maxRunes {
-		return s
-	}
-	return string(r[:maxRunes-1]) + "…"
+func samePerson(a, b *uuid.UUID) bool {
+	return (a == nil && b == nil) || (a != nil && b != nil && *a == *b)
 }

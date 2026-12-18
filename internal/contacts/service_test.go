@@ -190,7 +190,11 @@ func TestOwnWritesWaitForAClosingAccount(t *testing.T) {
 				}, 5*time.Second, 10*time.Millisecond, "the write waits on the login's row")
 				require.NoError(t, closing.Commit(t.Context()))
 
-				require.ErrorIs(t, <-done, ErrNotYours)
+				wantErr := ErrNotYours
+				if closeName == "closed" {
+					wantErr = ErrLoginGone
+				}
+				require.ErrorIs(t, <-done, wantErr)
 				var rows int
 				require.NoError(t, pool.QueryRow(t.Context(), `SELECT count(*) FROM contact_methods WHERE label IS NULL`).Scan(&rows))
 				assert.Equal(t, 1, rows, "only the phone, unchanged")

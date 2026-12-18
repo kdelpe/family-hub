@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
@@ -142,4 +143,39 @@ func TestALongNameStillFitsTheSubject(t *testing.T) {
 	assert.LessOrEqual(t, utf8.RuneCountInString(sent.Subject), 200, "the mail's limit")
 	assert.True(t, strings.HasSuffix(sent.Subject, "… closed their family hub account"), sent.Subject)
 	assert.Contains(t, sent.Body, name, "the body keeps the whole name")
+}
+
+// A contact write holds the person, then the login. The close must take them in that order too, or the two
+// deadlock: deleting the login also clears created_by on the person it made.
+func TestClosingWaitsForAContactWriteOnTheirPerson(t *testing.T) {
+	svc, pool, userID := withTestUser(t)
+	this, err := NewSessions(pool).Create(t.Context(), userID, "this device")
+	require.NoError(t, err)
+	var personID uuid.UUID
+	require.NoError(t, pool.QueryRow(t.Context(), `INSERT INTO persons (first_name, created_by) VALUES ('Odile', $1) RETURNING id`, userID).Scan(&personID))
+	_, err = pool.Exec(t.Context(), `UPDATE users SET person_id = $1 WHERE id = $2`, personID, userID)
+	require.NoError(t, err)
+	write, err := pool.Begin(t.Context())
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = write.Rollback(context.Background()) })
+	_, err = write.Exec(t.Context(), `SELECT 1 FROM persons WHERE id = $1 FOR NO KEY UPDATE`, personID)
+	require.NoError(t, err)
+
+	done := make(chan error, 1)
+	go func() {
+		done <- NewAccountClosures(svc, mailmocks.NewMailer(t)).Close(t.Context(), CloseAccountInput{
+			UserID: userID, SessionToken: this, CurrentPassword: testPassword, RemoveContacts: true,
+		})
+	}()
+	require.Eventually(t, func() bool {
+		return count(t, pool, `SELECT count(*) FROM pg_locks WHERE NOT granted`) > 0
+	}, 5*time.Second, 10*time.Millisecond, "the close waits on the person")
+	_, err = write.Exec(t.Context(), `SELECT 1 FROM users WHERE id = $1 FOR SHARE`, userID)
+	require.NoError(t, err, "the write still gets the login")
+	_, err = write.Exec(t.Context(), `INSERT INTO contact_methods (person_id, kind, value, visibility) VALUES ($1, 'phone', '+1 555 010 0000', 'hidden')`, personID)
+	require.NoError(t, err)
+	require.NoError(t, write.Commit(t.Context()))
+
+	require.NoError(t, <-done)
+	assert.Zero(t, count(t, pool, `SELECT count(*) FROM contact_methods`), "removed with the rest")
 }

@@ -46,14 +46,14 @@ func compose(baseURL string, loc *time.Location, to recipient, n news) (mail.Mes
 	switch len(birthdays) {
 	case 0:
 	case 1:
-		subject = append(subject, clip(birthdays[0].first)+"’s birthday is today")
+		subject = append(subject, mail.Shortened(birthdays[0].first, maxSubjectPart)+"’s birthday is today")
 	default:
 		subject = append(subject, fmt.Sprintf("%d birthdays are today", len(birthdays)))
 	}
 	switch len(n.events) {
 	case 0:
 	case 1:
-		subject = append(subject, clip(n.events[0].title)+" is a week away")
+		subject = append(subject, mail.Shortened(n.events[0].title, maxSubjectPart)+" is a week away")
 	default:
 		subject = append(subject, fmt.Sprintf("%d events are a week away", len(n.events)))
 	}
@@ -136,14 +136,6 @@ func joinAnd(names []string) string {
 		return names[0]
 	}
 	return strings.Join(names[:len(names)-1], ", ") + " and " + names[len(names)-1]
-}
-
-func clip(s string) string {
-	r := []rune(s)
-	if len(r) <= maxSubjectPart {
-		return s
-	}
-	return string(r[:maxSubjectPart-1]) + "…"
 }
 
 // askedOn adds the year to a request from another year, so a long wait doesn't read as a recent one.
