@@ -116,7 +116,7 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, patch Patch) (Media,
 	return media, nil
 }
 
-// Delete takes a photo out of its event's album; its bucket objects go after the grace period (§9.3).
+// Delete takes a photo out of its event's album; its bucket objects go at the next cleanup, within the hour (§9.3).
 func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 	return s.write(ctx, "delete media", func(q *gen.Queries) error {
 		if err := lockEventMedia(ctx, q, id); err != nil {

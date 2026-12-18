@@ -407,15 +407,10 @@ func (q *Queries) MarkAbandonedUploads(ctx context.Context, before time.Time) (i
 
 const mediaToPurge = `-- name: MediaToPurge :many
 SELECT id, storage_key, variants FROM media
-WHERE status = 'failed' OR deleted_at < $1
+WHERE status = 'failed' OR deleted_at IS NOT NULL
 ORDER BY random()
-LIMIT $2
+LIMIT $1
 `
-
-type MediaToPurgeParams struct {
-	DeletedBefore *time.Time
-	MaxRows       int32
-}
 
 type MediaToPurgeRow struct {
 	ID         uuid.UUID
@@ -423,10 +418,10 @@ type MediaToPurgeRow struct {
 	Variants   []byte
 }
 
-// Failed uploads at once; deleted photos only after the grace period (§9.3). In random order, so rows whose
-// objects keep refusing to go can't hold the rest back run after run.
-func (q *Queries) MediaToPurge(ctx context.Context, arg MediaToPurgeParams) ([]MediaToPurgeRow, error) {
-	rows, err := q.db.Query(ctx, mediaToPurge, arg.DeletedBefore, arg.MaxRows)
+// Failed uploads and deleted photos, kept no longer (owner, 2026-12-18). In random order, so rows whose objects
+// keep refusing to go can't hold the rest back run after run.
+func (q *Queries) MediaToPurge(ctx context.Context, maxRows int32) ([]MediaToPurgeRow, error) {
+	rows, err := q.db.Query(ctx, mediaToPurge, maxRows)
 	if err != nil {
 		return nil, err
 	}
@@ -457,17 +452,12 @@ func (q *Queries) PersonExists(ctx context.Context, id uuid.UUID) (bool, error) 
 }
 
 const purgeMedia = `-- name: PurgeMedia :exec
-DELETE FROM media WHERE id = $1 AND (status = 'failed' OR deleted_at < $2)
+DELETE FROM media WHERE id = $1 AND (status = 'failed' OR deleted_at IS NOT NULL)
 `
 
-type PurgeMediaParams struct {
-	ID            uuid.UUID
-	DeletedBefore *time.Time
-}
-
 // Only once its bucket objects are gone; the same test again, in case it changed since it was listed.
-func (q *Queries) PurgeMedia(ctx context.Context, arg PurgeMediaParams) error {
-	_, err := q.db.Exec(ctx, purgeMedia, arg.ID, arg.DeletedBefore)
+func (q *Queries) PurgeMedia(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, purgeMedia, id)
 	return err
 }
 
@@ -503,7 +493,7 @@ const softDeleteMedia = `-- name: SoftDeleteMedia :exec
 UPDATE media SET deleted_at = now() WHERE id = $1 AND deleted_at IS NULL
 `
 
-// A replaced or removed picture; its bucket objects go after the grace period (§9.3).
+// A replaced or removed picture; its bucket objects go at the next cleanup (§9.3).
 func (q *Queries) SoftDeleteMedia(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.Exec(ctx, softDeleteMedia, id)
 	return err
