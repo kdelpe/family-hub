@@ -11,7 +11,6 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/kdelpe/family-hub/internal/database/gen"
-	"github.com/kdelpe/family-hub/internal/mail"
 )
 
 const (
@@ -85,24 +84,6 @@ func (s *Service) PreviewLink(ctx context.Context, token string) (LinkPreview, e
 		preview.FromName = new(FullName(*names.FromFirstName, names.FromLastName))
 	}
 	return preview, nil
-}
-
-func FullName(first string, last *string) string {
-	if last == nil {
-		return first
-	}
-	return first + " " + *last
-}
-
-// DisplayName is how the app writes a name in a line of text: Jean-Robert Pluviose “Ti Bob”.
-func DisplayName(first string, last, nickname *string) string {
-	name := mail.OneLine(FullName(first, last))
-	if nickname != nil {
-		if n := mail.OneLine(*nickname); n != "" {
-			name += " “" + n + "”"
-		}
-	}
-	return name
 }
 
 // usableToken finds a link that works now for one of purposes; using it re-checks under the user's row lock.

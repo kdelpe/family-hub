@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -15,14 +16,12 @@ import (
 )
 
 const (
-	// Serializes every change that could leave no admin who can sign in (Members & invites, closing).
-	lastAdminLockKey = 7_004_001
-	// For all the admin emails together, so a slow mail server can't hold the answer once per admin.
-	adminMailTimeout = 20 * time.Second
+	// Each admin's email, all sent at once, so a slow mail server holds the answer this long at most.
+	adminMailTimeout = 10 * time.Second
 	closedSubject    = "%s closed their family hub account"
 	closedBody       = `Bonjou,
 
-%s closed their account on the family hub. Their place in the family tree stays; %s.
+%s closed their account on the family hub. %s.
 
 To welcome them back, invite them again from Members & invites.
 `
@@ -51,6 +50,7 @@ func NewAccountClosures(svc *Service, mailer mail.Mailer) *AccountClosures {
 
 type closedAccount struct {
 	name            string
+	inTree          bool
 	removedContacts bool
 	admins          []string
 }
@@ -66,9 +66,7 @@ func (c *AccountClosures) Close(ctx context.Context, in CloseAccountInput) error
 	if err != nil {
 		return err
 	}
-	mailCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), adminMailTimeout)
-	defer cancel()
-	c.tellAdmins(mailCtx, closed)
+	c.tellAdmins(context.WithoutCancel(ctx), closed)
 	return nil
 }
 
@@ -101,6 +99,7 @@ func (s *Service) closeAccount(ctx context.Context, in CloseAccountInput, sessio
 			return closedAccount{}, fmt.Errorf("get linked person: %w", err)
 		default:
 			closed.name = DisplayName(person.FirstName, person.LastName, person.Nickname)
+			closed.inTree = true
 		}
 		if _, err := qtx.DeletePersonContactRequests(ctx, *locked.PersonID); err != nil {
 			return closedAccount{}, fmt.Errorf("delete contact requests: %w", err)
@@ -125,30 +124,23 @@ func (s *Service) closeAccount(ctx context.Context, in CloseAccountInput, sessio
 }
 
 func (c *AccountClosures) tellAdmins(ctx context.Context, closed closedAccount) {
-	removed := "their sign-in was removed"
+	removed := "Their sign-in was removed"
 	if closed.removedContacts {
-		removed = "their sign-in and contact details were removed"
+		removed = "Their sign-in and contact details were removed"
+	}
+	if closed.inTree {
+		removed = "Their place in the family tree stays; t" + removed[1:]
 	}
 	body := fmt.Sprintf(closedBody, closed.name, removed)
+	var wg sync.WaitGroup
 	for _, to := range closed.admins {
-		if err := c.mailer.Send(ctx, mail.Message{To: to, Subject: fmt.Sprintf(closedSubject, closed.name), Body: body}); err != nil {
-			zerolog.Ctx(ctx).Error().Err(err).Msg("tell an admin of a closed account")
-		}
+		wg.Go(func() {
+			sendCtx, cancel := context.WithTimeout(ctx, adminMailTimeout)
+			defer cancel()
+			if err := c.mailer.Send(sendCtx, mail.Message{To: to, Subject: fmt.Sprintf(closedSubject, closed.name), Body: body}); err != nil {
+				zerolog.Ctx(ctx).Error().Err(err).Msg("tell an admin of a closed account")
+			}
+		})
 	}
-}
-
-// RequireAnotherAdmin answers refusal when a change would leave no admin who can sign in; call it inside tx.
-func RequireAnotherAdmin(ctx context.Context, tx pgx.Tx, q *gen.Queries, refusal error) error {
-	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, int64(lastAdminLockKey)); err != nil {
-		return fmt.Errorf("lock admins: %w", err)
-	}
-	// Counted after the lock, so it sees a change that held it before.
-	admins, err := q.CountUsableAdmins(ctx)
-	if err != nil {
-		return fmt.Errorf("count admins: %w", err)
-	}
-	if admins <= 1 {
-		return refusal
-	}
-	return nil
+	wg.Wait()
 }

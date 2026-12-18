@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 
 	"github.com/google/uuid"
@@ -43,13 +44,15 @@ func TestCloseAccount(t *testing.T) {
 	}{
 		{name: "a member closes, keeping their contacts on file", setup: []string{linked, otherAdmin, asked}, current: testPassword,
 			wantMailTo: []string{"admin@example.com"}, wantContacts: 2,
-			wantSubject: "Odile Pluviose “Dodo” closed their family hub account", wantBody: "their sign-in was removed."},
+			wantSubject: "Odile Pluviose “Dodo” closed their family hub account", wantBody: "Their place in the family tree stays; their sign-in was removed."},
 		{name: "a member closes and removes their contacts", setup: []string{linked, otherAdmin}, current: testPassword, removeAll: true,
-			wantMailTo: []string{"admin@example.com"}, wantContacts: 0, wantBody: "their sign-in and contact details were removed."},
+			wantMailTo: []string{"admin@example.com"}, wantContacts: 0, wantBody: "Their place in the family tree stays; their sign-in and contact details were removed."},
 		{name: "a login not linked to anyone is named by its email", setup: []string{otherAdmin}, current: testPassword,
-			wantMailTo: []string{"admin@example.com"}, wantSubject: "test@example.com closed their family hub account"},
+			wantMailTo: []string{"admin@example.com"}, wantSubject: "test@example.com closed their family hub account",
+			wantBody: "account on the family hub. Their sign-in was removed."},
 		{name: "a person deleted from the tree since isn't named", setup: []string{linked, otherAdmin, personDeleted}, current: testPassword,
-			wantMailTo: []string{"admin@example.com"}, wantContacts: 2, wantSubject: "test@example.com closed their family hub account"},
+			wantMailTo: []string{"admin@example.com"}, wantContacts: 2, wantSubject: "test@example.com closed their family hub account",
+			wantBody: "account on the family hub. Their sign-in was removed."},
 		{name: "an admin closes while another admin can sign in", setup: []string{makeAdmin, otherAdmin}, current: testPassword,
 			wantMailTo: []string{"admin@example.com"}},
 		{name: "the last admin who can sign in can't", setup: []string{makeAdmin, linked,
@@ -71,9 +74,16 @@ func TestCloseAccount(t *testing.T) {
 			var personID *uuid.UUID
 			require.NoError(t, pool.QueryRow(t.Context(), `SELECT person_id FROM users WHERE id = $1`, userID).Scan(&personID))
 			mailer := mailmocks.NewMailer(t)
-			var sent []mail.Message
+			var (
+				mu   sync.Mutex
+				sent []mail.Message
+			)
 			for range tt.wantMailTo {
-				mailer.EXPECT().Send(mock.Anything, mock.Anything).Run(func(_ context.Context, msg mail.Message) { sent = append(sent, msg) }).Return(nil).Once()
+				mailer.EXPECT().Send(mock.Anything, mock.Anything).Run(func(_ context.Context, msg mail.Message) {
+					mu.Lock()
+					defer mu.Unlock()
+					sent = append(sent, msg)
+				}).Return(nil).Once()
 			}
 
 			err = NewAccountClosures(svc, mailer).Close(t.Context(), CloseAccountInput{
@@ -85,8 +95,6 @@ func TestCloseAccount(t *testing.T) {
 			assert.Equal(t, !gone, count(t, pool, `SELECT count(*) FROM users WHERE email = 'test@example.com'`) == 1, "the login")
 			if gone {
 				assert.Zero(t, count(t, pool, `SELECT count(*) FROM sessions`), "every session of it")
-			}
-			if gone {
 				assert.Zero(t, count(t, pool, `SELECT count(*) FROM contact_requests`), "requests for their details, which nobody is left to answer")
 			}
 			if personID != nil {
@@ -100,7 +108,6 @@ func TestCloseAccount(t *testing.T) {
 					assert.Equal(t, tt.wantSubject, msg.Subject)
 				}
 				assert.Contains(t, msg.Body, tt.wantBody)
-				assert.Contains(t, msg.Body, "Their place in the family tree stays")
 			}
 			assert.Equal(t, tt.wantMailTo, to)
 		})
