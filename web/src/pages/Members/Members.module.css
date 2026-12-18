@@ -139,10 +139,16 @@
   animation: view-in 2.2s cubic-bezier(0.45, 0.05, 0.3, 1) both;
 }
 
+/* Looking down, the scene sits in the middle of the window; as the view tilts, it settles to where the table stands. */
 @keyframes view-in {
   0%,
+  27% {
+    scale: 0.7;
+    translate: 0 90px;
+  }
   58% {
     scale: 0.7;
+    translate: none;
   }
   to {
     scale: none;
@@ -152,14 +158,14 @@
 @keyframes table-from-above {
   from {
     opacity: 0;
-    top: -100%;
+    top: -125%;
     transform: perspective(1000px) rotateX(0deg);
   }
   8% {
     opacity: 1;
   }
   27% {
-    top: -100%;
+    top: -125%;
     transform: perspective(1000px) rotateX(0deg);
   }
   58%,
