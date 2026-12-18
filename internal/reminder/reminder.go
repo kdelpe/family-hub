@@ -170,7 +170,7 @@ func (r *Reminders) gather(ctx context.Context, day time.Time) (news, error) {
 		return news{}, fmt.Errorf("birthdays on: %w", err)
 	}
 	for _, b := range born {
-		n.birthdays = append(n.birthdays, person{id: b.ID, first: shownFirst(b.FirstName, b.Nickname), name: displayName(b.FirstName, b.LastName, b.Nickname)})
+		n.birthdays = append(n.birthdays, person{id: b.ID, first: shownFirst(b.FirstName, b.Nickname), name: auth.DisplayName(b.FirstName, b.LastName, b.Nickname)})
 	}
 	slices.SortFunc(n.birthdays, func(a, b person) int { return cmp.Compare(a.name, b.name) })
 	n.eventDay = day.AddDate(0, 0, eventLeadDays)
@@ -206,15 +206,6 @@ func shownFirst(first string, nickname *string) string {
 		return n
 	}
 	return mail.OneLine(first)
-}
-
-// displayName is how the app writes a name in a line of text: Jean-Robert Pluviose “Ti Bob”.
-func displayName(first string, last, nickname *string) string {
-	name := mail.OneLine(auth.FullName(first, last))
-	if n := mail.OneLine(deref(nickname)); n != "" {
-		name += " “" + n + "”"
-	}
-	return name
 }
 
 func deref(s *string) string {

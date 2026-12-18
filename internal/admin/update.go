@@ -13,11 +13,6 @@ import (
 	"github.com/kdelpe/family-hub/internal/mail"
 )
 
-const (
-	// Serializes the changes that can remove an enabled admin, so two can't each leave the other as the last.
-	lastAdminLockKey = 7_004_001
-)
-
 var (
 	ErrUserNotFound        = errors.New("user not found")
 	ErrNoChanges           = errors.New("nothing to change")
@@ -167,16 +162,11 @@ func samePerson(a, b *uuid.UUID) bool {
 }
 
 func requireAnotherAdmin(ctx context.Context, tx pgx.Tx, q *gen.Queries) error {
-	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, int64(lastAdminLockKey)); err != nil {
-		return fmt.Errorf("lock admins: %w", err)
-	}
-	// Counted after the lock, so it sees a change that held it before.
-	admins, err := q.CountUsableAdmins(ctx)
-	if err != nil {
-		return fmt.Errorf("count admins: %w", err)
-	}
-	if admins <= 1 {
-		return ErrLastAdmin
+	if err := auth.RequireAnotherAdmin(ctx, tx, q); err != nil {
+		if errors.Is(err, auth.ErrLastAdmin) {
+			return ErrLastAdmin
+		}
+		return err
 	}
 	return nil
 }

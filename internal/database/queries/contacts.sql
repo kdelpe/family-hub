@@ -69,3 +69,6 @@ RETURNING id, kind, platform, label, value, visibility;
 
 -- name: DeleteContact :execrows
 DELETE FROM contact_methods WHERE id = @id AND person_id = @person_id;
+
+-- name: DeletePersonContacts :execrows
+DELETE FROM contact_methods WHERE person_id = @person_id;
