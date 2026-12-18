@@ -1111,30 +1111,6 @@
   color: var(--muted);
 }
 
-.yourPage {
-  padding: 16px 18px;
-  border-radius: 14px;
-  background: var(--side-first);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.yourPageTitle {
-  font-weight: 600;
-}
-
-.boxText {
-  font-size: 15px;
-  color: var(--text-2);
-  line-height: 1.45;
-}
-
-.boxLink {
-  font-weight: 600;
-  font-size: 15px;
-}
-
 .notOnHub {
   padding: 16px 18px;
   border-radius: 14px;
