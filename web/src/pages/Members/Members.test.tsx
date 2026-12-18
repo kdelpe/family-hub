@@ -330,7 +330,7 @@ describe('Members', () => {
     }
     try {
       await renderPage()
-      await run(1150 + 1000)
+      await run(2350 + 1000)
       sizeBook()
 
       press('Next ▶')
@@ -360,7 +360,7 @@ describe('Members', () => {
     }
     try {
       await renderPage()
-      await run(1150 + 1000)
+      await run(2350 + 1000)
       for (const step of ['Jump to In Memory', 'Next ▶', 'Next ▶']) {
         press(step)
         await run(1000)
@@ -386,7 +386,7 @@ describe('Members', () => {
     }
     try {
       await renderPage()
-      await run(1150 + 1000)
+      await run(2350 + 1000)
       for (const step of ['Jump to In Memory', 'Next ▶', 'Next ▶']) {
         press(step)
         await run(1000)
@@ -548,7 +548,7 @@ describe('Members', () => {
         expect(screen.getByText('Click the cover, or drag it, to open the book')).not.toBeVisible()
       }
 
-      await act(() => vi.advanceTimersByTimeAsync(1150 + 920))
+      await act(() => vi.advanceTimersByTimeAsync(2350 + 920))
 
       expect(position()).toBe(after)
     } finally {
@@ -566,7 +566,7 @@ describe('Members', () => {
     }
     try {
       await renderPage()
-      await run(1150 + 1000)
+      await run(2350 + 1000)
       press('Jump to In Memory')
       await run(1000)
       while (screen.queryByRole('button', { name: 'Next ▶' })) {
@@ -599,7 +599,7 @@ describe('Members', () => {
       expect(lifted()).not.toBeNull()
       act(() => setReduced(true))
 
-      await act(() => vi.advanceTimersByTimeAsync(1150 + 920))
+      await act(() => vi.advanceTimersByTimeAsync(2350 + 920))
 
       expect(position()).toBe('Click the cover, or drag it, to open the book')
       act(() => setReduced(false))
@@ -617,7 +617,7 @@ describe('Members', () => {
       sizeBook()
       fireEvent.pointerDown(book(), { pointerId: 1, button: 0, clientX: 700, clientY: 300 })
 
-      await act(() => vi.advanceTimersByTimeAsync(1150 + 920))
+      await act(() => vi.advanceTimersByTimeAsync(2350 + 920))
       expect(position()).toBe('Click the cover, or drag it, to open the book')
 
       fireEvent.pointerUp(book(), { pointerId: 1, button: 0, clientX: 700, clientY: 300 })
@@ -633,7 +633,7 @@ describe('Members', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
       await renderPage()
-      await act(() => vi.advanceTimersByTimeAsync(1150 + 1000))
+      await act(() => vi.advanceTimersByTimeAsync(2350 + 1000))
       expect(position()).toBe('Welcome')
 
       press('◀ Previous')
@@ -651,7 +651,7 @@ describe('Members', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
       await renderPage()
-      await act(() => vi.advanceTimersByTimeAsync(1150 + 1000))
+      await act(() => vi.advanceTimersByTimeAsync(2350 + 1000))
       expect(position()).toBe('Welcome')
 
       press('Next ▶')
@@ -857,7 +857,7 @@ describe('Members', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
       await renderPage()
-      await act(() => vi.advanceTimersByTimeAsync(1150 + 1000))
+      await act(() => vi.advanceTimersByTimeAsync(2350 + 1000))
       sizeBook()
 
       pointerAt('pointerDown', 350, 1000)

@@ -28,8 +28,8 @@ type TabDrag = { nav: HTMLElement; id: number; start: number; cur: number; y0: n
 const turnMs = 920
 // Turns queued by quick clicks run at twice the speed, so the book keeps up with them.
 const fastMs = 470
-// On arrival the book is picked up off the table (Members.module.css, 1 s), then opens itself.
-const arrivalMs = 1150
+// On arrival the book is seen from above, then picked up off the table (Members.module.css, 2.2 s), then opens itself.
+const arrivalMs = 2350
 // Start again rewinds the whole book in about this long, however many pages it has, at no more than this a turn.
 const rewindTotalMs = 700
 const rewindMinMs = 50
@@ -521,6 +521,7 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
 
   return (
     <div className={`${styles.bookArea} ${paused || reduced ? styles.still : ''} ${single ? styles.single : ''}`}>
+      <span aria-hidden="true" className={`${styles.table} ${pickUp ? styles.tableArrive : ''}`} />
       <div
         className={`${styles.book} ${!single && tgtStop === 0 ? styles.closedStart : ''} ${!single && tgtStop === last ? styles.closedEnd : ''} ${pickUp ? styles.pickUp : ''}`}
         // The board arrives as a cover lands, which is sooner on a quick turn.

@@ -40,6 +40,92 @@
   align-items: center;
   gap: 16px;
   padding-right: 34px;
+  position: relative;
+  isolation: isolate;
+}
+
+/* The table the book stands on: a top that recedes behind the book's lower half, and its front edge below the buttons. */
+.table {
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  bottom: -26px;
+  width: min(1040px, 112%);
+  height: 50%;
+  translate: -50% 0;
+  pointer-events: none;
+}
+
+.table::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 16px;
+  border-radius: 28px 28px 0 0;
+  transform-origin: 50% 100%;
+  transform: perspective(1000px) rotateX(50deg);
+  background:
+    linear-gradient(to bottom, rgba(255, 245, 225, 0.28), transparent 55%),
+    repeating-linear-gradient(to bottom, transparent 0 9px, var(--table-grain) 9px 10px, transparent 10px 23px, var(--table-grain) 23px 25px),
+    var(--table-wood);
+  box-shadow: inset 0 3px 0 var(--table-edge);
+}
+
+.table::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 16px;
+  border-radius: 0 0 8px 8px;
+  background: linear-gradient(to bottom, var(--table-front), color-mix(in srgb, var(--table-front) 80%, black));
+  box-shadow: 0 16px 28px -12px rgba(60, 38, 18, 0.45);
+}
+
+/* On a phone the tab bar covers the bottom of the page, so the table ends above it. */
+.single .table {
+  bottom: 4px;
+}
+
+/* On arrival it's first seen from above, the whole top flat under the book, before the view tilts down to the table. */
+.tableArrive::before {
+  animation: table-from-above 2.2s cubic-bezier(0.45, 0.05, 0.3, 1) both;
+}
+
+.tableArrive::after {
+  animation: table-edge-in 2.2s ease both;
+}
+
+@keyframes table-from-above {
+  from {
+    opacity: 0;
+    top: -100%;
+    transform: perspective(1000px) rotateX(0deg);
+  }
+  8% {
+    opacity: 1;
+  }
+  27% {
+    top: -100%;
+    transform: perspective(1000px) rotateX(0deg);
+  }
+  58%,
+  to {
+    opacity: 1;
+    top: 0;
+    transform: perspective(1000px) rotateX(50deg);
+  }
+}
+
+@keyframes table-edge-in {
+  0%,
+  35% {
+    opacity: 0;
+  }
+  58%,
+  to {
+    opacity: 1;
+  }
 }
 
 .book {
@@ -66,21 +152,41 @@
 
 /* Lying flat on the table, it tilts up to face you; the separate properties keep the closed book's shift. */
 .pickUp {
-  animation: pick-up 1s cubic-bezier(0.2, 0.75, 0.25, 1) both;
+  transform-origin: 50% 100%;
+  animation: pick-up 2.2s cubic-bezier(0.4, 0.1, 0.3, 1) both;
 }
 
+/* Seen from above lying on the table, it tilts away with the table as the view comes down, then pops up to face you,
+   rocking a touch past upright before it settles (owner's call, 2026-12-18). */
 @keyframes pick-up {
   from {
     opacity: 0;
-    translate: 0 40px;
-    rotate: x 62deg;
-    scale: 0.9;
+    rotate: none;
+    scale: 0.8;
+  }
+  8% {
+    opacity: 1;
+  }
+  27% {
+    rotate: none;
+    scale: 0.8;
+  }
+  58% {
+    rotate: x 78deg;
+    scale: none;
+    translate: none;
+  }
+  74% {
+    translate: 0 -14px;
+  }
+  88% {
+    rotate: x -5deg;
+    translate: 0 -4px;
   }
   to {
     opacity: 1;
     translate: none;
     rotate: none;
-    scale: none;
   }
 }
 
@@ -1518,6 +1624,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .tableArrive::before,
+  .tableArrive::after {
+    animation: none;
+  }
+
   .book,
   .board,
   .spine {
