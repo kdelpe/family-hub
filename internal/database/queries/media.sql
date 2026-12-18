@@ -67,17 +67,18 @@ SELECT EXISTS (SELECT 1 FROM persons WHERE id = @id AND deleted_at IS NULL);
 -- name: MarkAbandonedUploads :execrows
 UPDATE media SET status = 'failed' WHERE status = 'pending' AND created_at < @before;
 
--- Failed uploads and deleted photos, kept no longer (owner, 2026-12-18). In random order, so rows whose objects
+-- Failed uploads and deleted photos, kept no longer (owner, 2026-12-18), once their upload link has expired: a
+-- replayed upload would otherwise put an object back that no row tracks. In random order, so rows whose objects
 -- keep refusing to go can't hold the rest back run after run.
 -- name: MediaToPurge :many
 SELECT id, storage_key, variants FROM media
-WHERE status = 'failed' OR deleted_at IS NOT NULL
+WHERE (status = 'failed' OR deleted_at IS NOT NULL) AND created_at < @uploaded_before
 ORDER BY random()
 LIMIT @max_rows;
 
 -- Only once its bucket objects are gone; the same test again, in case it changed since it was listed.
 -- name: PurgeMedia :exec
-DELETE FROM media WHERE id = @id AND (status = 'failed' OR deleted_at IS NOT NULL);
+DELETE FROM media WHERE id = @id AND (status = 'failed' OR deleted_at IS NOT NULL) AND created_at < @uploaded_before;
 
 -- An event's album, in the order photos were added: the first is its cover (design notes §4.5a). A story's
 -- recording stays out, since it's private until the story is published (§9.6).

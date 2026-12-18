@@ -49,7 +49,10 @@ func TestCleanup(t *testing.T) {
 	oldReady := upload(true, false)
 	age(oldReady, "created_at", "40 days")
 	deleted := upload(true, true)
+	age(deleted, "created_at", "2 hours")
 	age(deleted, "deleted_at", "1 minute")
+	justUploaded := upload(true, false)
+	age(justUploaded, "deleted_at", "1 minute")
 	keys := objectKeys(t, pool)
 
 	require.NoError(t, NewCleanup(pool, svc.store).clean(t.Context()))
@@ -63,6 +66,7 @@ func TestCleanup(t *testing.T) {
 		{"a recent upload still pending stays", recent, "pending"},
 		{"a ready photo stays, however old", oldReady, "ready"},
 		{"a deleted photo is gone, with both objects", deleted, ""},
+		{"one deleted while its upload link may still work waits", justUploaded, "ready"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

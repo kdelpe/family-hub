@@ -407,10 +407,15 @@ func (q *Queries) MarkAbandonedUploads(ctx context.Context, before time.Time) (i
 
 const mediaToPurge = `-- name: MediaToPurge :many
 SELECT id, storage_key, variants FROM media
-WHERE status = 'failed' OR deleted_at IS NOT NULL
+WHERE (status = 'failed' OR deleted_at IS NOT NULL) AND created_at < $1
 ORDER BY random()
-LIMIT $1
+LIMIT $2
 `
+
+type MediaToPurgeParams struct {
+	UploadedBefore time.Time
+	MaxRows        int32
+}
 
 type MediaToPurgeRow struct {
 	ID         uuid.UUID
@@ -418,10 +423,11 @@ type MediaToPurgeRow struct {
 	Variants   []byte
 }
 
-// Failed uploads and deleted photos, kept no longer (owner, 2026-12-18). In random order, so rows whose objects
+// Failed uploads and deleted photos, kept no longer (owner, 2026-12-18), once their upload link has expired: a
+// replayed upload would otherwise put an object back that no row tracks. In random order, so rows whose objects
 // keep refusing to go can't hold the rest back run after run.
-func (q *Queries) MediaToPurge(ctx context.Context, maxRows int32) ([]MediaToPurgeRow, error) {
-	rows, err := q.db.Query(ctx, mediaToPurge, maxRows)
+func (q *Queries) MediaToPurge(ctx context.Context, arg MediaToPurgeParams) ([]MediaToPurgeRow, error) {
+	rows, err := q.db.Query(ctx, mediaToPurge, arg.UploadedBefore, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
@@ -452,12 +458,17 @@ func (q *Queries) PersonExists(ctx context.Context, id uuid.UUID) (bool, error) 
 }
 
 const purgeMedia = `-- name: PurgeMedia :exec
-DELETE FROM media WHERE id = $1 AND (status = 'failed' OR deleted_at IS NOT NULL)
+DELETE FROM media WHERE id = $1 AND (status = 'failed' OR deleted_at IS NOT NULL) AND created_at < $2
 `
 
+type PurgeMediaParams struct {
+	ID             uuid.UUID
+	UploadedBefore time.Time
+}
+
 // Only once its bucket objects are gone; the same test again, in case it changed since it was listed.
-func (q *Queries) PurgeMedia(ctx context.Context, id uuid.UUID) error {
-	_, err := q.db.Exec(ctx, purgeMedia, id)
+func (q *Queries) PurgeMedia(ctx context.Context, arg PurgeMediaParams) error {
+	_, err := q.db.Exec(ctx, purgeMedia, arg.ID, arg.UploadedBefore)
 	return err
 }
 
