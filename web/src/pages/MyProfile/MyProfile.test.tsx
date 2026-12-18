@@ -5,7 +5,7 @@ import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { authKeys, type User } from '../../api/auth'
+import { authKeys, startSession, type User } from '../../api/auth'
 import { type ContactMethod, contactKeys, contactRequestKeys } from '../../api/contacts'
 import { type Person, personKeys } from '../../api/persons'
 import { AccountMenu } from '../../app/AccountMenu'
@@ -285,6 +285,84 @@ describe('MyProfile', () => {
     fireEvent.click(savePassword())
     expect(await screen.findByText('Sign in page')).toBeInTheDocument()
     expect(client.getQueryData(personKeys.one('maya'))).toBeUndefined()
+  })
+
+  it('closes the account after the password and a confirmation, then sends you to sign in', async () => {
+    const answers: Record<string, Answer> = {
+      'POST /api/auth/account/close': { status: 400, body: { error: { code: 'wrong_password', message: 'current password is incorrect' } } },
+    }
+    const { fetch, client, router } = renderPage(answers, {}, maya, <Account />)
+    const form = () => within(screen.getByRole('form', { name: 'Close my account' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close my account' }))
+    expect(screen.getByLabelText('Current password')).toHaveFocus()
+    fireEvent.click(form().getByRole('button', { name: 'Close my account' }))
+    expect(screen.getByText('Enter your current password.')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'not it' } })
+    fireEvent.click(form().getByRole('button', { name: 'Close my account' }))
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Keep my account' }))
+    expect(sent(fetch, 'POST', '/api/auth/account/close')).toBeUndefined()
+
+    fireEvent.click(form().getByRole('button', { name: 'Close my account' }))
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Yes, close it' }))
+    expect(await screen.findByText('That’s not your current password.')).toBeInTheDocument()
+
+    answers['POST /api/auth/account/close'] = { status: 204 }
+    fireEvent.click(screen.getByRole('checkbox', { name: /Also remove my contact details/ }))
+    fireEvent.click(form().getByRole('button', { name: 'Close my account' }))
+    const dialog = within(await screen.findByRole('dialog'))
+    expect(dialog.getByText('Your login and contact details are removed. Your place in the family tree stays.')).toBeInTheDocument()
+    fireEvent.click(dialog.getByRole('button', { name: 'Yes, close it' }))
+
+    expect(await screen.findByText('Sign in page')).toBeInTheDocument()
+    expect(JSON.parse(sent(fetch, 'POST', '/api/auth/account/close')!.body as string)).toEqual({ current_password: 'not it', remove_contacts: false })
+    expect(JSON.parse(fetch.mock.calls.at(-1)![1]!.body as string)).toEqual({ current_password: 'not it', remove_contacts: true })
+    expect(router.state.location.state).toEqual({ notice: 'closed', email: '' })
+    expect(client.getQueryData(personKeys.one('maya'))).toBeUndefined()
+  })
+
+  it('leaves alone whoever signed in from another tab while the account was closing', async () => {
+    const { fetch, client, router } = renderPage({}, {}, maya, <Account />)
+    const answer = fetch.getMockImplementation()!
+    let finish: () => void = () => {}
+    fetch.mockImplementation((url, init) =>
+      url === '/api/auth/account/close'
+        ? new Promise<Response>((resolve) => (finish = () => resolve(new Response(null, { status: 204 }))))
+        : answer(url, init),
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close my account' }))
+    fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'mine' } })
+    fireEvent.click(within(screen.getByRole('form', { name: 'Close my account' })).getByRole('button', { name: 'Close my account' }))
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Yes, close it' }))
+    await vi.waitFor(() => expect(sent(fetch, 'POST', '/api/auth/account/close')).toBeDefined())
+    const rosa: User = { id: 'r', email: 'rosa@example.com', role: 'member', person_id: null }
+    act(() => startSession(client, rosa))
+    await act(async () => finish())
+    await settled(client)
+
+    expect(router.state.location.pathname).toBe('/profile')
+    expect(client.getQueryData(authKeys.me)).toEqual(rosa)
+  })
+
+  it('says why the last admin can’t close, and offers no contact choice to a login linked to no one', async () => {
+    renderPage(
+      { 'POST /api/auth/account/close': { status: 409, body: { error: { code: 'last_admin', message: 'make someone else an admin' } } } },
+      { role: 'admin', person_id: null },
+      null,
+      <Account />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close my account' }))
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'mine' } })
+    fireEvent.click(within(screen.getByRole('form', { name: 'Close my account' })).getByRole('button', { name: 'Close my account' }))
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Yes, close it' }))
+
+    expect(await screen.findByText(/You’re the only admin who can sign in/)).toBeInTheDocument()
+    expect(screen.queryByText('Sign in page')).not.toBeInTheDocument()
   })
 
   it('signs out from the account menu and forgets everything fetched', async () => {

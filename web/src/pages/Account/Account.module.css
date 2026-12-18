@@ -170,3 +170,60 @@
     padding-top: 28px;
   }
 }
+
+.keepOrRemove {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--input-border);
+  border-radius: 14px;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.keepOrRemove input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  accent-color: var(--accent);
+}
+
+.keepOrRemove span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.keepOrRemove small {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.danger .groupLabel,
+.danger .rowTitle,
+.danger .rowAction {
+  color: var(--danger);
+}
+
+.danger .rowTitle {
+  font-weight: 600;
+}
+
+.danger .sheet {
+  border-color: var(--danger-border);
+}
+
+.danger .dangerButton {
+  background: var(--danger);
+  color: var(--on-danger);
+}
+
+.danger .dangerButton:hover {
+  background: var(--danger-hover);
+}
+
+.danger .keepOrRemove input {
+  accent-color: var(--danger);
+}

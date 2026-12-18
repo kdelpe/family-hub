@@ -1,6 +1,6 @@
 // What the Sign in page says after a password or email was changed elsewhere, passed in the navigation's state.
 export type SignInNotice = {
-  notice: 'invite' | 'reset' | 'changed' | 'email'
+  notice: 'invite' | 'reset' | 'changed' | 'email' | 'closed'
   email: string
 }
 
@@ -9,6 +9,7 @@ export const signInNoticeText: Record<SignInNotice['notice'], string> = {
   reset: 'Your new password is saved. Sign in with it.',
   changed: 'Password changed. You’re signed out everywhere, so sign in again with your new password.',
   email: 'Your email is changed. You’re signed out everywhere, so sign in again with your new email.',
+  closed: 'Your account is closed. Your place in the family tree stays. To come back, ask an admin to invite you again.',
 }
 
 export function signInNotice(state: unknown): SignInNotice | null {

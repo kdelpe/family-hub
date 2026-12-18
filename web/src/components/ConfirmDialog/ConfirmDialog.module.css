@@ -72,6 +72,11 @@
   font-weight: 600;
 }
 
+.yes.danger {
+  background: var(--danger);
+  color: var(--on-danger);
+}
+
 .no {
   border: 1px solid var(--input-border);
   background: transparent;
