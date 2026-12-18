@@ -19,7 +19,9 @@ const (
 	// Each admin's email, all sent at once, so a slow mail server holds the answer this long at most.
 	adminMailTimeout = 10 * time.Second
 	closedSubject    = "%s closed their family hub account"
-	closedBody       = `Bonjou,
+	// Leaves room in the mail's 200-character subject; the body keeps the whole name.
+	maxSubjectName = 120
+	closedBody     = `Bonjou,
 
 %s closed their account on the family hub. %s.
 
@@ -137,10 +139,18 @@ func (c *AccountClosures) tellAdmins(ctx context.Context, closed closedAccount) 
 		wg.Go(func() {
 			sendCtx, cancel := context.WithTimeout(ctx, adminMailTimeout)
 			defer cancel()
-			if err := c.mailer.Send(sendCtx, mail.Message{To: to, Subject: fmt.Sprintf(closedSubject, closed.name), Body: body}); err != nil {
+			if err := c.mailer.Send(sendCtx, mail.Message{To: to, Subject: fmt.Sprintf(closedSubject, shortened(closed.name, maxSubjectName)), Body: body}); err != nil {
 				zerolog.Ctx(ctx).Error().Err(err).Msg("tell an admin of a closed account")
 			}
 		})
 	}
 	wg.Wait()
+}
+
+func shortened(s string, maxRunes int) string {
+	r := []rune(s)
+	if len(r) <= maxRunes {
+		return s
+	}
+	return string(r[:maxRunes-1]) + "…"
 }

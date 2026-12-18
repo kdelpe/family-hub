@@ -3,8 +3,10 @@ package auth
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -127,4 +129,17 @@ func TestClosingStaysClosedWhenTheAdminEmailFails(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Zero(t, count(t, pool, `SELECT count(*) FROM users WHERE email = 'test@example.com'`))
+}
+
+func TestALongNameStillFitsTheSubject(t *testing.T) {
+	name := strings.Repeat("Jean-Robert ", 20) + "Pluviose"
+	mailer := mailmocks.NewMailer(t)
+	var sent mail.Message
+	mailer.EXPECT().Send(mock.Anything, mock.Anything).Run(func(_ context.Context, msg mail.Message) { sent = msg }).Return(nil).Once()
+
+	NewAccountClosures(nil, mailer).tellAdmins(t.Context(), closedAccount{name: name, admins: []string{"admin@example.com"}})
+
+	assert.LessOrEqual(t, utf8.RuneCountInString(sent.Subject), 200, "the mail's limit")
+	assert.True(t, strings.HasSuffix(sent.Subject, "… closed their family hub account"), sent.Subject)
+	assert.Contains(t, sent.Body, name, "the body keeps the whole name")
 }
