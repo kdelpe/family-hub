@@ -16,13 +16,13 @@ export function Login() {
   const [password, setPassword] = useState('')
   const navigate = useNavigate()
   const from = returnPath(state)
-  const noticeShown = notice !== null
+  const emailGiven = Boolean(notice?.email)
   // Their email is already filled in, so the cursor waits where they type next.
   useEffect(() => {
-    if (noticeShown) {
+    if (emailGiven) {
       document.getElementById('si-pw')?.focus()
     }
-  }, [noticeShown])
+  }, [emailGiven])
   const queryClient = useQueryClient()
   const signIn = useMutation({
     mutationFn: () => login(email, password),

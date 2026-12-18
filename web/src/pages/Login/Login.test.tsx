@@ -84,6 +84,14 @@ describe('Login', () => {
     expect(screen.getByLabelText('Password')).toHaveFocus()
   })
 
+  it('after an account was closed, says so and leaves the email box empty to start in', () => {
+    renderLogin(undefined, { notice: 'closed', email: '' })
+
+    expect(screen.getByText('Your account is closed. Your place in the family tree stays. To come back, ask an admin to invite you again.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Email')).toHaveValue('')
+    expect(screen.getByLabelText('Password')).not.toHaveFocus()
+  })
+
   it('ignores a notice it doesn’t know', () => {
     stubLogin()
     renderLogin(undefined, { notice: 'other', email: user.email })
