@@ -83,6 +83,9 @@ func (s *Service) closeAccount(ctx context.Context, in CloseAccountInput, sessio
 	}
 	defer func() { _ = tx.Rollback(context.Background()) }()
 	qtx := gen.New(tx)
+	if err := s.setLockTimeout(ctx, tx); err != nil {
+		return closedAccount{}, err
+	}
 	// Person, then login, the order contact writes take: deleting the login also locks the people it made.
 	before, err := qtx.GetUser(ctx, in.UserID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -100,7 +103,7 @@ func (s *Service) closeAccount(ctx context.Context, in CloseAccountInput, sessio
 	if err != nil {
 		return closedAccount{}, err
 	}
-	if !samePerson(before.PersonID, locked.PersonID) {
+	if !SamePerson(before.PersonID, locked.PersonID) {
 		return closedAccount{}, ErrBusy
 	}
 	if locked.Role == RoleAdmin {
@@ -165,6 +168,7 @@ func (c *AccountClosures) tellAdmins(ctx context.Context, closed closedAccount) 
 	wg.Wait()
 }
 
-func samePerson(a, b *uuid.UUID) bool {
+// SamePerson compares two optional person links.
+func SamePerson(a, b *uuid.UUID) bool {
 	return (a == nil && b == nil) || (a != nil && b != nil && *a == *b)
 }

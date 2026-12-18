@@ -180,13 +180,15 @@ func TestOwnWritesWaitForAClosingAccount(t *testing.T) {
 				t.Cleanup(func() { _ = closing.Rollback(context.Background()) })
 				_, err = closing.Exec(t.Context(), closeLogin, login)
 				require.NoError(t, err)
+				var closingPID int
+				require.NoError(t, closing.QueryRow(t.Context(), `SELECT pg_backend_pid()`).Scan(&closingPID))
 
 				done := make(chan error, 1)
 				go func() { done <- write(t.Context(), svc, me, maya, phone.ID) }()
 				require.Eventually(t, func() bool {
-					var waiting int
-					require.NoError(t, pool.QueryRow(t.Context(), `SELECT count(*) FROM pg_locks WHERE NOT granted`).Scan(&waiting))
-					return waiting > 0
+					var blocked bool
+					require.NoError(t, pool.QueryRow(t.Context(), `SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid)))`, closingPID).Scan(&blocked))
+					return blocked
 				}, 5*time.Second, 10*time.Millisecond, "the write waits on the login's row")
 				require.NoError(t, closing.Commit(t.Context()))
 

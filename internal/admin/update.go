@@ -102,7 +102,7 @@ func (s *Users) update(ctx context.Context, in UpdateInput, email string) (Accou
 			return Account{}, fmt.Errorf("set role and disabled: %w", err)
 		}
 	}
-	if in.SetPerson && !samePerson(in.PersonID, locked.PersonID) {
+	if in.SetPerson && !auth.SamePerson(in.PersonID, locked.PersonID) {
 		if err := linkPerson(ctx, q, in.ID, in.PersonID); err != nil {
 			return Account{}, err
 		}
@@ -155,10 +155,6 @@ func linkPerson(ctx context.Context, q *gen.Queries, userID uuid.UUID, personID 
 		return fmt.Errorf("link person: %w", err)
 	}
 	return nil
-}
-
-func samePerson(a, b *uuid.UUID) bool {
-	return (a == nil && b == nil) || (a != nil && b != nil && *a == *b)
 }
 
 func revoke(ctx context.Context, q *gen.Queries, id uuid.UUID) error {

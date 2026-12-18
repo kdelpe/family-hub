@@ -248,8 +248,11 @@ func OneLine(s string) string {
 // Shortened keeps s to maxRunes, ending in an ellipsis when cut: for a name or title inside a subject.
 func Shortened(s string, maxRunes int) string {
 	r := []rune(s)
-	if len(r) <= maxRunes {
+	switch {
+	case len(r) <= maxRunes:
 		return s
+	case maxRunes < 1:
+		return ""
 	}
 	return string(r[:maxRunes-1]) + "…"
 }

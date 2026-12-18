@@ -160,6 +160,8 @@ func TestClosingWaitsForAContactWriteOnTheirPerson(t *testing.T) {
 	t.Cleanup(func() { _ = write.Rollback(context.Background()) })
 	_, err = write.Exec(t.Context(), `SELECT 1 FROM persons WHERE id = $1 FOR NO KEY UPDATE`, personID)
 	require.NoError(t, err)
+	var writePID int
+	require.NoError(t, write.QueryRow(t.Context(), `SELECT pg_backend_pid()`).Scan(&writePID))
 
 	done := make(chan error, 1)
 	go func() {
@@ -168,7 +170,9 @@ func TestClosingWaitsForAContactWriteOnTheirPerson(t *testing.T) {
 		})
 	}()
 	require.Eventually(t, func() bool {
-		return count(t, pool, `SELECT count(*) FROM pg_locks WHERE NOT granted`) > 0
+		var blocked bool
+		require.NoError(t, pool.QueryRow(t.Context(), `SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid)))`, writePID).Scan(&blocked))
+		return blocked
 	}, 5*time.Second, 10*time.Millisecond, "the close waits on the person")
 	_, err = write.Exec(t.Context(), `SELECT 1 FROM users WHERE id = $1 FOR SHARE`, userID)
 	require.NoError(t, err, "the write still gets the login")
