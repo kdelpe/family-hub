@@ -20,12 +20,12 @@ const (
 	cleanupInterval = time.Hour
 	// Far past the upload link's 15 minutes, so nobody is still sending one.
 	abandonedAfter = 24 * time.Hour
-	// A deleted photo can still be recovered from the bucket until then (§9.3).
-	purgeAfter = 30 * 24 * time.Hour
-	purgeBatch = 100
+	// Past the upload link's 15 minutes, so a replayed upload can't recreate an object after its row is gone.
+	purgeAfterUpload = time.Hour
+	purgeBatch       = 100
 )
 
-// Cleanup fails uploads never confirmed and removes failed and long-deleted photos from the bucket (§9.3).
+// Cleanup fails uploads never confirmed and removes failed and deleted photos from the bucket (§9.3).
 type Cleanup struct {
 	q     *gen.Queries
 	store storage.Storage
@@ -60,8 +60,8 @@ func (c *Cleanup) clean(ctx context.Context) error {
 	if _, err := c.q.MarkAbandonedUploads(ctx, now.Add(-abandonedAfter)); err != nil {
 		errs = append(errs, fmt.Errorf("mark abandoned uploads: %w", err))
 	}
-	deletedBefore := now.Add(-purgeAfter)
-	rows, err := c.q.MediaToPurge(ctx, gen.MediaToPurgeParams{DeletedBefore: &deletedBefore, MaxRows: purgeBatch})
+	uploadedBefore := now.Add(-purgeAfterUpload)
+	rows, err := c.q.MediaToPurge(ctx, gen.MediaToPurgeParams{UploadedBefore: uploadedBefore, MaxRows: purgeBatch})
 	if err != nil {
 		return errors.Join(append(errs, fmt.Errorf("list media to purge: %w", err))...)
 	}
@@ -76,7 +76,7 @@ func (c *Cleanup) clean(ctx context.Context) error {
 			errs = append(errs, fmt.Errorf("purge media %s: %w", row.ID, err))
 			break
 		}
-		if err := c.q.PurgeMedia(ctx, gen.PurgeMediaParams{ID: row.ID, DeletedBefore: &deletedBefore}); err != nil {
+		if err := c.q.PurgeMedia(ctx, gen.PurgeMediaParams{ID: row.ID, UploadedBefore: uploadedBefore}); err != nil {
 			errs = append(errs, fmt.Errorf("purge media %s: %w", row.ID, err))
 		}
 	}

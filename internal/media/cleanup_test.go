@@ -48,10 +48,11 @@ func TestCleanup(t *testing.T) {
 	age(recent, "created_at", "23 hours")
 	oldReady := upload(true, false)
 	age(oldReady, "created_at", "40 days")
-	longDeleted := upload(true, true)
-	age(longDeleted, "deleted_at", "31 days")
-	justDeleted := upload(true, false)
-	age(justDeleted, "deleted_at", "1 day")
+	deleted := upload(true, true)
+	age(deleted, "created_at", "2 hours")
+	age(deleted, "deleted_at", "1 minute")
+	justUploaded := upload(true, false)
+	age(justUploaded, "deleted_at", "1 minute")
 	keys := objectKeys(t, pool)
 
 	require.NoError(t, NewCleanup(pool, svc.store).clean(t.Context()))
@@ -64,8 +65,8 @@ func TestCleanup(t *testing.T) {
 		{"an upload abandoned for a day is gone, with both objects", abandoned, ""},
 		{"a recent upload still pending stays", recent, "pending"},
 		{"a ready photo stays, however old", oldReady, "ready"},
-		{"a photo deleted past the grace period is gone", longDeleted, ""},
-		{"a photo deleted within the grace period stays", justDeleted, "ready"},
+		{"a deleted photo is gone, with both objects", deleted, ""},
+		{"one deleted while its upload link may still work waits", justUploaded, "ready"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
