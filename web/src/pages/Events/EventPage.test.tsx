@@ -539,5 +539,31 @@ describe('EventPage', () => {
 
       await waitFor(() => expect(screen.getByRole('button', { name: 'Edit caption and people' })).toHaveFocus())
     })
+
+    it('sends only what changed since the panel opened, even after the album is read again', async () => {
+      update.mockResolvedValue({ ...photo(2), caption: 'Grann', people: [naika] })
+      renderAt('/events/thanks?photo=m2', { role: 'admin', album: three() })
+      fireEvent.click(await screen.findByRole('button', { name: 'Edit caption and people' }))
+
+      act(() => client.setQueryData(mediaKeys.album('thanks'), [photo(1), photo(2, { caption: 'Grann', people: [odile, naika] }), photo(3)]))
+      expect(await within(viewer()).findByText('Grann')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Remove Odile Pluviose' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+      await waitFor(() => expect(update).toHaveBeenCalledWith('m2', { person_ids: ['p2'] }))
+    })
+
+    it('says nothing of a linked photo once the event has been left', async () => {
+      let answer: (album: AlbumItem[]) => void = () => {}
+      const media = await import('../../api/media')
+      vi.spyOn(media, 'getAlbum').mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+      const router = renderAt('/events/thanks?photo=m9', { album: three() })
+
+      await act(() => router.navigate('/events'))
+      await act(async () => answer(three()))
+
+      expect(screen.queryByText('That photo isn’t in this album any more.')).not.toBeInTheDocument()
+      expect(router.state.location.pathname).toBe('/events')
+    })
   })
 })

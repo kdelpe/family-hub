@@ -62,9 +62,7 @@ export function Viewer({
   // first, since the one at hand may be from before the photo was added; a failed read keeps the link.
   const shown = useRef(new Set<string>())
   const deletedHere = useRef(new Set<string>())
-  const asked = useRef(photoID)
   useEffect(() => {
-    asked.current = photoID
     if (item) {
       shown.current.add(item.id)
       return
@@ -72,15 +70,20 @@ export function Viewer({
     if (!loaded || photoID === null || deletedHere.current.has(photoID)) {
       return
     }
+    // Left behind (another photo, another event, or gone) by the time the read is back: nothing to say.
+    let current = true
     const albumKey = mediaKeys.album(eventID)
     void queryClient.refetchQueries({ queryKey: albumKey, exact: true }).then(() => {
       const album = queryClient.getQueryState<AlbumItem[]>(albumKey)
-      if (asked.current !== photoID || album?.status !== 'success' || album.data?.some((i) => i.id === photoID)) {
+      if (!current || album?.status !== 'success' || album.data?.some((i) => i.id === photoID)) {
         return
       }
       setParams({}, { replace: true })
       toast({ text: shown.current.has(photoID) ? 'That photo was just deleted.' : 'That photo isn’t in this album any more.' })
     })
+    return () => {
+      current = false
+    }
   }, [item, loaded, photoID, eventID, queryClient, setParams, toast])
 
   // Back to the button that opened the panel once it closes, while the photo stays.
@@ -300,15 +303,17 @@ function EditPanel({ eventID, item, onClose, onDeleted }: { eventID: string; ite
     captionField.current?.focus()
   }, [])
 
-  // Only what this admin changed is sent, so another admin's change to the other field since stays.
+  // Only what this admin changed since opening is sent, so another admin's change to the other field stays, even
+  // once a refresh of the album brings it in.
+  const [opened] = useState(() => ({ caption: item.caption, ids: item.people.map((p) => p.id).join() }))
   const changes = () => {
     const body: { caption?: string | null; person_ids?: string[] } = {}
     const newCaption = caption.trim() || null
-    if (newCaption !== item.caption) {
+    if (newCaption !== opened.caption) {
       body.caption = newCaption
     }
     const ids = people.map((p) => p.id)
-    if (ids.join() !== item.people.map((p) => p.id).join()) {
+    if (ids.join() !== opened.ids) {
       body.person_ids = ids
     }
     return body
@@ -318,6 +323,10 @@ function EditPanel({ eventID, item, onClose, onDeleted }: { eventID: string; ite
     onMutate: sessionGeneration,
     onError: onSessionEnded(queryClient),
     onSuccess: async (saved, _, since) => {
+      // Someone else's session may be reading this album by now; it's theirs to keep.
+      if (!sameSession(since)) {
+        return
+      }
       // A read of the album already under way may hold the old words; it's dropped, not let to overwrite these.
       await queryClient.cancelQueries({ queryKey: albumKey, exact: true })
       if (!sameSession(since)) {
