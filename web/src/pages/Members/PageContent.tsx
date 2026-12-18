@@ -91,7 +91,7 @@ export function PageContent({ book, index, outer, viewerId, paused, goTo }: Prop
 function Body({ page, book, viewerId, paused, goTo }: { page: BookPage } & Omit<Props, 'index' | 'outer'>) {
   switch (page.kind) {
     case 'person':
-      return <PersonPage entry={page.living.entry} relation={page.living.relation} self={page.living.entry.id === viewerId} paused={paused} />
+      return <PersonPage entry={page.living.entry} relation={page.living.entry.id === viewerId ? 'You' : page.living.relation} paused={paused} />
     case 'memorial': {
       const { person, relation } = page.remembered
       return (
@@ -287,7 +287,7 @@ function Section({ label, children }: { label: string; children: React.ReactNode
   )
 }
 
-function PersonPage({ entry, relation, self, paused }: { entry: DirectoryEntry; relation: string | null; self: boolean; paused: boolean }) {
+function PersonPage({ entry, relation, paused }: { entry: DirectoryEntry; relation: string | null; paused: boolean }) {
   const rows = entry.contacts.filter((c): c is ContactMethod => !isRequestable(c))
   const family = rows.filter((c) => c.visibility === 'family')
   const emails = family.filter((c) => c.kind === 'email')
@@ -301,7 +301,7 @@ function PersonPage({ entry, relation, self, paused }: { entry: DirectoryEntry; 
 
   return (
     <div className={styles.personPage}>
-      <Head person={entry} relation={self ? 'You' : relation} paused={paused} />
+      <Head person={entry} relation={relation} paused={paused} />
       <Link to={`/people/${entry.id}`} className={styles.openProfile}>
         Open profile <span className="visually-hidden">of {fullName(entry)}</span>›
       </Link>
