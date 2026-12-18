@@ -38,8 +38,9 @@
     linear-gradient(to bottom, var(--wall-top), var(--wall-bottom));
 }
 
-:has(> .main)::before,
-:has(> .main)::after {
+/* Doubled, so it outranks the shell's own rule whichever stylesheet loads first. */
+:has(> .main.main)::before,
+:has(> .main.main)::after {
   display: none;
 }
 
@@ -62,7 +63,8 @@
 .table {
   position: absolute;
   z-index: -1;
-  left: 50%;
+  /* Centred on the book, not on the room kept for the letter tabs. */
+  left: calc(50% - 17px);
   bottom: -26px;
   width: min(1040px, 112%);
   height: 50%;
@@ -149,6 +151,8 @@
 
 /* Meanwhile the view stands back, so the whole table shows on its legs, then moves in as the book stands up. */
 .arriving {
+  /* Its size keeps changing meanwhile, so a press couldn't tell which half it landed on. */
+  pointer-events: none;
   transform-origin: 50% 0;
   animation: view-in 2.2s cubic-bezier(0.45, 0.05, 0.3, 1) both;
 }
@@ -1694,13 +1698,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .arriving,
-  .tableArrive::before,
-  .tableArrive::after,
-  .tableArrive .leg {
-    animation: none;
-  }
-
   .book,
   .board,
   .spine {

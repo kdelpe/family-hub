@@ -29,7 +29,7 @@ const turnMs = 920
 // Turns queued by quick clicks run at twice the speed, so the book keeps up with them.
 const fastMs = 470
 // On arrival the book is seen from above, then picked up off the table (Members.module.css, 2.2 s), then opens itself.
-const arrivalMs = 2350
+export const arrivalMs = 2350
 // Start again rewinds the whole book in about this long, however many pages it has, at no more than this a turn.
 const rewindTotalMs = 700
 const rewindMinMs = 50
@@ -175,8 +175,8 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
     return () => window.clearTimeout(wait)
   }, [turn, stop])
 
-  // Arriving, the closed book is picked up off the table before it opens (owner's call).
-  const [pickUp, setPickUp] = useState(!reduced && stop === 0)
+  // Arriving, the closed book is picked up off the table before it opens (owner's call); not with motion paused.
+  const [pickUp, setPickUp] = useState(!reduced && !paused && stop === 0)
   // Reduced motion coming on cancels it for good, so turning it off later can't replay it on another page.
   if (pickUp && reduced) {
     setPickUp(false)
