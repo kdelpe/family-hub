@@ -47,17 +47,13 @@ export function StoryOfTheWeek({
         ) : (
           aboutLine && <p>{aboutLine}</p>
         )}
-        {story.summary && <p className={onHome ? styles.lead : undefined}>{story.summary}</p>}
+        {/* Home's card is the compact one the Open house mockup drew: no summary, no More stories. */}
+        {story.summary && !onHome && <p>{story.summary}</p>}
         <div className={styles.actions}>
           <Link to={`/stories/${story.id}`} className={styles.watch}>
             <PlayIcon />
             Watch the story
           </Link>
-          {onHome && (
-            <Link to="/stories" className={styles.more}>
-              More stories ›
-            </Link>
-          )}
         </div>
       </div>
     </section>

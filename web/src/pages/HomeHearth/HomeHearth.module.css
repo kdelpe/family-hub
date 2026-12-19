@@ -1,31 +1,144 @@
 .page {
-  padding: 0 40px 24px;
+  padding: 8px 40px 24px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 24px;
 }
 
+/* The welcome scene: a dusk sky over green hills, the words on its left. */
 .hero {
-  padding: 0 2px;
+  position: relative;
+  /* Shorter on a short window, so Home fits one screen as the mockup does. */
+  height: clamp(250px, calc(100dvh - var(--account-bar, 0px) - 440px), 360px);
+  flex: none;
+  border-radius: 30px;
+  overflow: hidden;
+  background: linear-gradient(180deg, #e0bca2 0%, #eed4bd 50%, #f4e6d2 100%);
+  box-shadow: 0 26px 50px rgba(31, 42, 38, 0.18);
+  line-height: normal;
+  color: #2b2620;
+  animation: rise 0.6s ease-out both;
+}
+
+.hero[data-still] {
+  animation: none;
+}
+
+.scene {
+  position: absolute;
+  inset: 0;
+}
+
+.sun {
+  position: absolute;
+  left: 62%;
+  top: 70px;
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fdf0dc 0 32%, rgba(231, 180, 138, 0.55) 33%, rgba(231, 180, 138, 0) 70%);
+}
+
+.cloud {
+  position: absolute;
+  border-radius: 32px;
+  background: rgba(255, 255, 255, 0.5);
+  animation: drift 34s ease-in-out infinite alternate;
+}
+
+.cloudA {
+  left: 44%;
+  top: 46px;
+  width: 170px;
+  height: 32px;
+}
+
+.cloudB {
+  right: 8%;
+  top: 120px;
+  width: 110px;
+  height: 24px;
+  animation-duration: 45s;
+  animation-direction: alternate-reverse;
+}
+
+.hero[data-still] .cloud {
+  animation: none;
+}
+
+@keyframes drift {
+  to {
+    translate: 60px 0;
+  }
+}
+
+.hills {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 240px;
+}
+
+.house {
+  position: absolute;
+  left: 63%;
+  bottom: 4px;
+  width: 280px;
+  height: 196px;
+}
+
+.house svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.palm {
+  position: absolute;
+  left: 57%;
+  bottom: 14px;
+  width: 80px;
+  height: 150px;
+}
+
+.mango {
+  position: absolute;
+  right: 3%;
+  bottom: 12px;
+  width: 150px;
+  height: 136px;
+}
+
+.heroText {
+  position: relative;
+  max-width: 640px;
+  padding: clamp(28px, 5vh, 52px) 56px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  line-height: normal;
-  animation: rise 0.6s ease-out both;
+  gap: 12px;
+}
+
+.today {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #4a433a;
 }
 
 .title {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: 40px;
+  font-size: 44px;
   font-weight: 500;
   line-height: 1.1;
 }
 
 .line {
   margin: 0;
-  font-size: 17px;
-  color: var(--text-2);
+  font-size: 18px;
+  color: #2b2620;
 }
 
 .lineLink {
@@ -39,29 +152,12 @@
   text-decoration: underline;
 }
 
-.hero[data-still] {
-  animation: none;
-}
-
 .story {
   animation: rise 0.6s ease-out 0.15s both;
 }
 
 .story[data-still] {
   animation: none;
-}
-
-/* Home fills the screen under the top bar, and the story takes the spare height. */
-@media (min-width: 801px) {
-  .page {
-    box-sizing: border-box;
-    min-height: calc(100dvh - var(--account-bar, 0px));
-  }
-
-  .story {
-    flex: 1 1 auto;
-    max-height: 700px;
-  }
 }
 
 @keyframes rise {
@@ -71,16 +167,85 @@
   }
 }
 
+/* Story of the week, Coming up, New in the tree in one row, as the mockup sets them. */
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 20px;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 24px;
+}
+
+@media (max-width: 1100px) {
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .story {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 700px) {
+  .page {
+    padding: 4px 16px 24px;
+  }
+
+  .cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hero {
+    height: auto;
+    min-height: 300px;
+  }
+
+  .heroText {
+    padding: 28px 24px 150px;
+  }
+
+  .hills {
+    height: 140px;
+  }
+
+  .cloudA {
+    display: none;
+  }
+
+  .title {
+    font-size: 34px;
+  }
+
+  .house {
+    left: auto;
+    right: 24%;
+    width: 150px;
+    height: 105px;
+    bottom: 2px;
+  }
+
+  .palm {
+    left: auto;
+    right: 58%;
+    width: 44px;
+    height: 84px;
+    bottom: 8px;
+  }
+
+  .mango {
+    width: 80px;
+    height: 72px;
+    bottom: 6px;
+  }
+
+  .sun {
+    display: none;
+  }
 }
 
 /* translate, not transform, so the lift doesn't fight the rise-in animation. */
 .card {
-  padding: 22px;
-  border-radius: 16px;
+  padding: 26px;
+  border-radius: 24px;
   background: var(--surface);
   border: 1px solid var(--border);
   display: flex;
@@ -108,6 +273,8 @@
 
 .cardHead {
   display: flex;
+  /* The pager goes under the title when the card is narrow, rather than cutting it. */
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
@@ -192,6 +359,7 @@
   font-family: var(--font-serif);
   font-size: 22px;
   font-weight: 500;
+  white-space: nowrap;
 }
 
 .row {

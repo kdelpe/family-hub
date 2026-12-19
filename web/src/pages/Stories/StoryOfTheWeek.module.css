@@ -152,28 +152,36 @@
   background: var(--gold-pale);
 }
 
-/* On Home: shorter, so the page fits a laptop screen; the summary in the serif, cut at two lines, and a way to the
-   rest. No quote marks: it's about the story, not the teller's words. */
+/* On Home: the Open house card, the still above the words in one column (owner's pick C, 2026-12-18). */
+.home {
+  grid-template-columns: minmax(0, 1fr);
+  border-radius: 24px;
+}
+
 .home .still {
+  width: 100%;
   min-height: 0;
+  height: clamp(110px, calc(100dvh - 730px), 170px);
+  aspect-ratio: auto;
+}
+
+.home .play i {
+  width: 56px;
+  height: 56px;
+}
+
+.home .play svg {
+  width: 18px;
+  height: 18px;
 }
 
 .home .heroText {
-  padding: 16px 26px;
+  align-self: stretch;
+  padding: 18px 26px 22px;
 }
 
 .home .heroText h2 {
-  font-size: clamp(28px, 3.6vh, 38px);
-}
-
-.lead {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  font-family: var(--font-serif);
-  font-size: clamp(18px, 2.1vh, 22px);
-  line-height: 1.4;
+  font-size: 26px;
 }
 
 .actions {
@@ -182,17 +190,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 18px;
-}
-
-.more {
-  color: #f3ede2;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.more:hover,
-.more:focus-visible {
-  color: var(--gold);
 }
 
 @media (prefers-reduced-motion: no-preference) {

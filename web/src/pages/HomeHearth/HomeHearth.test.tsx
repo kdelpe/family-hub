@@ -66,14 +66,13 @@ const story = (featured: boolean): Story => ({
 })
 
 describe('HomeHearth', () => {
-  it('shows the Story of the week, its summary, and ways to it and the rest', () => {
+  it('shows the Story of the week compact, with a way to it', () => {
     renderHome('p1', nothing, [story(true)])
 
     const screenOf = within(screen.getByRole('region', { name: 'Story of the week' }))
     expect(screenOf.getByRole('heading', { name: 'How we came to Brooklyn' })).toBeInTheDocument()
-    expect(screenOf.getByText('We landed at JFK in January with one suitcase between us.')).toBeInTheDocument()
+    expect(screenOf.queryByText(/JFK/)).not.toBeInTheDocument()
     expect(screenOf.getByRole('link', { name: 'Watch the story' })).toHaveAttribute('href', '/stories/brooklyn')
-    expect(screenOf.getByRole('link', { name: 'More stories ›' })).toHaveAttribute('href', '/stories')
   })
 
   it('shows a Story of the week with no teller or summary as just its title and when', () => {
