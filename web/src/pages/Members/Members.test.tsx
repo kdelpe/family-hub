@@ -7,8 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { authKeys } from '../../api/auth'
 import type { ContactMethod, DirectoryEntry } from '../../api/contacts'
 import type { Tree, TreePerson } from '../../api/tree'
+import { useMotionPaused } from '../../lib/motion'
 import { arrivalMs } from './Book'
 import { Members } from './Members'
+import styles from './Members.module.css'
 
 const person = (id: string, first: string, over: Partial<TreePerson> = {}): TreePerson => ({
   id,
@@ -569,6 +571,53 @@ describe('Members', () => {
       await act(() => vi.advanceTimersByTimeAsync(arrivalMs + 920))
 
       expect(position()).toBe(after)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it.each([
+    { name: 'arrives on a table that is gone for good once the book is up', reduced: false, paused: false, during: true },
+    { name: 'arrives with no table with reduced motion', reduced: true, paused: false, during: false },
+    { name: 'arrives with no table with motion paused', reduced: false, paused: true, during: false },
+  ])('$name', async ({ reduced, paused, during }) => {
+    stubMedia({ reduced })
+    let setPaused: (paused: boolean) => void = () => {}
+    function Pause() {
+      setPaused = useMotionPaused()[1]
+      return null
+    }
+    render(<Pause />)
+    act(() => setPaused(paused))
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      await renderPage()
+      const table = () => document.querySelector(`.${styles.table}`)
+      expect(table() !== null).toBe(during)
+
+      await act(() => vi.advanceTimersByTimeAsync(arrivalMs + 920))
+      expect(table()).toBeNull()
+      fireEvent.keyDown(book(), { key: 'ArrowLeft' })
+      await act(() => vi.advanceTimersByTimeAsync(920))
+
+      expect(position()).toBe('Click the cover, or drag it, to open the book')
+      expect(table()).toBeNull()
+    } finally {
+      act(() => setPaused(false))
+      vi.useRealTimers()
+    }
+  })
+
+  it('takes the table away at once when a key turns the book before it is up', async () => {
+    stubMedia({ reduced: false })
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      await renderPage()
+      expect(document.querySelector(`.${styles.table}`)).not.toBeNull()
+
+      fireEvent.keyDown(book(), { key: 'ArrowRight' })
+
+      expect(document.querySelector(`.${styles.table}`)).toBeNull()
     } finally {
       vi.useRealTimers()
     }

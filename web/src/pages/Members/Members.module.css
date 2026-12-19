@@ -29,8 +29,8 @@
   line-height: normal;
 }
 
-/* The whole signed-in page, behind the top bar too: here the book is in a room, lit by a lamp over the table,
-   in place of the site's sky band. */
+/* The whole signed-in page, behind the top bar too: here the book is in a lamp-lit room, in place of the site's sky
+   band. */
 :has(> * > .main) {
   background:
     radial-gradient(ellipse 50% 42% at 50% 60%, var(--lamp-glow), transparent 72%),
@@ -48,7 +48,8 @@
 
 /* Room on the right for the letter tabs, which stick out of the book. */
 .bookArea {
-  /* For the book being picked up off the table on arrival. */
+  /* For the book arriving on the table. The book's height is the page plus its two lips (.book). */
+  --book-h: calc(var(--page-h) + 28px);
   perspective: 1600px;
   display: flex;
   flex-direction: column;
@@ -59,150 +60,84 @@
   isolation: isolate;
 }
 
-/* The table the book stands on: a top that recedes behind the book's lower half, and its front edge below the buttons. */
+/* The round table the closed book arrives on, at the book's tilt and under its centre (pick-up shifts it 15% down);
+   held to the window's height too, so the whole top shows on a short window. */
 .table {
   position: absolute;
   z-index: -1;
   /* Centred on the book, not on the room kept for the letter tabs. */
   left: calc(50% - 17px);
-  bottom: -26px;
-  width: min(1040px, 112%);
-  height: 50%;
-  translate: -50% 0;
+  top: calc(var(--book-h) * 0.65);
+  width: min(calc(min(940px, 100% - 34px) * 0.68), calc(var(--book-h) * 0.9));
+  aspect-ratio: 1;
+  border-radius: 50%;
+  translate: -50% -50%;
+  transform: rotateX(60deg);
+  background: color-mix(in srgb, var(--table-front) 80%, black);
+  /* Its thickness, then its shadow on the floor. */
+  box-shadow:
+    0 22px 0 color-mix(in srgb, var(--table-front) 70%, black),
+    0 50px 50px -10px rgba(60, 38, 18, 0.35);
   pointer-events: none;
+  animation: table-away 2.2s linear both;
 }
 
-.table::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 16px;
-  border-radius: 28px 28px 0 0;
-  transform-origin: 50% 100%;
-  transform: perspective(1000px) rotateX(50deg);
-  background:
-    linear-gradient(to bottom, rgba(255, 245, 225, 0.28), transparent 55%),
-    repeating-linear-gradient(to bottom, transparent 0 9px, var(--table-grain) 9px 10px, transparent 10px 23px, var(--table-grain) 23px 25px),
-    var(--table-wood);
-  box-shadow: inset 0 3px 0 var(--table-edge);
-}
-
+/* The lamp's light on it, which stays put as the wood turns under it. */
 .table::after {
   content: '';
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 16px;
-  border-radius: 0 0 8px 8px;
-  background: linear-gradient(to bottom, var(--table-front), color-mix(in srgb, var(--table-front) 80%, black));
-  box-shadow: 0 16px 28px -12px rgba(60, 38, 18, 0.45);
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, rgba(255, 240, 215, 0.35), transparent 60%);
 }
 
-/* On a phone the tab bar covers the bottom of the page, so the table ends above it. */
-.single .table {
-  bottom: 4px;
-}
-
-/* Four legs: the front pair under the front edge, the back pair further in, shorter and paler with distance, behind
-   the top. Once the view moves in, only the tops of the front legs stay in sight. */
-.leg {
+.tableTop {
   position: absolute;
-  top: calc(100% - 2px);
-  width: 24px;
-  height: 230px;
-  border-radius: 0 0 5px 5px;
-  background: linear-gradient(to right, color-mix(in srgb, var(--table-front) 85%, black), var(--table-front) 40%, color-mix(in srgb, var(--table-front) 80%, black));
+  inset: 0;
+  border-radius: 50%;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 46px, var(--table-grain) 46px 48px),
+    var(--table-wood);
+  box-shadow: inset 0 0 0 10px color-mix(in srgb, var(--table-wood) 85%, var(--table-front));
+  animation: table-turn 2.2s linear both;
 }
 
-.legFrontLeft {
-  left: 2.5%;
+/* A phone's book is one page wide, so its cover is the whole book. */
+.single .table {
+  width: min(calc((100% - 34px) * 0.9), calc(var(--book-h) * 0.9));
 }
 
-.legFrontRight {
-  right: 2.5%;
-}
-
-.legBackLeft,
-.legBackRight {
-  z-index: -1;
-  top: calc(100% - 40px);
-  width: 16px;
-  height: 170px;
-  filter: brightness(1.12) saturate(0.85);
-}
-
-.legBackLeft {
-  left: 13%;
-}
-
-.legBackRight {
-  right: 13%;
-}
-
-/* On arrival it's first seen from above, the whole top flat under the book, before the view tilts down to the table. */
-.tableArrive::before {
-  animation: table-from-above 2.2s cubic-bezier(0.45, 0.05, 0.3, 1) both;
-}
-
-.tableArrive::after,
-.tableArrive .leg {
-  animation: table-edge-in 2.2s ease both;
-}
-
-/* Meanwhile the view stands back, so the whole table shows on its legs, then moves in as the book stands up. */
-.arriving {
-  /* Its size keeps changing meanwhile, so a press couldn't tell which half it landed on. */
-  pointer-events: none;
-  transform-origin: 50% 0;
-  animation: view-in 2.2s cubic-bezier(0.45, 0.05, 0.3, 1) both;
-}
-
-/* Looking down, the scene sits in the middle of the window; as the view tilts, it settles to where the table stands. */
-@keyframes view-in {
-  0%,
-  27% {
-    scale: 0.7;
-    translate: 0 90px;
-  }
-  58% {
-    scale: 0.7;
-    translate: none;
-  }
-  to {
-    scale: none;
-  }
-}
-
-@keyframes table-from-above {
+/* Like a lazy Susan, it turns the book lying on it, then sinks away as the book rises (owner's call, 2026-12-18). */
+@keyframes table-away {
   from {
     opacity: 0;
-    top: -125%;
-    transform: perspective(1000px) rotateX(0deg);
   }
-  8% {
+  6%,
+  70% {
     opacity: 1;
+    translate: -50% -50%;
   }
-  27% {
-    top: -125%;
-    transform: perspective(1000px) rotateX(0deg);
-  }
-  58%,
   to {
-    opacity: 1;
-    top: 0;
-    transform: perspective(1000px) rotateX(50deg);
+    opacity: 0;
+    translate: -50% calc(-50% + 140px);
   }
 }
 
-@keyframes table-edge-in {
-  0%,
-  35% {
-    opacity: 0;
+/* The same turn, timing and easing as the book's (pick-up below), so the two move as one. */
+@keyframes table-turn {
+  from {
+    rotate: -150deg;
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.25, 1);
   }
-  58%,
+  55%,
   to {
-    opacity: 1;
+    rotate: none;
   }
+}
+
+/* While it arrives, its size keeps changing, so a press couldn't tell which half it landed on. */
+.arriving {
+  pointer-events: none;
 }
 
 .book {
@@ -212,55 +147,62 @@
   max-width: 940px;
   padding: var(--board-lip);
   box-sizing: border-box;
-  transform-origin: 50% 0;
+  --shift: 0px;
+  /* Its centre, so an arrival cut short eases the rest of its turn in place. */
+  transform-origin: 50% 50%;
   transition:
     transform 0.75s cubic-bezier(0.4, 0.1, 0.25, 1),
     margin-bottom 0.75s cubic-bezier(0.4, 0.1, 0.25, 1);
 }
 
 /* Closed, the cover slides to the middle; at full height it's already big, so it isn't scaled up as in the mockup. */
+/* The same list as pick-up's, so an arrival cut short only eases its turn back. */
 .closedStart {
-  transform: translateX(calc(-25% + 7px));
+  --shift: calc(-25% + 7px);
+  transform: rotateZ(0deg) translateX(var(--shift));
 }
 
 .closedEnd {
-  transform: translateX(calc(25% - 7px));
+  --shift: calc(25% - 7px);
+  transform: rotateZ(0deg) translateX(var(--shift));
 }
 
-/* Lying flat on the table, it tilts up to face you; the separate properties keep the closed book's shift. */
+/* Lying small on the table, it turns with it, then rises to face you, rocking a touch past upright before it settles.
+   The tilt, size and rise snap if the arrival is cut short; the turn is in transform, eased back by .book's transition. */
 .pickUp {
-  transform-origin: 50% 100%;
-  animation: pick-up 2.2s cubic-bezier(0.4, 0.1, 0.3, 1) both;
+  animation: pick-up 2.2s linear both;
 }
 
-/* Seen from above lying on the table, it tilts away with the table as the view comes down, then pops up to face you,
-   rocking a touch past upright before it settles (owner's call, 2026-12-18). */
 @keyframes pick-up {
   from {
     opacity: 0;
-    rotate: none;
+    translate: 0 15%;
+    rotate: x 60deg;
+    scale: 0.36;
+    transform: rotateZ(-150deg) translateX(var(--shift));
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.25, 1);
   }
-  8% {
+  6% {
     opacity: 1;
   }
-  27% {
-    rotate: none;
-  }
-  58% {
-    rotate: x 78deg;
-    translate: none;
-  }
-  74% {
-    translate: 0 -14px;
+  55% {
+    translate: 0 15%;
+    rotate: x 60deg;
+    scale: 0.36;
+    transform: rotateZ(0deg) translateX(var(--shift));
+    animation-timing-function: cubic-bezier(0.3, 0.6, 0.25, 1);
   }
   88% {
-    rotate: x -5deg;
-    translate: 0 -4px;
+    translate: 0 -0.5%;
+    rotate: x -2deg;
+    scale: 1;
   }
   to {
     opacity: 1;
-    translate: none;
-    rotate: none;
+    translate: 0 0;
+    rotate: x 0deg;
+    scale: 1;
+    transform: rotateZ(0deg) translateX(var(--shift));
   }
 }
 
@@ -1618,6 +1560,10 @@
 }
 
 @media (max-width: 600px) {
+  .bookArea {
+    --book-h: calc(var(--page-h) + 20px);
+  }
+
   .main {
     --page-h: clamp(440px, calc(100dvh - var(--account-bar, 0px) - 110px), 700px);
     padding: 16px 16px 24px;

@@ -28,7 +28,8 @@ type TabDrag = { nav: HTMLElement; id: number; start: number; cur: number; y0: n
 const turnMs = 920
 // Turns queued by quick clicks run at twice the speed, so the book keeps up with them.
 const fastMs = 470
-// On arrival the book is seen from above, then picked up off the table (Members.module.css, 2.2 s), then opens itself.
+// On arrival the closed book turns on a table, rises off it as the table sinks away (Members.module.css, 2.2 s), then
+// opens itself.
 export const arrivalMs = 2350
 // Start again rewinds the whole book in about this long, however many pages it has, at no more than this a turn.
 const rewindTotalMs = 700
@@ -175,7 +176,8 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
     return () => window.clearTimeout(wait)
   }, [turn, stop])
 
-  // Arriving, the closed book is picked up off the table before it opens (owner's call); not with motion paused.
+  // Arriving, the closed book turns on a table and rises off it before it opens (owner's call, 2026-12-18); the table
+  // is gone for good after. Not with motion paused.
   const [pickUp, setPickUp] = useState(!reduced && !paused && stop === 0)
   // Reduced motion or Pause motion coming on cancels it for good, so turning it off later can't replay it on another
   // page; so does a turn (a key pressed meanwhile), which then plays on the book standing up.
@@ -524,12 +526,11 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
 
   return (
     <div className={`${styles.bookArea} ${paused || reduced ? styles.still : ''} ${single ? styles.single : ''} ${pickUp ? styles.arriving : ''}`}>
-      <span aria-hidden="true" className={`${styles.table} ${pickUp ? styles.tableArrive : ''}`}>
-        <span className={`${styles.leg} ${styles.legBackLeft}`} />
-        <span className={`${styles.leg} ${styles.legBackRight}`} />
-        <span className={`${styles.leg} ${styles.legFrontLeft}`} />
-        <span className={`${styles.leg} ${styles.legFrontRight}`} />
-      </span>
+      {pickUp && (
+        <span aria-hidden="true" className={styles.table}>
+          <span className={styles.tableTop} />
+        </span>
+      )}
       <div
         className={`${styles.book} ${!single && tgtStop === 0 ? styles.closedStart : ''} ${!single && tgtStop === last ? styles.closedEnd : ''} ${pickUp ? styles.pickUp : ''}`}
         // The board arrives as a cover lands, which is sooner on a quick turn.
