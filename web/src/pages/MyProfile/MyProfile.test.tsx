@@ -493,6 +493,18 @@ describe('MyProfile', () => {
     expect(sent(fetch, 'PATCH', '/api/persons/maya')?.body).toBe(JSON.stringify({ middle_name: 'Monestime', maiden_name: null, nickname: 'Mimi' }))
   })
 
+  it('keeps a lone maiden name as it is when the last name changes to it', async () => {
+    const { fetch } = renderPage({ 'PATCH /api/persons/maya': { status: 200, body: maya } }, {}, { ...maya, maiden_name: 'Monestime' })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit your name, birthday and photo' }))
+    const form = within(screen.getByRole('form', { name: 'Your details' }))
+    fireEvent.change(form.getByLabelText(/Last name/), { target: { value: 'Monestime' } })
+    fireEvent.click(form.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(screen.queryByRole('form', { name: 'Your details' })).not.toBeInTheDocument())
+    expect(sent(fetch, 'PATCH', '/api/persons/maya')?.body).toBe(JSON.stringify({ last_name: 'Monestime' }))
+  })
+
   it('clears a maiden name on its own when its box is emptied', async () => {
     const { fetch } = renderPage({ 'PATCH /api/persons/maya': { status: 200, body: maya } }, {}, { ...maya, maiden_name: 'Monestime' })
 

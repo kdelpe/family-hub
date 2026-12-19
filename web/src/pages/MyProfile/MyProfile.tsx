@@ -228,7 +228,11 @@ function Details({ person }: { person: Person }) {
   // Only what changed: a partial date on file ("1978") stays unless a full one is picked.
   const optional = (value: string) => value.trim() || null
   const shownMiddle = maidenOrMiddle(opened)
-  const movesMaiden = opened.middle_name === null && shownMiddle !== null
+  // Left as it was, a maiden name that the new last name now repeats stays a maiden name, so it isn't said twice.
+  const movesMaiden =
+    opened.middle_name === null &&
+    shownMiddle !== null &&
+    (optional(middle) !== shownMiddle || maidenOrMiddle({ ...opened, last_name: optional(last) }) !== null)
   const changes = {
     ...(first.trim() !== opened.first_name && { first_name: first.trim() }),
     // One box for either (owner's call, 2026-12-19): a maiden name on its own moves into the middle name.
