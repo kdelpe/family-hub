@@ -61,9 +61,9 @@ export function StoryOfTheWeek({
 }
 
 // Home keeps the story's place before one is featured, so its row has the mockup's shape.
-export function NoStoryOfTheWeek({ className }: { className?: string }) {
+export function NoStoryOfTheWeek({ still, className }: { still?: boolean; className?: string }) {
   return (
-    <section aria-label="Story of the week" className={[styles.hero, styles.home, className].filter(Boolean).join(' ')}>
+    <section aria-label="Story of the week" data-still={still || undefined} className={[styles.hero, styles.home, className].filter(Boolean).join(' ')}>
       <span aria-hidden="true" className={`${styles.still} ${styles.emptyStill}`} />
       <div className={styles.heroText}>
         <span className={styles.kick}>Story of the week</span>

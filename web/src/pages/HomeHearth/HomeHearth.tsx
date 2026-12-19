@@ -49,7 +49,7 @@ export function HomeHearth({ now = new Date() }: { now?: Date }) {
           {featured ? (
             <StoryOfTheWeek story={featured} onHome still={stillAtStart} className={styles.story} />
           ) : (
-            stories.isSuccess && <NoStoryOfTheWeek className={styles.story} />
+            stories.isSuccess && <NoStoryOfTheWeek still={stillAtStart} className={styles.story} />
           )}
           <Card
             id="home-coming-up"
