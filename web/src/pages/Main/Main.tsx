@@ -118,7 +118,7 @@ export function Main() {
     <main className={styles.page}>
       <title>Family tree — Pluviose Family Hub</title>
       <h1 className="visually-hidden">Family tree</h1>
-      <div className={styles.top}>
+      <div className={styles.top} data-tools>
         <Search persons={tree.data?.persons ?? []} relations={relations} onPick={centerOn} />
         {viewerId && people.has(viewerId) && (
           <button type="button" className={`pill ${styles.home}`} onClick={() => centerOn(viewerId)}>
@@ -476,7 +476,13 @@ function FocusTree({
   const [cards, setCards] = useState<{ left: number; right: number; top: number; bottom: number } | null>(null)
   // Down the stage, where the grandparents' cards end (0 with no grandparents shown): the panel's top edge starts
   // there, so the lines run down from it to the parents and the household. And where the focus person's card is.
-  const [anchor, setAnchor] = useState<{ treeTop: number; card: { top: number; bottom: number } | null }>({ treeTop: 0, card: null })
+  // first: where the row under them starts. tools: how far down and across the panel the search floats, if it does.
+  const [anchor, setAnchor] = useState<{
+    treeTop: number
+    first: { top: number; left: number }
+    tools: { bottom: number; right: number } | null
+    card: { top: number; bottom: number } | null
+  }>({ treeTop: 0, first: { top: 0, left: 0 }, tools: null, card: null })
   useLayoutEffect(() => {
     const p = panel.current
     const st = stage.current
@@ -496,7 +502,19 @@ function FocusTree({
       setCards(cardBounds(st, r))
       const grandparents = [...r.querySelectorAll<HTMLElement>('[data-unit^="up-"]')].map((g) => offsetBox(g, st).bottom)
       const card = focusCard.current?.closest<HTMLElement>('[data-card]')
-      setAnchor({ treeTop: grandparents.length ? Math.max(...grandparents) : 0, card: card ? offsetBox(card, st) : null })
+      const treeTop = grandparents.length ? Math.max(...grandparents) : 0
+      const firstRow = [...r.querySelectorAll<HTMLElement>('[data-unit]')].find((g) => !g.dataset.unit?.startsWith('up-'))
+      const firstBox = firstRow && offsetBox(firstRow, st)
+      const first = firstBox ? { top: firstBox.top, left: firstBox.x - firstRow.offsetWidth / 2 } : { top: treeTop, left: 0 }
+      const tools = p.closest('main')?.querySelector<HTMLElement>('[data-tools]')
+      const box = tools && getComputedStyle(tools).position === 'absolute' ? tools.getBoundingClientRect() : null
+      const at = p.getBoundingClientRect()
+      setAnchor({
+        treeTop,
+        first,
+        tools: box && { bottom: box.bottom - at.top + 12, right: box.right - at.left },
+        card: card ? offsetBox(card, st) : null,
+      })
     }
     draw()
     // Cards move without the panel resizing when the web fonts land or a row rewraps.
@@ -520,11 +538,15 @@ function FocusTree({
   // Across, the tree is centered. Down, it starts at the bottom of the grandparents' cards, so nothing shows cut
   // off at the panel's top: the lines come down from its edge to the parents, then the household (owner's call).
   // Zoomed in on a short window, that can leave the focus person's card below the panel: then it moves up to show it.
+  // Where the floating search reaches across the first row, that row starts below it: the room above it shrinks as the
+  // tree zooms out, the search doesn't.
   const resting = (z: number) => {
-    const edge = -anchor.treeTop * z
-    const { card } = anchor
+    const x = (width * (1 - z)) / 2
+    const { treeTop, first, tools, card } = anchor
+    const under = tools && tools.right > x + first.left * z ? Math.max(0, tools.bottom - (first.top - treeTop) * z) : 0
+    const edge = -treeTop * z + under
     const showCard = card ? Math.max(height - cardRoom - card.bottom * z, cardRoom - card.top * z) : edge
-    return { x: (width * (1 - z)) / 2, y: Math.min(edge, showCard) }
+    return { x, y: Math.min(edge, showCard) }
   }
 
   // At least 60px of the cards always stays in the panel, at every zoom and after the panel resizes.

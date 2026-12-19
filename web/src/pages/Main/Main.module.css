@@ -436,11 +436,17 @@
     inset 0 0 0 1px rgba(217, 195, 140, 0.5);
 }
 
-/* High contrast drops shadows: an outline keeps the selected card marked. */
+/* High contrast drops shadows: outlines keep the selected card and each household marked. */
 @media (forced-colors: active) {
   .focusCard {
     outline: 2px solid CanvasText;
     outline-offset: 2px;
+  }
+
+  /* The household's edge too, which keeps partners apart from the siblings beside them. */
+  .group {
+    outline: 1.5px solid CanvasText;
+    outline-offset: -1.5px;
   }
 }
 
