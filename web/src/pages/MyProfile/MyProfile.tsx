@@ -9,7 +9,7 @@ import { bornOn } from '../../lib/dates'
 import { refusedMessage } from '../../lib/errorMessage'
 import { Picture } from '../../components/Picture/Picture'
 import { PhotoPicker } from '../../components/PhotoPicker/PhotoPicker'
-import { completeName, initials, maxNameLength } from '../../lib/names'
+import { completeName, initials, maidenOrMiddle, maxNameLength } from '../../lib/names'
 import { refreshPersonViews } from '../../lib/personViews'
 import { useSignedIn } from '../../lib/useSignedIn'
 import { ContactDetails } from './ContactDetails'
@@ -230,7 +230,7 @@ function Details({ person }: { person: Person }) {
   const changes = {
     ...(first.trim() !== opened.first_name && { first_name: first.trim() }),
     // One box for either (owner's call, 2026-12-19): a maiden name on its own moves into the middle name.
-    ...(optional(middle) !== opened.middle_name && {
+    ...(optional(middle) !== maidenOrMiddle(opened) && {
       middle_name: optional(middle),
       ...(opened.middle_name === null && opened.maiden_name !== null && { maiden_name: null }),
     }),
@@ -262,7 +262,7 @@ function Details({ person }: { person: Person }) {
   const open = () => {
     setOpened(person)
     setFirst(person.first_name)
-    setMiddle(person.middle_name ?? person.maiden_name ?? '')
+    setMiddle(maidenOrMiddle(person) ?? '')
     setLast(person.last_name ?? '')
     setNickname(person.nickname ?? '')
     setDate(exactDateOf(person))
