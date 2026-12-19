@@ -11,6 +11,7 @@ import { PhotoPicker } from '../../components/PhotoPicker/PhotoPicker'
 import { months } from '../../lib/dates'
 import { refusedMessage } from '../../lib/errorMessage'
 import { useMotionPaused, useReducedMotion } from '../../lib/motion'
+import { maidenOrMiddle } from '../../lib/names'
 import { refreshPersonViews } from '../../lib/personViews'
 import sheet from './AddRelative.module.css'
 import styles from './EditDetails.module.css'
@@ -29,7 +30,8 @@ export function EditDetails({ person: shown, onClose }: { person: Person; onClos
   const [person] = useState(shown)
   const [first, setFirst] = useState(person.first_name)
   // One box for either (owner's call, 2026-12-19): a maiden name on its own shows here and moves to the middle name.
-  const [middle, setMiddle] = useState(person.middle_name ?? person.maiden_name ?? '')
+  const shownMiddle = maidenOrMiddle(person) ?? ''
+  const [middle, setMiddle] = useState(shownMiddle)
   const [last, setLast] = useState(person.last_name ?? '')
   const [nickname, setNickname] = useState(person.nickname ?? '')
   const [born, setBorn] = useState(() => dateDraft(person.birth_date, person.birth_date_precision))
@@ -44,10 +46,10 @@ export function EditDetails({ person: shown, onClose }: { person: Person; onClos
   const deathDate = deceased ? dateOf(died) : null
   const after: Omit<Person, 'id' | 'avatar_media_id'> = {
     first_name: first.trim(),
-    middle_name: middle.trim() || null,
+    middle_name: middle.trim() === shownMiddle ? person.middle_name : middle.trim() || null,
     last_name: last.trim() || null,
     nickname: nickname.trim() || null,
-    maiden_name: person.middle_name === null ? null : person.maiden_name,
+    maiden_name: person.middle_name === null && middle.trim() !== shownMiddle ? null : person.maiden_name,
     birth_date: birthDate === 'invalid' ? null : birthDate,
     birth_date_precision: birthDate && birthDate !== 'invalid' ? born.precision : null,
     birth_place: place.trim() || null,
