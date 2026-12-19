@@ -310,21 +310,16 @@ Title **Events**. Segmented **Timeline / Media**, plus two buttons shown to admi
   - Dates are written "November 13, 1984", "July 2025", "1984" and "Around 1962", with "c. 1962" in the year column.
   - An undated event has an empty year column. Undated events come last.
   - On phones, the year sits above each card and the line runs down the left edge.
-- **Album page (owner's pick, 2026-11-25):** the timeline sits on the tree page's album page (§4.2): the Members book's endpaper dots on its `--endpaper` green (owner's call, 2026-11-25), inside a thin double frame, with soft fades at its top and bottom edges.
-  - Only the timeline scrolls, inside the frame (the dots scroll with it); the title and + New event stay put. The page fills the window; with the New event panel open on a short window, the page scrolls too.
-  - The line runs down the middle and the events take turns either side, each joined to its dot by a short tick, the year across the line from it. Phones keep one column with the line on the left.
-  - Each card is a print mounted in the album: square corners, dark photo corners top left and bottom right, set slightly askew (−0.4° left, 0.35° right) and straightening as it lifts. Its date and place are in italic serif, `--print-date`.
-- **Removing an event (admins, 2026-11-22):** a × at the top right of each card (shown on hover or focus; always on touch screens) asks *"Remove “…”?"* with *"It leaves the timeline for everyone. You'll have a few seconds to undo."*, **Keep it** / **Remove** (§2.4a).
-  - The event slides out at once and a toast says *Removed “…”.* with **Undo** (§2.4b).
+- **Year chapters (owner's pick B, 2026-12-18; replaces the album-page timeline and its year handle):** one event at a time, the years down the side.
+  - **Down the side:** one row per event, newest first: its year in serif (*c. 1962*; *Undated* when there's no date) and a short date beside it (*Nov 26*, *Jul*, nothing for a year alone), the event's title for screen readers. The one shown is larger, in `--accent`, with a gold edge. The list scrolls on its own when it's long.
+  - **The chapter:** the event's cover photo as a large print (photo corners, slightly askew; *No photos or videos yet* in a dashed frame before the first) beside *2 of 5 · 1984* in small caps, the title (the link to its page), *date · place* in italic serif, the story, *In these photos: …*, and **See all N photos ›** (*Open the event ›* with none). The year is drawn faint and very large behind it. Under it, **‹ Newer** / **Older ›** with the next events' titles and years.
+  - The event shown is in the address (`/events?event=<id>`, replaced rather than added, so Back still leaves Events); an event's **‹ Events** returns to its chapter. An address naming an event that isn't there opens on the newest.
+  - **Phones:** the years become a row of chips that scrolls sideways, and the chapter stacks, the print first.
+  - The chapter fades and rises into place when another is picked.
+- **Removing an event (admins, 2026-11-22):** **Remove** beside See all asks *"Remove “…”?"* with *"It leaves Events for everyone. You'll have a few seconds to undo."*, **Keep it** / **Remove** (§2.4a).
+  - The event goes at once, the next one along takes its place, and a toast says *Removed “…”.* with **Undo** (§2.4b).
   - The server is only told once the toast runs out, so Undo has nothing to put back; closing the tab before then keeps the event.
   - If the server refuses, the event comes back and a toast says *Couldn't remove “…”.* and why.
-- **Motion:** events slide in when saved and out when removed, and the others glide into their new places.
-- **Year handle (owner's pick, 2026-11-22; slimmed 2026-11-25):** when the timeline spans two years or more, a slim green handle (28px wide) sits on the line, 42% down the album page.
-  - It shows the month of the event it's on (*Nov*), not the year, which is already beside it on the timeline; an event with no month shows its year (*’84*), an undated one *—*. **▲** (newer) and **▼** (older) glide a year at a time.
-  - Its taps reach past its edges, but the grip is 30px tall, under §1.3's 44px (owner's call for a smaller handle).
-  - At the very top of the timeline it reads the newest year and at the very bottom the oldest, so every year can be reached however little the timeline scrolls.
-  - Dragging its middle scrubs a year per 26px; the up and down arrow keys step too.
-  - The year labels it's on turn `--accent` and grow slightly; scrolling moves it along.
 - **+ New event, as built:** shown to admins only, since members can't add events yet.
   - **Motion (owner's pick, 2026-11-22):** the panel grows open and shrinks closed; the precision switch's white pill glides to the choice; Save shows three bouncing dots while saving, then a check drawing itself with *Saved* for 0.7s before the panel closes.
   - The date control follows the precision picked:
@@ -338,7 +333,7 @@ Title **Events**. Segmented **Timeline / Media**, plus two buttons shown to admi
 
 ### 4.5a An event (`/events/<id>`)
 
-Owner's picks, 2026-11-25: layout **B2, full-width cover**, and the **full-screen viewer** for its photos. Clicking anywhere on a timeline card opens its page (the title is the link; an admin's × stays above it), and Events stays lit in the menu.
+Owner's picks, 2026-11-25: layout **B2, full-width cover**, and the **full-screen viewer** for its photos. The chapter's title, cover and See all open its page, and Events stays lit in the menu.
 
 - **‹ Events** back to the timeline. On the album paper (owner's pick, 2026-12-17, replacing the full-width cover): the **cover**, the event's first photo in a 4:3 print of at most 320px, with the title, *date · place*, the story and *In these photos: …* (names from the photos' tags) beside it; they stack on a phone. Under them, **Photos and videos · N** and its photos and videos as mounted prints (photo corners, a slight tilt, an italic caption and who's in it): **one row of four** (two by two on a phone); **Show all N photos** opens the rest in place. Videos show a play button and their length.
 - **Admins** add photos with a dashed *Add photos or videos* print at the end of the row (owner, 2026-12-17: no separate button), so they see three prints and it; it shows *Adding… 3 of 5* and a bar while uploads run, and the outcome appears beside the count. A caption and who's in a photo are edited in the viewer.
