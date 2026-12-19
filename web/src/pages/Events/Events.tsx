@@ -1,6 +1,6 @@
 import { useIsMutating, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, m } from 'motion/react'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 
 import { onSessionEnded, sameSession, sessionGeneration } from '../../api/auth'
@@ -8,7 +8,7 @@ import { ApiError } from '../../api/client'
 import { createEventKey, deleteEvent, eventKeys, eventsQuery, type FamilyEvent } from '../../api/events'
 import { ConfirmDialog } from '../../components/ConfirmDialog/ConfirmDialog'
 import { useToast } from '../../components/Toaster/Toaster'
-import { year } from '../../lib/dates'
+import { monthAndDay, year } from '../../lib/dates'
 import { errorMessage } from '../../lib/errorMessage'
 import { useMotionPaused, useReducedMotion } from '../../lib/motion'
 import { useSignedIn } from '../../lib/useSignedIn'
@@ -18,14 +18,13 @@ import { NewEvent } from './NewEvent'
 import { hideEvent, unhideEvent, usePendingRemovals } from './pendingRemovals'
 import { whenItHappened } from './whenItHappened'
 
-const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 // Beside the year down the side: "Nov 26", "Jul", or nothing when only the year is known.
 const shortDate = (event: FamilyEvent) => {
-  const [, month, day] = event.date?.match(/^\d{4}-(\d{2})(?:-(\d{2}))?/) ?? []
-  if (!month || event.date_precision === 'year' || event.date_precision === 'circa') {
+  if (event.date_precision !== 'day' && event.date_precision !== 'month') {
     return ''
   }
-  return day && event.date_precision === 'day' ? `${months[Number(month) - 1]} ${Number(day)}` : months[Number(month) - 1]!
+  const { month, day } = monthAndDay(event.date!)
+  return event.date_precision === 'day' ? `${month} ${day}` : month
 }
 
 // Events (design-notes §4.5): one event at a time, the years down the side (owner's pick, 2026-12-18).
@@ -58,18 +57,25 @@ export function Events() {
   const at = found === -1 ? 0 : found
   const event = list[at]
   const show = (e: FamilyEvent | undefined) => e && setParams({ event: e.id }, { replace: true })
+  // Newer and Older go with the chapter they're in, so focus follows into the next one.
+  const focusChapterRef = useRef(false)
+  const yearsList = useRef<HTMLOListElement>(null)
+  useEffect(() => {
+    yearsList.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [event?.id])
 
   // It leaves Events at once; the server is only told once Undo has run out.
   const remove = (gone: FamilyEvent) => {
     // Signed out or in as someone else during Undo: nothing is sent, and no answer is shown to them.
     const since = sessionGeneration()
-    if (event?.id === gone.id) {
-      show(list[at + 1] ?? list[at - 1])
-    }
+    show(list[at + 1] ?? list[at - 1])
     hideEvent(gone.id)
     toast({
       text: `Removed “${gone.title}”.`,
-      undo: () => unhideEvent(gone.id),
+      undo: () => {
+        unhideEvent(gone.id)
+        show(gone)
+      },
       onDone: () => {
         if (!sameSession(since)) {
           unhideEvent(gone.id)
@@ -145,8 +151,9 @@ export function Events() {
           >
             <NewEvent
               onClose={close}
-              onSaved={(title) => {
-                setSaved(title)
+              onSaved={(added) => {
+                setSaved(added.title)
+                show(added)
                 close()
               }}
             />
@@ -165,7 +172,7 @@ export function Events() {
       ) : (
         <div className={styles.chapters}>
           <nav aria-label="Years" className={styles.years}>
-            <ol>
+            <ol ref={yearsList}>
               {list.map((e) => (
                 <li key={e.id}>
                   <button
@@ -189,7 +196,11 @@ export function Events() {
               place={`${at + 1} of ${list.length}`}
               newer={list[at - 1]}
               older={list[at + 1]}
-              onShow={show}
+              onShow={(e) => {
+                focusChapterRef.current = true
+                show(e)
+              }}
+              focusRef={focusChapterRef}
               onRemove={
                 admin
                   ? () => {
@@ -228,6 +239,7 @@ function Chapter({
   newer,
   older,
   onShow,
+  focusRef,
   onRemove,
 }: {
   event: FamilyEvent
@@ -235,9 +247,17 @@ function Chapter({
   newer?: FamilyEvent
   older?: FamilyEvent
   onShow: (e: FamilyEvent) => void
+  focusRef: { current: boolean }
   onRemove?: () => void
 }) {
   const album = useAlbum(event.id)
+  const self = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (focusRef.current) {
+      focusRef.current = false
+      self.current?.focus({ preventScroll: true })
+    }
+  }, [focusRef])
   const onError = useRefreshOnError(album, event.id)
   const cover = album.data?.[0]
   const count = album.data?.length ?? 0
@@ -246,6 +266,9 @@ function Chapter({
   const page = `/events/${event.id}`
   return (
     <m.article
+      ref={self}
+      tabIndex={-1}
+      aria-label={event.title}
       initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, transition: { duration: 0.12 } }}
@@ -270,7 +293,10 @@ function Chapter({
           )}
         </Link>
         <div className={styles.words}>
-          <p className={styles.kicker}>{y ? `${place} · ${y}` : place}</p>
+          <p className={styles.kicker}>
+            {place}
+            {y && <span className={styles.kickerYear}> · {y}</span>}
+          </p>
           <h2 className={styles.chapterTitle}>
             <Link to={page}>{event.title}</Link>
           </h2>

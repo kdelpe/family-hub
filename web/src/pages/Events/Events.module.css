@@ -191,6 +191,15 @@
   color: var(--print-date);
 }
 
+.kickerYear {
+  /* "c. 1962" keeps its small c. */
+  text-transform: none;
+}
+
+.chapter:focus {
+  outline: none;
+}
+
 .chapterTitle {
   margin: 0;
   font-family: var(--font-serif);

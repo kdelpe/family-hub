@@ -4,7 +4,7 @@ import { domMax, LazyMotion, MotionGlobalConfig } from 'motion/react'
 import { StrictMode } from 'react'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { authKeys, endSession } from '../../api/auth'
 import { eventKeys, type FamilyEvent } from '../../api/events'
@@ -61,6 +61,11 @@ function renderPage(events?: FamilyEvent[], role = 'member', { motion = false, s
   render(strict ? <StrictMode>{app}</StrictMode> : app)
 }
 
+// jsdom doesn't scroll; Events keeps the year shown in sight with it.
+beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn()
+})
+
 afterEach(() => {
   MotionGlobalConfig.skipAnimations = true
   vi.unstubAllGlobals()
@@ -78,7 +83,7 @@ describe('Events', () => {
 
     const chapter = within(screen.getByRole('article'))
     expect(chapter.getByRole('link', { name: 'Thanksgiving' })).toHaveAttribute('href', '/events/a')
-    expect(chapter.getByText('1 of 3 · 2026')).toBeInTheDocument()
+    expect(chapter.getByText(/^1 of 3/).textContent).toBe('1 of 3 · 2026')
     expect(chapter.getByText('November 26, 2026 · Fritz’s house')).toBeInTheDocument()
     expect(chapter.getByText('Everyone under one roof.')).toBeInTheDocument()
     expect(years().getAllByRole('button').map((b) => b.textContent)).toEqual(['2026 Nov 26, Thanksgiving', '2025 Jul, Reunion', '1984 , Wedding'])
@@ -97,6 +102,24 @@ describe('Events', () => {
     expect(years().getByRole('button', { name: /Reunion/ })).toHaveAttribute('aria-current', 'true')
     fireEvent.click(screen.getByRole('button', { name: /Older/ }))
     expect(shown()).toBe('Wedding')
+  })
+
+  it('takes focus into the next chapter from Older, and keeps its year in sight', () => {
+    const scrolled = vi.fn()
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: scrolled })
+    renderPage([thanksgiving, reunion, wedding])
+
+    fireEvent.click(screen.getByRole('button', { name: /Older/ }))
+
+    expect(screen.getByRole('article', { name: 'Reunion' })).toHaveFocus()
+    expect(scrolled.mock.contexts.at(-1)).toBe(years().getByRole('button', { name: /Reunion/ }))
+    delete (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView
+  })
+
+  it('writes a year known roughly as c. 1962 above the title', () => {
+    renderPage([event({ id: 'r', title: 'Rose’s kitchen', date: '1962', date_precision: 'circa' })])
+
+    expect(within(screen.getByRole('article')).getByText(/^1 of 1/).textContent).toBe('1 of 1 · c. 1962')
   })
 
   it('keeps the event shown in the address, replacing it, so Back from its page returns to it', () => {
@@ -161,6 +184,8 @@ describe('Events', () => {
       expect(listed()).toEqual(['2025 , Picnic'])
       fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
       expect(await years().findByRole('button', { name: /Wedding/ })).toBeInTheDocument()
+      // Back on the event put back.
+      expect(shown()).toBe('Wedding')
       expect(deleted).toEqual([])
     })
 
@@ -239,13 +264,14 @@ describe('Events', () => {
 
 describe('New event', () => {
   // The server: saves what it's sent, then lists it; it also answers who's signed in and the tree.
-  function serve() {
+  // existing: listed before what's saved, as newer events are.
+  function serve(existing: FamilyEvent[] = []) {
     const sent: unknown[] = []
     const fetch = vi.fn((url: string, init?: RequestInit) => {
       if (init?.method === 'POST') {
         const body = JSON.parse(String(init.body)) as { title: string }
         sent.push(body)
-        return Promise.resolve(Response.json(event({ id: 'new', title: body.title }), { status: 201 }))
+        return Promise.resolve(Response.json(event({ id: `e${sent.length - 1}`, title: body.title }), { status: 201 }))
       }
       if (url === '/api/auth/me') {
         return Promise.resolve(Response.json({ id: 'u1', email: 'maya.pluviose@example.com', role: 'admin', person_id: null }))
@@ -253,7 +279,7 @@ describe('New event', () => {
       if (url === '/api/tree') {
         return Promise.resolve(Response.json(tree))
       }
-      return Promise.resolve(Response.json({ events: sent.map((b, i) => event({ id: `e${i}`, title: (b as { title: string }).title })) }))
+      return Promise.resolve(Response.json({ events: [...existing, ...sent.map((b, i) => event({ id: `e${i}`, title: (b as { title: string }).title }))] }))
     })
     vi.stubGlobal('fetch', fetch)
     return sent
@@ -304,6 +330,18 @@ describe('New event', () => {
     ])
     await waitFor(() => expect(screen.queryByRole('region', { name: 'New event' })).toBeNull())
     expect(await screen.findByRole('heading', { level: 2, name: 'Rose’s kitchen' })).toBeInTheDocument()
+  })
+
+  it('shows the event just saved, wherever it falls', async () => {
+    const newer = event({ id: 'n', title: 'Thanksgiving', date: '2026-11-26', date_precision: 'day' })
+    serve([newer])
+    renderPage([newer], 'admin')
+    open()
+
+    type('What happened?', 'Grandpa’s cab')
+    fireEvent.click(panel().getByRole('button', { name: 'Save event' }))
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'Grandpa’s cab' }, { timeout: 3000 })).toBeInTheDocument()
   })
 
   it('sends a month as YYYY-MM and an exact day as picked', async () => {
