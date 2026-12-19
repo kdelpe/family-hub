@@ -59,13 +59,15 @@ button.picture[aria-expanded='true'] {
 }
 
 .close {
-  /* Sticks to the corner while a tall sheet scrolls. */
+  /* Sticks to the corner while a tall sheet scrolls, above the rows passing under it. */
   position: sticky;
   top: 0;
+  z-index: 2;
+  flex: none;
   align-self: flex-end;
-  margin-bottom: -54px;
-  width: 40px;
-  height: 40px;
+  margin-bottom: -58px;
+  width: 44px;
+  height: 44px;
   border: 0;
   border-radius: 50%;
   background: var(--surface);
@@ -100,6 +102,7 @@ button.picture[aria-expanded='true'] {
 
 .name {
   display: block;
+  overflow-wrap: anywhere;
   font-family: var(--font-serif);
   font-size: 18px;
   font-weight: 600;

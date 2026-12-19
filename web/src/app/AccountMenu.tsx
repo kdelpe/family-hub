@@ -40,6 +40,8 @@ export function AccountMenu({
   const adminId = useId()
   const button = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
+  // Back onto the picture once #root is no longer inert (focus can't land there before); not after a link's navigation.
+  const refocus = useRef(false)
   const signOut = useSignOut()
   const busy = useSignInBusy()
 
@@ -48,6 +50,7 @@ export function AccountMenu({
       return
     }
     // The rest of the app can't take focus or clicks while it's open, so nothing behind the scrim is reached.
+    const picture = button.current
     const app = document.getElementById('root')
     if (app) {
       app.inert = true
@@ -58,11 +61,15 @@ export function AccountMenu({
       if (app) {
         app.inert = false
       }
+      if (refocus.current) {
+        refocus.current = false
+        picture?.focus()
+      }
     }
   }, [open])
   const close = () => {
+    refocus.current = true
     setOpen(false)
-    button.current?.focus()
   }
   // Esc closes it; Tab stays inside while it's open.
   const onKeyDown = (event: KeyboardEvent) => {

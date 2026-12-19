@@ -30,10 +30,10 @@ const rowStagger = 80
 const glideMs = 300
 // How far an arrow key moves the tree.
 const keyStep = 60
-// On a window too short or narrow for the page to fit, it scrolls: then a plain wheel and an up-and-down swipe are left
+// On a window too short (the page's 520px under the 88px top bar) or narrow for the page to fit, it scrolls: then a plain wheel and an up-and-down swipe are left
 // to the page, as the way back to the controls above the tree. The same query as Main.module.css's, so the gestures
 // and touch-action always agree.
-const scrollingPage = '(max-width: 800px), (max-height: 519.98px)'
+const scrollingPage = '(max-width: 800px), (max-height: 607.98px)'
 const pageScrolls = () => window.matchMedia?.(scrollingPage).matches ?? false
 // The room kept around the focus person's card when the tree has to move to show it.
 const cardRoom = 16
