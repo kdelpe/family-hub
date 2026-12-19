@@ -188,6 +188,26 @@ describe('ManageProfile', () => {
 })
 
 describe('Edit details', () => {
+  it('moves a maiden name on its own to the middle name when its box is changed', async () => {
+    const lone = { ...rose, middle_name: null }
+    const fetch = renderPage({
+      answers: {
+        'GET /api/persons/nadege': { status: 200, body: lone },
+        'PATCH /api/persons/nadege': { status: 200, body: { ...lone, middle_name: 'Monestime', maiden_name: null } },
+      },
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit details' }))
+    const sheet = screen.getByRole('dialog', { name: 'Edit Nadège’s details' })
+
+    expect(within(sheet).getByLabelText('Maiden or middle name (optional)')).toHaveValue('Monestime')
+    fireEvent.change(within(sheet).getByLabelText('Maiden or middle name (optional)'), { target: { value: 'Monestimé' } })
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    const patch = fetch.mock.calls.find(([, init]) => init?.method === 'PATCH')!
+    expect(JSON.parse(patch[1]!.body as string)).toEqual({ middle_name: 'Monestimé', maiden_name: null })
+  })
+
   it('sends only what changed, then shows it and puts focus back', async () => {
     const fetch = renderPage({
       answers: {
@@ -201,7 +221,7 @@ describe('Edit details', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Edit details' }))
     const sheet = screen.getByRole('dialog', { name: 'Edit Nadège’s details' })
 
-    expect(within(sheet).getByLabelText('Middle name (optional)')).toHaveValue('Marie')
+    expect(within(sheet).getByLabelText('Maiden or middle name (optional)')).toHaveValue('Marie')
     expect(within(sheet).getByLabelText('Birthday')).toHaveValue('1948-02-02')
     expect(within(sheet).getByRole('button', { name: 'Female' })).toHaveAttribute('aria-pressed', 'true')
     fireEvent.change(within(sheet).getByLabelText('Nickname (optional)'), { target: { value: ' Ti Nad ' } })

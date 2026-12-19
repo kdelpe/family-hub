@@ -63,7 +63,7 @@ describe('RequestAccess', () => {
     expect(screen.getByLabelText('First name')).toHaveAttribute('placeholder', 'Maya')
     expect(screen.queryByRole('button', { name: 'Back' })).not.toBeInTheDocument()
     type('First name', ' Nadège ')
-    type('Maiden name (optional)', 'Monestime')
+    type('Maiden or middle name (optional)', 'Monestime')
     type('Last name', 'Pluviose')
     type('Nickname (optional)', 'Dede')
     proceed()
@@ -177,7 +177,7 @@ describe('RequestAccess', () => {
 
   it('says a maiden name once when it’s also the last name, as the server does', () => {
     renderPage()
-    type('Maiden name (optional)', 'pluviosé-')
+    type('Maiden or middle name (optional)', 'pluviosé-')
     throughToReview()
 
     expect(screen.getByText('Nadège Pluviose')).toBeInTheDocument()

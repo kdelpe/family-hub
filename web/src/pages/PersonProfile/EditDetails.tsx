@@ -11,6 +11,7 @@ import { PhotoPicker } from '../../components/PhotoPicker/PhotoPicker'
 import { months } from '../../lib/dates'
 import { refusedMessage } from '../../lib/errorMessage'
 import { useMotionPaused, useReducedMotion } from '../../lib/motion'
+import { maidenOrMiddle } from '../../lib/names'
 import { refreshPersonViews } from '../../lib/personViews'
 import sheet from './AddRelative.module.css'
 import styles from './EditDetails.module.css'
@@ -28,10 +29,11 @@ export function EditDetails({ person: shown, onClose }: { person: Person; onClos
   // What the form opened with: a refetch meanwhile mustn't turn untouched fields into changes that undo someone else's.
   const [person] = useState(shown)
   const [first, setFirst] = useState(person.first_name)
-  const [middle, setMiddle] = useState(person.middle_name ?? '')
+  // One box for either (owner's call, 2026-12-19): a maiden name on its own shows here and moves to the middle name.
+  const shownMiddle = maidenOrMiddle(person) ?? ''
+  const [middle, setMiddle] = useState(shownMiddle)
   const [last, setLast] = useState(person.last_name ?? '')
   const [nickname, setNickname] = useState(person.nickname ?? '')
-  const [maiden, setMaiden] = useState(person.maiden_name ?? '')
   const [born, setBorn] = useState(() => dateDraft(person.birth_date, person.birth_date_precision))
   const [place, setPlace] = useState(person.birth_place ?? '')
   const [sex, setSex] = useState(person.gender)
@@ -40,14 +42,16 @@ export function EditDetails({ person: shown, onClose }: { person: Person; onClos
   const [bio, setBio] = useState(person.bio ?? '')
   const [noFirst, setNoFirst] = useState(false)
 
+  // Only when the box is changed: a save of other fields mustn't write back a name someone else fixed meanwhile.
+  const movesMaiden = person.middle_name === null && shownMiddle !== '' && middle.trim() !== shownMiddle
   const birthDate = dateOf(born)
   const deathDate = deceased ? dateOf(died) : null
   const after: Omit<Person, 'id' | 'avatar_media_id'> = {
     first_name: first.trim(),
-    middle_name: middle.trim() || null,
+    middle_name: middle.trim() !== shownMiddle ? middle.trim() || null : person.middle_name,
     last_name: last.trim() || null,
     nickname: nickname.trim() || null,
-    maiden_name: maiden.trim() || null,
+    maiden_name: movesMaiden ? null : person.maiden_name,
     birth_date: birthDate === 'invalid' ? null : birthDate,
     birth_date_precision: birthDate && birthDate !== 'invalid' ? born.precision : null,
     birth_place: place.trim() || null,
@@ -232,8 +236,7 @@ export function EditDetails({ person: shown, onClose }: { person: Person; onClos
                       </span>
                     )}
                   </div>
-                  {text('ed-middle', 'Middle name', middle, setMiddle, true)}
-                  {text('ed-maiden', 'Maiden name', maiden, setMaiden, true)}
+                  {text('ed-middle', 'Maiden or middle name', middle, setMiddle, true)}
                   {text('ed-last', 'Last name', last, setLast)}
                   {text('ed-nickname', 'Nickname', nickname, setNickname, true)}
                 </div>
