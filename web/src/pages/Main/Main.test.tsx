@@ -125,6 +125,10 @@ const personOf = (name: string) => cardOf(name).closest<HTMLElement>('[data-pers
 // The lines drawn green: the chain between the open quick look and the focus person.
 const chain = () => [...document.querySelectorAll('[data-chain]')].map((p) => p.getAttribute('data-chain')).sort()
 
+// Clicking the centered person's card again puts a moved or zoomed tree back in the middle at 100%.
+const recenter = () => fireEvent.click(document.querySelector<HTMLButtonElement>('[class*="focusCard"] button')!)
+const treeMoved = () => document.querySelector<HTMLElement>('[data-stage]')!.style.transform !== ''
+
 const zoomLevel = () => within(screen.getByRole('group', { name: 'Zoom' })).getByText(/^\d+%$/)
 
 describe('Main', () => {
@@ -138,7 +142,6 @@ describe('Main', () => {
     expect(cardOf('Sabine')).toHaveTextContent('Half-sister')
     expect(cardOf('Tim')).toHaveTextContent('Son · adopted')
     expect(cardOf('Odette')).toHaveTextContent('Former wife')
-    expect(screen.getByText((_, el) => el?.tagName === 'P' && el.textContent === '10 people · 4 generations')).toBeInTheDocument()
   })
 
   it('centers on a relative on a click', () => {
@@ -153,13 +156,12 @@ describe('Main', () => {
 
   })
 
-  it('links every card to its person’s profile, with no pop-up to open first', () => {
+  it('links only the selected card to its person’s profile, with no pop-up to open first', () => {
     renderTree('fritz')
 
-    for (const person of document.querySelectorAll<HTMLElement>('[data-person]')) {
-      expect(within(person).getByRole('link', { name: /^View profile of .+ ›$/ })).toHaveAttribute('href', `/people/${person.dataset.person}`)
-    }
-    expect(screen.getByRole('link', { name: 'View profile of Jean-Robert Pluviose ›' })).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: /^View profile of / }).map((a) => a.getAttribute('href'))).toEqual(['/people/fritz'])
+    fireEvent.click(cardOf('Jean-Robert'))
+    expect(screen.getAllByRole('link', { name: /^View profile of / }).map((a) => a.getAttribute('href'))).toEqual(['/people/jr'])
 
     fireEvent.pointerEnter(personOf('Jean-Robert'), { pointerType: 'mouse' })
 
@@ -247,7 +249,7 @@ describe('Main', () => {
     fireEvent.pointerMove(panel, { ...mouse, clientX: 140, clientY: 130 })
 
     expect(document.querySelector<HTMLElement>('[data-stage]')!.style.transform).toBe('')
-    expect(screen.getByRole('button', { name: 'Recenter' })).toBeDisabled()
+    expect(treeMoved()).toBe(false)
   })
 
   it('keeps the profile links from being dragged as links, so a drag from one moves the tree', () => {
@@ -262,22 +264,22 @@ describe('Main', () => {
     renderTree('fritz')
     const panel = screen.getByRole('region', { name: 'Family tree centered on you' })
     const mouse = { pointerId: 1, pointerType: 'mouse', button: 0 }
-    expect(screen.getByRole('button', { name: 'Recenter' })).toBeDisabled()
+    expect(treeMoved()).toBe(false)
     fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
     fireEvent.pointerDown(panel, { ...mouse, clientX: 100, clientY: 100 })
     fireEvent.pointerMove(panel, { ...mouse, clientX: 140, clientY: 130 })
     fireEvent.pointerUp(panel, mouse)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Recenter' }))
+    recenter()
 
-    expect(screen.getByRole('button', { name: 'Recenter' })).toBeDisabled()
+    expect(treeMoved()).toBe(false)
     expect(zoomLevel()).toHaveTextContent('100%')
 
     fireEvent.click(screen.getByRole('button', { name: 'Zoom out' }))
-    expect(screen.getByRole('button', { name: 'Recenter' })).toBeEnabled()
+    expect(treeMoved()).toBe(true)
   })
 
-  it('brings a moved tree back to the middle on Back to me when it’s already centered on you, keeping the zoom', () => {
+  it('brings a moved tree back to the middle at 100% on Back to me when it’s already centered on you', () => {
     renderTree('fritz')
     const panel = screen.getByRole('region', { name: 'Family tree centered on you' })
     const mouse = { pointerId: 1, pointerType: 'mouse', button: 0 }
@@ -285,17 +287,15 @@ describe('Main', () => {
     fireEvent.pointerDown(panel, { ...mouse, clientX: 100, clientY: 100 })
     fireEvent.pointerMove(panel, { ...mouse, clientX: 140, clientY: 130 })
     fireEvent.pointerUp(panel, mouse)
-    expect(screen.getByRole('button', { name: 'Recenter' })).toBeEnabled()
+    expect(treeMoved()).toBe(true)
 
     fireEvent.click(screen.getByRole('button', { name: 'Back to me' }))
 
-    expect(zoomLevel()).toHaveTextContent('110%')
-    // Back at 100%, nothing is left for Recenter: the move was undone.
-    fireEvent.click(screen.getByRole('button', { name: 'Zoom out' }))
-    expect(screen.getByRole('button', { name: 'Recenter' })).toBeDisabled()
+    expect(zoomLevel()).toHaveTextContent('100%')
+    expect(treeMoved()).toBe(false)
   })
 
-  it('puts a moved tree back in the middle on Recenter', () => {
+  it('puts a moved tree back in the middle on a click on the centered card', () => {
     renderTree('fritz')
     const panel = screen.getByRole('region', { name: 'Family tree centered on you' })
     const mouse = { pointerId: 1, pointerType: 'mouse', button: 0 }
@@ -303,7 +303,7 @@ describe('Main', () => {
     fireEvent.pointerMove(panel, { ...mouse, clientX: 140, clientY: 130 })
     fireEvent.pointerUp(panel, mouse)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Recenter' }))
+    recenter()
 
     expect(document.querySelector<HTMLElement>('[data-stage]')!.style.transform).toBe('')
   })
@@ -368,7 +368,7 @@ describe('Main', () => {
     expect(screen.getByRole('region', { name: 'Family tree centered on you' })).toBeInTheDocument()
   })
 
-  it('hides the arrows once the tree is moved by hand, and Recenter brings them back', () => {
+  it('hides the arrows once the tree is moved by hand, and recentering brings them back', () => {
     renderTree('jonas')
     const panel = screen.getByRole('region', { name: 'Family tree centered on you' })
     const mouse = { pointerId: 1, pointerType: 'mouse', button: 0 }
@@ -378,7 +378,7 @@ describe('Main', () => {
     fireEvent.pointerUp(panel, mouse)
     expect(screen.queryByRole('button', { name: /: center the tree on / })).not.toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Recenter' }))
+    recenter()
     expect(screen.getByRole('button', { name: /: center the tree on / })).toBeInTheDocument()
   })
 
@@ -392,7 +392,7 @@ describe('Main', () => {
 
     act(() => cardOf('Sabine').focus())
 
-    expect(screen.getByRole('button', { name: 'Recenter' })).toBeEnabled()
+    expect(treeMoved()).toBe(true)
     vi.restoreAllMocks()
   })
 
@@ -408,7 +408,7 @@ describe('Main', () => {
     fireEvent.click(cardOf('Jean-Robert'))
 
     expect(document.activeElement).toBe(cardOf('Jean-Robert'))
-    expect(screen.getByRole('button', { name: 'Recenter' })).toBeDisabled()
+    expect(treeMoved()).toBe(false)
     vi.restoreAllMocks()
   })
 
@@ -420,7 +420,7 @@ describe('Main', () => {
     fireEvent.scroll(panel)
 
     expect([panel.scrollLeft, panel.scrollTop]).toEqual([0, 0])
-    expect(screen.getByRole('button', { name: 'Recenter' })).toBeEnabled()
+    expect(treeMoved()).toBe(true)
   })
 
   it('zooms with a two-finger pinch', () => {
@@ -448,7 +448,7 @@ describe('Main', () => {
     fireEvent.wheel(panel, { deltaY: -200 })
     expect(zoomLevel()).toHaveTextContent('150%')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Recenter' }))
+    recenter()
 
     expect(zoomLevel()).toHaveTextContent('100%')
     expect(document.querySelector<HTMLElement>('[data-stage]')!.style.transform).toBe('')
@@ -466,11 +466,11 @@ describe('Main', () => {
     const handled = !fireEvent.keyDown(cardOf('Maya'), { key, ctrlKey })
 
     expect(handled).toBe(moved || zoom !== '100%')
-    expect(screen.getByRole('button', { name: 'Recenter' })).toHaveProperty('disabled', !moved && zoom === '100%')
+    expect(treeMoved()).toBe(moved || zoom !== '100%')
     expect(zoomLevel()).toHaveTextContent(zoom)
   })
 
-  it('glides the tree back on Recenter, and a move by hand takes over at once', () => {
+  it('glides the tree back on recentering, and a move by hand takes over at once', () => {
     renderTree('fritz')
     const panel = screen.getByRole('region', { name: 'Family tree centered on you' })
     const stage = () => document.querySelector<HTMLElement>('[data-stage]')!
@@ -479,7 +479,7 @@ describe('Main', () => {
       fireEvent.wheel(panel, { deltaY: 50 })
       expect(stage()).not.toHaveClass(/glide/)
 
-      fireEvent.click(screen.getByRole('button', { name: 'Recenter' }))
+      recenter()
       expect(stage()).toHaveClass(/glide/)
       act(() => {
         vi.advanceTimersByTime(300)
@@ -487,14 +487,14 @@ describe('Main', () => {
       expect(stage()).not.toHaveClass(/glide/)
 
       // Already centered at 100%, a reset has nothing to glide.
-      fireEvent.click(screen.getByRole('button', { name: 'Recenter' }))
+      recenter()
       expect(stage()).not.toHaveClass(/glide/)
 
       fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
-      fireEvent.click(screen.getByRole('button', { name: 'Recenter' }))
+      recenter()
       expect(stage()).toHaveClass(/glide/)
       // A second reset mid-glide lets it carry on rather than jump to the end.
-      fireEvent.click(screen.getByRole('button', { name: 'Recenter' }))
+      recenter()
       expect(stage()).toHaveClass(/glide/)
       fireEvent.wheel(panel, { deltaY: 50 })
       expect(stage()).not.toHaveClass(/glide/)
@@ -556,7 +556,7 @@ describe('Main', () => {
   it('asks a login linked to nobody to find a relative', () => {
     renderTree(null)
 
-    expect(screen.getByText('Your login isn’t linked to anyone in the tree yet. Find a relative above to start.')).toBeInTheDocument()
+    expect(screen.getByText('Your login isn’t linked to anyone in the tree yet. Find a relative to start.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Back to me' })).not.toBeInTheDocument()
   })
 
@@ -626,7 +626,7 @@ describe('Main', () => {
 
     expect(fireEvent.wheel(panel, { deltaX: 10, deltaY: 50 })).toBe(false)
 
-    expect(screen.getByRole('button', { name: 'Recenter' })).toBeEnabled()
+    expect(treeMoved()).toBe(true)
     expect(zoomLevel()).toHaveTextContent('100%')
   })
 
@@ -681,7 +681,7 @@ describe('Main', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
     fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
     fireEvent.wheel(panel, { deltaY: 100 })
-    fireEvent.click(screen.getByRole('button', { name: 'Recenter' }))
+    recenter()
     // Part way back: jsdom has no transitions, so the stage reports what a browser would show then.
     vi.stubGlobal(
       'DOMMatrixReadOnly',
@@ -702,7 +702,7 @@ describe('Main', () => {
     layOut({ tree: 2000 })
     renderTree('fritz')
     fireEvent.wheel(screen.getByRole('region', { name: 'Family tree centered on you' }), { deltaY: 100 })
-    fireEvent.click(screen.getByRole('button', { name: 'Recenter' }))
+    recenter()
     vi.stubGlobal(
       'DOMMatrixReadOnly',
       class {

@@ -3,9 +3,7 @@ import { type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactN
 import { Link, useSearchParams } from 'react-router'
 
 import { Picture } from '../../components/Picture/Picture'
-import { familySummaryQuery } from '../../api/family'
 import { type TreePerson, treeQuery } from '../../api/tree'
-import { FamilyStrip } from '../../components/FamilyStrip/FamilyStrip'
 import { PhotoFade } from '../../components/PhotoFade/PhotoFade'
 import { errorMessage } from '../../lib/errorMessage'
 import { familyLinks, type FamilyLinks } from '../../lib/familyLinks'
@@ -49,8 +47,6 @@ const chainStep = 180
 const flingFriction = 0.92
 const flingPull = 0.18
 const stretch = 0.35
-// The endpaper's dots, as in the Members book: they move and scale with the tree, as if it were drawn on them.
-const dotGrid = 30
 // A line draws in this long (Main.module.css's draw).
 const lineDraw = 400
 // When a lift began and the lines started drawing, on one clock, to time the green against them.
@@ -62,7 +58,6 @@ export function Main() {
   const { user } = useSignedIn()
   const viewerId = user?.person_id ?? null
   const tree = useQuery(treeQuery)
-  const summary = useQuery(familySummaryQuery)
   const family = useMemo(() => tree.data && familyLinks(tree.data), [tree.data])
   const people = useMemo(() => new Map(tree.data?.persons.map((p) => [p.id, p])), [tree.data])
   const relations = useMemo(
@@ -123,18 +118,13 @@ export function Main() {
     <main className={styles.page}>
       <title>Family tree — Pluviose Family Hub</title>
       <h1 className="visually-hidden">Family tree</h1>
-      <div className={styles.top}>
+      <div className={styles.top} data-tools>
         <Search persons={tree.data?.persons ?? []} relations={relations} onPick={centerOn} />
         {viewerId && people.has(viewerId) && (
           <button type="button" className={`pill ${styles.home}`} onClick={() => centerOn(viewerId)}>
             <MenuIcon name="crosshair" className={styles.toolIcon} />
             Back to me
           </button>
-        )}
-        {summary.data && (
-          <div className={styles.stats}>
-            <FamilyStrip summary={summary.data} />
-          </div>
         )}
       </div>
 
@@ -143,13 +133,15 @@ export function Main() {
       </p>
 
       {tree.error && !tree.data ? (
-        <p role="alert">{errorMessage(tree.error)}</p>
+        <p role="alert" className={styles.note}>
+          {errorMessage(tree.error)}
+        </p>
       ) : !tree.data || !family ? (
         <p className={styles.note}>Loading…</p>
       ) : tree.data.persons.length === 0 ? (
         <p className={styles.note}>Nobody is in the family tree yet.</p>
       ) : !focus || !view ? (
-        <p className={styles.note}>Your login isn’t linked to anyone in the tree yet. Find a relative above to start.</p>
+        <p className={styles.note}>Your login isn’t linked to anyone in the tree yet. Find a relative to start.</p>
       ) : (
         <FocusTree
           key={focus}
@@ -409,7 +401,7 @@ function FocusTree({
     body: (
       <>
         {siblings.slice(0, split)}
-        <Group unit="household" household>
+        <Group unit="household">
           {card(focus)}
           {view.partners.map((id) => card(id))}
           {/* The dashed outline marks a former partner; the words stay the viewer's relation where there is one. */}
@@ -484,7 +476,13 @@ function FocusTree({
   const [cards, setCards] = useState<{ left: number; right: number; top: number; bottom: number } | null>(null)
   // Down the stage, where the grandparents' cards end (0 with no grandparents shown): the panel's top edge starts
   // there, so the lines run down from it to the parents and the household. And where the focus person's card is.
-  const [anchor, setAnchor] = useState<{ treeTop: number; card: { top: number; bottom: number } | null }>({ treeTop: 0, card: null })
+  // first: where the row under them starts. tools: how far down and across the panel the search floats, if it does.
+  const [anchor, setAnchor] = useState<{
+    treeTop: number
+    first: { top: number; left: number }
+    tools: { bottom: number; right: number } | null
+    card: { top: number; bottom: number } | null
+  }>({ treeTop: 0, first: { top: 0, left: 0 }, tools: null, card: null })
   useLayoutEffect(() => {
     const p = panel.current
     const st = stage.current
@@ -504,7 +502,19 @@ function FocusTree({
       setCards(cardBounds(st, r))
       const grandparents = [...r.querySelectorAll<HTMLElement>('[data-unit^="up-"]')].map((g) => offsetBox(g, st).bottom)
       const card = focusCard.current?.closest<HTMLElement>('[data-card]')
-      setAnchor({ treeTop: grandparents.length ? Math.max(...grandparents) : 0, card: card ? offsetBox(card, st) : null })
+      const treeTop = grandparents.length ? Math.max(...grandparents) : 0
+      const firstRow = [...r.querySelectorAll<HTMLElement>('[data-unit]')].find((g) => !g.dataset.unit?.startsWith('up-'))
+      const firstBox = firstRow && offsetBox(firstRow, st)
+      const first = firstBox ? { top: firstBox.top, left: firstBox.x - firstRow.offsetWidth / 2 } : { top: treeTop, left: 0 }
+      const tools = p.closest('main')?.querySelector<HTMLElement>('[data-tools]')
+      const box = tools && getComputedStyle(tools).position === 'absolute' ? tools.getBoundingClientRect() : null
+      const at = p.getBoundingClientRect()
+      setAnchor({
+        treeTop,
+        first,
+        tools: box && { bottom: box.bottom - at.top + 12, right: box.right - at.left },
+        card: card ? offsetBox(card, st) : null,
+      })
     }
     draw()
     // Cards move without the panel resizing when the web fonts land or a row rewraps.
@@ -522,18 +532,21 @@ function FocusTree({
   // Where the tree's top-left corner sits in the panel, moved by dragging and zooming. Unset, it's centered across,
   // and down too while smaller than the panel; centering on anyone, even the person already centered, starts afresh.
   // free: dragged or flung past the limits, shown where it is until it springs back.
-  const [drag, setDrag] = useState<{ x: number; y: number; recentered: number; free?: boolean } | null>(null)
-  const moved = drag?.recentered === recentered ? drag : null
-  const setMoved = (to: { x: number; y: number } | null, free = false) => setDrag(to && { ...to, recentered, free })
+  const [moved, setDrag] = useState<{ x: number; y: number; free?: boolean } | null>(null)
+  const setMoved = (to: { x: number; y: number } | null, free = false) => setDrag(to && { ...to, free })
   const { width, height } = panelSize
   // Across, the tree is centered. Down, it starts at the bottom of the grandparents' cards, so nothing shows cut
   // off at the panel's top: the lines come down from its edge to the parents, then the household (owner's call).
   // Zoomed in on a short window, that can leave the focus person's card below the panel: then it moves up to show it.
+  // Where the floating search reaches across the first row, that row starts below it: the room above it shrinks as the
+  // tree zooms out, the search doesn't.
   const resting = (z: number) => {
-    const edge = -anchor.treeTop * z
-    const { card } = anchor
+    const x = (width * (1 - z)) / 2
+    const { treeTop, first, tools, card } = anchor
+    const under = tools && tools.right > x + first.left * z ? Math.max(0, tools.bottom - (first.top - treeTop) * z) : 0
+    const edge = -treeTop * z + under
     const showCard = card ? Math.max(height - cardRoom - card.bottom * z, cardRoom - card.top * z) : edge
-    return { x: (width * (1 - z)) / 2, y: Math.min(edge, showCard) }
+    return { x, y: Math.min(edge, showCard) }
   }
 
   // At least 60px of the cards always stays in the panel, at every zoom and after the panel resizes.
@@ -584,8 +597,9 @@ function FocusTree({
       }
     }
     for (const group of r.querySelectorAll<HTMLElement>('[data-unit]')) {
-      const { backgroundColor, borderColor } = getComputedStyle(group)
-      group.animate?.([{ backgroundColor: 'transparent', borderColor: 'transparent' }, { backgroundColor, borderColor }], {
+      const { backgroundColor, boxShadow } = getComputedStyle(group)
+      // The gold edge is an inset shadow: it fills in with the box.
+      group.animate?.([{ backgroundColor: 'transparent', boxShadow: 'none' }, { backgroundColor, boxShadow }], {
         id: 'fly',
         duration: 300,
         delay: 150,
@@ -685,11 +699,6 @@ function FocusTree({
       place(at.x, at.y, zoom)
     }
   }
-  // Unmounted, or brought back to the middle by centering on the person already centered: a fling stops there.
-  useEffect(() => {
-    cancelAnimationFrame(flingFrame.current)
-    flingFrame.current = 0
-  }, [recentered])
   useEffect(() => () => cancelAnimationFrame(flingFrame.current), [])
   const show = (x: number, y: number) => {
     endGlide()
@@ -933,13 +942,22 @@ function FocusTree({
     }
   }, [])
 
-  // Back to the middle at 100% (design-notes §4.2).
+  // Back to the middle at 100% (design-notes §4.2), on centering again on the person already centered: their card,
+  // or Back to me on yourself. There's no Recenter button since the Open house tree (owner, 2026-12-18).
   const resetView = () => {
     stopFling()
     glideBack(1)
     setMoved(null)
     onZoom(() => 1)
   }
+  const lastRecentered = useRef(recentered)
+  useEffect(() => {
+    if (lastRecentered.current === recentered) {
+      return
+    }
+    lastRecentered.current = recentered
+    resetView()
+  })
 
   return (
     <div className={styles.frame}>
@@ -949,12 +967,6 @@ function FocusTree({
         ref={panel}
         aria-label={`Family tree centered on ${you ? 'you' : fullName(people.get(focus)!)}`}
         className={styles.panel}
-        style={
-          {
-            '--dots': `${dotGrid * zoom}px`,
-            '--dots-at': `${at.x}px ${at.y}px`,
-          } as CSSProperties
-        }
         onPointerDown={onPointerDown}
         // From a card or link in the tree: the arrow keys move it, + and − zoom it.
         onKeyDown={(event) => {
@@ -1015,7 +1027,15 @@ function FocusTree({
       >
         {/* The tree and its dots stay inside the frame; the panel's own corner is the stage's, so nothing moves. */}
         <div className={styles.inside}>
-          <div aria-hidden="true" className={gliding ? `${styles.paper} ${styles.glide}` : styles.paper} />
+          {/* The Open house land (owner's pick, 2026-12-18): a dusk sky and faint hills that stay put as the tree moves. */}
+          <div aria-hidden="true" className={styles.land}>
+            <span className={styles.sun} />
+            <svg viewBox="0 0 1200 220" preserveAspectRatio="none" className={styles.hills}>
+              <path d="M0 90 C150 40 260 62 390 46 C520 30 610 76 760 56 C900 38 1030 24 1200 62 L1200 220 L0 220Z" fill="#a9bdb4" opacity="0.55" />
+              <path d="M0 130 C190 96 310 118 470 102 C630 86 730 126 900 108 C1040 94 1120 112 1200 104 L1200 220 L0 220Z" fill="#83a198" opacity="0.5" />
+              <path d="M0 186 C300 168 900 176 1200 166 L1200 220 L0 220Z" fill="#98a68e" opacity="0.6" />
+            </svg>
+          </div>
           <div
             ref={stage}
             data-stage
@@ -1078,15 +1098,6 @@ function FocusTree({
         <button type="button" aria-label="Zoom in" className={styles.zoomButton} disabled={zoom >= maxZoom} onClick={() => zoomBy(0.1)}>
           +
         </button>
-        <button
-          type="button"
-          className={styles.recenter}
-          // As shown: a pinch can leave the zoom a hair off 100%.
-          disabled={!moved && Math.round(zoom * 100) === 100}
-          onClick={resetView}
-        >
-          Recenter
-        </button>
       </div>
     </div>
   )
@@ -1098,7 +1109,8 @@ function Generation({ label, row, raised, spaced, children }: { label: string; r
   const classes = [styles.generation, raised && styles.raised, spaced && styles.spaced].filter(Boolean).join(' ')
   return (
     <div data-row={row} className={classes} style={{ animationDelay: `${row * rowStagger}ms` }}>
-      <span data-label className={styles.generationLabel}>
+      {/* Read out, not shown: the Open house tree has no row labels (owner, 2026-12-18). */}
+      <span data-label className="visually-hidden">
         {label}
       </span>
       <div className={styles.row}>{children}</div>
@@ -1106,9 +1118,9 @@ function Generation({ label, row, raised, spaced, children }: { label: string; r
   )
 }
 
-function Group({ unit, label, household, children }: { unit: string; label?: string; household?: boolean; children: ReactNode }) {
+function Group({ unit, label, children }: { unit: string; label?: string; children: ReactNode }) {
   return (
-    <div data-unit={unit} className={household ? `${styles.group} ${styles.household}` : styles.group}>
+    <div data-unit={unit} className={styles.group}>
       {label && (
         <span data-label className={styles.groupLabel}>
           {label}
@@ -1163,11 +1175,16 @@ function Person({
           <span className={styles.name}>{fullName(person)}</span>
           {person.nickname && <span className={styles.nickname}>“{person.nickname}”</span>}
           {sub && <span className={styles.sub}>{sub}</span>}
+          {/* There's no Recenter button: this card, chosen again, puts a moved tree back. */}
+          {isFocus && <span className="visually-hidden">, choose again to put the tree back in the middle</span>}
         </button>
-        {/* Not draggable as a link, so a drag that starts on it moves the tree. */}
-        <Link to={`/people/${person.id}`} draggable={false} className={styles.profileLink}>
-          View profile <span className="visually-hidden">of {fullName(person)}</span> ›
-        </Link>
+        {/* Only on the selected card: a click selects and centers, this link alone opens (owner, 2026-12-18). Not
+            draggable as a link, so a drag that starts on it moves the tree. */}
+        {isFocus && (
+          <Link to={`/people/${person.id}`} draggable={false} className={styles.profileLink}>
+            View profile <span className="visually-hidden">of {fullName(person)}</span> ›
+          </Link>
+        )}
       </div>
     </div>
   )
