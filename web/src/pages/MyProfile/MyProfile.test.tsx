@@ -481,7 +481,7 @@ describe('MyProfile', () => {
     expect(sent(fetch, 'PATCH', '/api/persons/maya')?.body).toBe(JSON.stringify({ middle_name: 'Monestime', maiden_name: null }))
   })
 
-  it('moves a maiden name on its own to the middle name on any save, even left as it was', async () => {
+  it('leaves a maiden name on its own alone when only other details are saved', async () => {
     const { fetch } = renderPage({ 'PATCH /api/persons/maya': { status: 200, body: maya } }, {}, { ...maya, maiden_name: 'Monestime' })
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit your name, birthday and photo' }))
@@ -490,7 +490,7 @@ describe('MyProfile', () => {
     fireEvent.click(form.getByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(screen.queryByRole('form', { name: 'Your details' })).not.toBeInTheDocument())
-    expect(sent(fetch, 'PATCH', '/api/persons/maya')?.body).toBe(JSON.stringify({ middle_name: 'Monestime', maiden_name: null, nickname: 'Mimi' }))
+    expect(sent(fetch, 'PATCH', '/api/persons/maya')?.body).toBe(JSON.stringify({ nickname: 'Mimi' }))
   })
 
   it('keeps a lone maiden name as it is when the last name changes to it', async () => {

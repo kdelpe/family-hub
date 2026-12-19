@@ -228,15 +228,12 @@ function Details({ person }: { person: Person }) {
   // Only what changed: a partial date on file ("1978") stays unless a full one is picked.
   const optional = (value: string) => value.trim() || null
   const shownMiddle = maidenOrMiddle(opened)
-  // Left as it was, a maiden name that the new last name now repeats stays a maiden name, so it isn't said twice.
-  const movesMaiden =
-    opened.middle_name === null &&
-    shownMiddle !== null &&
-    (optional(middle) !== shownMiddle || maidenOrMiddle({ ...opened, last_name: optional(last) }) !== null)
+  // Only when the box is changed: a save of other fields mustn't write back a name someone else fixed meanwhile.
+  const movesMaiden = opened.middle_name === null && shownMiddle !== null && optional(middle) !== shownMiddle
   const changes = {
     ...(first.trim() !== opened.first_name && { first_name: first.trim() }),
     // One box for either (owner's call, 2026-12-19): a maiden name on its own moves into the middle name.
-    ...((optional(middle) !== shownMiddle || movesMaiden) && { middle_name: optional(middle), ...(movesMaiden && { maiden_name: null }) }),
+    ...(optional(middle) !== shownMiddle && { middle_name: optional(middle), ...(movesMaiden && { maiden_name: null }) }),
     ...(optional(last) !== opened.last_name && { last_name: optional(last) }),
     ...(optional(nickname) !== opened.nickname && { nickname: optional(nickname) }),
     ...(date !== exactDate && date !== '' && { birth_date: date, birth_date_precision: 'day' as const }),

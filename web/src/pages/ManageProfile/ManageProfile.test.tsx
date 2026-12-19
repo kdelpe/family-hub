@@ -188,7 +188,7 @@ describe('ManageProfile', () => {
 })
 
 describe('Edit details', () => {
-  it('moves a maiden name on its own to the middle name, even saved as it was', async () => {
+  it('moves a maiden name on its own to the middle name when its box is changed', async () => {
     const lone = { ...rose, middle_name: null }
     const fetch = renderPage({
       answers: {
@@ -200,11 +200,12 @@ describe('Edit details', () => {
     const sheet = screen.getByRole('dialog', { name: 'Edit Nadège’s details' })
 
     expect(within(sheet).getByLabelText('Maiden or middle name (optional)')).toHaveValue('Monestime')
+    fireEvent.change(within(sheet).getByLabelText('Maiden or middle name (optional)'), { target: { value: 'Monestimé' } })
     fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     const patch = fetch.mock.calls.find(([, init]) => init?.method === 'PATCH')!
-    expect(JSON.parse(patch[1]!.body as string)).toEqual({ middle_name: 'Monestime', maiden_name: null })
+    expect(JSON.parse(patch[1]!.body as string)).toEqual({ middle_name: 'Monestimé', maiden_name: null })
   })
 
   it('sends only what changed, then shows it and puts focus back', async () => {

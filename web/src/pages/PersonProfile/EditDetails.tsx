@@ -42,16 +42,13 @@ export function EditDetails({ person: shown, onClose }: { person: Person; onClos
   const [bio, setBio] = useState(person.bio ?? '')
   const [noFirst, setNoFirst] = useState(false)
 
-  // Left as it was, a maiden name that the new last name now repeats stays a maiden name, so it isn't said twice.
-  const movesMaiden =
-    person.middle_name === null &&
-    shownMiddle !== '' &&
-    (middle.trim() !== shownMiddle || maidenOrMiddle({ ...person, last_name: last.trim() || null }) !== null)
+  // Only when the box is changed: a save of other fields mustn't write back a name someone else fixed meanwhile.
+  const movesMaiden = person.middle_name === null && shownMiddle !== '' && middle.trim() !== shownMiddle
   const birthDate = dateOf(born)
   const deathDate = deceased ? dateOf(died) : null
   const after: Omit<Person, 'id' | 'avatar_media_id'> = {
     first_name: first.trim(),
-    middle_name: movesMaiden || middle.trim() !== shownMiddle ? middle.trim() || null : person.middle_name,
+    middle_name: middle.trim() !== shownMiddle ? middle.trim() || null : person.middle_name,
     last_name: last.trim() || null,
     nickname: nickname.trim() || null,
     maiden_name: movesMaiden ? null : person.maiden_name,
