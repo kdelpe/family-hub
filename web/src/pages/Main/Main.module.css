@@ -436,7 +436,6 @@
 .peek {
   position: absolute;
   top: calc(100% + 72px);
-  left: 50%;
   z-index: 3;
   translate: -50% 0;
   width: max-content;
@@ -449,13 +448,42 @@
   animation: peek-in 0.25s ease-out both;
 }
 
-.peek::before {
-  content: '';
+.peek.peekLeft {
+  left: -80px;
+}
+
+.peek.peekRight {
+  left: calc(100% + 80px);
+}
+
+.peekLine {
   position: absolute;
-  bottom: 100%;
-  left: 50%;
-  height: 72px;
+  top: 50%;
+  z-index: 3;
+  box-sizing: border-box;
+  width: 80px;
+  height: calc(50% + 72px);
+  border-top: 2.5px solid var(--land-gold);
+  pointer-events: none;
+  animation: peek-line-in 0.25s ease-out both;
+}
+
+.peekLine.peekLeft {
+  right: 100%;
   border-left: 2.5px solid var(--land-gold);
+  border-top-left-radius: 10px;
+}
+
+.peekLine.peekRight {
+  left: 100%;
+  border-right: 2.5px solid var(--land-gold);
+  border-top-right-radius: 10px;
+}
+
+@keyframes peek-line-in {
+  from {
+    opacity: 0;
+  }
 }
 
 .peekCard {
@@ -480,7 +508,8 @@ path.givenWay {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .peek {
+  .peek,
+  .peekLine {
     animation: none;
   }
 }

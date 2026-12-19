@@ -340,6 +340,7 @@ function FocusTree({
       lifted={hover === id}
       dim={lit !== null && !lit.has(id)}
       peek={id === peekAt && peekKids.length > 0 ? peekKids.map((kid) => ({ person: people.get(kid)!, sub: relations.get(kid) ?? '' })) : undefined}
+      peekLeft={view.siblings.findIndex((s) => s.id === id) < Math.ceil(view.siblings.length / 2)}
       buttonRef={id === focus ? focusCard : undefined}
       onHover={(on) => {
         if (quietFocus.current) {
@@ -1174,6 +1175,7 @@ function Person({
   lifted,
   dim,
   peek,
+  peekLeft,
   buttonRef,
   onHover,
   onCenter,
@@ -1186,6 +1188,7 @@ function Person({
   lifted: boolean
   dim: boolean
   peek?: { person: TreePerson; sub: string }[]
+  peekLeft?: boolean
   buttonRef?: Ref<HTMLButtonElement>
   onHover: (on: boolean) => void
   onCenter: () => void
@@ -1222,8 +1225,10 @@ function Person({
           </Link>
         )}
       </div>
+      {/* Out by the card's outer side, like a line from a shared frame, then down to the children. */}
+      {peek && <span aria-hidden="true" className={`${styles.peekLine} ${peekLeft ? styles.peekLeft : styles.peekRight}`} />}
       {peek && (
-        <div aria-hidden="true" data-peek className={styles.peek}>
+        <div aria-hidden="true" data-peek className={`${styles.peek} ${peekLeft ? styles.peekLeft : styles.peekRight}`}>
           {peek.map(({ person: kid, sub: kidSub }) => (
             <span key={kid.id} className={`${styles.card} ${styles.peekCard}`}>
               <Picture mediaID={kid.avatar_media_id} initials={initials(kid)} className={styles.avatar} />
