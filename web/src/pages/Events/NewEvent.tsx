@@ -2,7 +2,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, m, useIsPresent } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 
-import { createEvent, createEventKey, eventKeys, type NewEvent as NewEventBody } from '../../api/events'
+import { sameSession, sessionGeneration } from '../../api/auth'
+import { createEvent, createEventKey, eventKeys, type NewEvent as NewEventBody, type FamilyEvent } from '../../api/events'
 import { dateOf, emptyDate } from '../../components/DateWithPrecision/dateDraft'
 import { DateWithPrecision } from '../../components/DateWithPrecision/DateWithPrecision'
 import { refusedMessage } from '../../lib/errorMessage'
@@ -12,7 +13,7 @@ import styles from './Events.module.css'
 const savedHold = 700
 
 // The + New event panel (design-notes §4.5): admins only, inline above the timeline.
-export function NewEvent({ onClose, onSaved }: { onClose: () => void; onSaved: (title: string) => void }) {
+export function NewEvent({ onClose, onSaved }: { onClose: () => void; onSaved: (saved: FamilyEvent) => void }) {
   const queryClient = useQueryClient()
   const [title, setTitle] = useState('')
   const [place, setPlace] = useState('')
@@ -23,7 +24,7 @@ export function NewEvent({ onClose, onSaved }: { onClose: () => void; onSaved: (
   useEffect(() => first.current?.focus(), [])
 
   // The saved event's title, once saved.
-  const [done, setDone] = useState<string | null>(null)
+  const [done, setDone] = useState<FamilyEvent | null>(null)
   // Closed during the hold some other way, it no longer reports the save as closing it.
   const hold = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(hold.current), [])
@@ -39,9 +40,16 @@ export function NewEvent({ onClose, onSaved }: { onClose: () => void; onSaved: (
   const save = useMutation({
     mutationKey: createEventKey,
     mutationFn: (body: NewEventBody) => createEvent(body),
-    onSuccess: (saved) => {
-      void queryClient.invalidateQueries({ queryKey: eventKeys.all })
-      setDone(saved.title)
+    onMutate: sessionGeneration,
+    // Saved once the list has it, so Events can show its chapter; nothing of it once someone else is signed in.
+    onSuccess: async (saved, _, since) => {
+      if (!sameSession(since)) {
+        return
+      }
+      await queryClient.invalidateQueries({ queryKey: eventKeys.all })
+      if (sameSession(since)) {
+        setDone(saved)
+      }
     },
   })
 

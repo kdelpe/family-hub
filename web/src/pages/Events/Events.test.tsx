@@ -4,10 +4,11 @@ import { domMax, LazyMotion, MotionGlobalConfig } from 'motion/react'
 import { StrictMode } from 'react'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { authKeys, endSession } from '../../api/auth'
 import { eventKeys, type FamilyEvent } from '../../api/events'
+import { mediaKeys } from '../../api/media'
 import { treeKeys } from '../../api/tree'
 import { Toaster } from '../../components/Toaster/Toaster'
 import { Events } from './Events'
@@ -28,10 +29,11 @@ const person = (id: string, first_name: string, last_name: string) => ({ id, fir
 const tree = { persons: [person('rose', 'Rose', 'Monestime'), person('fritz', 'Fritz', 'Pluviose'), person('frantz', 'Frantz', 'Pluviose')], relationships: [] }
 
 let lastClient: QueryClient
+let lastRouter: ReturnType<typeof createMemoryRouter>
 
 // motion: with Motion's features and animations on, so a closing panel stays mounted while it leaves.
 // strict: under StrictMode, as the app runs, which runs effects twice in development.
-function renderPage(events?: FamilyEvent[], role = 'member', { motion = false, strict = false } = {}) {
+function renderPage(events?: FamilyEvent[], role = 'member', { motion = false, strict = false, at = '/', extraAlbums = [] as FamilyEvent[] } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   lastClient = client
   client.setQueryData(authKeys.me, { id: 'u1', email: 'maya.pluviose@example.com', role, person_id: null })
@@ -39,10 +41,16 @@ function renderPage(events?: FamilyEvent[], role = 'member', { motion = false, s
   if (events) {
     client.setQueryData(eventKeys.all, events)
   }
+  // Each chapter reads its event's photos; none here.
+  for (const e of [...(events ?? []), ...extraAlbums]) {
+    client.setQueryData(mediaKeys.album(e.id), [])
+  }
+  const router = createMemoryRouter([{ path: '/', element: <Events /> }], { initialEntries: [at] })
+  lastRouter = router
   const page = (
     <QueryClientProvider client={client}>
       <Toaster>
-        <RouterProvider router={createMemoryRouter([{ path: '/', element: <Events /> }])} />
+        <RouterProvider router={router} />
       </Toaster>
     </QueryClientProvider>
   )
@@ -53,40 +61,86 @@ function renderPage(events?: FamilyEvent[], role = 'member', { motion = false, s
   render(strict ? <StrictMode>{app}</StrictMode> : app)
 }
 
+// jsdom doesn't scroll; Events keeps the year shown in sight with it.
+beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn()
+})
+
 afterEach(() => {
   MotionGlobalConfig.skipAnimations = true
   vi.unstubAllGlobals()
 })
 
 describe('Events', () => {
-  it('lists each event with its year, date, place, story and who was there', () => {
-    renderPage([
-      event({
-        id: 'e1',
-        title: 'Jean-Robert & Nadège’s wedding',
-        date: '1984-11-13',
-        date_precision: 'day',
-        location: 'Flatbush',
-        description: 'Scanned from Nadège’s album.',
-        people: [
-          { id: 'jr', first_name: 'Jean-Robert', last_name: 'Pluviose' },
-          { id: 'n', first_name: 'Nadège', last_name: 'Pluviose' },
-        ],
-      }),
-    ])
+  const thanksgiving = event({ id: 'a', title: 'Thanksgiving', date: '2026-11-26', date_precision: 'day', location: 'Fritz’s house', description: 'Everyone under one roof.' })
+  const reunion = event({ id: 'b', title: 'Reunion', date: '2025-07', date_precision: 'month' })
+  const wedding = event({ id: 'c', title: 'Wedding', date: '1984', date_precision: 'year' })
+  const shown = () => screen.getByRole('heading', { level: 2 }).textContent
+  const years = () => within(screen.getByRole('navigation', { name: 'Years' }))
 
-    const card = within(screen.getByRole('article'))
-    expect(screen.getByText('1984')).toBeInTheDocument()
-    expect(card.getByRole('heading', { level: 2, name: 'Jean-Robert & Nadège’s wedding' })).toBeInTheDocument()
-    expect(card.getByText('November 13, 1984 · Flatbush')).toBeInTheDocument()
-    expect(card.getByText('Scanned from Nadège’s album.')).toBeInTheDocument()
-    // Who was there stays with the event, but the timeline doesn't show it (owner's call, 2026-11-25).
-    expect(card.queryByRole('list', { name: 'Who was there' })).toBeNull()
+  it('opens on the newest event, with its date, place and story, the years down the side', () => {
+    renderPage([thanksgiving, reunion, wedding])
+
+    const chapter = within(screen.getByRole('article'))
+    expect(chapter.getByRole('link', { name: 'Thanksgiving' })).toHaveAttribute('href', '/events/a')
+    expect(chapter.getByText(/^1 of 3/).textContent).toBe('1 of 3 · 2026')
+    expect(chapter.getByText('November 26, 2026 · Fritz’s house')).toBeInTheDocument()
+    expect(chapter.getByText('Everyone under one roof.')).toBeInTheDocument()
+    expect(years().getAllByRole('button').map((b) => b.textContent)).toEqual(['2026 Nov 26, Thanksgiving', '2025 Jul, Reunion', '1984 , Wedding'])
+    expect(years().getByRole('button', { name: /Thanksgiving/ })).toHaveAttribute('aria-current', 'true')
+  })
+
+  it('shows the event picked down the side, and moves along with Newer and Older', () => {
+    renderPage([thanksgiving, reunion, wedding])
+
+    fireEvent.click(years().getByRole('button', { name: /Wedding/ }))
+    expect(shown()).toBe('Wedding')
+    expect(screen.queryByRole('button', { name: /Older/ })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: /Newer/ }))
+    expect(shown()).toBe('Reunion')
+    expect(years().getByRole('button', { name: /Reunion/ })).toHaveAttribute('aria-current', 'true')
+    fireEvent.click(screen.getByRole('button', { name: /Older/ }))
+    expect(shown()).toBe('Wedding')
+  })
+
+  it('takes focus into the next chapter from Older, and keeps its year in sight', () => {
+    const scrolled = vi.fn()
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: scrolled })
+    renderPage([thanksgiving, reunion, wedding])
+
+    fireEvent.click(screen.getByRole('button', { name: /Older/ }))
+
+    expect(screen.getByRole('article', { name: 'Reunion' })).toHaveFocus()
+    expect(scrolled.mock.contexts.at(-1)).toBe(years().getByRole('button', { name: /Reunion/ }))
+    delete (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView
+  })
+
+  it('writes a year known roughly as c. 1962 above the title', () => {
+    renderPage([event({ id: 'r', title: 'Rose’s kitchen', date: '1962', date_precision: 'circa' })])
+
+    expect(within(screen.getByRole('article')).getByText(/^1 of 1/).textContent).toBe('1 of 1 · c. 1962')
+  })
+
+  it('keeps the event shown in the address, replacing it, so Back from its page returns to it', () => {
+    renderPage([thanksgiving, reunion, wedding], 'member', { at: '/?event=b' })
+    expect(shown()).toBe('Reunion')
+
+    fireEvent.click(years().getByRole('button', { name: /Wedding/ }))
+
+    expect(lastRouter.state.location.search).toBe('?event=c')
+    expect(lastRouter.state.historyAction).toBe('REPLACE')
+  })
+
+  it('opens on the newest when the address names an event that isn’t there', () => {
+    renderPage([thanksgiving, reunion], 'member', { at: '/?event=gone' })
+
+    expect(shown()).toBe('Thanksgiving')
   })
 
   describe('removing an event', () => {
-    const wedding = event({ id: 'w', title: 'Wedding', date: '1984', date_precision: 'year' })
     const picnic = event({ id: 'p', title: 'Picnic', date: '2025', date_precision: 'year' })
+    const party = event({ id: 'w', title: 'Wedding', date: '1984', date_precision: 'year' })
 
     function serveEvents(deleteStatus = 204) {
       const deleted: string[] = []
@@ -96,55 +150,60 @@ describe('Events', () => {
           return Promise.resolve(deleteStatus === 204 ? new Response(null, { status: 204 }) : Response.json({ error: { code: 'x', message: 'x' } }, { status: deleteStatus }))
         }
         const gone = deleteStatus === 204 && deleted.length > 0
-        return Promise.resolve(Response.json({ events: gone ? [picnic] : [picnic, wedding] }))
+        return Promise.resolve(Response.json({ events: gone ? [picnic] : [picnic, party] }))
       })
       vi.stubGlobal('fetch', fetch)
       return deleted
     }
-    const titles = () => screen.queryAllByRole('heading', { level: 2 }).map((h) => h.textContent)
+    const listed = () => years().queryAllByRole('button').map((b) => b.textContent)
     const removeWedding = () => {
+      fireEvent.click(years().getByRole('button', { name: /Wedding/ }))
       fireEvent.click(screen.getByRole('button', { name: 'Remove “Wedding”' }))
       fireEvent.click(within(screen.getByRole('dialog', { name: 'Remove “Wedding”?' })).getByRole('button', { name: 'Remove' }))
     }
     // Radix closes a toast on Escape, as it would when its 5 seconds run out.
     const letToastRunOut = () => fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
 
-    it('shows the × to admins only', () => {
-      renderPage([picnic, wedding], 'member')
+    it('offers Remove to admins only', () => {
+      renderPage([picnic, party], 'member')
+      fireEvent.click(years().getByRole('button', { name: /Wedding/ }))
 
       expect(screen.queryByRole('button', { name: 'Remove “Wedding”' })).toBeNull()
     })
 
-    it('takes it off the timeline at once and keeps it on the server while Undo is offered', async () => {
+    it('takes it off at once, shows the next one along, and keeps it on the server while Undo is offered', async () => {
       const deleted = serveEvents()
-      renderPage([picnic, wedding], 'admin')
+      renderPage([picnic, party], 'admin')
 
       removeWedding()
 
-      await waitFor(() => expect(titles()).toEqual(['Picnic']))
+      await waitFor(() => expect(listed()).toEqual(['2025 , Picnic']))
+      expect(shown()).toBe('Picnic')
       expect(screen.getByText('Removed “Wedding”.')).toBeInTheDocument()
       await act(() => lastClient.refetchQueries({ queryKey: eventKeys.all }))
-      expect(titles()).toEqual(['Picnic'])
+      expect(listed()).toEqual(['2025 , Picnic'])
       fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
-      expect(await screen.findByRole('heading', { level: 2, name: 'Wedding' })).toBeInTheDocument()
+      expect(await years().findByRole('button', { name: /Wedding/ })).toBeInTheDocument()
+      // Back on the event put back.
+      expect(shown()).toBe('Wedding')
       expect(deleted).toEqual([])
     })
 
     it('removes it on the server once Undo has run out', async () => {
       const deleted = serveEvents()
-      renderPage([picnic, wedding], 'admin')
+      renderPage([picnic, party], 'admin')
       removeWedding()
       await screen.findByText('Removed “Wedding”.')
 
       letToastRunOut()
 
       await waitFor(() => expect(deleted).toEqual(['/api/events/w']))
-      expect(titles()).toEqual(['Picnic'])
+      expect(listed()).toEqual(['2025 , Picnic'])
     })
 
     it('clears the note and sends nothing when the session ends during Undo', async () => {
       const deleted = serveEvents()
-      renderPage([picnic, wedding], 'admin')
+      renderPage([picnic, party], 'admin')
       removeWedding()
       await screen.findByText('Removed “Wedding”.')
 
@@ -156,199 +215,32 @@ describe('Events', () => {
 
     it('brings it back and says why when the server won’t remove it', async () => {
       serveEvents(503)
-      renderPage([picnic, wedding], 'admin')
+      renderPage([picnic, party], 'admin')
       removeWedding()
       await screen.findByText('Removed “Wedding”.')
 
       letToastRunOut()
 
       expect(await screen.findByText(/^Couldn’t remove “Wedding”\./)).toBeInTheDocument()
-      expect(await screen.findByRole('heading', { level: 2, name: 'Wedding' })).toBeInTheDocument()
-    })
-  })
-
-  describe('the year handle', () => {
-    const spread = [
-      event({ id: 'a', title: 'Thanksgiving', date: '2026-11-26', date_precision: 'day' }),
-      event({ id: 'b', title: 'Graduation', date: '2025-05-30', date_precision: 'day' }),
-      event({ id: 'c', title: 'Reunion', date: '2025-07', date_precision: 'month' }),
-      event({ id: 'd', title: 'Wedding', date: '1984', date_precision: 'year' }),
-      event({ id: 'e', title: 'Picnic' }),
-    ]
-    const handle = () => within(screen.getByRole('group', { name: 'Move through the years' }))
-    const timeline = () => screen.getByRole('region', { name: 'Timeline' })
-    // The timeline scrolls in its own box, which jsdom can't scroll.
-    const scrolls = () => {
-      const scrollTo = vi.fn()
-      Object.defineProperty(HTMLElement.prototype, 'scrollTo', { configurable: true, value: scrollTo })
-      return scrollTo
-    }
-    afterEach(() => {
-      delete (HTMLElement.prototype as { scrollTo?: unknown }).scrollTo
-    })
-    const lit = () => [...document.querySelectorAll('[class*="yearLit"]')].map((el) => el.textContent)
-
-    it.each([
-      { name: 'the ▼ button', go: () => fireEvent.click(handle().getByRole('button', { name: 'Older year' })) },
-      { name: 'the down arrow key', go: () => fireEvent.keyDown(handle().getByRole('slider', { name: 'Year' }), { key: 'ArrowDown' }) },
-    ])('steps to the next older year with $name, lighting every event of that year', ({ go }) => {
-      const scrollTo = scrolls()
-      renderPage(spread)
-      expect(handle().getByRole('button', { name: 'Newer year' })).toBeDisabled()
-      expect(lit()).toEqual(['2026'])
-
-      go()
-
-      expect(scrollTo).toHaveBeenCalledTimes(1)
-      expect(handle().getByRole('slider')).toHaveAttribute('aria-valuetext', '2025')
-      expect(lit()).toEqual(['2025', '2025'])
-      // It shows the month of the year's first event; the year is beside it on the timeline.
-      expect(handle().getByRole('slider').textContent).toBe('May')
-    })
-
-    it('scrubs a year for every 26px dragged, and reaches the undated events last', () => {
-      scrolls()
-      renderPage(spread)
-      const grip = handle().getByRole('slider')
-
-      fireEvent.pointerDown(grip, { button: 0, pointerId: 1, clientY: 100 })
-      expect(grip).toHaveFocus()
-      fireEvent.pointerMove(grip, { pointerId: 1, clientY: 152 })
-      expect(grip).toHaveAttribute('aria-valuetext', '1984')
-      // No month known: its year.
-      expect(grip.textContent).toBe('’84')
-      fireEvent.pointerMove(grip, { pointerId: 1, clientY: 400 })
-      fireEvent.pointerUp(grip, { pointerId: 1 })
-
-      expect(grip).toHaveAttribute('aria-valuetext', 'Undated')
-      expect(grip.textContent).toBe('—')
-      expect(handle().getByRole('button', { name: 'Older year' })).toBeDisabled()
-    })
-
-    it('goes to the oldest with End and the newest with Home', () => {
-      scrolls()
-      renderPage(spread)
-      const grip = handle().getByRole('slider')
-
-      fireEvent.keyDown(grip, { key: 'End' })
-      expect(grip).toHaveAttribute('aria-valuetext', 'Undated')
-      fireEvent.keyDown(grip, { key: 'Home' })
-      expect(grip).toHaveAttribute('aria-valuetext', '2026')
-    })
-
-    it('keeps a picked year through the timeline’s scrolling until the reader scrolls', () => {
-      scrolls()
-      renderPage(spread)
-      fireEvent.click(handle().getByRole('button', { name: 'Older year' }))
-      // Scrolled to the very bottom.
-      for (const [key, value] of Object.entries({ scrollTop: 600, scrollHeight: 1000, clientHeight: 400 })) {
-        Object.defineProperty(timeline(), key, { configurable: true, value })
-      }
-
-      fireEvent.scroll(timeline())
-      expect(handle().getByRole('slider')).toHaveAttribute('aria-valuetext', '2025')
-
-      fireEvent.wheel(window)
-      fireEvent.scroll(timeline())
-      expect(handle().getByRole('slider')).toHaveAttribute('aria-valuetext', 'Undated')
-    })
-
-    it('reads the newest year at the very top, however little the timeline scrolls', () => {
-      scrolls()
-      renderPage(spread)
-      fireEvent.keyDown(handle().getByRole('slider'), { key: 'End' })
-
-      fireEvent.wheel(window)
-      fireEvent.scroll(timeline())
-
-      expect(handle().getByRole('slider')).toHaveAttribute('aria-valuetext', '2026')
-      expect(handle().getByRole('slider').textContent).toBe('Nov')
-    })
-
-    it('changes the year without its fade with reduced motion', () => {
-      scrolls()
-      vi.stubGlobal('matchMedia', (query: string) => ({
-        matches: query.includes('reduce'),
-        media: query,
-        addEventListener: () => {},
-        removeEventListener: () => {},
-      }))
-      renderPage(spread, 'member', { motion: true })
-
-      fireEvent.click(handle().getByRole('button', { name: 'Older year' }))
-
-      // A fading month would still be there, leaving.
-      expect(handle().getByRole('slider').textContent).toBe('May')
-    })
-
-    it('reads the oldest year’s last event at the bottom, as scrolling there does', () => {
-      scrolls()
-      renderPage(spread.slice(0, 3))
-
-      fireEvent.keyDown(handle().getByRole('slider'), { key: 'End' })
-
-      expect(handle().getByRole('slider')).toHaveAttribute('aria-valuetext', '2025')
-      expect(handle().getByRole('slider').textContent).toBe('Jul')
-    })
-
-    it('moves on to the next event when the one it’s on is removed', () => {
-      scrolls()
-      renderPage(spread, 'admin')
-      fireEvent.keyDown(handle().getByRole('slider'), { key: 'End' })
-      fireEvent.keyDown(handle().getByRole('slider'), { key: 'ArrowUp' })
-      expect(handle().getByRole('slider')).toHaveAttribute('aria-valuetext', '1984')
-
-      fireEvent.click(screen.getByRole('button', { name: 'Remove “Wedding”' }))
-      fireEvent.click(within(screen.getByRole('dialog', { name: 'Remove “Wedding”?' })).getByRole('button', { name: 'Remove' }))
-
-      expect(handle().getByRole('slider')).toHaveAttribute('aria-valuetext', 'Undated')
-      // Pending removals outlive the page; this one mustn't hide the next test's events.
-      fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
-    })
-
-    it('follows the scrolling again once the timeline is back from a failed reread', async () => {
-      scrolls()
-      renderPage(spread)
-      vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))))
-      await act(() => lastClient.refetchQueries({ queryKey: eventKeys.all }))
-      expect(await screen.findByRole('alert')).toBeInTheDocument()
-      expect(screen.queryByRole('region', { name: 'Timeline' })).toBeNull()
-
-      // The same events, unchanged, so the list keeps its identity.
-      vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(Response.json({ events: spread }))))
-      await act(() => lastClient.refetchQueries({ queryKey: eventKeys.all }))
-      await screen.findByRole('region', { name: 'Timeline' })
-      for (const [key, value] of Object.entries({ scrollTop: 600, scrollHeight: 1000, clientHeight: 400 })) {
-        Object.defineProperty(timeline(), key, { configurable: true, value })
-      }
-      fireEvent.scroll(timeline())
-
-      expect(handle().getByRole('slider')).toHaveAttribute('aria-valuetext', 'Undated')
-    })
-
-    it('isn’t there when every event falls in one year', () => {
-      renderPage([spread[1]!, spread[2]!])
-
-      expect(screen.queryByRole('group', { name: 'Move through the years' })).toBeNull()
-      expect(lit()).toEqual([])
+      expect(await years().findByRole('button', { name: /Wedding/ })).toBeInTheDocument()
     })
   })
 
   it('writes each kind of date as the design does', () => {
-    renderPage([
+    const dates = [
       event({ id: 'a', title: 'A month', date: '2025-07', date_precision: 'month' }),
       event({ id: 'b', title: 'A year', date: '1990', date_precision: 'year' }),
       event({ id: 'c', title: 'About a year', date: '1962', date_precision: 'circa' }),
       event({ id: 'd', title: 'Undated' }),
-    ])
+    ]
+    renderPage(dates)
 
-    const entries = screen.getAllByRole('listitem').filter((li) => li.querySelector('article'))
-    expect(entries.map((li) => [li.firstChild?.textContent, within(li.querySelector('article')!).queryByText(/July|1990|Around/)?.textContent ?? null])).toEqual([
-      ['2025', 'July 2025'],
-      ['1990', '1990'],
-      ['c. 1962', 'Around 1962'],
-      ['', null],
-    ])
+    const whens = dates.map((d) => {
+      fireEvent.click(years().getByRole('button', { name: new RegExp(`, ${d.title}$`) }))
+      return within(screen.getByRole('article')).queryByText(/^(July 2025|1990|Around 1962)$/, { selector: 'p' })?.textContent ?? null
+    })
+    expect(years().getAllByRole('button').map((b) => b.querySelector('span')?.textContent)).toEqual(['2025', '1990', 'c. 1962', 'Undated'])
+    expect(whens).toEqual(['July 2025', '1990', 'Around 1962', null])
   })
 
   it('says when there are no events yet', () => {
@@ -357,7 +249,7 @@ describe('Events', () => {
     expect(screen.getByText('No events yet.')).toBeInTheDocument()
   })
 
-  it('says why the timeline could not be read', async () => {
+  it('says why the events could not be read', async () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))))
     renderPage()
 
@@ -372,13 +264,14 @@ describe('Events', () => {
 
 describe('New event', () => {
   // The server: saves what it's sent, then lists it; it also answers who's signed in and the tree.
-  function serve() {
+  // existing: listed before what's saved, as newer events are.
+  function serve(existing: FamilyEvent[] = []) {
     const sent: unknown[] = []
     const fetch = vi.fn((url: string, init?: RequestInit) => {
       if (init?.method === 'POST') {
         const body = JSON.parse(String(init.body)) as { title: string }
         sent.push(body)
-        return Promise.resolve(Response.json(event({ id: 'new', title: body.title }), { status: 201 }))
+        return Promise.resolve(Response.json(event({ id: `e${sent.length - 1}`, title: body.title }), { status: 201 }))
       }
       if (url === '/api/auth/me') {
         return Promise.resolve(Response.json({ id: 'u1', email: 'maya.pluviose@example.com', role: 'admin', person_id: null }))
@@ -386,7 +279,7 @@ describe('New event', () => {
       if (url === '/api/tree') {
         return Promise.resolve(Response.json(tree))
       }
-      return Promise.resolve(Response.json({ events: sent.map((b, i) => event({ id: `e${i}`, title: (b as { title: string }).title })) }))
+      return Promise.resolve(Response.json({ events: [...existing, ...sent.map((b, i) => event({ id: `e${i}`, title: (b as { title: string }).title }))] }))
     })
     vi.stubGlobal('fetch', fetch)
     return sent
@@ -437,6 +330,18 @@ describe('New event', () => {
     ])
     await waitFor(() => expect(screen.queryByRole('region', { name: 'New event' })).toBeNull())
     expect(await screen.findByRole('heading', { level: 2, name: 'Rose’s kitchen' })).toBeInTheDocument()
+  })
+
+  it('shows the event just saved, wherever it falls', async () => {
+    const newer = event({ id: 'n', title: 'Thanksgiving', date: '2026-11-26', date_precision: 'day' })
+    serve([newer])
+    renderPage([newer], 'admin')
+    open()
+
+    type('What happened?', 'Grandpa’s cab')
+    fireEvent.click(panel().getByRole('button', { name: 'Save event' }))
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'Grandpa’s cab' }, { timeout: 3000 })).toBeInTheDocument()
   })
 
   it('sends a month as YYYY-MM and an exact day as picked', async () => {
