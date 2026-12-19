@@ -107,19 +107,15 @@
   width: min(calc((100% - 34px) * 0.9), calc(var(--book-h) * 0.9));
 }
 
-/* Like a lazy Susan, it turns the book lying on it, then sinks away as the book rises (owner's call, 2026-12-18). */
+/* Like a lazy Susan, it turns the book lying on it, then stays put under the rising book and is simply gone once the
+   book is up (owner's call, 2026-12-18: no fade). */
 @keyframes table-away {
   from {
     opacity: 0;
   }
   6%,
-  70% {
-    opacity: 1;
-    translate: -50% -50%;
-  }
   to {
-    opacity: 0;
-    translate: -50% calc(-50% + 140px);
+    opacity: 1;
   }
 }
 

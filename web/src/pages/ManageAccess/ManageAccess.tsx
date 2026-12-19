@@ -35,27 +35,31 @@ export function ManageAccess() {
     document.getElementById('ma-tab-invite')?.focus()
   }
 
-  const tabs: { id: Tab; label: string }[] = [
-    { id: 'requests', label: waiting === undefined ? 'Requests' : `Requests (${waiting})` },
+  const tabs: { id: Tab; label: string; count?: number }[] = [
+    { id: 'requests', label: 'Requests', count: waiting },
     { id: 'invite', label: 'Invite someone' },
-    { id: 'everyone', label: members.data ? `Everyone (${members.data.length})` : 'Everyone' },
+    { id: 'everyone', label: 'Everyone', count: members.data?.length },
   ]
 
   return (
     <main className={styles.page}>
       <title>Members & invites — Pluviose Family Hub</title>
+      <span aria-hidden="true" className={styles.watermark}>
+        Admin
+      </span>
       <div className={styles.heading}>
-        <h1 className={styles.title}>Family members &amp; invitations</h1>
-        <span className={styles.muted}>Only admins see this page.</span>
+        <span className={styles.eyebrow}>Admin</span>
+        <h1 className={styles.title}>Members &amp; invites</h1>
       </div>
 
       <div role="tablist" aria-label="Sections" className={styles.tabs}>
-        {tabs.map(({ id, label }) => (
+        {tabs.map(({ id, label, count }) => (
           <button
             key={id}
             type="button"
             role="tab"
             id={`ma-tab-${id}`}
+            aria-label={count === undefined ? undefined : `${label} (${count})`}
             aria-selected={tab === id}
             aria-controls={`ma-panel-${id}`}
             tabIndex={tab === id ? 0 : -1}
@@ -71,6 +75,13 @@ export function ManageAccess() {
             onClick={() => setTab(id)}
           >
             {label}
+            {count !== undefined && (
+              <>
+                <span aria-hidden="true" className={id === 'requests' ? `${styles.count} ${styles.countWaiting}` : styles.count}>
+                  {count}
+                </span>
+              </>
+            )}
           </button>
         ))}
       </div>
