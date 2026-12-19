@@ -148,27 +148,28 @@
   padding: var(--board-lip);
   box-sizing: border-box;
   --shift: 0px;
-  /* The same list as pick-up's, so an arrival cut short only eases its turn back. */
-  transform: rotateZ(0deg) translateX(var(--shift));
-  transform-origin: 50% 0;
+  /* Its centre, so an arrival cut short eases the rest of its turn in place. */
+  transform-origin: 50% 50%;
   transition:
     transform 0.75s cubic-bezier(0.4, 0.1, 0.25, 1),
     margin-bottom 0.75s cubic-bezier(0.4, 0.1, 0.25, 1);
 }
 
 /* Closed, the cover slides to the middle; at full height it's already big, so it isn't scaled up as in the mockup. */
+/* The same list as pick-up's, so an arrival cut short only eases its turn back. */
 .closedStart {
   --shift: calc(-25% + 7px);
+  transform: rotateZ(0deg) translateX(var(--shift));
 }
 
 .closedEnd {
   --shift: calc(25% - 7px);
+  transform: rotateZ(0deg) translateX(var(--shift));
 }
 
 /* Lying small on the table, it turns with it, then rises to face you, rocking a touch past upright before it settles.
    The tilt, size and rise snap if the arrival is cut short; the turn is in transform, eased back by .book's transition. */
 .pickUp {
-  transform-origin: 50% 50%;
   animation: pick-up 2.2s linear both;
 }
 

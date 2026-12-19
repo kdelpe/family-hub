@@ -596,7 +596,11 @@ describe('Members', () => {
       expect(table() !== null).toBe(during)
 
       await act(() => vi.advanceTimersByTimeAsync(arrivalMs + 920))
+      expect(table()).toBeNull()
+      fireEvent.keyDown(book(), { key: 'ArrowLeft' })
+      await act(() => vi.advanceTimersByTimeAsync(920))
 
+      expect(position()).toBe('Click the cover, or drag it, to open the book')
       expect(table()).toBeNull()
     } finally {
       act(() => setPaused(false))
