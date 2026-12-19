@@ -28,6 +28,7 @@ export function EventPage() {
   const older = list[at + 1]
   // At once with the events, not after: the album answers 404 for one that isn't there.
   const album = useAlbum(id || null)
+  const y = event && year(event.date, event.date_precision)
   const refreshAlbum = useRefreshOnError(album, id)
 
   // Newer and Older sit at the bottom; the next event starts at its top, and so does Tab from a followed link,
@@ -58,9 +59,17 @@ export function EventPage() {
       ) : (
         <>
           <article className={styles.album}>
+            {y && (
+              <span aria-hidden="true" className={styles.bigYear}>
+                {y.replace('c. ', '')}
+              </span>
+            )}
             <div className={styles.top}>
               <AlbumCover album={album} title={event.title} eventID={event.id} />
               <div className={styles.body}>
+                <p className={styles.kicker}>
+                  {[y, album.data?.length && `${album.data.length} ${album.data.length === 1 ? 'PHOTO' : 'PHOTOS'}`].filter(Boolean).join(' · ')}
+                </p>
                 <h1 className={styles.title}>{event.title}</h1>
                 <When event={event} />
                 {event.description && <p className={styles.story}>{event.description}</p>}
