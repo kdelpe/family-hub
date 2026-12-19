@@ -227,13 +227,12 @@ function Details({ person }: { person: Person }) {
 
   // Only what changed: a partial date on file ("1978") stays unless a full one is picked.
   const optional = (value: string) => value.trim() || null
+  const shownMiddle = maidenOrMiddle(opened)
+  const movesMaiden = opened.middle_name === null && shownMiddle !== null
   const changes = {
     ...(first.trim() !== opened.first_name && { first_name: first.trim() }),
     // One box for either (owner's call, 2026-12-19): a maiden name on its own moves into the middle name.
-    ...(optional(middle) !== maidenOrMiddle(opened) && {
-      middle_name: optional(middle),
-      ...(opened.middle_name === null && opened.maiden_name !== null && { maiden_name: null }),
-    }),
+    ...((optional(middle) !== shownMiddle || movesMaiden) && { middle_name: optional(middle), ...(movesMaiden && { maiden_name: null }) }),
     ...(optional(last) !== opened.last_name && { last_name: optional(last) }),
     ...(optional(nickname) !== opened.nickname && { nickname: optional(nickname) }),
     ...(date !== exactDate && date !== '' && { birth_date: date, birth_date_precision: 'day' as const }),

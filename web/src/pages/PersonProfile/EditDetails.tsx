@@ -46,10 +46,10 @@ export function EditDetails({ person: shown, onClose }: { person: Person; onClos
   const deathDate = deceased ? dateOf(died) : null
   const after: Omit<Person, 'id' | 'avatar_media_id'> = {
     first_name: first.trim(),
-    middle_name: middle.trim() === shownMiddle ? person.middle_name : middle.trim() || null,
+    middle_name: middle.trim() || null,
     last_name: last.trim() || null,
     nickname: nickname.trim() || null,
-    maiden_name: person.middle_name === null && middle.trim() !== shownMiddle ? null : person.maiden_name,
+    maiden_name: person.middle_name === null && shownMiddle !== '' ? null : person.maiden_name,
     birth_date: birthDate === 'invalid' ? null : birthDate,
     birth_date_precision: birthDate && birthDate !== 'invalid' ? born.precision : null,
     birth_place: place.trim() || null,
