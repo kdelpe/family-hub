@@ -133,13 +133,15 @@ export function Main() {
       </p>
 
       {tree.error && !tree.data ? (
-        <p role="alert">{errorMessage(tree.error)}</p>
+        <p role="alert" className={styles.note}>
+          {errorMessage(tree.error)}
+        </p>
       ) : !tree.data || !family ? (
         <p className={styles.note}>Loading…</p>
       ) : tree.data.persons.length === 0 ? (
         <p className={styles.note}>Nobody is in the family tree yet.</p>
       ) : !focus || !view ? (
-        <p className={styles.note}>Your login isn’t linked to anyone in the tree yet. Find a relative above to start.</p>
+        <p className={styles.note}>Your login isn’t linked to anyone in the tree yet. Find a relative to start.</p>
       ) : (
         <FocusTree
           key={focus}
@@ -512,9 +514,8 @@ function FocusTree({
   // Where the tree's top-left corner sits in the panel, moved by dragging and zooming. Unset, it's centered across,
   // and down too while smaller than the panel; centering on anyone, even the person already centered, starts afresh.
   // free: dragged or flung past the limits, shown where it is until it springs back.
-  const [drag, setDrag] = useState<{ x: number; y: number; recentered: number; free?: boolean } | null>(null)
-  const moved = drag
-  const setMoved = (to: { x: number; y: number } | null, free = false) => setDrag(to && { ...to, recentered, free })
+  const [moved, setDrag] = useState<{ x: number; y: number; free?: boolean } | null>(null)
+  const setMoved = (to: { x: number; y: number } | null, free = false) => setDrag(to && { ...to, free })
   const { width, height } = panelSize
   // Across, the tree is centered. Down, it starts at the bottom of the grandparents' cards, so nothing shows cut
   // off at the panel's top: the lines come down from its edge to the parents, then the household (owner's call).
@@ -574,8 +575,9 @@ function FocusTree({
       }
     }
     for (const group of r.querySelectorAll<HTMLElement>('[data-unit]')) {
-      const { backgroundColor, borderColor } = getComputedStyle(group)
-      group.animate?.([{ backgroundColor: 'transparent', borderColor: 'transparent' }, { backgroundColor, borderColor }], {
+      const { backgroundColor, boxShadow } = getComputedStyle(group)
+      // The gold edge is an inset shadow: it fills in with the box.
+      group.animate?.([{ backgroundColor: 'transparent', boxShadow: 'none' }, { backgroundColor, boxShadow }], {
         id: 'fly',
         duration: 300,
         delay: 150,
@@ -1151,6 +1153,8 @@ function Person({
           <span className={styles.name}>{fullName(person)}</span>
           {person.nickname && <span className={styles.nickname}>“{person.nickname}”</span>}
           {sub && <span className={styles.sub}>{sub}</span>}
+          {/* There's no Recenter button: this card, chosen again, puts a moved tree back. */}
+          {isFocus && <span className="visually-hidden">, choose again to put the tree back in the middle</span>}
         </button>
         {/* Only on the selected card: a click selects and centers, this link alone opens (owner, 2026-12-18). Not
             draggable as a link, so a drag that starts on it moves the tree. */}

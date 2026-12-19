@@ -556,7 +556,7 @@ describe('Main', () => {
   it('asks a login linked to nobody to find a relative', () => {
     renderTree(null)
 
-    expect(screen.getByText('Your login isn’t linked to anyone in the tree yet. Find a relative above to start.')).toBeInTheDocument()
+    expect(screen.getByText('Your login isn’t linked to anyone in the tree yet. Find a relative to start.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Back to me' })).not.toBeInTheDocument()
   })
 
