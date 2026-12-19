@@ -356,6 +356,14 @@
   gap: 20px;
 }
 
+/* The grandchildren's families, well apart and on one line, past the view if need be (owner, 2026-12-19): room for
+   each side's line to step out before it drops. */
+.spread > .row {
+  max-width: none;
+  flex-wrap: nowrap;
+  gap: 160px;
+}
+
 .group {
   position: relative;
   box-sizing: border-box;

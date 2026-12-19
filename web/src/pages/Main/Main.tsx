@@ -1096,6 +1096,7 @@ function FocusTree({
                   raised={hover !== null && g.ids.includes(hover)}
                   spaced={g.key === 'parents' && generations[row - 1]?.key === 'grandparents'}
                   givenWay={givesWay(g.key)}
+                  spread={g.key === 'grandchildren'}
                 >
                   {g.body}
                 </Generation>
@@ -1126,6 +1127,7 @@ function Generation({
   raised,
   spaced,
   givenWay,
+  spread,
   children,
 }: {
   label: string
@@ -1133,9 +1135,12 @@ function Generation({
   raised: boolean
   spaced: boolean
   givenWay: boolean
+  spread: boolean
   children: ReactNode
 }) {
-  const classes = [styles.generation, raised && styles.raised, spaced && styles.spaced, givenWay && styles.givenWay].filter(Boolean).join(' ')
+  const classes = [styles.generation, raised && styles.raised, spaced && styles.spaced, givenWay && styles.givenWay, spread && styles.spread]
+    .filter(Boolean)
+    .join(' ')
   return (
     <div data-row={row} className={classes} style={{ animationDelay: `${row * rowStagger}ms` }}>
       {/* Read out, not shown: the Open house tree has no row labels (owner, 2026-12-18). */}
@@ -1260,7 +1265,7 @@ function offsetBox(el: HTMLElement, panel: HTMLElement) {
 
 // A line from someone sharing a frame (Naïka beside her brother) leaves by the frame's nearer side, level with their
 // card, so their children can't read as the pair's (owner, 2026-12-19). Null when they're alone in the frame.
-const sideStep = 48
+const sideStep = 80
 function sideExit(card: HTMLElement, stage: HTMLElement) {
   const frame = card.closest<HTMLElement>('[data-unit]')
   if (!frame || frame.querySelectorAll('[data-card]').length < 2) {
