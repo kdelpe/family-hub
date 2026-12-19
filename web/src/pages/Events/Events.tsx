@@ -1,7 +1,7 @@
 import { useIsMutating, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, m } from 'motion/react'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router'
+import { useMemo, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router'
 
 import { onSessionEnded, sameSession, sessionGeneration } from '../../api/auth'
 import { ApiError } from '../../api/client'
@@ -12,36 +12,27 @@ import { year } from '../../lib/dates'
 import { errorMessage } from '../../lib/errorMessage'
 import { useMotionPaused, useReducedMotion } from '../../lib/motion'
 import { useSignedIn } from '../../lib/useSignedIn'
+import { InThesePhotos, useAlbum, useRefreshOnError } from './Album'
 import styles from './Events.module.css'
 import { NewEvent } from './NewEvent'
 import { hideEvent, unhideEvent, usePendingRemovals } from './pendingRemovals'
 import { whenItHappened } from './whenItHappened'
-import { undated, YearHandle } from './YearHandle'
 
-const yearOf = (event: FamilyEvent) => event.date?.match(/^\d{4}/)?.[0] ?? undated
-const anchorId = (year: string) => `events-year-${year}`
-// The handle's middle, down the album page: matches .handleColumn in Events.module.css.
-const handleAt = 0.42
-// From an entry's top to its dot's middle, which crosses the handle; measured, as it sits higher on phones.
-const dotDown = (entry: HTMLElement) => {
-  const dot = entry.querySelector<HTMLElement>('[data-dot]')!.getBoundingClientRect()
-  return dot.top + dot.height / 2 - entry.getBoundingClientRect().top
-}
 const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-// The handle shows the month of the event it's on; with no month known, its year, or — when undated.
-const handleLabel = (event: FamilyEvent | undefined) => {
-  const month = event?.date?.match(/^\d{4}-(\d{2})/)?.[1]
-  if (month) {
-    return months[Number(month) - 1]!
+// Beside the year down the side: "Nov 26", "Jul", or nothing when only the year is known.
+const shortDate = (event: FamilyEvent) => {
+  const [, month, day] = event.date?.match(/^\d{4}-(\d{2})(?:-(\d{2}))?/) ?? []
+  if (!month || event.date_precision === 'year' || event.date_precision === 'circa') {
+    return ''
   }
-  const y = event ? yearOf(event) : undated
-  return y === undated ? '—' : `’${y.slice(2)}`
+  return day && event.date_precision === 'day' ? `${months[Number(month) - 1]} ${Number(day)}` : months[Number(month) - 1]!
 }
 
-// Events (design-notes §4.5): the timeline. Media, + Upload and each card's photos wait for Phase 5.
+// Events (design-notes §4.5): one event at a time, the years down the side (owner's pick, 2026-12-18).
 export function Events() {
   const events = useQuery(eventsQuery)
   const { user } = useSignedIn()
+  const admin = user?.role === 'admin'
   const [adding, setAdding] = useState(false)
   // A fresh panel each time: reopened while the last one is still closing, it must not bring that one back.
   const [opened, setOpened] = useState(0)
@@ -60,36 +51,31 @@ export function Events() {
   // Its × is gone once removed, so focus goes to + New event instead.
   const removed = useRef(false)
   const hidden = usePendingRemovals()
-  const [onEvent, setOnEvent] = useState<{ id: string; year: string } | null>(null)
-  // A picked year holds until the reader scrolls or presses something themselves, so the glide's own scroll events
-  // don't move it back.
-  const held = useRef(false)
   const list = useMemo(() => (events.data ?? []).filter((e) => !hidden.has(e.id)), [events.data, hidden])
-  const years = useMemo(() => [...new Set(list.map(yearOf))], [list])
-  // The event the handle is on, and its year, which holds if a refresh drops that event.
-  const shown = list.find((e) => e.id === onEvent?.id) ?? list.find((e) => yearOf(e) === onEvent?.year) ?? list[0]
-  // It leaves the timeline at once; the server is only told once Undo has run out.
-  const remove = (event: FamilyEvent) => {
+  // The event shown is in the address, so Back from its page returns to it; replaced, so Back still leaves Events.
+  const [params, setParams] = useSearchParams()
+  const found = list.findIndex((e) => e.id === params.get('event'))
+  const at = found === -1 ? 0 : found
+  const event = list[at]
+  const show = (e: FamilyEvent | undefined) => e && setParams({ event: e.id }, { replace: true })
+
+  // It leaves Events at once; the server is only told once Undo has run out.
+  const remove = (gone: FamilyEvent) => {
     // Signed out or in as someone else during Undo: nothing is sent, and no answer is shown to them.
     const since = sessionGeneration()
-    // The handle moves on to the next event along, where the reader is.
-    // Held there, as the timeline closes up under it without a scroll.
-    if (shown?.id === event.id) {
-      const i = list.findIndex((e) => e.id === event.id)
-      const next = list[i + 1] ?? list[i - 1]
-      setOnEvent(next ? { id: next.id, year: yearOf(next) } : null)
-      held.current = true
+    if (event?.id === gone.id) {
+      show(list[at + 1] ?? list[at - 1])
     }
-    hideEvent(event.id)
+    hideEvent(gone.id)
     toast({
-      text: `Removed “${event.title}”.`,
-      undo: () => unhideEvent(event.id),
+      text: `Removed “${gone.title}”.`,
+      undo: () => unhideEvent(gone.id),
       onDone: () => {
         if (!sameSession(since)) {
-          unhideEvent(event.id)
+          unhideEvent(gone.id)
           return
         }
-        void deleteEvent(event.id)
+        void deleteEvent(gone.id)
           .then(
             () => true,
             (error: unknown) => {
@@ -103,15 +89,15 @@ export function Events() {
               if (!sameSession(since)) {
                 return false
               }
-              toast({ text: `Couldn’t remove “${event.title}”. ${error instanceof Error ? errorMessage(error) : ''}`.trimEnd() })
+              toast({ text: `Couldn’t remove “${gone.title}”. ${error instanceof Error ? errorMessage(error) : ''}`.trimEnd() })
               return false
             },
           )
-          .then((gone) => {
-            if (gone) {
-              queryClient.setQueryData<FamilyEvent[]>(eventKeys.all, (all) => all?.filter((e) => e.id !== event.id))
+          .then((done) => {
+            if (done) {
+              queryClient.setQueryData<FamilyEvent[]>(eventKeys.all, (all) => all?.filter((e) => e.id !== gone.id))
             }
-            unhideEvent(event.id)
+            unhideEvent(gone.id)
             if (sameSession(since)) {
               void queryClient.invalidateQueries({ queryKey: eventKeys.all })
             }
@@ -120,88 +106,15 @@ export function Events() {
     })
   }
 
-  const current = shown ? yearOf(shown) : undated
   const reduced = useReducedMotion()
   const [motionPaused] = useMotionPaused()
-  const album = useRef<HTMLDivElement>(null)
-  // State, not a ref: a failed refetch swaps the timeline for its error, and the one that comes back needs following.
-  const [scroller, setScroller] = useState<HTMLDivElement | null>(null)
-  useEffect(() => {
-    const box = scroller
-    if (years.length < 2 || !box) {
-      return
-    }
-    const shownIds = new Set(list.map((e) => e.id))
-    const follow = () => {
-      if (held.current) {
-        return
-      }
-      // Not one sliding out after its removal.
-      const entries = [...box.querySelectorAll<HTMLElement>('[data-event]')].filter((el) => shownIds.has(el.dataset.event!))
-      // The very top is the newest and the very bottom the oldest, so every year can be reached however few there are.
-      let at = entries[0]
-      if (box.scrollTop > 1 && box.scrollTop + box.clientHeight >= box.scrollHeight - 1) {
-        at = entries.at(-1)
-      } else if (box.scrollTop > 1) {
-        const r = album.current!.getBoundingClientRect()
-        const line = r.top + r.height * handleAt
-        for (const el of entries) {
-          if (el.getBoundingClientRect().top + dotDown(el) > line + 1) {
-            break
-          }
-          at = el
-        }
-      }
-      const id = at?.dataset.event
-      const found = list.find((e) => e.id === id)
-      // The same event keeps the same state, so a scroll within it renders nothing.
-      setOnEvent((was) => (was?.id === found?.id ? was : found ? { id: found.id, year: yearOf(found) } : null))
-    }
-    // Capture, so a press on the handle releases first and its own pick then holds again.
-    const release = () => {
-      held.current = false
-    }
-    const first = requestAnimationFrame(follow)
-    const passive = { passive: true }
-    const capture = { capture: true, passive: true }
-    box.addEventListener('scroll', follow, passive)
-    window.addEventListener('wheel', release, passive)
-    window.addEventListener('touchstart', release, passive)
-    window.addEventListener('pointerdown', release, capture)
-    window.addEventListener('keydown', release, capture)
-    return () => {
-      cancelAnimationFrame(first)
-      box.removeEventListener('scroll', follow)
-      window.removeEventListener('wheel', release)
-      window.removeEventListener('touchstart', release)
-      window.removeEventListener('pointerdown', release, capture)
-      window.removeEventListener('keydown', release, capture)
-    }
-  }, [list, years, scroller])
-  const pick = (year: string, glide: boolean) => {
-    const i = years.indexOf(year)
-    // The oldest is at the very bottom, where following the scroll reads the last event.
-    const on = i === years.length - 1 ? list.at(-1) : list.find((e) => yearOf(e) === year)
-    const box = scroller
-    // By its event, not its year's anchor, which one sliding out after its removal may still carry too.
-    const el = on && box?.querySelector<HTMLElement>(`[data-event="${on.id}"]`)
-    if (!on || !el || !box || !album.current) {
-      return
-    }
-    setOnEvent({ id: on.id, year })
-    held.current = true
-    const line = album.current.clientHeight * handleAt - (box.getBoundingClientRect().top - album.current.getBoundingClientRect().top)
-    const top =
-      i === 0 ? 0 : i === years.length - 1 ? box.scrollHeight : el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - line + dotDown(el)
-    box.scrollTo({ top, behavior: glide && !reduced ? 'smooth' : 'auto' })
-  }
 
   return (
     <main className={styles.page}>
       <title>Events — Pluviose Family Hub</title>
       <div className={styles.head}>
         <h1 className={styles.title}>Events</h1>
-        {user?.role === 'admin' && (
+        {admin && (
           <button
             ref={newButton}
             type="button"
@@ -247,51 +160,53 @@ export function Events() {
         <p className={styles.muted}>Loading…</p>
       ) : events.isError ? (
         <p role="alert">{errorMessage(events.error)}</p>
-      ) : list.length === 0 ? (
+      ) : !event ? (
         <p className={styles.muted}>No events yet.</p>
       ) : (
-        <div ref={album} className={styles.album}>
-          {/* Focusable, so the timeline scrolls from the keyboard too. */}
-          {/* layoutScroll: the glides inside measure past how far it's scrolled. */}
-          <m.div ref={setScroller} layoutScroll role="region" aria-label="Timeline" tabIndex={0} className={styles.scroller}>
-            <ol className={styles.timeline}>
-            <AnimatePresence initial={false}>
-              {list.map((event, i) => {
-                const y = yearOf(event)
-                const first = i === 0 || yearOf(list[i - 1]!) !== y
-                return (
-                  <TimelineEntry
-                    key={event.id}
-                    event={event}
-                    anchor={first ? anchorId(y) : undefined}
-                    side={i % 2 === 0 ? 'left' : 'right'}
-                    first={i === 0}
-                    last={i === list.length - 1}
-                    lit={years.length > 1 && y === current}
-                    onRemove={
-                      user?.role === 'admin'
-                        ? () => {
-                            removed.current = false
-                            setRemoving(event)
-                            setAsking(true)
-                          }
-                        : undefined
-                    }
-                  />
-                )
-              })}
-            </AnimatePresence>
+        <div className={styles.chapters}>
+          <nav aria-label="Years" className={styles.years}>
+            <ol>
+              {list.map((e) => (
+                <li key={e.id}>
+                  <button
+                    type="button"
+                    aria-current={e.id === event.id ? 'true' : undefined}
+                    onClick={() => show(e)}
+                    className={styles.yearRow}
+                  >
+                    <span className={styles.yearNum}>{year(e.date, e.date_precision) ?? 'Undated'}</span>{' '}
+                    <span className={styles.yearShort}>{shortDate(e)}</span>
+                    <span className="visually-hidden">, {e.title}</span>
+                  </button>
+                </li>
+              ))}
             </ol>
-          </m.div>
-          {years.length > 1 && (
-            <YearHandle years={years} current={current} label={handleLabel(shown)} still={reduced} onPick={pick} />
-          )}
+          </nav>
+          <AnimatePresence mode="wait" initial={false}>
+            <Chapter
+              key={event.id}
+              event={event}
+              place={`${at + 1} of ${list.length}`}
+              newer={list[at - 1]}
+              older={list[at + 1]}
+              onShow={show}
+              onRemove={
+                admin
+                  ? () => {
+                      removed.current = false
+                      setRemoving(event)
+                      setAsking(true)
+                    }
+                  : undefined
+              }
+            />
+          </AnimatePresence>
         </div>
       )}
       <ConfirmDialog
         open={asking}
         question={`Remove “${removing?.title ?? ''}”?`}
-        note="It leaves the timeline for everyone. You’ll have a few seconds to undo."
+        note="It leaves Events for everyone. You’ll have a few seconds to undo."
         yes="Remove"
         no="Keep it"
         busy={false}
@@ -307,62 +222,92 @@ export function Events() {
   )
 }
 
-function TimelineEntry({
+function Chapter({
   event,
-  anchor,
-  side,
-  first,
-  last,
-  lit,
+  place,
+  newer,
+  older,
+  onShow,
   onRemove,
 }: {
   event: FamilyEvent
-  anchor?: string
-  side: 'left' | 'right'
-  // Classes, not :first-child: a removed entry stays in the list while it slides out.
-  first: boolean
-  last: boolean
-  lit: boolean
+  place: string
+  newer?: FamilyEvent
+  older?: FamilyEvent
+  onShow: (e: FamilyEvent) => void
   onRemove?: () => void
 }) {
+  const album = useAlbum(event.id)
+  const onError = useRefreshOnError(album, event.id)
+  const cover = album.data?.[0]
+  const count = album.data?.length ?? 0
+  const y = year(event.date, event.date_precision)
   const when = whenItHappened(event)
+  const page = `/events/${event.id}`
   return (
-    <m.li
-      id={anchor}
-      data-event={event.id}
-      layout="position"
-      initial={{ opacity: 0, y: -14 }}
+    <m.article
+      initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, x: 40, transition: { duration: 0.2 } }}
-      transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-      className={[styles.entry, side === 'left' ? styles.entryLeft : styles.entryRight, first && styles.first, last && styles.last].filter(Boolean).join(' ')}
+      exit={{ opacity: 0, transition: { duration: 0.12 } }}
+      transition={{ type: 'spring', stiffness: 300, damping: 32 }}
+      className={styles.chapter}
     >
-      {/* Each glides to its new side when an event added or removed above swaps the sides. */}
-      <m.span layout="position" className={styles.year}>
-        {/* Lit on a span of its own: Motion's layout glide leaves its own transform-origin on the outer one. */}
-        <span className={lit ? `${styles.yearText} ${styles.yearLit}` : styles.yearText}>{year(event.date, event.date_precision)}</span>
-      </m.span>
-      <span aria-hidden="true" className={styles.line}>
-        <span data-dot className={styles.dot} />
-      </span>
-      <span aria-hidden="true" className={styles.tick} />
-      <m.article layout="position" className={styles.card}>
-        <div className={styles.cardHead}>
-          <h2 className={styles.cardTitle}>
-            {/* Covers the whole card, so the card opens the event's page. */}
-            <Link to={`/events/${event.id}`} className={styles.open}>
-              {event.title}
-            </Link>
-          </h2>
-          {onRemove && (
-            <button type="button" aria-label={`Remove “${event.title}”`} onClick={onRemove} className={styles.removeEvent}>
-              ×
-            </button>
+      {y && (
+        <span aria-hidden="true" className={styles.bigYear}>
+          {y.replace('c. ', '')}
+        </span>
+      )}
+      <div className={styles.spread}>
+        <Link to={page} tabIndex={-1} aria-hidden="true" className={styles.print}>
+          {cover ? (
+            cover.kind === 'video' ? (
+              <video src={cover.url} preload="metadata" muted onError={onError} />
+            ) : (
+              <img src={cover.url} alt="" draggable={false} onError={onError} />
+            )
+          ) : (
+            album.data && <span className={styles.noPhotos}>No photos or videos yet</span>
           )}
-          {(when || event.location) && <span className={styles.when}>{[when, event.location].filter(Boolean).join(' · ')}</span>}
+        </Link>
+        <div className={styles.words}>
+          <p className={styles.kicker}>{y ? `${place} · ${y}` : place}</p>
+          <h2 className={styles.chapterTitle}>
+            <Link to={page}>{event.title}</Link>
+          </h2>
+          {(when || event.location) && <p className={styles.when}>{[when, event.location].filter(Boolean).join(' · ')}</p>}
+          {event.description && <p className={styles.story}>{event.description}</p>}
+          <InThesePhotos album={album} />
+          <div className={styles.chapterActions}>
+            <Link to={page} className={`pill ${styles.seeAll}`}>
+              {count > 0 ? `See all ${count} ${count === 1 ? 'photo' : 'photos'} ›` : 'Open the event ›'}
+            </Link>
+            {onRemove && (
+              <button type="button" aria-label={`Remove “${event.title}”`} onClick={onRemove} className={styles.removeEvent}>
+                Remove
+              </button>
+            )}
+          </div>
         </div>
-        {event.description && <p className={styles.story}>{event.description}</p>}
-      </m.article>
-    </m.li>
+      </div>
+      {(newer || older) && (
+        <div className={styles.neighbors}>
+          <Neighbor event={newer} label="‹ Newer" onShow={onShow} />
+          <Neighbor event={older} label="Older ›" onShow={onShow} older />
+        </div>
+      )}
+    </m.article>
+  )
+}
+
+function Neighbor({ event, label, onShow, older = false }: { event?: FamilyEvent; label: string; onShow: (e: FamilyEvent) => void; older?: boolean }) {
+  if (!event) {
+    return <span />
+  }
+  const y = year(event.date, event.date_precision)
+  return (
+    <button type="button" onClick={() => onShow(event)} className={older ? `${styles.neighbor} ${styles.older}` : styles.neighbor}>
+      <small>{label}</small>
+      <span>{y ? `${event.title} · ${y}` : event.title}</span>
+    </button>
   )
 }

@@ -1,6 +1,4 @@
 .page {
-  /* The page fills the window and the timeline scrolls inside its album page, so the title and + New event stay
-     put. With the New event panel open on a short window, the page itself scrolls. */
   min-height: calc(100dvh - var(--account-bar, 0px));
   box-sizing: border-box;
   padding: 32px 40px;
@@ -29,413 +27,280 @@
   color: var(--muted);
 }
 
-/* The album page (owner's pick, 2026-11-25), as on the tree page: the Members book's endpaper dots inside a thin
-   double frame. The line runs down its middle, the events taking turns either side. */
-.album {
-  --line-x: 50%;
-  position: relative;
-  flex: 1 0 420px;
-  isolation: isolate;
-  border-radius: 22px;
-  border: 1px solid var(--border);
-  background: var(--endpaper);
+
+/* Year chapters (owner's pick B, 2026-12-18): the years down the side, one event at a time beside them. */
+.chapters {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: 48px;
+  align-items: start;
 }
 
-.album::before {
-  content: '';
-  position: absolute;
-  inset: 7px;
-  z-index: 3;
-  border: 1px solid color-mix(in srgb, var(--text) 22%, transparent);
-  border-radius: 15px;
-  outline: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
-  outline-offset: -4px;
-  pointer-events: none;
-}
-
-/* Soft edges where the events run on past the frame. */
-.album::after {
-  content: '';
-  position: absolute;
-  inset: 11px;
-  z-index: 2;
-  border-radius: 11px;
-  background: linear-gradient(var(--endpaper), transparent 28px, transparent calc(100% - 40px), var(--endpaper));
-  pointer-events: none;
-}
-
-.scroller {
-  position: absolute;
-  inset: 11px;
-  border-radius: 11px;
+.years {
+  position: sticky;
+  top: 24px;
+  max-height: calc(100dvh - var(--account-bar, 0px) - 48px);
   overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  /* The same room on both sides, so the line stays under the handle when a scrollbar shows. */
-  scrollbar-gutter: stable both-edges;
-  scrollbar-color: var(--line) transparent;
-  background-image:
-    radial-gradient(circle at 25% 25%, color-mix(in srgb, var(--accent) 20%, transparent) 2.2px, transparent 2.8px),
-    radial-gradient(circle at 75% 75%, color-mix(in srgb, var(--accent) 12%, transparent) 2.2px, transparent 2.8px);
-  background-size: 30px 30px;
-  /* The dots scroll with the events. */
-  background-attachment: local;
 }
 
-.scroller:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
-.timeline {
+.years ol {
   margin: 0;
-  padding: 28px 28px 48px;
+  padding: 0;
   list-style: none;
   display: flex;
   flex-direction: column;
+  gap: 2px;
 }
 
-.entry {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+.yearRow {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 0 0 14px;
+  border: 0;
+  border-left: 3px solid transparent;
+  background: none;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  text-align: left;
+  font: inherit;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 0.15s ease;
 }
 
-.year {
-  grid-row: 1;
-  padding-top: 18px;
-  font-family: var(--font-serif);
-  font-size: 22px;
+.yearRow:hover {
+  color: var(--text);
 }
 
-/* Each card on one side of the line, its year across from it. */
-.entryLeft .card {
-  grid-column: 1;
-  grid-row: 1;
-  margin: 8px 28px 20px 0;
-}
-
-.entryLeft .year {
-  grid-column: 2;
-  padding-left: 28px;
-}
-
-.yearText {
-  display: inline-block;
-}
-
-.entryLeft .yearText {
-  transform-origin: left top;
-}
-
-.entryRight .card {
-  grid-column: 2;
-  margin: 8px 0 20px 28px;
-}
-
-.entryRight .year {
-  grid-column: 1;
-  padding-right: 28px;
-  text-align: right;
-}
-
-.entryRight .yearText {
-  transform-origin: right top;
-}
-
-.yearLit {
+.yearRow[aria-current='true'] {
+  border-left-color: var(--gold);
   color: var(--accent);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .yearText {
-    transition:
-      color 0.2s ease,
-      scale 0.2s ease;
-  }
-
-  .yearLit {
-    scale: 1.12;
-  }
-}
-
-/* The slim handle (owner's pick, 2026-11-25), on the line, 42% down the album page (handleAt in Events.tsx). */
-.handleColumn {
-  position: absolute;
-  top: 42%;
-  left: var(--line-x);
-  z-index: 4;
-  pointer-events: none;
-}
-
-.handle {
-  position: absolute;
-  left: -14px;
-  translate: 0 -50%;
-  width: 28px;
-  display: flex;
-  flex-direction: column;
-  border-radius: 14px;
-  background: var(--accent);
-  color: var(--on-accent);
-  box-shadow: 0 4px 12px var(--shadow-lift);
-  pointer-events: auto;
-  user-select: none;
-}
-
-.handleStep {
-  position: relative;
-  width: 28px;
-  height: 24px;
-  border: 0;
-  border-radius: 14px;
-  background: none;
-  color: inherit;
-  font-size: 8px;
-  cursor: pointer;
-}
-
-/* A 44px tap (§1.3) that looks smaller: wider, and out past the handle's ends. */
-.handleStep::after {
-  content: '';
-  position: absolute;
-  inset: -20px -8px 0;
-}
-
-.handleStep:last-child::after {
-  inset: 0 -8px -20px;
-}
-
-.handleStep:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-
-.grip {
-  height: 30px;
-  box-sizing: border-box;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  border-block: 1px solid var(--on-accent-line);
-  font-size: 10px;
-  font-weight: 600;
-  cursor: ns-resize;
-  touch-action: none;
-}
-
-.gripLabel {
-  grid-area: 1 / 1;
-}
-
-.line {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: var(--line-x);
-  width: 2px;
-  margin-left: -1px;
-  background: var(--line);
-}
-
-/* From the first dot to the last; a lone event has no line. */
-.first .line {
-  top: 31px;
-}
-
-.last .line {
-  bottom: auto;
-  height: 31px;
-}
-
-.first.last .line {
-  background: none;
-}
-
-.dot {
-  position: absolute;
-  top: 24px;
-  left: -6px;
-  width: 14px;
-  height: 14px;
-  box-sizing: border-box;
-  border-radius: 50%;
-  background: var(--accent);
-  border: 3px solid var(--endpaper);
-}
-
-/* The first line starts at its dot. */
-.first .dot {
-  top: -7px;
-}
-
-/* From the dot across to its card. */
-.tick {
-  position: absolute;
-  top: 30px;
-  width: 28px;
-  height: 2px;
-  background: var(--line);
-}
-
-.entryLeft .tick {
-  right: 50%;
-}
-
-.entryRight .tick {
-  left: 50%;
-}
-
-.card {
-  position: relative;
-  min-width: 0;
-  padding: 20px 24px 18px;
-  /* A print mounted in the album (owner's pick, 2026-11-25): square, held by photo corners, set slightly askew. */
-  border-radius: 3px;
-  background: var(--surface);
-  box-shadow:
-    0 1px 1px var(--shadow-press),
-    0 8px 18px var(--shadow-press);
-  rotate: var(--tilt, 0deg);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  /* A long word or link wraps instead of pushing the page sideways on a phone. */
-  overflow-wrap: anywhere;
-  transition:
-    translate 0.2s ease,
-    rotate 0.2s ease,
-    box-shadow 0.2s ease;
-}
-
-.entryLeft .card {
-  --tilt: -0.4deg;
-}
-
-.entryRight .card {
-  --tilt: 0.35deg;
-}
-
-.card::before,
-.card::after {
-  content: '';
-  position: absolute;
-  width: 22px;
-  height: 22px;
-  background: color-mix(in srgb, var(--text) 78%, transparent);
-  pointer-events: none;
-}
-
-.card::before {
-  top: -4px;
-  left: -4px;
-  clip-path: polygon(0 0, 100% 0, 0 100%);
-}
-
-.card::after {
-  right: -4px;
-  bottom: -4px;
-  clip-path: polygon(100% 0, 100% 100%, 0 100%);
-}
-
-.card:hover,
-.card:focus-within {
-  box-shadow: 0 12px 26px var(--shadow-press);
-}
-
-/* Turning transitions off doesn't stop a move, so the lift and straightening wait for motion to be welcome (§2.4). */
-@media (prefers-reduced-motion: no-preference) {
-  .card:hover,
-  .card:focus-within {
-    translate: 0 -4px;
-    rotate: 0deg;
-  }
-}
-
-/* The date under the title on both sides of the line (owner's call, 2026-11-25). */
-.cardHead {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.card:has(.removeEvent) .cardHead {
-  padding-right: 44px;
-}
-
-.removeEvent {
-  position: absolute;
-  /* Above the card's link to its event. */
-  z-index: 1;
-  top: 10px;
-  right: 10px;
-  width: 44px;
-  height: 44px;
-  border: 0;
-  border-radius: 50%;
-  background: var(--chip);
-  color: var(--text-2);
-  font: inherit;
-  font-size: 20px;
-  cursor: pointer;
-  opacity: 0;
-  transition: opacity 0.15s ease;
-}
-
-.card:hover .removeEvent,
-.removeEvent:focus-visible {
-  opacity: 1;
-}
-
-@media (hover: none) {
-  .removeEvent {
-    opacity: 1;
-  }
-}
-
-.cardHead .when {
-  font-family: var(--font-serif);
-  font-size: 15px;
-  font-style: italic;
-  color: var(--print-date);
-}
-
-.cardTitle {
-  margin: 0;
+.yearNum {
   font-family: var(--font-serif);
   font-size: 22px;
+  transition: font-size 0.2s ease;
+}
+
+.yearRow[aria-current='true'] .yearNum {
+  font-size: 30px;
   font-weight: 500;
 }
 
-.open {
+.yearShort {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.chapter {
+  position: relative;
+  min-width: 0;
+}
+
+/* The year, faint and large behind the chapter. */
+.bigYear {
+  position: absolute;
+  z-index: -1;
+  top: -56px;
+  right: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(120px, 16vw, 240px);
+  font-weight: 300;
+  line-height: 1;
+  color: color-mix(in srgb, var(--accent) 7%, transparent);
+  pointer-events: none;
+  user-select: none;
+}
+
+.spread {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 48px;
+  align-items: center;
+}
+
+/* A large print held by photo corners, slightly askew. */
+.print {
+  position: relative;
+  display: block;
+  aspect-ratio: 4 / 3;
+  padding: 14px 14px 16px;
+  background: var(--surface);
+  box-shadow: 0 22px 46px var(--shadow-press);
+  rotate: -0.8deg;
+  text-decoration: none;
+}
+
+.print img,
+.print video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.print::before,
+.print::after {
+  content: '';
+  position: absolute;
+  width: 30px;
+  height: 30px;
+  background: color-mix(in srgb, var(--text) 75%, transparent);
+  pointer-events: none;
+}
+
+.print::before {
+  top: 5px;
+  left: 5px;
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+
+.print::after {
+  right: 5px;
+  bottom: 5px;
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+}
+
+.noPhotos {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--border);
+  box-sizing: border-box;
+  color: var(--muted);
+}
+
+.words {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+
+.kicker {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--print-date);
+}
+
+.chapterTitle {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(30px, 3.4vw, 46px);
+  font-weight: 500;
+  line-height: 1.08;
+}
+
+.chapterTitle a {
   color: inherit;
   text-decoration: none;
 }
 
-.open::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-}
-
-.open:hover,
-.open:focus-visible {
-  color: inherit;
+.chapterTitle a:hover,
+.chapterTitle a:focus-visible {
   text-decoration: underline;
 }
 
 .when {
   margin: 0;
-  display: block;
-  font-size: 14px;
+  font-family: var(--font-serif);
+  font-size: 18px;
+  font-style: italic;
   color: var(--muted);
 }
 
 .story {
-  margin: 0;
-  line-height: 1.5;
+  margin: 4px 0 0;
+  font-size: 18px;
+  line-height: 1.55;
   color: var(--text-2);
   white-space: pre-line;
+}
+
+.chapterActions {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.seeAll {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 24px;
+  border-radius: 24px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.removeEvent {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 22px;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  cursor: pointer;
+}
+
+.removeEvent:hover {
+  background: var(--chip);
+}
+
+.neighbors {
+  margin-top: 40px;
+  padding-top: 18px;
+  border-top: 1px solid color-mix(in srgb, var(--gold) 60%, transparent);
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.neighbor {
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+  font: inherit;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.neighbor small {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.neighbor span {
+  font-family: var(--font-serif);
+  font-size: 18px;
+}
+
+.neighbor:hover span {
+  text-decoration: underline;
+}
+
+.older {
+  align-items: flex-end;
+  text-align: right;
 }
 
 /* + New event and its panel (design-notes §4.5). */
@@ -625,67 +490,66 @@
   background: currentColor;
 }
 
-/* Phones: the year sits above each card, and the line runs down the left edge. */
-@media (max-width: 600px) {
-  .page {
-    padding: 24px 16px;
-  }
 
-  /* The frame's 11px and the timeline's 21px. */
-  .album {
-    --line-x: 32px;
-  }
-
-  /* Room on the right only, as the line here is a fixed 32px in, under the handle. */
-  .scroller {
-    scrollbar-gutter: stable;
-  }
-
-  .timeline {
-    padding: 16px 12px 40px 21px;
-  }
-
-  .entry {
+/* Phones: the years become a row of chips, and the chapter stacks, the print first. */
+@media (max-width: 800px) {
+  .chapters {
     grid-template-columns: minmax(0, 1fr);
-    padding-left: 30px;
+    gap: 20px;
   }
 
-  .line {
-    left: 0;
+  .years {
+    position: static;
+    max-height: none;
+    overflow-x: auto;
+    scrollbar-width: none;
   }
 
-  .first .line {
-    top: 25px;
+  .years ol {
+    flex-direction: row;
+    gap: 8px;
   }
 
-  .last .line {
-    height: 25px;
+  .yearRow {
+    min-height: 40px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 20px;
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--border);
+    white-space: nowrap;
   }
 
-  .dot {
-    top: 18px;
+  .yearRow[aria-current='true'] {
+    background: var(--accent);
+    box-shadow: none;
+    color: var(--on-accent);
   }
 
-  .tick {
+  .yearNum,
+  .yearRow[aria-current='true'] .yearNum {
+    font-size: 16px;
+  }
+
+  .yearShort {
     display: none;
   }
 
-  .entry > .year {
-    grid-column: 1;
-    grid-row: 1;
-    padding: 12px 0 0;
-    text-align: left;
-    font-size: 18px;
+  .spread {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
   }
 
-  .entry .yearText {
-    transform-origin: left center;
+  .bigYear {
+    top: auto;
+    bottom: 80px;
+    font-size: 110px;
   }
+}
 
-  .entry > .card {
-    grid-column: 1;
-    grid-row: 2;
-    margin: 10px 4px 20px 0;
+@media (max-width: 600px) {
+  .page {
+    padding: 24px 16px;
   }
 
   .pair {
