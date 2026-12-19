@@ -59,6 +59,17 @@ export function Everyone({ members, now = new Date() }: { members: UseQueryResul
   )
 }
 
+function badgeTint(member: Member, now: Date): string {
+  if (member.status === 'active') {
+    return styles.badgeActive!
+  }
+  if (member.status === 'invited') {
+    const expired = member.invite_expires_at === null || new Date(member.invite_expires_at).getTime() <= now.getTime()
+    return (expired ? styles.badgeExpired : styles.badgeInvited)!
+  }
+  return ''
+}
+
 function Row({ member, now }: { member: Member; now: Date }) {
   const queryClient = useQueryClient()
   // Reread after, even on a failed mail: the server renews the invite before sending, so the expiry moves either way.
@@ -75,9 +86,7 @@ function Row({ member, now }: { member: Member; now: Date }) {
       <td className={styles.email}>{member.email}</td>
       <td>{member.role === 'admin' ? 'Admin' : 'Member'}</td>
       <td>
-        <span className={member.status === 'active' ? `${styles.badge} ${styles.badgeActive}` : styles.badge}>
-          {memberStatus(member, now)}
-        </span>
+        <span className={`${styles.badge} ${badgeTint(member, now)}`}>{memberStatus(member, now)}</span>
       </td>
       <td className={styles.actionCell}>
         {action &&

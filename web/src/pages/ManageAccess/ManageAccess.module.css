@@ -1,9 +1,37 @@
 .page {
-  padding: 32px 40px 48px;
+  position: relative;
+  /* So the watermark behind the heading stays above the page's own background. */
+  isolation: isolate;
+  padding: 32px 80px 48px;
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 0;
   line-height: normal;
+}
+
+/* The Open house admin page (canvas "Members & invites"): plain cream, behind the top bar too. */
+:has(> * > .page) {
+  background: var(--bg);
+}
+
+/* Doubled, so it outranks the shell's own rule whichever stylesheet loads first. */
+:has(> * > .page.page)::before,
+:has(> * > .page.page)::after {
+  display: none;
+}
+
+.watermark {
+  position: absolute;
+  z-index: -1;
+  right: 60px;
+  top: -24px;
+  font-family: var(--font-serif);
+  font-weight: 300;
+  font-size: 170px;
+  line-height: 1;
+  color: color-mix(in srgb, var(--accent) 7%, transparent);
+  pointer-events: none;
+  user-select: none;
 }
 
 .heading {
@@ -12,137 +40,212 @@
   gap: 4px;
 }
 
+.eyebrow {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--gold-text, #8a6d2f);
+}
+
 .title {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: 40px;
+  font-size: 42px;
   font-weight: 500;
-}
-
-.muted {
-  color: var(--muted);
 }
 
 .tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  border-bottom: 1px solid var(--border);
+  gap: 6px;
+  margin: 18px 0 26px;
+  padding: 4px;
+  width: max-content;
+  max-width: 100%;
+  box-sizing: border-box;
+  border-radius: 26px;
+  background: color-mix(in srgb, var(--text) 6%, var(--bg));
 }
 
 .tab {
-  min-height: 48px;
-  padding: 0 18px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 20px;
   border: 0;
-  border-bottom: 3px solid transparent;
+  border-radius: 22px;
   background: transparent;
   font: inherit;
-  color: var(--text);
+  font-weight: 600;
+  color: var(--muted);
   cursor: pointer;
 }
 
 .tabOn {
-  border-bottom-color: var(--accent);
-  font-weight: 600;
+  background: var(--surface);
+  box-shadow: 0 2px 6px rgba(43, 38, 32, 0.14);
+  color: var(--accent);
+}
+
+.count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  box-sizing: border-box;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--text) 16%, var(--bg));
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.countWaiting {
+  background: #b5532f;
+  color: #fffdf8;
 }
 
 /* Requests */
 
 .requests {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr));
+  gap: 24px;
+  align-items: start;
+}
+
+.card,
+.request {
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow:
+    0 10px 28px rgba(43, 38, 32, 0.09),
+    inset 0 0 0 1px rgba(196, 168, 101, 0.25);
+}
+
+.request {
+  padding: 24px 26px;
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
 
-.request {
-  padding: 22px;
-  border-radius: 16px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px 28px;
-  align-items: flex-start;
-  box-shadow: var(--card-lift);
-}
-
 .requestWords {
-  flex: 1 1 360px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 
 .requestHead {
   display: flex;
-  flex-wrap: wrap;
   align-items: baseline;
-  gap: 6px 12px;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.requestName {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 24px;
+  font-weight: 500;
+}
+
+.when {
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
 }
 
 .chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 
 .chip {
-  padding: 4px 12px;
-  border-radius: 14px;
-  background: var(--chip);
-  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 0 10px;
+  border-radius: 13px;
+  background: var(--accent-tint);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .chipSource {
-  background: var(--accent-tint);
+  background: #f4ecd9;
+  color: #7a5f22;
 }
 
 .related {
+  margin-top: 4px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--gold, #c4a865) 10%, var(--surface));
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
 }
 
 .relatedTitle {
-  font-size: 15px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #8a6d2f;
 }
 
 .relatedLine {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 15px;
 }
 
 .found {
-  padding: 2px 10px;
-  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 0 10px;
+  border-radius: 13px;
   background: var(--accent-tint);
+  color: var(--accent);
   font-size: 13px;
   font-weight: 600;
 }
 
 .notFound {
-  background: var(--warning-tint);
+  background: #f8e6de;
+  color: #a2482a;
 }
 
 .requestNote {
-  margin: 0;
-  line-height: 1.5;
+  margin: 4px 0 0;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 16px;
+  line-height: 1.45;
   color: var(--text-2);
 }
 
 .requestActions {
-  flex: 0 1 260px;
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   gap: 10px;
 }
 
 .approve {
-  min-height: 48px;
+  min-height: 44px;
+  padding: 0 20px;
   border: 0;
-  border-radius: 24px;
+  border-radius: 22px;
   background: var(--accent);
   color: var(--on-accent);
   font: inherit;
@@ -152,18 +255,19 @@
 
 .notNow {
   min-height: 44px;
-  border: 1px solid var(--input-border);
+  padding: 0 18px;
+  border: 0;
   border-radius: 22px;
   background: transparent;
+  box-shadow: inset 0 0 0 1px var(--input-border);
   font: inherit;
-  color: var(--text);
+  font-weight: 600;
+  color: var(--text-2);
   cursor: pointer;
 }
 
-.actionHint {
-  font-size: 13px;
-  color: var(--muted);
-  line-height: 1.4;
+.rowError {
+  flex-basis: 100%;
 }
 
 .setAside {
@@ -190,31 +294,44 @@
 /* Invite someone */
 
 .invite {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 500px);
   gap: 28px;
-  align-items: flex-start;
+  align-items: start;
 }
 
 .inviteForm {
-  flex: 999 1 420px;
   min-width: 0;
+  padding: 24px 28px;
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow:
+    0 10px 28px rgba(43, 38, 32, 0.09),
+    inset 0 0 0 1px rgba(196, 168, 101, 0.25);
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 18px;
 }
 
 .step {
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
+}
+
+/* Email and role side by side. */
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
 }
 
 .stepTitle {
   margin: 0;
-  font-family: var(--font-serif);
-  font-size: 22px;
-  font-weight: 500;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-2);
 }
 
 .stepHint {
@@ -228,7 +345,7 @@
 }
 
 .input {
-  height: 52px;
+  height: 44px;
   padding: 0 16px;
   border: 1px solid var(--input-border);
   border-radius: 12px;
@@ -309,9 +426,27 @@
 }
 
 .roles {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  display: flex;
+  padding: 3px;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--text) 6%, var(--surface));
+}
+
+.role {
+  flex: 1;
+  min-height: 38px;
+  border: 0;
+  border-radius: 19px;
+  background: transparent;
+  font: inherit;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.roleOn {
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .choice {
@@ -366,14 +501,15 @@
 }
 
 .send {
-  height: 52px;
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0 20px;
   border: 0;
-  border-radius: 26px;
+  border-radius: 22px;
   background: var(--accent);
   color: var(--on-accent);
   font: inherit;
   font-weight: 600;
-  font-size: 18px;
   cursor: pointer;
 }
 
@@ -402,17 +538,27 @@
 }
 
 .preview {
-  flex: 1 1 340px;
-  max-width: 420px;
+  padding: 18px;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--text) 9%, var(--bg));
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
+}
+
+.previewTitle {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 
 .mail {
-  border-radius: 16px;
+  border-radius: 14px;
   background: var(--surface);
-  border: 1px solid var(--border);
+  box-shadow: 0 6px 16px rgba(43, 38, 32, 0.1);
   overflow: hidden;
 }
 
@@ -462,10 +608,12 @@
 
 .tableBox {
   overflow-x: auto;
-  border-radius: 16px;
+  padding: 8px;
+  border-radius: 20px;
   background: var(--surface);
-  border: 1px solid var(--border);
-  box-shadow: var(--card-lift);
+  box-shadow:
+    0 10px 28px rgba(43, 38, 32, 0.09),
+    inset 0 0 0 1px rgba(196, 168, 101, 0.25);
 }
 
 .table {
@@ -481,12 +629,10 @@
   text-align: left;
   color: var(--muted);
   font-size: 13px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 .table td {
-  padding: 14px 18px;
+  padding: 12px 18px;
 }
 
 .table tbody tr {
@@ -494,7 +640,8 @@
 }
 
 .name {
-  font-weight: 600;
+  font-family: var(--font-serif);
+  font-size: 17px;
 }
 
 .unlinked {
@@ -506,14 +653,30 @@
 }
 
 .badge {
-  padding: 4px 10px;
-  border-radius: 12px;
-  background: var(--chip);
-  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 0 10px;
+  border-radius: 13px;
+  background: #ece8e1;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .badgeActive {
   background: var(--accent-tint);
+  color: var(--accent);
+}
+
+.badgeInvited {
+  background: #f4ecd9;
+  color: #7a5f22;
+}
+
+.badgeExpired {
+  background: #f8e6de;
+  color: #a2482a;
 }
 
 .table td.actionCell {
@@ -522,14 +685,16 @@
 }
 
 .rowButton {
-  min-height: 40px;
-  padding: 0 14px;
-  border: 1px solid var(--input-border);
-  border-radius: 20px;
+  min-height: 38px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 22px;
   background: transparent;
+  box-shadow: inset 0 0 0 1px var(--input-border);
   font: inherit;
   font-size: 14px;
-  color: var(--text);
+  font-weight: 600;
+  color: var(--text-2);
   cursor: pointer;
 }
 
@@ -555,4 +720,18 @@
 .nickname {
   font-weight: 400;
   color: var(--muted);
+}
+
+@media (max-width: 900px) {
+  .page {
+    padding: 24px 20px 40px;
+  }
+
+  .invite {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .watermark {
+    display: none;
+  }
 }

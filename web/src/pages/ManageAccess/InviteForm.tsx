@@ -143,7 +143,7 @@ export function InviteForm({ members, approval }: { members: UseQueryResult<Memb
         {sent && <SentNote sent={sent} />}
 
         <div className={styles.step}>
-          <h2 className={styles.stepTitle}>1. Who are you inviting?</h2>
+          <h2 className={styles.stepTitle}>1 · Who are you inviting?</h2>
           <span className={styles.stepHint}>Find them in the tree first so we don’t add them twice.</span>
           <label htmlFor="ma-find" className="visually-hidden">
             Find a person in the tree
@@ -218,11 +218,11 @@ export function InviteForm({ members, approval }: { members: UseQueryResult<Memb
           </Link>
         </div>
 
-        <div className={styles.step}>
-          <h2 className={styles.stepTitle}>2. Their email and role</h2>
-          <label htmlFor="ma-email" className={styles.label}>
-            Email
-          </label>
+        <div className={styles.pair}>
+          <div className={styles.step}>
+          <h2 className={styles.stepTitle}>
+            <label htmlFor="ma-email">2 · Their email</label>
+          </h2>
           <input
             id="ma-email"
             type="email"
@@ -237,24 +237,30 @@ export function InviteForm({ members, approval }: { members: UseQueryResult<Memb
             }}
             className={styles.input}
           />
-          <div role="group" aria-label="Role" className={styles.roles}>
-            {roles.map((r) => (
-              <button
-                key={r.id}
-                type="button"
-                aria-pressed={role === r.id}
-                className={role === r.id ? `${styles.choice} ${styles.choiceOn}` : styles.choice}
-                onClick={() => setRole(r.id)}
-              >
-                <span className={styles.strong}>{r.label}</span>
-                <span className={styles.hint}>{r.hint}</span>
-              </button>
-            ))}
+          </div>
+          <div className={styles.step}>
+            <span id="ma-role" className={styles.stepTitle}>
+              Role
+            </span>
+            <div role="group" aria-labelledby="ma-role" className={styles.roles}>
+              {roles.map((r) => (
+                <button
+                  key={r.id}
+                  type="button"
+                  aria-pressed={role === r.id}
+                  className={role === r.id ? `${styles.role} ${styles.roleOn}` : styles.role}
+                  onClick={() => setRole(r.id)}
+                >
+                  {r.label}
+                </button>
+              ))}
+            </div>
+            <span className={styles.hint}>{roles.find((r) => r.id === role)?.hint}</span>
           </div>
         </div>
 
         <div className={styles.step}>
-          <h2 className={styles.stepTitle}>3. Who is the invitation from?</h2>
+          <h2 className={styles.stepTitle}>3 · Who is the invitation from?</h2>
           <span className={styles.stepHint}>People are more likely to join when they see a name they know.</span>
           {senders.length === 0 ? (
             <span className={styles.small}>Link your login to yourself in the tree to send it in your name.</span>
@@ -319,7 +325,7 @@ function Preview({
 }) {
   return (
     <aside aria-label="Invitation preview" className={styles.preview}>
-      <h2 className={styles.stepTitle}>4. What they’ll receive</h2>
+      <h2 className={styles.previewTitle}>4 · What they’ll get</h2>
       <div className={styles.mail}>
         <div className={styles.mailHead}>
           <span>

@@ -80,15 +80,16 @@ function Request({
     <article aria-labelledby={`ar-${request.id}`} className={styles.request}>
       <div className={styles.requestWords}>
         <div className={styles.requestHead}>
-          <h2 id={`ar-${request.id}`} className={styles.stepTitle}>
+          <h2 id={`ar-${request.id}`} className={styles.requestName}>
             {request.full_name}
             {request.nickname && <span className={styles.nickname}> “{request.nickname}”</span>}
           </h2>
-          <span className={styles.small}>
+          <span className={styles.when}>{requestedWhen(request, now)}</span>
+        </div>
+        <span className={styles.small}>
             {request.birth_date && <>Born {bornOn(request.birth_date, 'day')} · </>}
             {request.email}
-          </span>
-        </div>
+        </span>
         <div className={styles.chips}>
           {request.side && <span className={styles.chip}>{sideLabel(request.side)}</span>}
           <span className={`${styles.chip} ${styles.chipSource}`}>
@@ -111,7 +112,6 @@ function Request({
           </div>
         )}
         {request.note && <p className={styles.requestNote}>“{request.note}”</p>}
-        <span className={styles.small}>{requestedWhen(request, now)}</span>
       </div>
 
       <div className={styles.requestActions}>
@@ -132,9 +132,6 @@ function Request({
             <button type="button" className={`pill ${styles.notNow}`} aria-disabled={change.isPending} onClick={act}>
               Not now
             </button>
-            <span className={styles.actionHint}>
-              Approving takes you to the invite form so you can place them in the tree first.
-            </span>
           </>
         ) : (
           <div className={styles.setAside}>
