@@ -76,7 +76,8 @@ export function Events() {
   const yearsList = useRef<HTMLOListElement>(null)
   useEffect(() => {
     yearsList.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-  }, [event?.id])
+    // Again when the list comes back after a failed reread replaced it.
+  }, [event?.id, events.isError])
 
   // It leaves Events at once; the server is only told once Undo has run out.
   const remove = (gone: FamilyEvent) => {
