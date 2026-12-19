@@ -1258,7 +1258,23 @@ function offsetBox(el: HTMLElement, panel: HTMLElement) {
   return { x: x + el.offsetWidth / 2, top: y, bottom: y + el.offsetHeight }
 }
 
-// A lone grandchildren group sits right under its parent, so the line drops straight down (owner, 2026-12-19).
+// A line from someone sharing a frame (Naïka beside her brother) leaves by the frame's nearer side, level with their
+// card, so their children can't read as the pair's (owner, 2026-12-19). Null when they're alone in the frame.
+const sideStep = 24
+function sideExit(card: HTMLElement, stage: HTMLElement) {
+  const frame = card.closest<HTMLElement>('[data-unit]')
+  if (!frame || frame.querySelectorAll('[data-card]').length < 2) {
+    return null
+  }
+  const c = offsetBox(card, stage)
+  const f = offsetBox(frame, stage)
+  const side = c.x < f.x ? -1 : 1
+  const edge = f.x + (side * frame.offsetWidth) / 2
+  return { edge, x: edge + side * sideStep, y: Math.round((c.top + c.bottom) / 2), side }
+}
+
+// A lone grandchildren group sits right under its parent (or its side exit), so the line drops straight down (owner,
+// 2026-12-19).
 // Shifted with a relative left, which keeps its size and, unlike a transform, counts in offsetLeft for the lines.
 function underParent(stage: HTMLElement, rows: HTMLElement, view: FocusView) {
   const lone = view.grandchildren.length === 1 ? view.grandchildren[0]! : null
@@ -1268,7 +1284,8 @@ function underParent(stage: HTMLElement, rows: HTMLElement, view: FocusView) {
     return
   }
   group.style.left = ''
-  group.style.left = `${Math.round(offsetBox(parent, stage).x - offsetBox(group, stage).x)}px`
+  const under = sideExit(parent, stage)?.x ?? offsetBox(parent, stage).x
+  group.style.left = `${Math.round(under - offsetBox(group, stage).x)}px`
 }
 
 // Lines from each set of parents down to their children (owner's call, replacing the mockup's watermark tree).
@@ -1298,6 +1315,22 @@ function measure(panel: HTMLElement, rows: HTMLElement, view: FocusView, focus: 
   return drawn.map((l) => {
     const f = box(l.from)
     const t = box(l.to)
+    const exit = l.key.startsWith('down:') ? sideExit(l.from, panel) : null
+    if (exit) {
+      const r = 10
+      const out = `M${exit.edge} ${exit.y} H${exit.x - exit.side * r} Q${exit.x} ${exit.y} ${exit.x} ${exit.y + r}`
+      const dx = t.x - exit.x
+      if (Math.abs(dx) < 1) {
+        return { key: l.key, d: `${out} V${t.top}`, delay: delay(l.to) }
+      }
+      const m = t.top - 12
+      const s = Math.sign(dx)
+      return {
+        key: l.key,
+        d: `${out} V${m - r} Q${exit.x} ${m} ${exit.x + s * r} ${m} H${t.x - s * r} Q${t.x} ${m} ${t.x} ${m + r} V${t.top}`,
+        delay: delay(l.to),
+      }
+    }
     // Into a card inside a couple's frame (great-grandparents to a grandparent), the run goes in the open gap
     // above the frame, so the two sides' lines stay apart (owner's call, 2026-12-19).
     const frame = l.to.closest<HTMLElement>('[data-unit]')
