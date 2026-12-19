@@ -23,5 +23,3 @@ function mediaHook(query: string) {
 // Phone width, where pages lay out in one column (the same break as the CSS's 600px).
 export const useNarrow: () => boolean = mediaHook('(max-width: 600px)')
 
-// Up to 800px the menu sits above the page, not beside it, as the pages' own 800px rules expect: no rail.
-export const useMenuAbove: () => boolean = mediaHook('(max-width: 800px)')

@@ -10,20 +10,26 @@ import { useSignInBusy, useSignOut } from '../lib/useSignOut'
 import { Picture } from '../components/Picture/Picture'
 import styles from './AccountMenu.module.css'
 import { MenuIcon } from '../components/MenuIcon/MenuIcon'
+import { adminPages } from './signedInPages'
 
-// design-notes §2.1: your picture at the top right, opening a floating sheet on the right (owner's pick C, 2026-11-25).
+// design-notes §2.1: your picture at the top right, opening a floating sheet on the right (owner's pick C, 2026-11-25),
+// which also holds the admin pages since the side menu gave way to the top bar (2026-12-18).
 export function AccountMenu({
   initials,
   pictureID,
   name,
+  email,
   waiting,
   linked,
+  admin,
 }: {
   initials: string
   pictureID: string | null
   name: string
+  email: string
   waiting: number
   linked: boolean
+  admin: boolean
 }) {
   const [open, setOpen] = useState(false)
   const [paused] = useMotionPaused()
@@ -31,6 +37,7 @@ export function AccountMenu({
   const dark = theme === 'dark'
   const familyId = useId()
   const accountId = useId()
+  const adminId = useId()
   const button = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const signOut = useSignOut()
@@ -99,6 +106,7 @@ export function AccountMenu({
               <Picture mediaID={pictureID} initials={initials} className={`${styles.picture} ${styles.large}`} />
               <span>
                 <span className={styles.name}>{name}</span>
+                {email !== name && <span className={styles.email}>{email}</span>}
                 <Link to="/profile" onClick={() => setOpen(false)} className={styles.profile}>
                   View my profile ›
                 </Link>
@@ -157,6 +165,24 @@ export function AccountMenu({
                 </Link>
               )}
             </div>
+            {admin && (
+              <>
+                <p id={adminId} className={styles.groupLabel}>
+                  Admin
+                </p>
+                <div role="group" aria-labelledby={adminId} className={styles.group}>
+                  {adminPages.map((page) => (
+                    <Link key={page.path} to={page.path} onClick={() => setOpen(false)} className={styles.item}>
+                      <MenuIcon name={page.icon} className={styles.icon} />
+                      <span className={styles.label}>{page.label}</span>
+                      <span aria-hidden="true" className={styles.chevron}>
+                        ›
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              </>
+            )}
             <div className={`${styles.group} ${styles.foot}`}>
               <button type="button" onClick={() => !busy && signOut.mutate()} aria-disabled={busy || undefined} className={`${styles.item} ${styles.signOut}`}>
                 <MenuIcon name="signOut" className={styles.icon} />
@@ -164,6 +190,10 @@ export function AccountMenu({
               </button>
             </div>
             {signOut.isError && <p role="alert">{errorMessage(signOut.error)}</p>}
+            {/* Last in the DOM, so opening focuses View my profile; it sits at the top corner. */}
+            <button type="button" aria-label="Close" onClick={close} className={styles.close}>
+              <span aria-hidden="true">×</span>
+            </button>
           </div>
         </>,
           document.body,

@@ -58,8 +58,39 @@ button.picture[aria-expanded='true'] {
   gap: 14px;
 }
 
+.close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.close:hover {
+  color: var(--text);
+}
+
+.close:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.email {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
 .who {
-  padding: 4px 4px 2px;
+  padding: 4px 48px 2px 4px;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -199,5 +230,13 @@ button.picture[aria-expanded='true'] {
 @media (prefers-reduced-motion: reduce) {
   .knob {
     transition: none;
+  }
+}
+
+/* The top bar's picture, as the Open house mockup draws it; phones keep the smaller one. */
+@media (min-width: 601px) {
+  .picture:not(.large) {
+    width: 52px;
+    height: 52px;
   }
 }
