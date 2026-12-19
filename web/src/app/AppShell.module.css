@@ -26,7 +26,8 @@
 
 .identity {
   justify-self: start;
-  min-width: 0;
+  min-width: 44px;
+  min-height: 44px;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -70,7 +71,10 @@
   font-size: 17px;
   color: var(--on-cover);
   text-decoration: none;
-  transition: background-color 0.15s ease;
+  /* The label's colour turns as the cream pill arrives (its spring takes about 0.3s), not before. */
+  transition:
+    background-color 0.15s ease,
+    color 0.2s ease 0.12s;
 }
 
 .item:hover {

@@ -40,7 +40,8 @@ export function AccountMenu({
   const adminId = useId()
   const button = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
-  // Back onto the picture once #root is no longer inert (focus can't land there before); not after a link's navigation.
+  // Back onto the picture once #root is no longer inert (focus can't land there before). Not after most links, whose
+  // pages start fresh; the admin page doesn't take focus, so it comes back here too.
   const refocus = useRef(false)
   const signOut = useSignOut()
   const busy = useSignInBusy()
@@ -183,7 +184,7 @@ export function AccountMenu({
                 </p>
                 <div role="group" aria-labelledby={adminId} className={styles.group}>
                   {adminPages.map((page) => (
-                    <Link key={page.path} to={page.path} onClick={() => setOpen(false)} className={styles.item}>
+                    <Link key={page.path} to={page.path} onClick={close} className={styles.item}>
                       <MenuIcon name={page.icon} className={styles.icon} />
                       <span className={styles.label}>{page.label}</span>
                       <span aria-hidden="true" className={styles.chevron}>
