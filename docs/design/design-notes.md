@@ -123,7 +123,7 @@ Initials avatar (circle, Fraunces), name (600), one line underneath with the rel
 **No birthdays or dates in the family tree**: not on cards or chips. Dates appear only on profiles and the birthday lists (the Members book shows none either, §4.3), following the masking rules (living people month/day only, deceased full years, "c. 1935" for approximate dates).
 
 ### 2.4 Card hover (everywhere)
-Every card-style item lifts on hover **and** on keyboard focus inside it: `translate: 0 -4px` plus `box-shadow: 0 12px 26px rgba(43,38,32,.12)`, 200ms. Use the `translate` property (not `transform`) so it never fights a card's entrance animation. Applies to: Home cards and Story of the week, tree cards (which also scale slightly), Members list rows, Events timeline cards and Media tiles, Stories cards/storytellers/featured story, profile family cards, admin request cards. Off with reduced motion.
+Every card-style item lifts on hover **and** on keyboard focus inside it: `translate: 0 -4px` plus `box-shadow: 0 12px 26px rgba(43,38,32,.12)`, 200ms. Use the `translate` property (not `transform`) so it never fights a card's entrance animation. Applies to: Home cards and Story of the week, tree cards (which also scale slightly), Members list rows, Media tiles, Stories cards/storytellers/featured story, profile family cards, admin request cards. Off with reduced motion.
 
 ### 2.4a Confirm dialog
 An answer that can't be undone asks first in one shared dialog (`components/ConfirmDialog`, Radix Dialog + Motion; owner's pick from the Motion + Radix mockup, 2026-11-22): centred over a blurred `--scrim`, it springs in (scale 0.92 → 1 and up 14px) and fades out. A serif question, an optional note under it, an error in a `--warning-tint` box if the answer fails (the dialog stays open), then the quiet choice and the primary one, right-aligned. Focus starts on the primary choice and stays inside; Escape, the backdrop or the quiet choice cancel it (not while the answer is being sent), and focus goes back to the button that opened it, or, once answered, to the line saying what happened. With reduced motion or Pause motion (§6.4) it appears without the spring.
@@ -301,15 +301,14 @@ Interaction:
 
 ### 4.5 Events
 Title **Events**. Segmented **Timeline / Media**, plus two buttons shown to admins (and to members once `MEMBERS_CAN_CONTRIBUTE` is on):
-- **+ New event** opens an inline panel: *What happened?*, *Where?*, *When?* with a precision switch (**Exact day · Month · Year · About**, matching the date + precision columns), *Tell the story* (optional), Cancel / **Save event**. *Who was there?* is gone (owner's call, 2026-11-25): people will be tagged, with captions, on the event's photos once uploads arrive. Saved events appear at the top of the timeline.
+- **+ New event** opens an inline panel: *What happened?*, *Where?*, *When?* with a precision switch (**Exact day · Month · Year · About**, matching the date + precision columns), *Tell the story* (optional), Cancel / **Save event**. *Who was there?* is gone (owner's call, 2026-11-25): people will be tagged, with captions, on the event's photos once uploads arrive. The event just saved is shown.
 - **+ Upload** opens an inline panel: drop zone (*"Drag photos and videos here"* + **Choose files**), the cap in plain words (*"Photos and videos up to 2 GB each. Recording a longer interview? Add it as a story instead."*), **Add to event** picker (or *No event — just add to Media*), then a progress row per file (thumbnail tile, name, bar, "64% · 1.1 of 1.7 GB").
-- **Timeline:** year column, a dot on a vertical line, event cards with title, date (precision-aware: "c. 1962"), story, photo strip, tagged-people chips. **Since 2026-11-25 (owner's calls):** every card, on either side of the line, puts the date and place on their own line under the title, and the tagged people aren't shown on the timeline (events saved before then keep theirs).
+- **Timeline (until 2026-12-18; now year chapters, below):** year column, a dot on a vertical line, event cards with title, date (precision-aware: "c. 1962"), story, photo strip, tagged-people chips. **Since 2026-11-25 (owner's calls):** every card, on either side of the line, puts the date and place on their own line under the title, and the tagged people aren't shown on the timeline (events saved before then keep theirs).
 - **Media:** 5-column grid of photos **and videos**; videos show a play button and their length. Captions under each.
 - **Built ahead of media (2026-11-21):** the timeline only. Each card shows its title, the date and place on one line, the story and who was there, with each name linking to their profile.
   - Hidden until Phase 5 brings media: the Timeline / Media switch, **+ Upload**, the photo strip and the photo count.
-  - Dates are written "November 13, 1984", "July 2025", "1984" and "Around 1962", with "c. 1962" in the year column.
-  - An undated event has an empty year column. Undated events come last.
-  - On phones, the year sits above each card and the line runs down the left edge.
+  - Dates are written "November 13, 1984", "July 2025", "1984" and "Around 1962"; a year is "c. 1962" when roughly known.
+  - Undated events come last.
 - **Year chapters (owner's pick B, 2026-12-18; replaces the album-page timeline and its year handle):** one event at a time, the years down the side.
   - **Down the side:** one row per event, newest first: its year in serif (*c. 1962*; *Undated* when there's no date) and a short date beside it (*Nov 26*, *Jul*, nothing for a year alone), the event's title for screen readers. The one shown is larger, in `--accent`, with a gold edge. The list scrolls on its own when it's long.
   - **The chapter:** the event's cover photo as a large print (photo corners, slightly askew; *No photos or videos yet* in a dashed frame before the first) beside *2 of 5 · 1984* in small caps, the title (the link to its page), *date · place* in italic serif, the story, *In these photos: …*, and **See all N photos ›** (*Open the event ›* with none). The year is drawn faint and very large behind it. Under it, **‹ Newer** / **Older ›** with the next events' titles and years.
@@ -328,14 +327,14 @@ Title **Events**. Segmented **Timeline / Media**, plus two buttons shown to admi
     - **Year** and **About:** a year box.
     - Save waits for a title, and for a four-digit year and a month when they're asked for. The date is optional.
   - **+ Add person** opens a name search of the tree (five matches at a time). Each pick becomes a chip with a remove ×.
-  - Saving closes the panel, says *Saved "…"*, and the event takes its place on the timeline by date.
+  - Saving closes the panel, says *Saved "…"*, and the event's chapter is shown, in its place by date.
   - A refused save keeps the panel and what was typed, and says why.
 
 ### 4.5a An event (`/events/<id>`)
 
 Owner's picks, 2026-11-25: layout **B2, full-width cover**, and the **full-screen viewer** for its photos. The chapter's title, cover and See all open its page, and Events stays lit in the menu.
 
-- **‹ Events** back to the timeline. On the album paper (owner's pick, 2026-12-17, replacing the full-width cover): the **cover**, the event's first photo in a 4:3 print of at most 320px, with the title, *date · place*, the story and *In these photos: …* (names from the photos' tags) beside it; they stack on a phone. Under them, **Photos and videos · N** and its photos and videos as mounted prints (photo corners, a slight tilt, an italic caption and who's in it): **one row of four** (two by two on a phone); **Show all N photos** opens the rest in place. Videos show a play button and their length.
+- **‹ Events** back to its chapter on Events. On the album paper (owner's pick, 2026-12-17, replacing the full-width cover): the **cover**, the event's first photo in a 4:3 print of at most 320px, with the title, *date · place*, the story and *In these photos: …* (names from the photos' tags) beside it; they stack on a phone. Under them, **Photos and videos · N** and its photos and videos as mounted prints (photo corners, a slight tilt, an italic caption and who's in it): **one row of four** (two by two on a phone); **Show all N photos** opens the rest in place. Videos show a play button and their length.
 - **Admins** add photos with a dashed *Add photos or videos* print at the end of the row (owner, 2026-12-17: no separate button), so they see three prints and it; it shows *Adding… 3 of 5* and a bar while uploads run, and the outcome appears beside the count. A caption and who's in a photo are edited in the viewer.
 - **Fits one laptop screen** down to Newer / Older until Show all (owner, 2026-12-17): beside the menu, *‹ Events* sits on the account picture's line; the cover is at most 320px wide, the row at most 760px, and **Show all N photos** is a link beside the count.
 - **Until uploads arrive (Phase 5)**, the cover is a dashed frame, *No photos or videos yet* / *The first photo added becomes the cover.*, with the title, date · place and story under it.
