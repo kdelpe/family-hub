@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { authKeys } from '../../api/auth'
 import { ApiError } from '../../api/client'
@@ -108,6 +108,11 @@ function renderAt(path: string, { album = [] as AlbumItem[], role = 'member' } =
   return router
 }
 
+// jsdom doesn't scroll; Events keeps the year shown in sight with it.
+beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn()
+})
+
 afterEach(() => {
   server.album = null
   upload.mockReset()
@@ -126,7 +131,6 @@ describe('EventPage', () => {
     expect(screen.getByText('November 2026 · Brooklyn')).toBeInTheDocument()
     expect(screen.getByText('Everyone under one roof.')).toBeInTheDocument()
     expect(screen.getByText('No photos or videos yet')).toBeInTheDocument()
-    // Back to its own chapter on Events.
     expect(screen.getByRole('link', { name: '‹ Events' })).toHaveAttribute('href', '/events?event=thanks')
   })
 
