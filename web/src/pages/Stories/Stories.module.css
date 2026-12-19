@@ -78,29 +78,34 @@
 
 .tellers {
   display: flex;
-  gap: 18px;
+  gap: 10px;
   overflow-x: auto;
   padding: 6px 4px 8px;
 }
 
+/* Open house look (owner's pick A, 2026-12-18): each storyteller a chip, portrait, name and count in a row. */
 .teller {
-  width: 96px;
   flex: none;
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  padding: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 4px 16px 4px 4px;
   border: 0;
-  background: none;
+  border-radius: 28px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--border);
   font: inherit;
   color: inherit;
-  text-align: center;
+  text-align: left;
   cursor: pointer;
   transition: translate 0.2s ease;
 }
 
 .tellerPortrait {
-  transition: box-shadow 0.2s ease;
+  width: 44px;
+  height: 44px;
+  box-shadow: 0 0 0 2px var(--gold);
 }
 
 .teller b {
@@ -113,28 +118,21 @@
   color: var(--muted);
 }
 
-.teller[aria-pressed='true'] .tellerPortrait {
-  box-shadow:
-    0 0 0 3px var(--surface),
-    0 0 0 6px var(--accent);
+.teller[aria-pressed='true'] {
+  background: var(--accent);
+  box-shadow: none;
+  color: var(--on-accent);
 }
 
-.teller[aria-pressed='true'] b {
-  color: var(--accent);
+.teller[aria-pressed='true'] small {
+  color: inherit;
+  opacity: 0.8;
 }
 
-/* The album paper, as on Events and the event page. */
+/* On the page itself, no longer on the album paper (Open house look). */
 .album {
   display: grid;
   gap: 20px;
-  padding: 26px;
-  border-radius: 22px;
-  border: 1px solid var(--border);
-  background-color: var(--endpaper);
-  background-image:
-    radial-gradient(circle at 25% 25%, color-mix(in srgb, var(--accent) 20%, transparent) 2.2px, transparent 2.8px),
-    radial-gradient(circle at 75% 75%, color-mix(in srgb, var(--accent) 12%, transparent) 2.2px, transparent 2.8px);
-  background-size: 30px 30px;
 }
 
 .album .secLabel {
