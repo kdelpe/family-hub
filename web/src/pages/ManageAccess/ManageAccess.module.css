@@ -45,7 +45,7 @@
   font-weight: 600;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--gold-text, #8a6d2f);
+  color: #7a5f22;
 }
 
 .title {
@@ -112,9 +112,14 @@
 
 .requests {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr));
+  /* Two to a row at most, one on narrow screens. */
+  grid-template-columns: repeat(auto-fit, minmax(max(min(100%, 460px), calc(50% - 12px)), 1fr));
   gap: 24px;
   align-items: start;
+}
+
+.requests > p {
+  grid-column: 1 / -1;
 }
 
 .card,
@@ -197,7 +202,7 @@
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #8a6d2f;
+  color: #7a5f22;
 }
 
 .relatedLine {
@@ -295,7 +300,7 @@
 
 .invite {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 500px);
+  grid-template-columns: minmax(276px, 1fr) minmax(0, 500px);
   gap: 28px;
   align-items: start;
 }
@@ -434,7 +439,7 @@
 
 .role {
   flex: 1;
-  min-height: 38px;
+  min-height: 44px;
   border: 0;
   border-radius: 19px;
   background: transparent;
