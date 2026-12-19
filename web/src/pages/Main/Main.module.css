@@ -436,6 +436,14 @@
     inset 0 0 0 1px rgba(217, 195, 140, 0.5);
 }
 
+/* High contrast drops shadows: an outline keeps the selected card marked. */
+@media (forced-colors: active) {
+  .focusCard {
+    outline: 2px solid CanvasText;
+    outline-offset: 2px;
+  }
+}
+
 /* Lifted, the selected card keeps its green ring. */
 .focusCard.lifted {
   box-shadow:
@@ -673,12 +681,18 @@
     padding-top: 24px;
   }
 
-  /* Above the panel, in the page's flow, where the panel is too narrow to float it in. */
+  /* Above the panel, in the page's flow, where the panel is too narrow to float it in; Back to me wraps under the
+     search on the narrowest phones. */
   .top {
     position: relative;
     top: auto;
     left: auto;
     width: auto;
+    flex-wrap: wrap;
+  }
+
+  .search {
+    min-width: 0;
   }
 
   .panel {
