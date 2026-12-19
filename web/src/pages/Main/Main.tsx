@@ -327,6 +327,8 @@ function FocusTree({
   // A brother or sister's children, faded under their card while it's lifted (owner's call, 2026-12-19).
   const peekAt = hover && view.siblings.some((s) => s.id === hover) ? hover : null
   const peekKids = peekAt ? treeChildrenOf(family, peekAt).filter((id) => people.has(id)) : []
+  // The rows below give way while it shows: the peek takes their place (owner's call, 2026-12-19).
+  const givesWay = (key: string) => peekKids.length > 0 && /^(kids|down):|^(children|grandchildren)$/.test(key)
   const card = (id: string, { sub, former }: { sub?: string; former?: boolean } = {}) => (
     <Person
       key={id}
@@ -1052,7 +1054,14 @@ function FocusTree({
             <div aria-hidden="true" className={still ? `${styles.lines} ${styles.still}` : styles.lines}>
               <svg width={lines.width} height={lines.height}>
                 {lines.paths.map((l) => (
-                  <path key={l.key} data-line={l.key} d={l.d} pathLength={100} style={{ animationDelay: `${l.delay}ms` }} />
+                  <path
+                    key={l.key}
+                    data-line={l.key}
+                    d={l.d}
+                    pathLength={100}
+                    className={givesWay(l.key) ? styles.givenWay : undefined}
+                    style={{ animationDelay: `${l.delay}ms` }}
+                  />
                 ))}
                 {/* Drawn again on top, so a line it shares a stretch with can't cover the green. Mounted with the rest, so
                     a line still drawing in turns green as it draws. */}
@@ -1065,7 +1074,7 @@ function FocusTree({
                       data-chain={green ? l.key : undefined}
                       d={l.d}
                       pathLength={100}
-                      className={green ? `${styles.over} ${styles.chain} ${green.back ? styles.chainBack : ''}` : styles.over}
+                      className={[styles.over, green && styles.chain, green?.back && styles.chainBack, givesWay(l.key) && styles.givenWay].filter(Boolean).join(' ')}
                       style={{ animationDelay: `${green ? Math.round(greenDelays.get(l.key) ?? 0) : l.delay}ms` }}
                     />
                   )
@@ -1085,6 +1094,7 @@ function FocusTree({
                   row={row}
                   raised={hover !== null && g.ids.includes(hover)}
                   spaced={g.key === 'parents' && generations[row - 1]?.key === 'grandparents'}
+                  givenWay={givesWay(g.key)}
                 >
                   {g.body}
                 </Generation>
@@ -1109,8 +1119,22 @@ function FocusTree({
 
 // spaced: the parents' row under the grandparents, where the panel's top edge starts: a longer line down to it keeps
 // its label clear of the ▲ arrow.
-function Generation({ label, row, raised, spaced, children }: { label: string; row: number; raised: boolean; spaced: boolean; children: ReactNode }) {
-  const classes = [styles.generation, raised && styles.raised, spaced && styles.spaced].filter(Boolean).join(' ')
+function Generation({
+  label,
+  row,
+  raised,
+  spaced,
+  givenWay,
+  children,
+}: {
+  label: string
+  row: number
+  raised: boolean
+  spaced: boolean
+  givenWay: boolean
+  children: ReactNode
+}) {
+  const classes = [styles.generation, raised && styles.raised, spaced && styles.spaced, givenWay && styles.givenWay].filter(Boolean).join(' ')
   return (
     <div data-row={row} className={classes} style={{ animationDelay: `${row * rowStagger}ms` }}>
       {/* Read out, not shown: the Open house tree has no row labels (owner, 2026-12-18). */}

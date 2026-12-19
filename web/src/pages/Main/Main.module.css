@@ -458,6 +458,16 @@
   border-left: 2px dashed var(--land-gold);
 }
 
+/* On the inner row and by visibility: the rows' and lines' own animations hold their opacity. */
+.givenWay > .row {
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+path.givenWay {
+  visibility: hidden;
+}
+
 .peekCard {
   width: 72px;
   display: flex;

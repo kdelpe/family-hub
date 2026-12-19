@@ -338,6 +338,19 @@ describe('Main', () => {
     expect(fritz.querySelector('[data-peek]')).toBeNull()
   })
 
+  it('hides your own children while a sibling’s children peek, and brings them back after', () => {
+    const kid = person('kid', 'Kid', 'male')
+    renderTree('maya', { data: { ...tree, persons: [...tree.persons, kid], relationships: [...tree.relationships, parent('maya', 'kid')] } })
+    const yours = () => document.querySelector('[data-person="kid"]')!.closest('[data-row]')
+    const fritz = within(document.querySelector<HTMLElement>('[data-person="fritz"]')!).getByRole('button')
+
+    fireEvent.focus(fritz)
+    expect(yours()).toHaveClass(styles.givenWay!)
+
+    fireEvent.blur(fritz)
+    expect(yours()).not.toHaveClass(styles.givenWay!)
+  })
+
   it('walks back down the line the up arrow came by, even with nobody further below', () => {
     renderTree('jonas')
 
