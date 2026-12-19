@@ -51,11 +51,11 @@
   animation: none;
 }
 
-/* With the side menu, Home fills the screen under the top strip, and the story takes the spare height. */
+/* Home fills the screen under the top bar, and the story takes the spare height. */
 @media (min-width: 801px) {
   .page {
     box-sizing: border-box;
-    min-height: calc(100dvh - 32px);
+    min-height: calc(100dvh - var(--account-bar, 0px));
   }
 
   .story {

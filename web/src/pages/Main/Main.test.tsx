@@ -634,7 +634,7 @@ describe('Main', () => {
   // media query as the CSS's, not the page's height: a long menu beside the tree doesn't count.
   const scrollingPage = (scrolls: boolean) =>
     vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: scrolls && query.includes('max-height: 519.98px'),
+      matches: scrolls && query.includes('max-height: 607.98px'),
       media: query,
       addEventListener: () => {},
       removeEventListener: () => {},

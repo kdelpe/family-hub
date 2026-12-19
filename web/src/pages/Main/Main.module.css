@@ -703,7 +703,7 @@
 }
 
 /* Where the page scrolls, up and down on touch scrolls it, as the way back to the controls (Main.tsx). */
-@media (max-width: 800px), (max-height: 519.98px) {
+@media (max-width: 800px), (max-height: 607.98px) {
   .panel {
     touch-action: pan-y;
   }

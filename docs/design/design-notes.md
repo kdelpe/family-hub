@@ -88,7 +88,16 @@ White text only ever sits on `--accent` (buttons, the focus avatar).
 
 ## 2. Shared pieces
 
-### 2.1 Left menu (signed-in pages)
+### 2.1 Top bar (signed-in pages)
+
+**Open house top bar (owner's pick C, 2026-12-18), replacing the left menu below:**
+- An 88px bar across the top of every signed-in page, on the sky band: the Lakay mark (34px) and *Pluviose Family Hub* (Fraunces 22px/600) on the left, linking to Home; the five pages in the middle on a deep green pill (`--cover-deep`, a thin gold frame); your picture (52px) on the right.
+- The current page sits on a cream pill (`--surface`, deep green 600 text) that glides to the page opened. No icons on the bar; pointed at, a link takes a `--cover-hover` wash.
+- Narrower windows: *Family Hub* goes under 1100px, the name under 900px, then the links tighten. Phones keep the bottom tab bar (below) with the mark, *Pluviose* and your picture in a 60px bar at the top.
+- **Admin pages moved into the account sheet**, an *Admin* group under *Family* (admins only): *Members & invites*. The sheet also shows your email under your name and has its own × at the top corner. The fold to a rail, its tooltips and the phone's admin drawer are gone.
+- What follows describes the left menu as it was; its account picture, colours, icons and phone tab bar still hold where they don't clash with the above.
+
+#### The left menu (until 2026-12-18)
 
 - Top: logo mark (92px, the Lakay mark in the cover's gold; 48px on the rail) **centered above** "Pluviose" (Fraunces 26px/600) and "FAMILY HUB" (13px small caps). The whole block links to Home.
 - Items, in order: **Home · Family tree · Members · Events · Stories**. My profile moved to the account picture (below; owner's call, 2026-11-21).

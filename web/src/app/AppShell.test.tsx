@@ -1,10 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { resetMenuFolded } from '../lib/menuFolded'
 import { AppShell } from './AppShell'
 
 const maya = { id: 'u1', email: 'maya.pluviose@example.com', role: 'admin', person_id: 'p1' }
@@ -47,20 +46,13 @@ afterEach(() => {
 })
 
 describe('AppShell', () => {
-  it('shows the menu around the page, with the current page marked', async () => {
+  it('shows the top bar above the page, with the current page marked', async () => {
     stubApi({ '/api/auth/me': { status: 200, body: maya }, '/api/persons/p1': { status: 200, body: mayaPerson } })
     renderShell()
 
     const menu = await screen.findByRole('navigation', { name: 'Main' })
-    expect(within(menu).getAllByRole('link').map((link) => link.textContent)).toEqual([
-      'PluvioseFamily Hub',
-      'Home',
-      'Family tree',
-      'Members',
-      'Events',
-      'Stories',
-      'Members & invites',
-    ])
+    expect(within(menu).getAllByRole('link').map((link) => link.textContent)).toEqual(['Home', 'Family tree', 'Members', 'Events', 'Stories'])
+    expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Pluviose Family Hub, home' })).toHaveAttribute('href', '/')
     expect(within(menu).getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByText('Home page')).toBeInTheDocument()
   })
@@ -148,7 +140,7 @@ describe('AppShell', () => {
 
     fireEvent.click(picture)
     const panel = within(screen.getByRole('dialog', { name: 'Your account' }))
-    expect(panel.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/profile', '/account', '/requests', '/suggest'])
+    expect(panel.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/profile', '/account', '/requests', '/suggest', '/admin/members'])
     expect(panel.getByRole('button', { name: 'Sign out' })).toBeInTheDocument()
     expect(panel.getByRole('link', { name: 'View my profile ›' })).toHaveFocus()
 
@@ -168,125 +160,39 @@ describe('AppShell', () => {
     expect(picture).toHaveFocus()
   })
 
-  describe('folding the menu', () => {
-    afterEach(() => {
-      localStorage.clear()
-      resetMenuFolded()
-    })
-    const signedIn = () => stubApi({ '/api/auth/me': { status: 200, body: maya }, '/api/persons/p1': { status: 200, body: mayaPerson } })
-
-    it('folds to a rail that names each page as you reach it, and stays folded next time', async () => {
-      signedIn()
-      renderShell()
-      fireEvent.click(await screen.findByRole('button', { name: 'Fold the menu' }))
-
-      const menu = screen.getByRole('navigation', { name: 'Main' })
-      expect(within(menu).getByRole('button', { name: 'Unfold the menu' })).toHaveAttribute('aria-expanded', 'false')
-      const events = within(menu).getByRole('link', { name: 'Events' })
-      fireEvent.focus(events)
-      expect(await screen.findByRole('tooltip')).toHaveTextContent('Events')
-      // Tied to the link itself, for a screen reader.
-      expect(events).toHaveAccessibleDescription('Events')
-
-      cleanup()
-      signedIn()
-      renderShell()
-      expect(await screen.findByRole('button', { name: 'Unfold the menu' })).toBeInTheDocument()
-    })
-
-    it('opens no tooltip by itself when the menu folds again', async () => {
-      signedIn()
-      renderShell()
-      fireEvent.click(await screen.findByRole('button', { name: 'Fold the menu' }))
-      const menu = screen.getByRole('navigation', { name: 'Main' })
-      fireEvent.focus(within(menu).getByRole('link', { name: 'Events' }))
-      expect(await screen.findByRole('tooltip')).toBeInTheDocument()
-
-      fireEvent.click(within(menu).getByRole('button', { name: 'Unfold the menu' }))
-      fireEvent.click(within(menu).getByRole('button', { name: 'Fold the menu' }))
-
-      expect(screen.queryByRole('tooltip')).toBeNull()
-    })
-
-    it.each([
-      { name: 'moves an icon for a mouse', pointerType: 'mouse', pointed: true },
-      { name: 'leaves an icon still for a tap', pointerType: 'touch', pointed: false },
-    ])('$name', async ({ pointerType, pointed }) => {
-      signedIn()
-      renderShell()
-      const events = await within(await screen.findByRole('navigation', { name: 'Main' })).findByRole('link', { name: 'Events' })
-
-      fireEvent.pointerEnter(events, { pointerType })
-
-      expect(events.hasAttribute('data-pointed')).toBe(pointed)
-    })
-
-    it('keeps the tab bar on a phone, with short labels that keep their full names', async () => {
-      localStorage.setItem('fh-menu-folded', '1')
-      resetMenuFolded()
-      vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('max-width'), media: query, addEventListener: () => {}, removeEventListener: () => {} }))
-      signedIn()
-      renderShell()
-
-      const tree = await within(await screen.findByRole('navigation', { name: 'Main' })).findByRole('link', { name: 'Family tree' })
-      expect(tree).toHaveTextContent('Tree')
-      fireEvent.focus(tree)
-      expect(screen.queryByRole('tooltip')).toBeNull()
-    })
-  })
-
   it.each([
-    { name: 'opens the admin pages from the drawer for an admin', role: 'admin' },
-    { name: 'offers no admin drawer to a member', role: 'member' },
-  ])('$name', async ({ role }) => {
-    // A phone: the drawer is only there while the screen is narrow.
-    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('max-width'), media: query, addEventListener: () => {}, removeEventListener: () => {} }))
-    stubApi({ '/api/auth/me': { status: 200, body: { ...maya, role } }, '/api/persons/p1': { status: 200, body: mayaPerson } })
-    renderShell()
-    await screen.findByRole('button', { name: 'Your account' })
-
-    const drawer = screen.queryByRole('button', { name: 'Admin menu' })
-    if (role !== 'admin') {
-      expect(drawer).toBeNull()
-      return
-    }
-    fireEvent.click(drawer!)
-    const panel = within(screen.getByRole('dialog', { name: 'Admin' }))
-    fireEvent.click(panel.getByRole('link', { name: 'Members & invites' }))
-    expect(screen.queryByRole('dialog', { name: 'Admin' })).toBeNull()
-  })
-
-  it('puts the admin drawer away when the screen widens', async () => {
-    const listeners = new Set<() => void>()
-    let narrow = true
-    vi.stubGlobal('matchMedia', (query: string) => ({
-      get matches() {
-        return narrow && query.includes('max-width')
-      },
-      media: query,
-      addEventListener: (_: string, l: () => void) => listeners.add(l),
-      removeEventListener: (_: string, l: () => void) => listeners.delete(l),
-    }))
+    { name: 'moves an icon for a mouse', pointerType: 'mouse', pointed: true },
+    { name: 'leaves an icon still for a tap', pointerType: 'touch', pointed: false },
+  ])('$name', async ({ pointerType, pointed }) => {
     stubApi({ '/api/auth/me': { status: 200, body: maya }, '/api/persons/p1': { status: 200, body: mayaPerson } })
     renderShell()
-    fireEvent.click(await screen.findByRole('button', { name: 'Admin menu' }))
-    expect(screen.getByRole('dialog', { name: 'Admin' })).toBeInTheDocument()
+    const events = await within(await screen.findByRole('navigation', { name: 'Main' })).findByRole('link', { name: 'Events' })
 
-    narrow = false
-    act(() => listeners.forEach((l) => l()))
+    fireEvent.pointerEnter(events, { pointerType })
 
-    expect(screen.queryByRole('dialog', { name: 'Admin' })).toBeNull()
+    expect(events.hasAttribute('data-pointed')).toBe(pointed)
   })
 
-  it('closes the admin drawer from its own button, staying on the page', async () => {
+  it('keeps the tab bar on a phone, with short labels that keep their full names', async () => {
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('max-width'), media: query, addEventListener: () => {}, removeEventListener: () => {} }))
     stubApi({ '/api/auth/me': { status: 200, body: maya }, '/api/persons/p1': { status: 200, body: mayaPerson } })
     renderShell()
-    fireEvent.click(await screen.findByRole('button', { name: 'Admin menu' }))
 
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'Admin' })).getByRole('button', { name: 'Close' }))
+    const tree = await within(await screen.findByRole('navigation', { name: 'Main' })).findByRole('link', { name: 'Family tree' })
+    expect(tree).toHaveTextContent('Tree')
+  })
 
-    expect(screen.queryByRole('dialog', { name: 'Admin' })).toBeNull()
+  it('offers the admin pages in the account panel, and closes it from its own button', async () => {
+    stubApi({ '/api/auth/me': { status: 200, body: maya }, '/api/persons/p1': { status: 200, body: mayaPerson } })
+    renderShell()
+    fireEvent.click(await screen.findByRole('button', { name: 'Your account' }))
+
+    const panel = within(screen.getByRole('dialog', { name: 'Your account' }))
+    expect(panel.getByText('maya.pluviose@example.com')).toBeInTheDocument()
+    expect(within(panel.getByRole('group', { name: 'Admin' })).getByRole('link', { name: 'Members & invites' })).toHaveAttribute('href', '/admin/members')
+
+    fireEvent.click(panel.getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('sends someone signed out to sign in', async () => {

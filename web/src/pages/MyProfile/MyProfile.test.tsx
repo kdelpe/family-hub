@@ -366,7 +366,7 @@ describe('MyProfile', () => {
   })
 
   it('signs out from the account menu and forgets everything fetched', async () => {
-    const { client } = renderPage({ 'POST /api/auth/logout': { status: 204 } }, {}, maya, <AccountMenu pictureID={null} initials="MP" name="Maya Pluviose" waiting={0} linked />)
+    const { client } = renderPage({ 'POST /api/auth/logout': { status: 204 } }, {}, maya, <AccountMenu pictureID={null} initials="MP" name="Maya Pluviose" waiting={0} linked email="maya@example.com" admin={false} />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Your account' }))
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
@@ -410,7 +410,7 @@ describe('MyProfile', () => {
   })
 
   it('counts a failed sign-out answer as signed out, since the cookie is already gone', async () => {
-    renderPage({ 'POST /api/auth/logout': { status: 500, body: { error: { code: 'internal', message: 'x' } } } }, {}, maya, <AccountMenu pictureID={null} initials="MP" name="Maya Pluviose" waiting={0} linked />)
+    renderPage({ 'POST /api/auth/logout': { status: 500, body: { error: { code: 'internal', message: 'x' } } } }, {}, maya, <AccountMenu pictureID={null} initials="MP" name="Maya Pluviose" waiting={0} linked email="maya@example.com" admin={false} />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Your account' }))
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
@@ -924,7 +924,7 @@ describe('Dark mode in the account panel', () => {
   })
 
   const openPanel = () => {
-    renderPage({}, {}, maya, <AccountMenu pictureID={null} initials="MP" name="Maya Pluviose" waiting={0} linked />)
+    renderPage({}, {}, maya, <AccountMenu pictureID={null} initials="MP" name="Maya Pluviose" waiting={0} linked email="maya@example.com" admin={false} />)
     fireEvent.click(screen.getByRole('button', { name: 'Your account' }))
     return screen.getByRole('switch', { name: 'Dark mode' })
   }

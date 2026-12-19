@@ -1,236 +1,104 @@
+/* Not isolated: its sky band at z-index -1 sits under the bar and the page, and pages' fixed overlays stay in the root
+   stacking context, over the bar. */
 .page {
+  --account-bar: 88px;
+  position: relative;
   width: 100%;
   min-height: 100vh;
   display: flex;
-  flex-wrap: wrap;
-}
-
-.menu {
-  position: relative;
-  /* Above the content (positioned for the sky band) and its account row (5): the menu's shadow and its fold button,
-     which pokes past its edge, would sit under them. */
-  z-index: 6;
-  /* About a fifth of the window (owner's call, 2026-11-25); 260px keeps "Members & invites" whole. */
-  flex: 0 0 clamp(260px, 21vw, 320px);
-  /* Its basis, not its longest name, sets its width: names that don't fit end in an ellipsis. */
-  min-width: 0;
-  /* As the mockups set it: the browser's own, not the paragraphs' 1.5. */
-  line-height: normal;
-  padding: 36px 26px;
-  display: flex;
   flex-direction: column;
-  gap: 28px;
-  transition:
-    flex-basis 0.4s cubic-bezier(0.3, 1.2, 0.5, 1),
-    padding 0.4s cubic-bezier(0.3, 1.2, 0.5, 1);
 }
 
-/* Folded to a rail of icons (owner's pick, 2026-11-25), giving the pages more room; each name shows as a tooltip. */
-.folded .menu {
-  flex: 0 0 76px;
-  padding-inline: 12px;
-}
-
-/* On the menu's edge, half in and half out. */
-.fold {
-  position: absolute;
-  top: 44px;
-  /* Just over the cover's edge, clear of its gold frame (inset 6–10px). */
-  right: -23px;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 50%;
-  background: var(--surface);
-  color: var(--text-2);
-  font: inherit;
-  font-size: 15px;
-  line-height: 1;
-  box-shadow: 0 2px 6px var(--shadow-press);
-  cursor: pointer;
-  transition: rotate 0.4s cubic-bezier(0.3, 1.2, 0.5, 1);
-}
-
-/* A 44px tap (§1.3) that looks smaller. */
-.fold::after {
-  content: '';
-  position: absolute;
-  inset: -8px;
-}
-
-.fold:hover {
-  color: var(--text);
-}
-
-.folded .fold {
-  rotate: 180deg;
-}
-
-.folded .names,
-.folded .adminLabel {
-  height: 0;
-  padding: 0;
-  overflow: hidden;
-  opacity: 0;
-}
-
-.folded .identity {
-  gap: 0;
-}
-
-.identity svg {
-  transition:
-    width 0.4s cubic-bezier(0.3, 1.2, 0.5, 1),
-    height 0.4s cubic-bezier(0.3, 1.2, 0.5, 1);
-}
-
-.folded .identity svg {
-  width: 48px;
-  height: 48px;
-}
-
-.folded .label {
-  width: 0;
-  overflow: hidden;
-  opacity: 0;
-}
-
-.folded .item {
-  gap: 0;
-  padding-inline: 13px;
-}
-
-.names,
-.adminLabel,
-.label {
-  transition: opacity 0.2s ease;
-}
-
-.icon {
-  width: 24px;
-  height: 24px;
-  flex: none;
+/* The Open house bar (owner's pick, 2026-12-18): name, the pages in a green pill, your picture. A set height, which
+   pages sized to the window take off theirs (--account-bar). */
+.top {
   position: relative;
-  z-index: 1;
-}
-
-.item[aria-current='page'] .icon {
-  color: var(--accent);
-}
-
-/* Pause motion (§6.4): the fold and its tooltips without their springs. */
-.page[data-still] :is(.menu, .fold, .names, .adminLabel, .label, .identity svg) {
-  transition: none;
-}
-
-.tip {
-  z-index: 50;
-  padding: 5px 10px;
-  border-radius: 8px;
-  background: var(--text);
-  color: var(--surface);
-  font-size: 13px;
-  font-weight: 600;
-  box-shadow: 0 6px 16px var(--shadow-lift);
-  animation: tip-in 0.18s cubic-bezier(0.3, 1.2, 0.5, 1) both;
-}
-
-.tip[data-still] {
-  animation: none;
-}
-
-@keyframes tip-in {
-  from {
-    opacity: 0;
-    translate: -4px 0;
-  }
+  z-index: 5;
+  height: var(--account-bar);
+  box-sizing: border-box;
+  padding: 0 40px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  line-height: normal;
 }
 
 .identity {
+  justify-self: start;
+  min-width: 44px;
+  min-height: 44px;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 12px;
-  text-align: center;
-  color: var(--on-cover);
+  gap: 10px;
+  color: var(--text);
   text-decoration: none;
 }
 
-/* Beats the global a:hover green, which would vanish on the cover. */
-.identity:hover {
-  color: var(--on-cover);
-}
-
-.names {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
+.identity svg {
+  flex: none;
 }
 
 .familyName {
   font-family: var(--font-serif);
-  font-size: 26px;
+  font-size: 22px;
   font-weight: 600;
-  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.hub {
-  font-size: 13px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  /* The paler gold: the cover's own gold is under 4.5:1 for text this small. */
-  color: var(--gold-pale);
-}
-
-.items {
+.menu {
   display: flex;
-  flex-direction: column;
   gap: 4px;
-}
-
-.admin {
-  padding-top: 16px;
-  border-top: 1px solid var(--cover-frame);
-}
-
-.adminLabel {
-  padding: 0 14px 4px;
-  font-size: 12px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--gold-pale);
+  padding: 5px;
+  border-radius: 30px;
+  background: var(--cover-deep);
+  box-shadow:
+    inset 0 0 0 1px var(--cover-frame),
+    0 10px 24px var(--cover-shade);
 }
 
 .item {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 22px;
   white-space: nowrap;
-  padding: 12px 16px;
   font-size: 17px;
-  border-radius: 8px;
-  color: var(--text);
+  color: var(--on-cover);
   text-decoration: none;
+  /* The label's colour turns as the cream pill arrives (its spring takes about 0.3s), not before. */
   transition:
     background-color 0.15s ease,
-    box-shadow 0.15s ease;
+    color 0.2s ease 0.12s;
 }
 
-.item:hover,
+.item:hover {
+  color: var(--on-cover);
+  background-color: var(--cover-hover);
+}
+
 .item:focus-visible {
-  color: var(--text);
-  background-color: var(--brand-panel);
-  box-shadow: 0 1px 3px var(--shadow-press);
+  outline: 2px solid var(--gold);
+  outline-offset: -2px;
+}
+
+/* On the cream pill an inset gold ring hardly shows: outside it, against the green. */
+@media (min-width: 601px) {
+  .item[aria-current='page']:focus-visible {
+    outline-offset: 2px;
+  }
 }
 
 /* Its colour comes from the pill, so it doesn't stay behind while the pill glides away. */
 .item[aria-current='page'],
-.item[aria-current='page']:hover,
-.item[aria-current='page']:focus-visible {
+.item[aria-current='page']:hover {
   background-color: transparent;
+  color: var(--cover-deep);
   font-weight: 600;
 }
 
@@ -238,8 +106,18 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  border-radius: 8px;
-  background: var(--nav-active);
+  border-radius: 22px;
+  background: var(--surface);
+}
+
+/* The phone's tabs only. */
+.icon {
+  display: none;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  position: relative;
+  z-index: 1;
 }
 
 /* Above the pill, which can glide across other links on its way. */
@@ -251,13 +129,14 @@
   text-overflow: ellipsis;
 }
 
-/* Not isolated: its sky band at z-index -1 sits under the page and the menu's shadow, and pages' fixed overlays stay
-   in the root stacking context, over the menu. */
+.account {
+  justify-self: end;
+  display: flex;
+}
+
 .content {
-  --account-bar: 32px;
   position: relative;
-  /* 260px of menu beside it still fits at 800px less a 15px scrollbar. */
-  flex: 999 1 520px;
+  flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -272,180 +151,10 @@
   text-align: center;
 }
 
-/* A row of its own, so it never sits on a page's top cards; it overlaps the page's top padding, so pages move down
-   only --account-bar, which pages sized to the window take off their height. */
-.account {
-  height: 56px;
-  margin-bottom: -24px;
-  padding: 12px 16px 0;
-  display: flex;
-  justify-content: flex-end;
-  position: relative;
-  z-index: 5;
-}
-
-/* Phones only: the family's name and home link, and the admin drawer, at the top. */
-.phoneIdentity,
-.drawerButton {
-  display: none;
-}
-
-.phoneIdentity {
-  margin-right: auto;
-  align-items: center;
-  gap: 8px;
-  color: var(--text);
-  text-decoration: none;
-}
-
-.phoneIdentity .familyName {
-  font-size: 18px;
-}
-
-.drawerButton {
-  width: 44px;
-  height: 44px;
-  margin-right: 6px;
-  padding: 0;
-  border: 0;
-  border-radius: 12px;
-  background: transparent;
-  color: var(--text);
-  place-items: center;
-  cursor: pointer;
-}
-
-.drawerButton:hover,
-.drawerButton[data-state='open'] {
-  background: var(--brand-panel);
-}
-
-.bars,
-.bars::before,
-.bars::after {
-  display: block;
-  width: 20px;
-  height: 2px;
-  border-radius: 1px;
-  background: currentColor;
-}
-
-.bars {
-  position: relative;
-}
-
-.bars::before,
-.bars::after {
-  content: '';
-  position: absolute;
-  left: 0;
-}
-
-.bars::before {
-  top: -6px;
-}
-
-.bars::after {
-  top: 6px;
-}
-
-.drawer {
-  gap: 8px;
-}
-
-.drawerHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.drawerClose {
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: 12px;
-  background: transparent;
-  color: var(--text-2);
-  font-size: 26px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.drawerClose:hover {
-  background: var(--brand-panel);
-  color: var(--text);
-}
-
-.drawerTitle {
-  margin: 0;
-  padding: 4px 14px 8px;
-  font-size: 12px;
-  font-weight: 400;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-/* The green cover (owner's pick, 2026-11-25): the menu bound like the Members book, with a thin gold frame and a
-   gold edge on the current page. Scoped to the menu: the admin drawer's links stay on paper. */
-.menu {
-  background: linear-gradient(180deg, var(--accent), var(--cover-deep));
-  color: var(--on-cover);
-  box-shadow: 4px 0 22px var(--cover-shade);
-}
-
-.folded .menu::after {
-  inset: 6px;
-}
-
-.menu::after {
-  content: '';
-  position: absolute;
-  inset: 10px;
-  border: 1px solid var(--cover-frame);
-  border-radius: 12px;
-  pointer-events: none;
-}
-
-.menu .item {
-  color: var(--on-cover);
-}
-
-.menu .item:hover,
-.menu .item:focus-visible {
-  color: var(--on-cover);
-  background-color: var(--cover-hover);
-  box-shadow: none;
-}
-
-.menu .item:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: -2px;
-}
-
-.menu .item[aria-current='page'] {
-  color: var(--on-cover-current);
-  background-color: transparent;
-}
-
-.menu .icon {
-  color: var(--on-cover-soft);
-}
-
-.menu .item[aria-current='page'] .icon {
-  color: var(--gold);
-}
-
-.menu .currentPill {
-  background: var(--cover-current);
-  box-shadow: inset 3px 0 0 var(--gold);
-}
-
 /* The sky band (owner's pick, 2026-11-25): a sage-to-peach wash with the endpaper's dots across the top of every
-   page, fading into the cream; the pages' own cards and panels sit on it. */
-.content::before,
-.content::after {
+   page, fading into the cream; the bar and the pages' own cards sit on it. */
+.page::before,
+.page::after {
   content: '';
   position: absolute;
   inset: 0 0 auto;
@@ -454,94 +163,65 @@
   pointer-events: none;
 }
 
-.content::before {
+.page::before {
   background: linear-gradient(100deg, var(--sky-1) 0%, var(--sky-2) 40%, var(--sky-3) 75%, var(--sky-4) 100%);
   -webkit-mask-image: linear-gradient(#000 50%, transparent);
   mask-image: linear-gradient(#000 50%, transparent);
 }
 
-.content::after {
+.page::after {
   background-image: radial-gradient(circle at 25% 25%, color-mix(in srgb, var(--accent) 15%, transparent) 1.6px, transparent 2.2px);
   background-size: 26px 26px;
   -webkit-mask-image: linear-gradient(#000, transparent 80%);
   mask-image: linear-gradient(#000, transparent 80%);
 }
 
-/* The menu sits above the page here: a bar across the top, the cover's name and pages in a row. */
-@media (max-width: 800px) {
-  .fold {
+.page[data-still] .item {
+  transition: none;
+}
+
+/* Room for the pill between the name and the picture: the name shortens first. */
+@media (max-width: 1100px) {
+  .hub {
     display: none;
   }
 }
 
-/* Above phones, where the tab bar takes over. */
-@media (min-width: 601px) and (max-width: 800px) {
-  .hub,
-  .adminLabel,
-  .names {
-    display: none;
-  }
-
-  /* Its line hugs the bar, rather than sharing a short page's spare height with the page. */
-  .page {
-    align-content: flex-start;
-    --menu-bar: 68px;
-  }
-
-  /* One row of a set height, scrolling sideways if it must, so pages sized to the window can take it off. */
-  .menu {
-    flex: 1 1 100%;
-    height: var(--menu-bar);
+@media (min-width: 601px) and (max-width: 1000px) {
+  .top {
     padding: 0 22px;
-    box-shadow: 0 6px 20px var(--cover-shade);
-    flex-direction: row;
-    align-items: center;
-    gap: 18px;
-    overflow-x: auto;
-    /* A thin scrollbar, so a mouse can reach the admin link when the row runs past the window. */
-    scrollbar-width: thin;
-    scrollbar-color: var(--cover-frame) transparent;
-    border-bottom: 1px solid var(--cover-frame);
+    gap: 12px;
   }
 
-  /* A frame would scroll away with the row: a gold rule along its foot instead. */
-  .menu::after {
+  .familyName {
     display: none;
   }
 
-  .content {
-    --account-bar: calc(32px + var(--menu-bar));
-  }
-
-  .identity {
-    flex-direction: row;
-    gap: 10px;
-  }
-
-  .identity svg {
-    width: 38px;
-    height: 38px;
-  }
-
-  .items {
-    flex: none;
-    flex-direction: row;
-  }
-
-  .items .item {
-    padding: 8px 12px;
-    font-size: 16px;
-  }
-
-  .admin {
-    padding: 0 0 0 14px;
-    border-top: 0;
-    border-left: 1px solid var(--cover-frame);
+  .item {
+    padding: 0 12px;
+    font-size: 15px;
   }
 }
 
-/* Phones (owner's pick, 2026-11-25): the menu becomes a tab bar along the bottom, in thumb reach. */
+/* Phones (owner's pick, 2026-11-25): the pages become a tab bar along the bottom, in thumb reach. */
 @media (max-width: 600px) {
+  .page {
+    --tab-bar: var(--tab-bar-height);
+    --account-bar: calc(60px + var(--tab-bar));
+  }
+
+  /* No z-index here: it would trap the fixed tab bar's 30 inside the bar's 5, under pages' own raised parts. */
+  .top {
+    z-index: auto;
+    height: 60px;
+    padding: 0 16px;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .familyName {
+    font-size: 19px;
+  }
+
   .menu {
     position: fixed;
     left: 0;
@@ -552,22 +232,21 @@
     box-sizing: border-box;
     padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
     border-radius: 18px 18px 0 0;
+    background: linear-gradient(180deg, var(--accent), var(--cover-deep));
     box-shadow: 0 -6px 20px var(--cover-shade);
-    flex-direction: row;
     gap: 0;
   }
 
-  .identity {
-    display: none;
+  .menu::after {
+    content: '';
+    position: absolute;
+    inset: 5px 12px auto;
+    border-top: 1px solid var(--cover-frame);
+    pointer-events: none;
   }
 
-  .items {
-    flex: 1;
-    flex-direction: row;
-    gap: 0;
-  }
-
-  .item {
+  .item,
+  .item:hover {
     flex: 1 1 0;
     min-width: 0;
     min-height: 52px;
@@ -577,12 +256,22 @@
     gap: 3px;
     font-size: 11px;
     font-weight: 600;
+    color: var(--on-cover-soft);
+    background: transparent;
   }
 
-  .item:hover,
-  .item:focus-visible {
-    background: transparent;
-    box-shadow: none;
+  .item[aria-current='page'],
+  .item[aria-current='page']:hover {
+    color: var(--gold-pale);
+  }
+
+  .icon {
+    display: block;
+    color: var(--on-cover-soft);
+  }
+
+  .item[aria-current='page'] .icon {
+    color: var(--gold);
   }
 
   .currentPill {
@@ -591,84 +280,16 @@
     height: 30px;
     margin-left: -26px;
     border-radius: 15px;
+    background: var(--cover-current);
   }
 
-  .drawer .item {
-    flex: none;
-    flex-direction: row;
-    justify-content: flex-start;
-    gap: 12px;
-    min-height: 44px;
-    padding: 11px 14px;
-    font-size: 16px;
-    font-weight: 400;
-    color: var(--text);
-  }
-
-  .drawer .item[aria-current='page'] {
-    font-weight: 600;
-  }
-
-  .drawer .item:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: -2px;
-  }
-
-  .drawer .currentPill {
-    inset: 0;
-    width: auto;
-    height: auto;
-    margin: 0;
-    border-radius: 8px;
-    background: var(--nav-active);
-  }
-
-  .menu::after {
-    inset: 5px 12px auto;
-    border-width: 1px 0 0;
-    border-radius: 0;
-  }
-
-  .menu .item,
-  .menu .item:hover,
-  .menu .item:focus-visible {
-    color: var(--on-cover-soft);
-    background-color: transparent;
-  }
-
-  .menu .item[aria-current='page'] {
-    color: var(--gold-pale);
-  }
-
-  .menu .currentPill {
-    box-shadow: none;
-  }
-
-  .content::before,
-  .content::after {
+  .page::before,
+  .page::after {
     height: 300px;
   }
 
-  .phoneIdentity {
-    display: flex;
-  }
-
-  .drawerButton {
-    display: grid;
-  }
-
-  /* The shell's own, set with its first paint; the page root's copy, for toasts, comes a moment later. */
-  .page {
-    --tab-bar: var(--tab-bar-height);
-  }
-
-  /* Room for the tab bar, which pages sized to the window also take off their height. */
+  /* Room for the tab bar. */
   .content {
-    --account-bar: calc(32px + var(--tab-bar));
     padding-bottom: var(--tab-bar);
-  }
-
-  .account {
-    align-items: center;
   }
 }

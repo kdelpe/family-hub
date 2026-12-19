@@ -76,12 +76,19 @@ it('/setup sends someone signed out to sign in', async () => {
   expect(await screen.findByRole('heading', { name: 'Byenveni lakay' })).toBeInTheDocument()
 })
 
-it.each([...menuPages, ...adminPages])('$path ($label) opens inside the menu', async ({ path, label }) => {
+it.each(menuPages)('$path ($label) opens inside the menu', async ({ path, label }) => {
   stubApi().signIn()
   renderAt(path)
 
   const menu = await screen.findByRole('navigation', { name: 'Main' })
   expect(within(menu).getByRole('link', { name: label })).toHaveAttribute('aria-current', 'page')
+})
+
+it.each(adminPages)('$path ($label) opens inside the shell', async ({ path }) => {
+  stubApi().signIn()
+  renderAt(path)
+
+  expect(await screen.findByRole('navigation', { name: 'Main' })).toBeInTheDocument()
 })
 
 it('Home stays up, greeting without a name, when the person can’t be read', async () => {

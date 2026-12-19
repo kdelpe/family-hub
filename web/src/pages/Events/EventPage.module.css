@@ -20,20 +20,6 @@
   text-decoration: none;
 }
 
-/* Beside the menu, ‹ Events goes up onto the account picture's line (owner, 2026-12-17), so the album and
-   Newer / Older fit one screen. Above the account bar, which spans the width, so it stays clickable. */
-@media (min-width: 801px) {
-  .page {
-    margin-top: -22px;
-    padding-top: 0;
-  }
-
-  .back {
-    position: relative;
-    z-index: 6;
-  }
-}
-
 .back:hover {
   text-decoration: underline;
 }
