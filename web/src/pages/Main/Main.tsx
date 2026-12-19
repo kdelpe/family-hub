@@ -1260,7 +1260,7 @@ function offsetBox(el: HTMLElement, panel: HTMLElement) {
 
 // A line from someone sharing a frame (Naïka beside her brother) leaves by the frame's nearer side, level with their
 // card, so their children can't read as the pair's (owner, 2026-12-19). Null when they're alone in the frame.
-const sideStep = 24
+const sideStep = 48
 function sideExit(card: HTMLElement, stage: HTMLElement) {
   const frame = card.closest<HTMLElement>('[data-unit]')
   if (!frame || frame.querySelectorAll('[data-card]').length < 2) {
@@ -1319,8 +1319,10 @@ function measure(panel: HTMLElement, rows: HTMLElement, view: FocusView, focus: 
     if (exit) {
       const r = 10
       const out = `M${exit.edge} ${exit.y} H${exit.x - exit.side * r} Q${exit.x} ${exit.y} ${exit.x} ${exit.y + r}`
+      // Straight down onto the group's top edge wherever it's above the group, so both sides mirror each other.
+      const half = l.to.offsetWidth / 2 - 30
       const dx = t.x - exit.x
-      if (Math.abs(dx) < 1) {
+      if (Math.abs(dx) <= half) {
         return { key: l.key, d: `${out} V${t.top}`, delay: delay(l.to) }
       }
       const m = t.top - 12
