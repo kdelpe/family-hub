@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, m, useIsPresent } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 
+import { sameSession, sessionGeneration } from '../../api/auth'
 import { createEvent, createEventKey, eventKeys, type NewEvent as NewEventBody, type FamilyEvent } from '../../api/events'
 import { dateOf, emptyDate } from '../../components/DateWithPrecision/dateDraft'
 import { DateWithPrecision } from '../../components/DateWithPrecision/DateWithPrecision'
@@ -39,12 +40,16 @@ export function NewEvent({ onClose, onSaved }: { onClose: () => void; onSaved: (
   const save = useMutation({
     mutationKey: createEventKey,
     mutationFn: (body: NewEventBody) => createEvent(body),
-    // Saved once the list has it, so Events can show its chapter.
-    onSuccess: async (saved) => {
+    onMutate: sessionGeneration,
+    // Saved once the list has it, so Events can show its chapter; nothing of it once someone else is signed in.
+    onSuccess: async (saved, _, since) => {
+      if (!sameSession(since)) {
+        return
+      }
       await queryClient.invalidateQueries({ queryKey: eventKeys.all })
-      // Even if that reread failed.
-      queryClient.setQueryData<FamilyEvent[]>(eventKeys.all, (all) => (all?.some((e) => e.id === saved.id) ? all : [saved, ...(all ?? [])]))
-      setDone(saved)
+      if (sameSession(since)) {
+        setDone(saved)
+      }
     },
   })
 
