@@ -1,19 +1,40 @@
 .page {
   padding: 32px 40px;
   display: flex;
-  flex-wrap: wrap;
-  gap: 28px;
-  align-items: flex-start;
-  align-content: flex-start;
+  flex-direction: column;
+  gap: 24px;
   line-height: normal;
 }
 
+.columns {
+  display: grid;
+  grid-template-columns: minmax(280px, 340px) minmax(0, 1fr) minmax(260px, 320px);
+  gap: 28px;
+  align-items: start;
+}
+
 .column {
-  flex: 999 1 460px;
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 24px;
+}
+
+/* Narrower windows: you and your contacts side by side, emails under them. */
+@media (max-width: 1180px) {
+  .columns {
+    grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
+  }
+
+  .columns > aside {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 800px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .title {
@@ -365,16 +386,6 @@ form.who {
   font-family: inherit;
   font-size: inherit;
   color: var(--text);
-}
-
-.aside {
-  flex: 1 1 260px;
-  min-width: 0;
-  max-width: 320px;
-  padding-top: 72px;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
 }
 
 .side {

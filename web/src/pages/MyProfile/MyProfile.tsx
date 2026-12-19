@@ -25,36 +25,45 @@ export function MyProfile() {
 
   return (
     <main className={styles.page}>
-      <div className={styles.column}>
-        <h1 className={styles.title}>My profile</h1>
+      <h1 className={styles.title}>My profile</h1>
+      {/* Three columns (owner's pick A, 2026-12-18): you and your story, how to reach you, then emails. */}
+      <div className={styles.columns}>
         {person ? (
           // Keyed by person: if an admin relinks the login, nothing typed for one person may be saved to another.
           <Fragment key={person.id}>
-            <StoryCard person={person} mine label="Your story" details={<Details person={person} />} />
-            <ContactDetails owner={{ personId: person.id, mine: true }} hint="Nothing is shared until you turn it on." />
+            <div className={styles.column}>
+              <StoryCard person={person} mine label="Your story" details={<Details person={person} />} />
+            </div>
+            <div className={styles.column}>
+              <ContactDetails owner={{ personId: person.id, mine: true }} hint="Nothing is shared until you turn it on." />
+            </div>
           </Fragment>
-        ) : !personSettled ? (
-          // Briefly, after an admin relinks the login: who it's linked to now is still loading.
-          <p className={styles.card}>Loading…</p>
-        ) : user.person_id ? (
-          <p role="alert" className={styles.card}>
-            Your profile didn’t load. Refresh the page to try again.
-          </p>
         ) : (
-          <p className={styles.card}>
-            Your login isn’t linked to you in the tree yet, so there’s no profile to fill in. An admin can link it.
-          </p>
+          <div className={styles.column}>
+            {!personSettled ? (
+              // Briefly, after an admin relinks the login: who it's linked to now is still loading.
+              <p className={styles.card}>Loading…</p>
+            ) : user.person_id ? (
+              <p role="alert" className={styles.card}>
+                Your profile didn’t load. Refresh the page to try again.
+              </p>
+            ) : (
+              <p className={styles.card}>
+                Your login isn’t linked to you in the tree yet, so there’s no profile to fill in. An admin can link it.
+              </p>
+            )}
+          </div>
         )}
-        <EmailsCard />
-      </div>
-      {/* Requests, sign-in and Suggest a relative moved to the account menu (owner's call, 2026-11-21). */}
-      {person && (
-        <aside className={styles.aside}>
-          <Link to="/tree" className={`pill ${styles.seeMe}`}>
-            See me in the tree
-          </Link>
+        {/* Requests, sign-in and Suggest a relative live in the account menu (owner's call, 2026-11-21; kept 2026-12-18). */}
+        <aside className={styles.column}>
+          <EmailsCard />
+          {person && (
+            <Link to="/tree" className={`pill ${styles.seeMe}`}>
+              See me in the tree
+            </Link>
+          )}
         </aside>
-      )}
+      </div>
     </main>
   )
 }
