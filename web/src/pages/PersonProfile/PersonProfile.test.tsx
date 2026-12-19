@@ -351,7 +351,7 @@ describe('PersonProfile adding a relative', () => {
   const pick = (name: string | RegExp) => fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name }))
   const type = (text: string) => fireEvent.change(within(screen.getByRole('dialog')).getByRole('searchbox', { name: 'Name' }), { target: { value: text } })
   const open = async (label: string) => fireEvent.click(await screen.findByRole('button', { name: label }))
-  const addNew = (names: Partial<Record<'First name' | 'Middle name' | 'Last name' | 'Nickname', string>>) => {
+  const addNew = (names: Partial<Record<'First name' | 'Maiden or middle name' | 'Last name' | 'Nickname', string>>) => {
     pick(/^Add someone new/)
     const sheet = within(screen.getByRole('dialog'))
     for (const [label, value] of Object.entries(names)) {
@@ -384,7 +384,7 @@ describe('PersonProfile adding a relative', () => {
     const first = sheet.getByRole('textbox', { name: 'First name' })
     expect(first).toHaveFocus()
     expect(first).toHaveValue('')
-    expect(sheet.getByRole('textbox', { name: /^Middle name\s*\(optional\)$/ })).toBeInTheDocument()
+    expect(sheet.getByRole('textbox', { name: /^Maiden or middle name\s*\(optional\)$/ })).toBeInTheDocument()
     expect(sheet.getByRole('textbox', { name: 'Last name' })).toBeInTheDocument()
     expect(sheet.getByRole('textbox', { name: /^Nickname\s*\(optional\)$/ })).toBeInTheDocument()
     fireEvent.change(first, { target: { value: '   ' } })
@@ -405,7 +405,7 @@ describe('PersonProfile adding a relative', () => {
       open: 'Add a child',
       steps: () => {
         type('Paolo')
-        addNew({ 'First name': ' Paolo ', 'Middle name': 'Jean', 'Last name': 'Pluviose', Nickname: 'Ti Paolo' })
+        addNew({ 'First name': ' Paolo ', 'Maiden or middle name': 'Jean', 'Last name': 'Pluviose', Nickname: 'Ti Paolo' })
         pick('Born to Nadège')
         pick(/^Jean-Robert Pluviose/)
       },
@@ -445,7 +445,7 @@ describe('PersonProfile adding a relative', () => {
       open: 'Add a brother or sister',
       steps: () => {
         type('Odette')
-        addNew({ 'First name': 'Odette', 'Middle name': '  ' })
+        addNew({ 'First name': 'Odette', 'Maiden or middle name': '  ' })
       },
       sentence: 'Odette will be Nadège’s sibling. They’ll be linked as a child of Lucien.',
       body: { relation: 'sibling', person: { first_name: 'Odette', middle_name: null, last_name: null, nickname: null } },

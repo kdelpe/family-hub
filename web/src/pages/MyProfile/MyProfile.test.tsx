@@ -457,7 +457,7 @@ describe('MyProfile', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit your name, birthday and photo' }))
     const form = within(screen.getByRole('form', { name: 'Your details' }))
-    fireEvent.change(form.getByLabelText(/Middle name/), { target: { value: ' Rose' } })
+    fireEvent.change(form.getByLabelText(/Maiden or middle name/), { target: { value: ' Rose' } })
     fireEvent.change(form.getByLabelText(/Nickname/), { target: { value: 'Mimi' } })
     fireEvent.click(form.getByRole('button', { name: 'Save' }))
 
@@ -466,19 +466,19 @@ describe('MyProfile', () => {
     expect(sent(fetch, 'PATCH', '/api/persons/maya')?.body).toBe(JSON.stringify({ middle_name: 'Rose', nickname: 'Mimi' }))
   })
 
-  it('fixes a maiden name, with the name boxes in Edit details’ order', async () => {
+  it('moves a maiden name on its own into the one Maiden or middle name box', async () => {
     const typo = { ...maya, maiden_name: 'Monestim' }
-    const { fetch } = renderPage({ 'PATCH /api/persons/maya': { status: 200, body: { ...maya, maiden_name: 'Monestime' } } }, {}, typo)
+    const { fetch } = renderPage({ 'PATCH /api/persons/maya': { status: 200, body: { ...maya, middle_name: 'Monestime' } } }, {}, typo)
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit your name, birthday and photo' }))
     const form = within(screen.getByRole('form', { name: 'Your details' }))
-    expect(form.getAllByRole('textbox').map((box) => box.id)).toEqual(['mp-first', 'mp-middle', 'mp-maiden', 'mp-last', 'mp-nickname'])
-    expect(form.getByLabelText(/Maiden name/)).toHaveValue('Monestim')
-    fireEvent.change(form.getByLabelText(/Maiden name/), { target: { value: 'Monestime ' } })
+    expect(form.getAllByRole('textbox').map((box) => box.id)).toEqual(['mp-first', 'mp-middle', 'mp-last', 'mp-nickname'])
+    expect(form.getByLabelText(/Maiden or middle name/)).toHaveValue('Monestim')
+    fireEvent.change(form.getByLabelText(/Maiden or middle name/), { target: { value: 'Monestime ' } })
     fireEvent.click(form.getByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(screen.queryByRole('form', { name: 'Your details' })).not.toBeInTheDocument())
-    expect(sent(fetch, 'PATCH', '/api/persons/maya')?.body).toBe(JSON.stringify({ maiden_name: 'Monestime' }))
+    expect(sent(fetch, 'PATCH', '/api/persons/maya')?.body).toBe(JSON.stringify({ middle_name: 'Monestime', maiden_name: null }))
   })
 
   it('clears a nickname left blank', async () => {

@@ -201,7 +201,7 @@ describe('Edit details', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Edit details' }))
     const sheet = screen.getByRole('dialog', { name: 'Edit Nadège’s details' })
 
-    expect(within(sheet).getByLabelText('Middle name (optional)')).toHaveValue('Marie')
+    expect(within(sheet).getByLabelText('Maiden or middle name (optional)')).toHaveValue('Marie')
     expect(within(sheet).getByLabelText('Birthday')).toHaveValue('1948-02-02')
     expect(within(sheet).getByRole('button', { name: 'Female' })).toHaveAttribute('aria-pressed', 'true')
     fireEvent.change(within(sheet).getByLabelText('Nickname (optional)'), { target: { value: ' Ti Nad ' } })
