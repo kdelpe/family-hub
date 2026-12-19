@@ -175,7 +175,7 @@
   }
 }
 
-@media (min-width: 601px) and (max-width: 900px) {
+@media (min-width: 601px) and (max-width: 1000px) {
   .top {
     padding: 0 22px;
     gap: 12px;
@@ -198,7 +198,9 @@
     --account-bar: calc(60px + var(--tab-bar));
   }
 
+  /* No z-index here: it would trap the fixed tab bar's 30 inside the bar's 5, under pages' own raised parts. */
   .top {
+    z-index: auto;
     height: 60px;
     padding: 0 16px;
     grid-template-columns: minmax(0, 1fr) auto;

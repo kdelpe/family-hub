@@ -29,9 +29,9 @@
   line-height: normal;
 }
 
-/* The area the page sits in, behind the account row too: here the book is in a room, lit by a lamp over the table,
+/* The whole signed-in page, behind the top bar too: here the book is in a room, lit by a lamp over the table,
    in place of the site's sky band. */
-:has(> .main) {
+:has(> * > .main) {
   background:
     radial-gradient(ellipse 50% 42% at 50% 60%, var(--lamp-glow), transparent 72%),
     radial-gradient(ellipse 85% 75% at 50% 52%, transparent 55%, var(--wall-shade)),
@@ -39,8 +39,8 @@
 }
 
 /* Doubled, so it outranks the shell's own rule whichever stylesheet loads first. */
-:has(> .main.main)::before,
-:has(> .main.main)::after {
+:has(> * > .main.main)::before,
+:has(> * > .main.main)::after {
   display: none;
 }
 

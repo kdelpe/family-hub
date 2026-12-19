@@ -52,7 +52,8 @@ export function AccountMenu({
     if (app) {
       app.inert = true
     }
-    panel.current?.querySelector<HTMLElement>('a, button')?.focus()
+    // View my profile, not the ×, which comes first so Tab follows the screen.
+    panel.current?.querySelector<HTMLElement>('a')?.focus()
     return () => {
       if (app) {
         app.inert = false
@@ -102,6 +103,9 @@ export function AccountMenu({
         <>
           <div data-still={paused || undefined} className={sheet.scrim} onClick={close} />
           <div ref={panel} role="dialog" aria-modal="true" aria-label="Your account" onKeyDown={onKeyDown} data-still={paused || undefined} className={`${sheet.panel} ${styles.panel}`}>
+            <button type="button" aria-label="Close" onClick={close} className={styles.close}>
+              <span aria-hidden="true">×</span>
+            </button>
             <div className={styles.who}>
               <Picture mediaID={pictureID} initials={initials} className={`${styles.picture} ${styles.large}`} />
               <span>
@@ -190,10 +194,6 @@ export function AccountMenu({
               </button>
             </div>
             {signOut.isError && <p role="alert">{errorMessage(signOut.error)}</p>}
-            {/* Last in the DOM, so opening focuses View my profile; it sits at the top corner. */}
-            <button type="button" aria-label="Close" onClick={close} className={styles.close}>
-              <span aria-hidden="true">×</span>
-            </button>
           </div>
         </>,
           document.body,

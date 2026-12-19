@@ -59,9 +59,11 @@ button.picture[aria-expanded='true'] {
 }
 
 .close {
-  position: absolute;
-  top: 14px;
-  right: 14px;
+  /* Sticks to the corner while a tall sheet scrolls. */
+  position: sticky;
+  top: 0;
+  align-self: flex-end;
+  margin-bottom: -54px;
   width: 40px;
   height: 40px;
   border: 0;
