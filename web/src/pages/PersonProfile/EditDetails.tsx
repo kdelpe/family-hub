@@ -28,10 +28,10 @@ export function EditDetails({ person: shown, onClose }: { person: Person; onClos
   // What the form opened with: a refetch meanwhile mustn't turn untouched fields into changes that undo someone else's.
   const [person] = useState(shown)
   const [first, setFirst] = useState(person.first_name)
-  const [middle, setMiddle] = useState(person.middle_name ?? '')
+  // One box for either (owner's call, 2026-12-19): a maiden name on its own shows here and moves to the middle name.
+  const [middle, setMiddle] = useState(person.middle_name ?? person.maiden_name ?? '')
   const [last, setLast] = useState(person.last_name ?? '')
   const [nickname, setNickname] = useState(person.nickname ?? '')
-  const [maiden, setMaiden] = useState(person.maiden_name ?? '')
   const [born, setBorn] = useState(() => dateDraft(person.birth_date, person.birth_date_precision))
   const [place, setPlace] = useState(person.birth_place ?? '')
   const [sex, setSex] = useState(person.gender)
@@ -47,7 +47,7 @@ export function EditDetails({ person: shown, onClose }: { person: Person; onClos
     middle_name: middle.trim() || null,
     last_name: last.trim() || null,
     nickname: nickname.trim() || null,
-    maiden_name: maiden.trim() || null,
+    maiden_name: person.middle_name === null ? null : person.maiden_name,
     birth_date: birthDate === 'invalid' ? null : birthDate,
     birth_date_precision: birthDate && birthDate !== 'invalid' ? born.precision : null,
     birth_place: place.trim() || null,
@@ -232,8 +232,7 @@ export function EditDetails({ person: shown, onClose }: { person: Person; onClos
                       </span>
                     )}
                   </div>
-                  {text('ed-middle', 'Middle name', middle, setMiddle, true)}
-                  {text('ed-maiden', 'Maiden name', maiden, setMaiden, true)}
+                  {text('ed-middle', 'Maiden or middle name', middle, setMiddle, true)}
                   {text('ed-last', 'Last name', last, setLast)}
                   {text('ed-nickname', 'Nickname', nickname, setNickname, true)}
                 </div>

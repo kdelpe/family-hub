@@ -328,7 +328,7 @@ export function AddRelative({ tree, byId, links, person, relation, onRelation, o
         <p className={styles.hint}>Fill in each part of the name.</p>
         <div className={styles.nameFields}>
           {box('first', 'First name')}
-          {box('middle', 'Middle name', true)}
+          {box('middle', 'Maiden or middle name', true)}
           {box('last', 'Last name')}
           {box('nickname', 'Nickname', true)}
         </div>
