@@ -498,6 +498,7 @@ function FocusTree({
     }
     const draw = () => {
       const now = clock()
+      underParent(st, r, view)
       const paths = measure(st, r, view, focus, fly)
       // A line gone and back later mounts afresh, so only the lines shown keep their times.
       setLineStarts((starts) =>
@@ -1255,6 +1256,19 @@ function offsetBox(el: HTMLElement, panel: HTMLElement) {
     y += n.offsetTop
   }
   return { x: x + el.offsetWidth / 2, top: y, bottom: y + el.offsetHeight }
+}
+
+// A lone grandchildren group sits right under its parent, so the line drops straight down (owner, 2026-12-19).
+// Shifted with a relative left, which keeps its size and, unlike a transform, counts in offsetLeft for the lines.
+function underParent(stage: HTMLElement, rows: HTMLElement, view: FocusView) {
+  const lone = view.grandchildren.length === 1 ? view.grandchildren[0]! : null
+  const group = lone && rows.querySelector<HTMLElement>(`[data-unit="down-${lone.of}"]`)
+  const parent = lone && rows.querySelector<HTMLElement>(`[data-person="${lone.of}"] [data-card]`)
+  if (!group || !parent) {
+    return
+  }
+  group.style.left = ''
+  group.style.left = `${Math.round(offsetBox(parent, stage).x - offsetBox(group, stage).x)}px`
 }
 
 // Lines from each set of parents down to their children (owner's call, replacing the mockup's watermark tree).
