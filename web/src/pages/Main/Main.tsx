@@ -1285,9 +1285,18 @@ function measure(panel: HTMLElement, rows: HTMLElement, view: FocusView, focus: 
     const f = box(l.from)
     const t = box(l.to)
     // Into a card inside a couple's frame (great-grandparents to a grandparent), the run goes in the open gap
-    // above the frame, not along its border, so the two sides' lines stay apart (owner's call, 2026-12-19).
+    // above the frame, so the two sides' lines stay apart (owner's call, 2026-12-19).
     const frame = l.to.closest<HTMLElement>('[data-unit]')
-    const m = frame && frame !== l.to ? Math.round((f.bottom + box(frame).top) / 2) : t.top - 12
+    const framed = frame && frame !== l.to ? box(frame) : null
+    const fromFrame = l.from.closest<HTMLElement>('[data-unit]')
+    // Lines start and stop at a frame's edge, by their card, rather than running through the frame.
+    if (framed) {
+      t.top = framed.top
+    }
+    if (fromFrame && fromFrame !== l.from) {
+      f.bottom = box(fromFrame).bottom
+    }
+    const m = framed ? Math.round((f.bottom + framed.top) / 2) : t.top - 12
     const dx = t.x - f.x
     if (Math.abs(dx) < 1) {
       return { key: l.key, d: `M${f.x} ${f.bottom} V${t.top}`, delay: delay(l.to) }
