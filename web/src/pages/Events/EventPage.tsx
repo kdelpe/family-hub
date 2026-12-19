@@ -46,7 +46,8 @@ export function EventPage() {
   return (
     <main ref={pageRef} tabIndex={-1} className={styles.page}>
       <title>{`${event?.title ?? 'Event'} — Pluviose Family Hub`}</title>
-      <Link to="/events" className={styles.back}>
+      {/* Back to this event's chapter. */}
+      <Link to={`/events?event=${id}`} className={styles.back}>
         ‹ Events
       </Link>
       {events.isPending ? (

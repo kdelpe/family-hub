@@ -126,7 +126,8 @@ describe('EventPage', () => {
     expect(screen.getByText('November 2026 · Brooklyn')).toBeInTheDocument()
     expect(screen.getByText('Everyone under one roof.')).toBeInTheDocument()
     expect(screen.getByText('No photos or videos yet')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '‹ Events' })).toHaveAttribute('href', '/events')
+    // Back to its own chapter on Events.
+    expect(screen.getByRole('link', { name: '‹ Events' })).toHaveAttribute('href', '/events?event=thanks')
   })
 
   it.each([
@@ -179,8 +180,8 @@ describe('EventPage', () => {
     expect(screen.queryByRole('navigation', { name: 'Other events' })).toBeNull()
   })
 
-  it('opens from its card on the timeline', () => {
-    const router = renderAt('/events')
+  it('opens from its chapter on Events', () => {
+    const router = renderAt('/events?event=naomie')
 
     fireEvent.click(screen.getByRole('link', { name: 'Naomie is born' }))
 
