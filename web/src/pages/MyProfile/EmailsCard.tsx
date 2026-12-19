@@ -40,7 +40,7 @@ export function EmailsCard() {
                 Reminder emails
               </span>
               <span id="mp-reminders-hint" className={styles.muted}>
-                One email at 8 am on days with a birthday, an event a week away or, for admins, a request waiting.
+                Birthdays and upcoming events, at 8 am.
               </span>
             </div>
             <OnOffSwitch
@@ -56,7 +56,7 @@ export function EmailsCard() {
               {refusedMessage(toggle.error)}
             </p>
           )}
-          <p className={styles.emailsNote}>Sent to {setting.data.email}, the address you sign in with.</p>
+          <p className={styles.emailsNote}>To {setting.data.email}</p>
         </>
       )}
     </section>

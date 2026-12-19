@@ -157,12 +157,12 @@ describe('MyProfile', () => {
     expect(screen.getByRole('switch', { name: 'Instagram' })).toBeInTheDocument()
   })
 
-  it('keeps only See me in the tree in the side column', async () => {
+  it('keeps reminder emails and See me in the tree in the side column', async () => {
     renderPage()
 
     // Requests, sign-in and Suggest a relative live in the account menu now.
     const aside = within(screen.getByRole('complementary'))
-    expect(aside.queryAllByRole('heading')).toEqual([])
+    expect(aside.queryAllByRole('heading').map((h) => h.textContent)).toEqual(['Emails'])
     expect(aside.getByRole('link', { name: 'See me in the tree' })).toBeInTheDocument()
     expect(await within(await screen.findByRole('region', { name: 'Contact details' })).findAllByRole('switch')).not.toEqual([])
   })
@@ -888,7 +888,7 @@ describe('MyProfile emails', () => {
     const card = await screen.findByRole('region', { name: 'Emails' })
     expect(await within(card).findByRole('switch', { name: 'Reminder emails' })).toBeChecked()
     expect(within(card).getByText('On')).toBeInTheDocument()
-    expect(within(card).getByText('Sent to maya@example.com, the address you sign in with.')).toBeInTheDocument()
+    expect(within(card).getByText('To maya@example.com')).toBeInTheDocument()
   })
 
   it('turns them off, and says what went wrong when it can’t', async () => {
