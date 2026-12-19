@@ -302,6 +302,7 @@ function Chapter({
           </h2>
           {(when || event.location) && <p className={styles.when}>{[when, event.location].filter(Boolean).join(' · ')}</p>}
           {event.description && <p className={styles.story}>{event.description}</p>}
+          {album.isError && !album.data && <p role="alert">The photos couldn’t be loaded. {errorMessage(album.error)}</p>}
           <InThesePhotos album={album} />
           <div className={styles.chapterActions}>
             <Link to={page} className={`pill ${styles.seeAll}`}>

@@ -39,8 +39,9 @@ export function NewEvent({ onClose, onSaved }: { onClose: () => void; onSaved: (
   const save = useMutation({
     mutationKey: createEventKey,
     mutationFn: (body: NewEventBody) => createEvent(body),
-    onSuccess: (saved) => {
-      void queryClient.invalidateQueries({ queryKey: eventKeys.all })
+    // Saved once the list has it, so Events can show its chapter.
+    onSuccess: async (saved) => {
+      await queryClient.invalidateQueries({ queryKey: eventKeys.all })
       setDone(saved)
     },
   })
