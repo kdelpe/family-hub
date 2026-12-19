@@ -176,7 +176,7 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
     return () => window.clearTimeout(wait)
   }, [turn, stop])
 
-  // Arriving, the closed book turns on a table and rises off it before it opens (owner's call, 2026-12-19); the table
+  // Arriving, the closed book turns on a table and rises off it before it opens (owner's call, 2026-12-18); the table
   // is gone for good after. Not with motion paused.
   const [pickUp, setPickUp] = useState(!reduced && !paused && stop === 0)
   // Reduced motion or Pause motion coming on cancels it for good, so turning it off later can't replay it on another

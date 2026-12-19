@@ -67,7 +67,6 @@
   /* The table the Members book is picked up from (owner's call, 2026-12-18): honey wood. */
   --table-wood: #b98b5d;
   --table-grain: rgba(92, 56, 24, 0.14);
-  --table-edge: #d2aa7c;
   --table-front: #946a44;
   /* The Members room behind the table (owner's call, 2026-12-18): a warm wall in lamp light, shaded at the edges. */
   --wall-top: #efe5d4;
