@@ -42,6 +42,8 @@ export function NewEvent({ onClose, onSaved }: { onClose: () => void; onSaved: (
     // Saved once the list has it, so Events can show its chapter.
     onSuccess: async (saved) => {
       await queryClient.invalidateQueries({ queryKey: eventKeys.all })
+      // Even if that reread failed.
+      queryClient.setQueryData<FamilyEvent[]>(eventKeys.all, (all) => (all?.some((e) => e.id === saved.id) ? all : [saved, ...(all ?? [])]))
       setDone(saved)
     },
   })

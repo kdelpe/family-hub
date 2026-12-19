@@ -59,10 +59,10 @@ export function Events() {
   const show = (e: FamilyEvent | undefined) => e && setParams({ event: e.id }, { replace: true })
   // The newest, when none is named, goes in the address too, so Back from its page returns to it.
   useEffect(() => {
-    if (found === -1 && event) {
+    if (found === -1 && event && events.isSuccess && !events.isFetching) {
       setParams({ event: event.id }, { replace: true })
     }
-  }, [found, event, setParams])
+  }, [found, event, events.isSuccess, events.isFetching, setParams])
   // Undo may run after leaving Events; it then only puts the event back.
   const mounted = useRef(true)
   useEffect(() => {
