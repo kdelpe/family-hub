@@ -3,9 +3,7 @@ import { type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactN
 import { Link, useSearchParams } from 'react-router'
 
 import { Picture } from '../../components/Picture/Picture'
-import { familySummaryQuery } from '../../api/family'
 import { type TreePerson, treeQuery } from '../../api/tree'
-import { FamilyStrip } from '../../components/FamilyStrip/FamilyStrip'
 import { PhotoFade } from '../../components/PhotoFade/PhotoFade'
 import { errorMessage } from '../../lib/errorMessage'
 import { familyLinks, type FamilyLinks } from '../../lib/familyLinks'
@@ -49,8 +47,6 @@ const chainStep = 180
 const flingFriction = 0.92
 const flingPull = 0.18
 const stretch = 0.35
-// The endpaper's dots, as in the Members book: they move and scale with the tree, as if it were drawn on them.
-const dotGrid = 30
 // A line draws in this long (Main.module.css's draw).
 const lineDraw = 400
 // When a lift began and the lines started drawing, on one clock, to time the green against them.
@@ -62,7 +58,6 @@ export function Main() {
   const { user } = useSignedIn()
   const viewerId = user?.person_id ?? null
   const tree = useQuery(treeQuery)
-  const summary = useQuery(familySummaryQuery)
   const family = useMemo(() => tree.data && familyLinks(tree.data), [tree.data])
   const people = useMemo(() => new Map(tree.data?.persons.map((p) => [p.id, p])), [tree.data])
   const relations = useMemo(
@@ -130,11 +125,6 @@ export function Main() {
             <MenuIcon name="crosshair" className={styles.toolIcon} />
             Back to me
           </button>
-        )}
-        {summary.data && (
-          <div className={styles.stats}>
-            <FamilyStrip summary={summary.data} />
-          </div>
         )}
       </div>
 
@@ -409,7 +399,7 @@ function FocusTree({
     body: (
       <>
         {siblings.slice(0, split)}
-        <Group unit="household" household>
+        <Group unit="household">
           {card(focus)}
           {view.partners.map((id) => card(id))}
           {/* The dashed outline marks a former partner; the words stay the viewer's relation where there is one. */}
@@ -523,7 +513,7 @@ function FocusTree({
   // and down too while smaller than the panel; centering on anyone, even the person already centered, starts afresh.
   // free: dragged or flung past the limits, shown where it is until it springs back.
   const [drag, setDrag] = useState<{ x: number; y: number; recentered: number; free?: boolean } | null>(null)
-  const moved = drag?.recentered === recentered ? drag : null
+  const moved = drag
   const setMoved = (to: { x: number; y: number } | null, free = false) => setDrag(to && { ...to, recentered, free })
   const { width, height } = panelSize
   // Across, the tree is centered. Down, it starts at the bottom of the grandparents' cards, so nothing shows cut
@@ -685,11 +675,6 @@ function FocusTree({
       place(at.x, at.y, zoom)
     }
   }
-  // Unmounted, or brought back to the middle by centering on the person already centered: a fling stops there.
-  useEffect(() => {
-    cancelAnimationFrame(flingFrame.current)
-    flingFrame.current = 0
-  }, [recentered])
   useEffect(() => () => cancelAnimationFrame(flingFrame.current), [])
   const show = (x: number, y: number) => {
     endGlide()
@@ -933,13 +918,22 @@ function FocusTree({
     }
   }, [])
 
-  // Back to the middle at 100% (design-notes §4.2).
+  // Back to the middle at 100% (design-notes §4.2), on centering again on the person already centered: their card,
+  // or Back to me on yourself. There's no Recenter button since the Open house tree (owner, 2026-12-18).
   const resetView = () => {
     stopFling()
     glideBack(1)
     setMoved(null)
     onZoom(() => 1)
   }
+  const lastRecentered = useRef(recentered)
+  useEffect(() => {
+    if (lastRecentered.current === recentered) {
+      return
+    }
+    lastRecentered.current = recentered
+    resetView()
+  })
 
   return (
     <div className={styles.frame}>
@@ -949,12 +943,6 @@ function FocusTree({
         ref={panel}
         aria-label={`Family tree centered on ${you ? 'you' : fullName(people.get(focus)!)}`}
         className={styles.panel}
-        style={
-          {
-            '--dots': `${dotGrid * zoom}px`,
-            '--dots-at': `${at.x}px ${at.y}px`,
-          } as CSSProperties
-        }
         onPointerDown={onPointerDown}
         // From a card or link in the tree: the arrow keys move it, + and − zoom it.
         onKeyDown={(event) => {
@@ -1015,7 +1003,15 @@ function FocusTree({
       >
         {/* The tree and its dots stay inside the frame; the panel's own corner is the stage's, so nothing moves. */}
         <div className={styles.inside}>
-          <div aria-hidden="true" className={gliding ? `${styles.paper} ${styles.glide}` : styles.paper} />
+          {/* The Open house land (owner's pick, 2026-12-18): a dusk sky and faint hills that stay put as the tree moves. */}
+          <div aria-hidden="true" className={styles.land}>
+            <span className={styles.sun} />
+            <svg viewBox="0 0 1200 220" preserveAspectRatio="none" className={styles.hills}>
+              <path d="M0 90 C150 40 260 62 390 46 C520 30 610 76 760 56 C900 38 1030 24 1200 62 L1200 220 L0 220Z" fill="#a9bdb4" opacity="0.55" />
+              <path d="M0 130 C190 96 310 118 470 102 C630 86 730 126 900 108 C1040 94 1120 112 1200 104 L1200 220 L0 220Z" fill="#83a198" opacity="0.5" />
+              <path d="M0 186 C300 168 900 176 1200 166 L1200 220 L0 220Z" fill="#98a68e" opacity="0.6" />
+            </svg>
+          </div>
           <div
             ref={stage}
             data-stage
@@ -1078,15 +1074,6 @@ function FocusTree({
         <button type="button" aria-label="Zoom in" className={styles.zoomButton} disabled={zoom >= maxZoom} onClick={() => zoomBy(0.1)}>
           +
         </button>
-        <button
-          type="button"
-          className={styles.recenter}
-          // As shown: a pinch can leave the zoom a hair off 100%.
-          disabled={!moved && Math.round(zoom * 100) === 100}
-          onClick={resetView}
-        >
-          Recenter
-        </button>
       </div>
     </div>
   )
@@ -1098,7 +1085,8 @@ function Generation({ label, row, raised, spaced, children }: { label: string; r
   const classes = [styles.generation, raised && styles.raised, spaced && styles.spaced].filter(Boolean).join(' ')
   return (
     <div data-row={row} className={classes} style={{ animationDelay: `${row * rowStagger}ms` }}>
-      <span data-label className={styles.generationLabel}>
+      {/* Read out, not shown: the Open house tree has no row labels (owner, 2026-12-18). */}
+      <span data-label className="visually-hidden">
         {label}
       </span>
       <div className={styles.row}>{children}</div>
@@ -1106,9 +1094,9 @@ function Generation({ label, row, raised, spaced, children }: { label: string; r
   )
 }
 
-function Group({ unit, label, household, children }: { unit: string; label?: string; household?: boolean; children: ReactNode }) {
+function Group({ unit, label, children }: { unit: string; label?: string; children: ReactNode }) {
   return (
-    <div data-unit={unit} className={household ? `${styles.group} ${styles.household}` : styles.group}>
+    <div data-unit={unit} className={styles.group}>
       {label && (
         <span data-label className={styles.groupLabel}>
           {label}
@@ -1164,10 +1152,13 @@ function Person({
           {person.nickname && <span className={styles.nickname}>“{person.nickname}”</span>}
           {sub && <span className={styles.sub}>{sub}</span>}
         </button>
-        {/* Not draggable as a link, so a drag that starts on it moves the tree. */}
-        <Link to={`/people/${person.id}`} draggable={false} className={styles.profileLink}>
-          View profile <span className="visually-hidden">of {fullName(person)}</span> ›
-        </Link>
+        {/* Only on the selected card: a click selects and centers, this link alone opens (owner, 2026-12-18). Not
+            draggable as a link, so a drag that starts on it moves the tree. */}
+        {isFocus && (
+          <Link to={`/people/${person.id}`} draggable={false} className={styles.profileLink}>
+            View profile <span className="visually-hidden">of {fullName(person)}</span> ›
+          </Link>
+        )}
       </div>
     </div>
   )
