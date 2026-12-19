@@ -144,7 +144,8 @@
 .lineLink {
   margin-left: 8px;
   font-weight: 600;
-  color: var(--accent);
+  /* The line's dark ink, as the mockup has it: on a short window it can sit on the hills, where green is too faint. */
+  color: inherit;
   text-decoration: none;
 }
 
