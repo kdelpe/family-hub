@@ -9,7 +9,7 @@ import { bornOn } from '../../lib/dates'
 import { refusedMessage } from '../../lib/errorMessage'
 import { Picture } from '../../components/Picture/Picture'
 import { PhotoPicker } from '../../components/PhotoPicker/PhotoPicker'
-import { completeName, initials, maxNameLength } from '../../lib/names'
+import { completeName, initials, maidenOrMiddle, maxNameLength } from '../../lib/names'
 import { refreshPersonViews } from '../../lib/personViews'
 import { useSignedIn } from '../../lib/useSignedIn'
 import { ContactDetails } from './ContactDetails'
@@ -215,7 +215,6 @@ function Details({ person }: { person: Person }) {
   const [editing, setEditing] = useState(false)
   const [first, setFirst] = useState('')
   const [middle, setMiddle] = useState('')
-  const [maiden, setMaiden] = useState('')
   const [last, setLast] = useState('')
   const [nickname, setNickname] = useState('')
   const [date, setDate] = useState('')
@@ -228,10 +227,12 @@ function Details({ person }: { person: Person }) {
 
   // Only what changed: a partial date on file ("1978") stays unless a full one is picked.
   const optional = (value: string) => value.trim() || null
+  const shownMiddle = maidenOrMiddle(opened)
+  const movesMaiden = opened.middle_name === null && shownMiddle !== null
   const changes = {
     ...(first.trim() !== opened.first_name && { first_name: first.trim() }),
-    ...(optional(middle) !== opened.middle_name && { middle_name: optional(middle) }),
-    ...(optional(maiden) !== opened.maiden_name && { maiden_name: optional(maiden) }),
+    // One box for either (owner's call, 2026-12-19): a maiden name on its own moves into the middle name.
+    ...((optional(middle) !== shownMiddle || movesMaiden) && { middle_name: optional(middle), ...(movesMaiden && { maiden_name: null }) }),
     ...(optional(last) !== opened.last_name && { last_name: optional(last) }),
     ...(optional(nickname) !== opened.nickname && { nickname: optional(nickname) }),
     ...(date !== exactDate && date !== '' && { birth_date: date, birth_date_precision: 'day' as const }),
@@ -260,8 +261,7 @@ function Details({ person }: { person: Person }) {
   const open = () => {
     setOpened(person)
     setFirst(person.first_name)
-    setMiddle(person.middle_name ?? '')
-    setMaiden(person.maiden_name ?? '')
+    setMiddle(maidenOrMiddle(person) ?? '')
     setLast(person.last_name ?? '')
     setNickname(person.nickname ?? '')
     setDate(exactDateOf(person))
@@ -328,7 +328,7 @@ function Details({ person }: { person: Person }) {
           </div>
           <div className={styles.field}>
             <label htmlFor="mp-middle" className={styles.label}>
-              Middle name <span className={styles.optional}>(optional)</span>
+              Maiden or middle name <span className={styles.optional}>(optional)</span>
             </label>
             <input
               id="mp-middle"
@@ -337,20 +337,6 @@ function Details({ person }: { person: Person }) {
               readOnly={save.isPending}
               value={middle}
               onChange={(e) => setMiddle(e.target.value)}
-              className={styles.input}
-            />
-          </div>
-          <div className={styles.field}>
-            <label htmlFor="mp-maiden" className={styles.label}>
-              Maiden name <span className={styles.optional}>(optional)</span>
-            </label>
-            <input
-              id="mp-maiden"
-              maxLength={maxNameLength}
-              autoComplete="off"
-              readOnly={save.isPending}
-              value={maiden}
-              onChange={(e) => setMaiden(e.target.value)}
               className={styles.input}
             />
           </div>

@@ -3,11 +3,16 @@ export const fullName = (p: { first_name: string; last_name: string | null }) =>
 
 // Profile headings only: first, middle, maiden, last, as "Nadège Marie Monestime Pluviose".
 // A maiden name already written as the middle or last name isn't said twice.
+const same = (a: string | null, b: string | null) => !!a && !!b && foldName(a) === foldName(b)
+
 export function completeName(p: { first_name: string; middle_name: string | null; maiden_name: string | null; last_name: string | null }) {
-  const same = (a: string | null, b: string | null) => !!a && !!b && foldName(a) === foldName(b)
   const maiden = same(p.maiden_name, p.middle_name) || same(p.maiden_name, p.last_name) ? null : p.maiden_name
   return [p.first_name, p.middle_name, maiden, p.last_name].filter(Boolean).join(' ')
 }
+
+// The one Maiden or middle name box: a maiden name on its own shows there, unless it's already the last name.
+export const maidenOrMiddle = (p: { middle_name: string | null; maiden_name: string | null; last_name: string | null }) =>
+  p.middle_name ?? (same(p.maiden_name, p.last_name) ? null : p.maiden_name)
 
 export const initials = (p: { first_name: string; last_name: string | null }) =>
   (p.first_name.charAt(0) + (p.last_name?.charAt(0) ?? '')).toUpperCase()
