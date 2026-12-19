@@ -454,8 +454,11 @@ function FocusTree({
     () =>
       downTo || treeChildrenOf(family, focus).length > 0
         ? undefined
-        : view.siblings.find((s) => treeChildrenOf(family, s.id).length > 0 && focusView(family, s.id).children.length > 0)?.id,
-    [downTo, family, focus, view],
+        : // From the links, not the siblings row: a sister who also fosters them sits in the parents row.
+          [...new Set(treeParentsOf(family, focus).flatMap((p) => treeChildrenOf(family, p)))].find(
+            (id) => id !== focus && treeChildrenOf(family, id).length > 0 && focusView(family, id).children.length > 0,
+          ),
+    [downTo, family, focus],
   )
   const edgeWords = (to: string, by: 'up' | 'down') => {
     const more =
