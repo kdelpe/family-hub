@@ -43,39 +43,57 @@
   color: var(--muted);
 }
 
-/* The timeline's album paper, its dots and border. */
+/* Year chapters' look (owner's pick, 2026-12-18): on the page itself, the year faint and large behind. */
 .album {
-  overflow: hidden;
-  border-radius: 22px;
-  border: 1px solid var(--border);
-  background-color: var(--endpaper);
-  background-image:
-    radial-gradient(circle at 25% 25%, color-mix(in srgb, var(--accent) 20%, transparent) 2.2px, transparent 2.8px),
-    radial-gradient(circle at 75% 75%, color-mix(in srgb, var(--accent) 12%, transparent) 2.2px, transparent 2.8px);
-  background-size: 30px 30px;
+  position: relative;
+  isolation: isolate;
+}
+
+.bigYear {
+  position: absolute;
+  z-index: -1;
+  top: -40px;
+  right: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(120px, 15vw, 230px);
+  font-weight: 300;
+  line-height: 1;
+  color: color-mix(in srgb, var(--accent) 7%, transparent);
+  pointer-events: none;
+  user-select: none;
+}
+
+.kicker {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  color: var(--print-date);
 }
 
 /* The cover beside the story (owner's pick, 2026-12-17); they stack on a phone. */
 .top {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 20px;
-  padding: 20px 20px 0;
+  align-items: center;
+  gap: 24px 56px;
+  padding: 16px 0 0;
 }
 
 .cover {
+  /* A large mounted print, as on the Events chapter. */
+  position: relative;
   flex: 1 1 340px;
-  max-width: 320px;
+  max-width: 440px;
   aspect-ratio: 4 / 3;
   overflow: hidden;
   display: grid;
   place-items: center;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--surface) 60%, transparent);
-  box-shadow:
-    0 1px 1px var(--shadow-press),
-    0 8px 18px var(--shadow-press);
+  padding: 14px 14px 16px;
+  box-sizing: border-box;
+  background: var(--surface);
+  box-shadow: 0 22px 46px var(--shadow-press);
+  rotate: -0.8deg;
 }
 
 /* A dashed frame until the first photo arrives. */
@@ -149,14 +167,14 @@
   padding: 0 0 8px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 10px;
   overflow-wrap: anywhere;
 }
 
 .title {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: 30px;
+  font-size: clamp(30px, 3.4vw, 48px);
   font-weight: 500;
   line-height: 1.12;
   text-wrap: balance;
@@ -165,9 +183,9 @@
 .when {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: 17px;
+  font-size: 18px;
   font-style: italic;
-  color: var(--print-date);
+  color: var(--muted);
 }
 
 .story {
@@ -412,7 +430,7 @@
   }
 
   .top {
-    padding: 16px 16px 0;
+    padding: 12px 0 0;
   }
 
   .cover {
