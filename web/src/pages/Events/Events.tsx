@@ -57,6 +57,20 @@ export function Events() {
   const at = found === -1 ? 0 : found
   const event = list[at]
   const show = (e: FamilyEvent | undefined) => e && setParams({ event: e.id }, { replace: true })
+  // The newest, when none is named, goes in the address too, so Back from its page returns to it.
+  useEffect(() => {
+    if (found === -1 && event) {
+      setParams({ event: event.id }, { replace: true })
+    }
+  }, [found, event, setParams])
+  // Undo may run after leaving Events; it then only puts the event back.
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
   // Newer and Older go with the chapter they're in, so focus follows into the next one.
   const focusChapterRef = useRef(false)
   const yearsList = useRef<HTMLOListElement>(null)
@@ -74,7 +88,9 @@ export function Events() {
       text: `Removed “${gone.title}”.`,
       undo: () => {
         unhideEvent(gone.id)
-        show(gone)
+        if (mounted.current) {
+          show(gone)
+        }
       },
       onDone: () => {
         if (!sameSession(since)) {
@@ -255,7 +271,7 @@ function Chapter({
   useEffect(() => {
     if (focusRef.current) {
       focusRef.current = false
-      self.current?.focus({ preventScroll: true })
+      self.current?.focus()
     }
   }, [focusRef])
   const onError = useRefreshOnError(album, event.id)

@@ -254,6 +254,11 @@
   text-decoration: none;
 }
 
+.seeAll:hover,
+.seeAll:focus-visible {
+  color: var(--on-accent);
+}
+
 .removeEvent {
   min-height: 44px;
   padding: 0 16px;
