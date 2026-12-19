@@ -318,7 +318,8 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 40px;
+  /* Roomy, not fitted to the panel: the tree is dragged and zoomed (owner, 2026-12-19). */
+  gap: 72px;
 }
 
 /* Opening the page, the generations arrive in turn (centering, the cards fly instead). Delays are set inline; the
@@ -348,26 +349,21 @@
 }
 
 .row {
-  max-width: 100%;
   display: flex;
-  flex-wrap: wrap;
   justify-content: center;
   align-items: flex-start;
-  gap: 20px;
+  gap: 56px;
 }
 
 /* The grandchildren's families, well apart and on one line, past the view if need be (owner, 2026-12-19): room for
    each side's line to step out before it drops. */
 .spread > .row {
-  max-width: none;
-  flex-wrap: nowrap;
   gap: 160px;
 }
 
 .group {
   position: relative;
   box-sizing: border-box;
-  max-width: 100%;
   padding: 10px;
   border-radius: 30px;
   /* A soft fill, no outline: lines run into the cards without crossing or running along a border (owner, 2026-12-19). */
@@ -384,9 +380,7 @@
 }
 
 .groupRow {
-  max-width: 100%;
   display: flex;
-  flex-wrap: wrap;
   justify-content: center;
   align-items: flex-start;
   gap: 40px;
@@ -441,7 +435,7 @@
    children's group. Out of the layout and the pointer's way. */
 .peek {
   position: absolute;
-  top: calc(100% + 40px);
+  top: calc(100% + 72px);
   left: 50%;
   z-index: 3;
   translate: -50% 0;
@@ -460,7 +454,7 @@
   position: absolute;
   bottom: 100%;
   left: 50%;
-  height: 40px;
+  height: 72px;
   border-left: 2.5px solid var(--land-gold);
 }
 
