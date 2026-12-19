@@ -324,6 +324,9 @@ function FocusTree({
     }
   }, [centered])
 
+  // A brother or sister's children, faded under their card while it's lifted (owner's call, 2026-12-19).
+  const peekAt = hover && view.siblings.some((s) => s.id === hover) ? hover : null
+  const peekKids = peekAt ? treeChildrenOf(family, peekAt).filter((id) => people.has(id)) : []
   const card = (id: string, { sub, former }: { sub?: string; former?: boolean } = {}) => (
     <Person
       key={id}
@@ -334,6 +337,7 @@ function FocusTree({
       paused={paused}
       lifted={hover === id}
       dim={lit !== null && !lit.has(id)}
+      peek={id === peekAt && peekKids.length > 0 ? peekKids.map((kid) => people.get(kid)!) : undefined}
       buttonRef={id === focus ? focusCard : undefined}
       onHover={(on) => {
         if (quietFocus.current) {
@@ -448,18 +452,6 @@ function FocusTree({
     backUp ??
     (view.grandparents.find((g) => g.ids.some((id) => treeParentsOf(family, id).length > 0)) ?? view.grandparents[0])?.of
   const downTo = backDown ?? view.grandchildren.find((g) => g.ids.some((id) => treeChildrenOf(family, id).length > 0))?.of
-  // With no children of their own, the way down is through a brother or sister's children (owner's call, 2026-12-19).
-  // A full view only for siblings with children: theirs may sit in another row (fostered by the parents).
-  const nephewsVia = useMemo(
-    () =>
-      downTo || treeChildrenOf(family, focus).length > 0
-        ? undefined
-        : // From the links, not the siblings row: a sister who also fosters them sits in the parents row.
-          [...new Set(treeParentsOf(family, focus).flatMap((p) => treeChildrenOf(family, p)))].find(
-            (id) => id !== focus && treeChildrenOf(family, id).length > 0 && focusView(family, id).children.length > 0,
-          ),
-    [downTo, family, focus],
-  )
   const edgeWords = (to: string, by: 'up' | 'down') => {
     const more =
       by === 'up'
@@ -467,17 +459,13 @@ function FocusTree({
         : treeChildrenOf(family, to).some((child) => treeChildrenOf(family, child).length > 0)
     return more ? `${first(to)}’s ${by === 'up' ? 'parents' : 'grandchildren'}` : `Back to ${first(to)}`
   }
-  const edge = (to: string | undefined, by: 'up' | 'down', where: string, hidden = false, words?: string) =>
+  const edge = (to: string | undefined, by: 'up' | 'down', where: string, hidden = false) =>
     to &&
     !moved &&
     !hidden && (
-      <button
-        type="button"
-        className={`pill ${styles.more} ${styles.edge} ${styles[where]}`}
-        onClick={() => (words ? onCenter(to) : onStep(by, to))}
-      >
+      <button type="button" className={`pill ${styles.more} ${styles.edge} ${styles[where]}`} onClick={() => onStep(by, to)}>
         <span aria-hidden="true">{by === 'up' ? '▲' : '▼'} </span>
-        <span className={styles.edgeWords}>{words ?? edgeWords(to, by)}</span>
+        <span className={styles.edgeWords}>{edgeWords(to, by)}</span>
         <span className="visually-hidden">: center the tree on {fullName(people.get(to)!)}</span>
       </button>
     )
@@ -1105,7 +1093,7 @@ function FocusTree({
           </div>
         </div>
       </section>
-      {downTo ? edge(downTo, 'down', 'edgeBottom') : edge(nephewsVia, 'down', 'edgeBottom', false, nephewsVia && `${first(nephewsVia)}’s children`)}
+      {edge(downTo, 'down', 'edgeBottom')}
       <div role="group" aria-label="Zoom" className={styles.zoom}>
         <button type="button" aria-label="Zoom out" className={styles.zoomButton} disabled={zoom <= minZoom} onClick={() => zoomBy(-0.1)}>
           −
@@ -1155,6 +1143,7 @@ function Person({
   paused,
   lifted,
   dim,
+  peek,
   buttonRef,
   onHover,
   onCenter,
@@ -1166,6 +1155,7 @@ function Person({
   paused: boolean
   lifted: boolean
   dim: boolean
+  peek?: TreePerson[]
   buttonRef?: Ref<HTMLButtonElement>
   onHover: (on: boolean) => void
   onCenter: () => void
@@ -1202,6 +1192,16 @@ function Person({
           </Link>
         )}
       </div>
+      {peek && (
+        <div aria-hidden="true" data-peek className={styles.peek}>
+          {peek.map((kid) => (
+            <span key={kid.id} className={styles.peekCard}>
+              <Picture mediaID={kid.avatar_media_id} initials={initials(kid)} className={`${styles.avatar} ${styles.peekAvatar}`} />
+              <span className={styles.peekName}>{kid.first_name}</span>
+            </span>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
