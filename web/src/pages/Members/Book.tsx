@@ -309,7 +309,7 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
         return
       }
       d.on = true
-      d.el.setPointerCapture?.(d.id)
+      capture(d.el, d.id)
       // With reduced motion the page doesn't follow the pointer: letting go turns it at once, or not.
       if (!reduced) {
         d.el.style.transition = 'none'
@@ -653,7 +653,7 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
                 return
               }
               tabDrag.current = { nav: event.currentTarget, id: event.pointerId, start: t.i, cur: t.i, y0: event.clientY, moved: false, book }
-              event.currentTarget.setPointerCapture?.(event.pointerId)
+              capture(event.currentTarget, event.pointerId)
               event.preventDefault()
             }}
             onPointerMove={(event) => {
@@ -784,4 +784,13 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
       </div>
     </div>
   )
+}
+
+// Capture throws if the pointer is already gone (lifted before the drag began); the drag still works without it.
+function capture(el: Element, pointerId: number) {
+  try {
+    el.setPointerCapture?.(pointerId)
+  } catch {
+    // Nothing to capture.
+  }
 }
