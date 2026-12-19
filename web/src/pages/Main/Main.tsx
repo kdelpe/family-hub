@@ -339,7 +339,7 @@ function FocusTree({
       paused={paused}
       lifted={hover === id}
       dim={lit !== null && !lit.has(id)}
-      peek={id === peekAt && peekKids.length > 0 ? peekKids.map((kid) => people.get(kid)!) : undefined}
+      peek={id === peekAt && peekKids.length > 0 ? peekKids.map((kid) => ({ person: people.get(kid)!, sub: relations.get(kid) ?? '' })) : undefined}
       buttonRef={id === focus ? focusCard : undefined}
       onHover={(on) => {
         if (quietFocus.current) {
@@ -1179,7 +1179,7 @@ function Person({
   paused: boolean
   lifted: boolean
   dim: boolean
-  peek?: TreePerson[]
+  peek?: { person: TreePerson; sub: string }[]
   buttonRef?: Ref<HTMLButtonElement>
   onHover: (on: boolean) => void
   onCenter: () => void
@@ -1218,10 +1218,11 @@ function Person({
       </div>
       {peek && (
         <div aria-hidden="true" data-peek className={styles.peek}>
-          {peek.map((kid) => (
-            <span key={kid.id} className={styles.peekCard}>
-              <Picture mediaID={kid.avatar_media_id} initials={initials(kid)} className={`${styles.avatar} ${styles.peekAvatar}`} />
-              <span className={styles.peekName}>{kid.first_name}</span>
+          {peek.map(({ person: kid, sub: kidSub }) => (
+            <span key={kid.id} className={`${styles.card} ${styles.peekCard}`}>
+              <Picture mediaID={kid.avatar_media_id} initials={initials(kid)} className={styles.avatar} />
+              <span className={styles.name}>{fullName(kid)}</span>
+              {kidSub && <span className={styles.sub}>{kidSub}</span>}
             </span>
           ))}
         </div>
