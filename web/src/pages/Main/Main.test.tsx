@@ -313,6 +313,7 @@ describe('Main', () => {
     // The grandparents are just above the panel's top, so the arrow shows though their own line ends with them.
     { name: 'up to a parent whose parents have none above them', viewer: 'fritz', next: 'Jean-Robert Pluviose', words: '▲ Jean-Robert’s parents' },
     { name: 'down to the child whose children have children', viewer: 'joseph', next: 'Jean-Robert Pluviose', words: '▼ Jean-Robert’s grandchildren' },
+    { name: 'down to a brother’s children, with none of your own', viewer: 'maya', next: 'Fritz Pluviose', words: '▼ Fritz’s children' },
   ])('has an arrow at the panel’s edge naming the family it goes $name', ({ viewer, next, words }) => {
     renderTree(viewer)
 

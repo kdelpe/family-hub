@@ -448,6 +448,11 @@ function FocusTree({
     backUp ??
     (view.grandparents.find((g) => g.ids.some((id) => treeParentsOf(family, id).length > 0)) ?? view.grandparents[0])?.of
   const downTo = backDown ?? view.grandchildren.find((g) => g.ids.some((id) => treeChildrenOf(family, id).length > 0))?.of
+  // With no children of their own, the way down is through a brother or sister's children (owner's call, 2026-12-19).
+  const nephewsVia =
+    downTo || treeChildrenOf(family, focus).length > 0
+      ? undefined
+      : view.siblings.find((s) => treeChildrenOf(family, s.id).length > 0)?.id
   const edgeWords = (to: string, by: 'up' | 'down') => {
     const more =
       by === 'up'
@@ -455,13 +460,17 @@ function FocusTree({
         : treeChildrenOf(family, to).some((child) => treeChildrenOf(family, child).length > 0)
     return more ? `${first(to)}’s ${by === 'up' ? 'parents' : 'grandchildren'}` : `Back to ${first(to)}`
   }
-  const edge = (to: string | undefined, by: 'up' | 'down', where: string, hidden = false) =>
+  const edge = (to: string | undefined, by: 'up' | 'down', where: string, hidden = false, words?: string) =>
     to &&
     !moved &&
     !hidden && (
-      <button type="button" className={`pill ${styles.more} ${styles.edge} ${styles[where]}`} onClick={() => onStep(by, to)}>
+      <button
+        type="button"
+        className={`pill ${styles.more} ${styles.edge} ${styles[where]}`}
+        onClick={() => (words ? onCenter(to) : onStep(by, to))}
+      >
         <span aria-hidden="true">{by === 'up' ? '▲' : '▼'} </span>
-        <span className={styles.edgeWords}>{edgeWords(to, by)}</span>
+        <span className={styles.edgeWords}>{words ?? edgeWords(to, by)}</span>
         <span className="visually-hidden">: center the tree on {fullName(people.get(to)!)}</span>
       </button>
     )
@@ -1089,7 +1098,7 @@ function FocusTree({
           </div>
         </div>
       </section>
-      {edge(downTo, 'down', 'edgeBottom')}
+      {downTo ? edge(downTo, 'down', 'edgeBottom') : edge(nephewsVia, 'down', 'edgeBottom', false, nephewsVia && `${first(nephewsVia)}’s children`)}
       <div role="group" aria-label="Zoom" className={styles.zoom}>
         <button type="button" aria-label="Zoom out" className={styles.zoomButton} disabled={zoom <= minZoom} onClick={() => zoomBy(-0.1)}>
           −
