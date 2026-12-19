@@ -14,7 +14,7 @@ import { fullNameAndNickname, initials } from '../../lib/names'
 import { useRelations } from '../../lib/useRelations'
 import { useSignedIn } from '../../lib/useSignedIn'
 import { PersonHoverCard } from '../../components/PersonHoverCard/PersonHoverCard'
-import { StoryOfTheWeek } from '../Stories/StoryOfTheWeek'
+import { NoStoryOfTheWeek, StoryOfTheWeek } from '../Stories/StoryOfTheWeek'
 import styles from './HomeHearth.module.css'
 
 // Home (design-notes §4.1): the greeting, the Story of the week, Coming up and New in the tree. On this day waits
@@ -28,7 +28,7 @@ export function HomeHearth({ now = new Date() }: { now?: Date }) {
   const home = useQuery(homeQuery)
   const next = home.data?.birthdays[0]
   const stories = useQuery(publishedStoriesQuery)
-  // Left out when none is featured or the list fails: Home is then as before.
+  // None featured keeps its place empty; only a list that failed leaves it out.
   const featured = stories.data?.find((s) => s.featured)
 
   return (
@@ -46,7 +46,11 @@ export function HomeHearth({ now = new Date() }: { now?: Date }) {
       {/* The cards wait for the stories, so the story doesn't push in among them. */}
       {!stories.isPending && (
         <div className={styles.cards}>
-          {featured && <StoryOfTheWeek story={featured} onHome still={stillAtStart} className={styles.story} />}
+          {featured ? (
+            <StoryOfTheWeek story={featured} onHome still={stillAtStart} className={styles.story} />
+          ) : (
+            stories.isSuccess && <NoStoryOfTheWeek still={stillAtStart} className={styles.story} />
+          )}
           <Card
             id="home-coming-up"
             title="Coming up"

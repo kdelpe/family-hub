@@ -84,10 +84,12 @@ describe('HomeHearth', () => {
     expect(screenOf.queryByText(/JFK/)).not.toBeInTheDocument()
   })
 
-  it('leaves the Story of the week out when none is featured', () => {
+  it('keeps the Story of the week in its place, empty, when none is featured', () => {
     renderHome('p1', nothing, [story(false)])
 
-    expect(screen.queryByRole('region', { name: 'Story of the week' })).not.toBeInTheDocument()
+    const screenOf = within(screen.getByRole('region', { name: 'Story of the week' }))
+    expect(screenOf.getByRole('heading', { name: 'No stories yet' })).toBeInTheDocument()
+    expect(screenOf.queryByRole('link', { name: 'Watch the story' })).not.toBeInTheDocument()
   })
 
   it('greets the viewer by name for the time of day', () => {
