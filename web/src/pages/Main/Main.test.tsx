@@ -313,6 +313,7 @@ describe('Main', () => {
     // The grandparents are just above the panel's top, so the arrow shows though their own line ends with them.
     { name: 'up to a parent whose parents have none above them', viewer: 'fritz', next: 'Jean-Robert Pluviose', words: '▲ Jean-Robert’s parents' },
     { name: 'down to the child whose children have children', viewer: 'joseph', next: 'Jean-Robert Pluviose', words: '▼ Jean-Robert’s grandchildren' },
+    { name: 'down to a brother’s children, with none of your own', viewer: 'maya', next: 'Fritz Pluviose', words: '▼ Fritz’s children' },
   ])('has an arrow at the panel’s edge naming the family it goes $name', ({ viewer, next, words }) => {
     renderTree(viewer)
 
@@ -322,6 +323,21 @@ describe('Main', () => {
     fireEvent.click(button)
 
     expect(screen.getByRole('region', { name: `Family tree centered on ${next}` })).toBeInTheDocument()
+  })
+
+  it('doesn’t offer a brother’s children to someone with a child of their own', () => {
+    const kid = person('kid', 'Kid', 'male')
+    renderTree('maya', { data: { ...tree, persons: [...tree.persons, kid], relationships: [...tree.relationships, parent('maya', 'kid')] } })
+
+    expect(screen.queryByRole('button', { name: arrowTo('Fritz Pluviose') })).not.toBeInTheDocument()
+  })
+
+  it('starts afresh from a brother reached by the down arrow, so ▲ goes to his parent, not back', () => {
+    renderTree('maya')
+
+    fireEvent.click(screen.getByRole('button', { name: arrowTo('Fritz Pluviose') }))
+
+    expect(screen.getByRole('button', { name: arrowTo('Jean-Robert Pluviose') }).textContent).toMatch(/^▲ Jean-Robert’s parents/)
   })
 
   it('walks back down the line the up arrow came by, even with nobody further below', () => {

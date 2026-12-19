@@ -35,7 +35,9 @@ export function focusView(links: FamilyLinks, focus: string): FocusView {
   const parents = fresh(parentsOf(focus))
   const grandparents = parents.map((of) => ({ of, ids: fresh(parentsOf(of)) })).filter((g) => g.ids.length > 0)
   const mine = links.parentsOf(focus)
-  const siblings = fresh(parents.flatMap(childrenOf)).map((id) => ({
+  // Their own children stay in the children row, though a parent of theirs also fosters them.
+  const own = new Set(links.childrenOf(focus))
+  const siblings = fresh(parents.flatMap(childrenOf).filter((id) => !own.has(id))).map((id) => ({
     id,
     half: links.halfSiblings(focus, id),
     foster: ![...links.parentsOf(id)].some((p) => mine.has(p)),

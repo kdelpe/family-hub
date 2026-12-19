@@ -85,6 +85,14 @@ describe('focusView', () => {
 })
 
 describe('focusView loops', () => {
+  it('keeps a child in the children row when a grandparent also fosters them', () => {
+    const fostered = familyLinks({ ...tree, relationships: [...tree.relationships, parent('jeanrobert', 'naika', 'foster')] })
+    const view = focusView(fostered, 'maya')
+
+    expect(view.siblings.map((s) => s.id)).not.toContain('naika')
+    expect(view.children.flatMap((g) => g.ids)).toContain('naika')
+  })
+
   it('shows each person once, where the family loops back on itself', () => {
     // Rose fosters her grandson Leo, and his parents Ana and Ben are half-siblings through Paul.
     const loops = familyLinks({
