@@ -1284,7 +1284,10 @@ function measure(panel: HTMLElement, rows: HTMLElement, view: FocusView, focus: 
   return drawn.map((l) => {
     const f = box(l.from)
     const t = box(l.to)
-    const m = t.top - 12
+    // Into a card inside a couple's frame (great-grandparents to a grandparent), the run goes in the open gap
+    // above the frame, not along its border, so the two sides' lines stay apart (owner's call, 2026-12-19).
+    const frame = l.to.closest<HTMLElement>('[data-unit]')
+    const m = frame && frame !== l.to ? Math.round((f.bottom + box(frame).top) / 2) : t.top - 12
     const dx = t.x - f.x
     if (Math.abs(dx) < 1) {
       return { key: l.key, d: `M${f.x} ${f.bottom} V${t.top}`, delay: delay(l.to) }
