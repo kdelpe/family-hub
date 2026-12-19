@@ -325,6 +325,14 @@ describe('Main', () => {
     expect(screen.getByRole('region', { name: `Family tree centered on ${next}` })).toBeInTheDocument()
   })
 
+  it('starts afresh from a brother reached by the down arrow, so ▲ goes to his parent, not back', () => {
+    renderTree('maya')
+
+    fireEvent.click(screen.getByRole('button', { name: arrowTo('Fritz Pluviose') }))
+
+    expect(screen.getByRole('button', { name: arrowTo('Jean-Robert Pluviose') }).textContent).toMatch(/^▲ Jean-Robert’s parents/)
+  })
+
   it('walks back down the line the up arrow came by, even with nobody further below', () => {
     renderTree('jonas')
 

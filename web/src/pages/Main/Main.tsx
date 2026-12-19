@@ -452,7 +452,7 @@ function FocusTree({
   const nephewsVia =
     downTo || treeChildrenOf(family, focus).length > 0
       ? undefined
-      : view.siblings.find((s) => treeChildrenOf(family, s.id).length > 0)?.id
+      : view.siblings.find((s) => focusView(family, s.id).children.length > 0)?.id
   const edgeWords = (to: string, by: 'up' | 'down') => {
     const more =
       by === 'up'
