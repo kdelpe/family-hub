@@ -1297,15 +1297,19 @@ function measure(panel: HTMLElement, rows: HTMLElement, view: FocusView, focus: 
       f.bottom = box(fromFrame).bottom
     }
     const m = framed ? Math.round((f.bottom + framed.top) / 2) : t.top - 12
+    // Your household sits right under the siblings' run: the line down from the parents ends on it (owner, 2026-12-19).
+    const endsOnRun = l.key === `sib:${focus}` && view.siblings.length > 0
     const dx = t.x - f.x
     if (Math.abs(dx) < 1) {
-      return { key: l.key, d: `M${f.x} ${f.bottom} V${t.top}`, delay: delay(l.to) }
+      return { key: l.key, d: `M${f.x} ${f.bottom} V${endsOnRun ? m : t.top}`, delay: delay(l.to) }
     }
     const r = Math.max(0, Math.min(10, Math.abs(dx) / 2, m - f.bottom, t.top - m))
     const s = Math.sign(dx)
     return {
       key: l.key,
-      d: `M${f.x} ${f.bottom} V${m - r} Q${f.x} ${m} ${f.x + s * r} ${m} H${t.x - s * r} Q${t.x} ${m} ${t.x} ${m + r} V${t.top}`,
+      d: endsOnRun
+        ? `M${f.x} ${f.bottom} V${m - r} Q${f.x} ${m} ${f.x + s * r} ${m} H${t.x}`
+        : `M${f.x} ${f.bottom} V${m - r} Q${f.x} ${m} ${f.x + s * r} ${m} H${t.x - s * r} Q${t.x} ${m} ${t.x} ${m + r} V${t.top}`,
       delay: delay(l.to),
     }
   })
