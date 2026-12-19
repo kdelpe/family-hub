@@ -325,6 +325,13 @@ describe('Main', () => {
     expect(screen.getByRole('region', { name: `Family tree centered on ${next}` })).toBeInTheDocument()
   })
 
+  it('doesn’t offer a brother’s children to someone with a child of their own', () => {
+    const kid = person('kid', 'Kid', 'male')
+    renderTree('maya', { data: { ...tree, persons: [...tree.persons, kid], relationships: [...tree.relationships, parent('maya', 'kid')] } })
+
+    expect(screen.queryByRole('button', { name: arrowTo('Fritz Pluviose') })).not.toBeInTheDocument()
+  })
+
   it('starts afresh from a brother reached by the down arrow, so ▲ goes to his parent, not back', () => {
     renderTree('maya')
 

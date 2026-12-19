@@ -449,10 +449,14 @@ function FocusTree({
     (view.grandparents.find((g) => g.ids.some((id) => treeParentsOf(family, id).length > 0)) ?? view.grandparents[0])?.of
   const downTo = backDown ?? view.grandchildren.find((g) => g.ids.some((id) => treeChildrenOf(family, id).length > 0))?.of
   // With no children of their own, the way down is through a brother or sister's children (owner's call, 2026-12-19).
-  const nephewsVia =
-    downTo || treeChildrenOf(family, focus).length > 0
-      ? undefined
-      : view.siblings.find((s) => focusView(family, s.id).children.length > 0)?.id
+  // A full view only for siblings with children: theirs may sit in another row (fostered by the parents).
+  const nephewsVia = useMemo(
+    () =>
+      downTo || treeChildrenOf(family, focus).length > 0
+        ? undefined
+        : view.siblings.find((s) => treeChildrenOf(family, s.id).length > 0 && focusView(family, s.id).children.length > 0)?.id,
+    [downTo, family, focus, view],
+  )
   const edgeWords = (to: string, by: 'up' | 'down') => {
     const more =
       by === 'up'
