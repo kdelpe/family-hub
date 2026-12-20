@@ -199,8 +199,8 @@ describe('Edit details', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Edit details' }))
     const sheet = screen.getByRole('dialog', { name: 'Edit Nadège’s details' })
 
-    expect(within(sheet).getByLabelText('Maiden or middle name (optional)')).toHaveValue('Monestime')
-    fireEvent.change(within(sheet).getByLabelText('Maiden or middle name (optional)'), { target: { value: 'Monestimé' } })
+    expect(within(sheet).getByLabelText('Maiden or Middle Name (optional)')).toHaveValue('Monestime')
+    fireEvent.change(within(sheet).getByLabelText('Maiden or Middle Name (optional)'), { target: { value: 'Monestimé' } })
     fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
@@ -221,7 +221,7 @@ describe('Edit details', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Edit details' }))
     const sheet = screen.getByRole('dialog', { name: 'Edit Nadège’s details' })
 
-    expect(within(sheet).getByLabelText('Maiden or middle name (optional)')).toHaveValue('Marie')
+    expect(within(sheet).getByLabelText('Maiden or Middle Name (optional)')).toHaveValue('Marie')
     expect(within(sheet).getByLabelText('Birthday')).toHaveValue('1948-02-02')
     expect(within(sheet).getByRole('button', { name: 'Female' })).toHaveAttribute('aria-pressed', 'true')
     fireEvent.change(within(sheet).getByLabelText('Nickname (optional)'), { target: { value: ' Ti Nad ' } })
@@ -240,21 +240,21 @@ describe('Edit details', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Edit details' }))
     const sheet = screen.getByRole('dialog')
 
-    expect(within(sheet).queryByLabelText('Date of death (optional)')).not.toBeInTheDocument()
+    expect(within(sheet).queryByLabelText('Date of Death (optional)')).not.toBeInTheDocument()
     fireEvent.click(within(sheet).getByRole('button', { name: 'Passed away' }))
-    fireEvent.change(within(sheet).getAllByLabelText('How sure')[1]!, { target: { value: 'year' } })
-    fireEvent.change(within(sheet).getByLabelText('Date of death (optional)'), { target: { value: '201' } })
+    fireEvent.change(within(sheet).getAllByLabelText('How Sure')[1]!, { target: { value: 'year' } })
+    fireEvent.change(within(sheet).getByLabelText('Date of Death (optional)'), { target: { value: '201' } })
     expect(within(sheet).getByText('Write the year with four digits, like 1965.')).toBeInTheDocument()
 
-    fireEvent.change(within(sheet).getByLabelText('First name'), { target: { value: '  ' } })
+    fireEvent.change(within(sheet).getByLabelText('First Name'), { target: { value: '  ' } })
     fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }))
 
     expect(within(sheet).getByRole('alert')).toHaveTextContent('Write their first name.')
-    expect(within(sheet).getByLabelText('First name')).toHaveFocus()
+    expect(within(sheet).getByLabelText('First Name')).toHaveFocus()
 
-    fireEvent.change(within(sheet).getByLabelText('First name'), { target: { value: 'Nadège' } })
+    fireEvent.change(within(sheet).getByLabelText('First Name'), { target: { value: 'Nadège' } })
     fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }))
-    expect(within(sheet).getByLabelText('Date of death (optional)')).toHaveFocus()
+    expect(within(sheet).getByLabelText('Date of Death (optional)')).toHaveFocus()
     expect(fetch.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(false)
   })
 
@@ -272,15 +272,15 @@ describe('Edit details', () => {
     const sheet = screen.getByRole('dialog')
 
     fireEvent.click(within(sheet).getByRole('button', { name: 'Passed away' }))
-    fireEvent.change(within(sheet).getAllByLabelText('How sure')[1]!, { target: { value: 'year' } })
-    fireEvent.change(within(sheet).getByLabelText('Date of death (optional)'), { target: { value: '1940' } })
+    fireEvent.change(within(sheet).getAllByLabelText('How Sure')[1]!, { target: { value: 'year' } })
+    fireEvent.change(within(sheet).getByLabelText('Date of Death (optional)'), { target: { value: '1940' } })
     fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }))
 
     expect(within(sheet).getByText('The date of death can’t be before the birthday.')).toBeInTheDocument()
-    expect(within(sheet).getByLabelText('Date of death (optional)')).toHaveFocus()
+    expect(within(sheet).getByLabelText('Date of Death (optional)')).toHaveFocus()
     expect(fetch.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(false)
 
-    fireEvent.change(within(sheet).getByLabelText('Date of death (optional)'), { target: { value: '2019' } })
+    fireEvent.change(within(sheet).getByLabelText('Date of Death (optional)'), { target: { value: '2019' } })
     fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }))
 
     expect(await within(sheet).findByRole('alert')).toHaveTextContent('The nickname is longer than 100 characters.')
@@ -292,7 +292,7 @@ describe('Edit details', () => {
     })
     fireEvent.click(await screen.findByRole('button', { name: 'Edit details' }))
     const sheet = screen.getByRole('dialog')
-    const sure = within(sheet).getAllByLabelText('How sure')[0]!
+    const sure = within(sheet).getAllByLabelText('How Sure')[0]!
 
     fireEvent.change(sure, { target: { value: 'day' } })
     fireEvent.change(sure, { target: { value: 'year' } })
@@ -303,13 +303,13 @@ describe('Edit details', () => {
     expect(fetch.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(false)
   })
 
-  it('keeps a cleared birthday cleared when How sure changes', async () => {
+  it('keeps a cleared birthday cleared when How Sure changes', async () => {
     const fetch = renderPage({ answers: { 'GET /api/persons/nadege': { status: 200, body: rose } } })
     fireEvent.click(await screen.findByRole('button', { name: 'Edit details' }))
     const sheet = screen.getByRole('dialog')
 
     fireEvent.change(within(sheet).getByLabelText('Birthday'), { target: { value: '' } })
-    fireEvent.change(within(sheet).getAllByLabelText('How sure')[0]!, { target: { value: 'year' } })
+    fireEvent.change(within(sheet).getAllByLabelText('How Sure')[0]!, { target: { value: 'year' } })
 
     expect(within(sheet).getByLabelText('Birthday')).toHaveValue('')
     fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }))
@@ -365,7 +365,7 @@ describe('Edit details', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Edit details' }))
     const sheet = screen.getByRole('dialog')
 
-    fireEvent.change(within(sheet).getAllByLabelText('How sure')[0]!, { target: { value: 'month' } })
+    fireEvent.change(within(sheet).getAllByLabelText('How Sure')[0]!, { target: { value: 'month' } })
     expect(within(sheet).getByLabelText('Birthday: month')).toHaveValue('02')
     fireEvent.change(within(sheet).getByLabelText('Birthday: month'), { target: { value: '' } })
     fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }))

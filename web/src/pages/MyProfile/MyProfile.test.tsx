@@ -307,19 +307,19 @@ describe('MyProfile', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Change password' }))
     const savePassword = () => within(screen.getByRole('form', { name: 'Change password' })).getByRole('button', { name: 'Save' })
-    fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'old one here' } })
-    fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'short' } })
+    fireEvent.change(screen.getByLabelText('Current Password'), { target: { value: 'old one here' } })
+    fireEvent.change(screen.getByLabelText('New Password'), { target: { value: 'short' } })
     fireEvent.click(savePassword())
     expect(screen.getByText('Use at least 8 characters.')).toBeInTheDocument()
     expect(sent(fetch, 'POST', '/api/auth/password/change')).toBeUndefined()
 
-    fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'a long new phrase' } })
-    fireEvent.change(screen.getByLabelText('Confirm new password'), { target: { value: 'a long new phrse' } })
+    fireEvent.change(screen.getByLabelText('New Password'), { target: { value: 'a long new phrase' } })
+    fireEvent.change(screen.getByLabelText('Confirm New Password'), { target: { value: 'a long new phrse' } })
     fireEvent.click(savePassword())
     expect(screen.getByText(/The passwords don’t match/)).toBeInTheDocument()
     expect(sent(fetch, 'POST', '/api/auth/password/change')).toBeUndefined()
 
-    fireEvent.change(screen.getByLabelText('Confirm new password'), { target: { value: 'a long new phrase' } })
+    fireEvent.change(screen.getByLabelText('Confirm New Password'), { target: { value: 'a long new phrase' } })
     fireEvent.click(savePassword())
     expect(await screen.findByText('That’s not your current password.')).toBeInTheDocument()
 
@@ -337,12 +337,12 @@ describe('MyProfile', () => {
     const form = () => within(screen.getByRole('form', { name: 'Close my account' }))
 
     fireEvent.click(screen.getByRole('button', { name: 'Close my account' }))
-    expect(screen.getByLabelText('Current password')).toHaveFocus()
+    expect(screen.getByLabelText('Current Password')).toHaveFocus()
     fireEvent.click(form().getByRole('button', { name: 'Close my account' }))
     expect(screen.getByText('Enter your current password.')).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
-    fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'not it' } })
+    fireEvent.change(screen.getByLabelText('Current Password'), { target: { value: 'not it' } })
     fireEvent.click(form().getByRole('button', { name: 'Close my account' }))
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Keep my account' }))
     expect(sent(fetch, 'POST', '/api/auth/account/close')).toBeUndefined()
@@ -376,7 +376,7 @@ describe('MyProfile', () => {
     )
 
     fireEvent.click(screen.getByRole('button', { name: 'Close my account' }))
-    fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'mine' } })
+    fireEvent.change(screen.getByLabelText('Current Password'), { target: { value: 'mine' } })
     fireEvent.click(within(screen.getByRole('form', { name: 'Close my account' })).getByRole('button', { name: 'Close my account' }))
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Yes, close it' }))
     await vi.waitFor(() => expect(sent(fetch, 'POST', '/api/auth/account/close')).toBeDefined())
@@ -399,7 +399,7 @@ describe('MyProfile', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Close my account' }))
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'mine' } })
+    fireEvent.change(screen.getByLabelText('Current Password'), { target: { value: 'mine' } })
     fireEvent.click(within(screen.getByRole('form', { name: 'Close my account' })).getByRole('button', { name: 'Close my account' }))
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Yes, close it' }))
 
@@ -479,9 +479,9 @@ describe('MyProfile', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Edit your name and birthday' }))
     const form = within(screen.getByRole('form', { name: 'Your details' }))
     expect(form.queryByRole('button', { name: 'Add a photo' })).not.toBeInTheDocument()
-    expect(form.getByLabelText('First name')).toHaveValue('Maya')
+    expect(form.getByLabelText('First Name')).toHaveValue('Maya')
     expect(form.getByLabelText('Birthday')).toHaveValue('1978-06-06')
-    fireEvent.change(form.getByLabelText('Last name'), { target: { value: 'Pluviose-Jean ' } })
+    fireEvent.change(form.getByLabelText('Last Name'), { target: { value: 'Pluviose-Jean ' } })
     fireEvent.change(form.getByLabelText('Birthday'), { target: { value: '1978-07-06' } })
     fireEvent.click(form.getByRole('button', { name: 'Save' }))
 
@@ -499,7 +499,7 @@ describe('MyProfile', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit your name and birthday' }))
     const form = within(screen.getByRole('form', { name: 'Your details' }))
-    fireEvent.change(form.getByLabelText(/Maiden or middle name/), { target: { value: ' Rose' } })
+    fireEvent.change(form.getByLabelText(/Maiden or Middle Name/), { target: { value: ' Rose' } })
     fireEvent.change(form.getByLabelText(/Nickname/), { target: { value: 'Mimi' } })
     fireEvent.click(form.getByRole('button', { name: 'Save' }))
 
@@ -508,15 +508,15 @@ describe('MyProfile', () => {
     expect(sent(fetch, 'PATCH', '/api/persons/maya')?.body).toBe(JSON.stringify({ middle_name: 'Rose', nickname: 'Mimi' }))
   })
 
-  it('moves a maiden name on its own into the one Maiden or middle name box', async () => {
+  it('moves a maiden name on its own into the one Maiden or Middle Name box', async () => {
     const typo = { ...maya, maiden_name: 'Monestim' }
     const { fetch } = renderPage({ 'PATCH /api/persons/maya': { status: 200, body: { ...maya, middle_name: 'Monestime' } } }, {}, typo)
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit your name and birthday' }))
     const form = within(screen.getByRole('form', { name: 'Your details' }))
     expect(form.getAllByRole('textbox').map((box) => box.id)).toEqual(['mp-first', 'mp-middle', 'mp-last', 'mp-nickname'])
-    expect(form.getByLabelText(/Maiden or middle name/)).toHaveValue('Monestim')
-    fireEvent.change(form.getByLabelText(/Maiden or middle name/), { target: { value: 'Monestime ' } })
+    expect(form.getByLabelText(/Maiden or Middle Name/)).toHaveValue('Monestim')
+    fireEvent.change(form.getByLabelText(/Maiden or Middle Name/), { target: { value: 'Monestime ' } })
     fireEvent.click(form.getByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(screen.queryByRole('form', { name: 'Your details' })).not.toBeInTheDocument())
@@ -540,7 +540,7 @@ describe('MyProfile', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit your name and birthday' }))
     const form = within(screen.getByRole('form', { name: 'Your details' }))
-    fireEvent.change(form.getByLabelText(/Last name/), { target: { value: 'Monestime' } })
+    fireEvent.change(form.getByLabelText(/Last Name/), { target: { value: 'Monestime' } })
     fireEvent.click(form.getByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(screen.queryByRole('form', { name: 'Your details' })).not.toBeInTheDocument())
@@ -552,7 +552,7 @@ describe('MyProfile', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit your name and birthday' }))
     const form = within(screen.getByRole('form', { name: 'Your details' }))
-    fireEvent.change(form.getByLabelText(/Maiden or middle name/), { target: { value: ' ' } })
+    fireEvent.change(form.getByLabelText(/Maiden or Middle Name/), { target: { value: ' ' } })
     fireEvent.click(form.getByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(screen.queryByRole('form', { name: 'Your details' })).not.toBeInTheDocument())
@@ -564,7 +564,7 @@ describe('MyProfile', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit your name and birthday' }))
     const form = within(screen.getByRole('form', { name: 'Your details' }))
-    expect(form.getByLabelText(/Maiden or middle name/)).toHaveValue('')
+    expect(form.getByLabelText(/Maiden or Middle Name/)).toHaveValue('')
     fireEvent.change(form.getByLabelText(/Nickname/), { target: { value: 'Mimi' } })
     fireEvent.click(form.getByRole('button', { name: 'Save' }))
 
@@ -594,7 +594,7 @@ describe('MyProfile', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Edit your name and birthday' }))
     const form = within(screen.getByRole('form', { name: 'Your details' }))
     act(() => client.setQueryData(personKeys.one('maya'), { ...maya, nickname: 'Mimi' }))
-    fireEvent.change(form.getByLabelText('Last name'), { target: { value: 'Jean' } })
+    fireEvent.change(form.getByLabelText('Last Name'), { target: { value: 'Jean' } })
     fireEvent.click(form.getByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(sent(fetch, 'PATCH', '/api/persons/maya')?.body).toBe(JSON.stringify({ last_name: 'Jean' })))
@@ -623,11 +623,11 @@ describe('MyProfile', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Edit your name and birthday' }))
     const form = within(screen.getByRole('form', { name: 'Your details' }))
     expect(form.getByText('On file: 1978. Pick the full date to change it.')).toBeInTheDocument()
-    fireEvent.change(form.getByLabelText('First name'), { target: { value: '  ' } })
+    fireEvent.change(form.getByLabelText('First Name'), { target: { value: '  ' } })
     fireEvent.click(form.getByRole('button', { name: 'Save' }))
     expect(form.getByText('Enter your first name.')).toBeInTheDocument()
 
-    fireEvent.change(form.getByLabelText('First name'), { target: { value: 'May' } })
+    fireEvent.change(form.getByLabelText('First Name'), { target: { value: 'May' } })
     fireEvent.click(form.getByRole('button', { name: 'Save' }))
     expect(await screen.findByText('May Pluviose')).toBeInTheDocument()
     expect(sent(fetch, 'PATCH', '/api/persons/maya')?.body).toBe(JSON.stringify({ first_name: 'May' }))
@@ -661,7 +661,7 @@ describe('MyProfile', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit your name and birthday' }))
     const form = within(screen.getByRole('form', { name: 'Your details' }))
-    fireEvent.change(form.getByLabelText('First name'), { target: { value: 'May' } })
+    fireEvent.change(form.getByLabelText('First Name'), { target: { value: 'May' } })
     fireEvent.click(form.getByRole('button', { name: 'Save' }))
 
     await screen.findByText('May Pluviose')
@@ -678,7 +678,7 @@ describe('MyProfile', () => {
     const { fetch } = renderPage({}, {}, maya, <Account />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Change password' }))
-    fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'a long new phrase' } })
+    fireEvent.change(screen.getByLabelText('New Password'), { target: { value: 'a long new phrase' } })
     fireEvent.click(within(screen.getByRole('form', { name: 'Change password' })).getByRole('button', { name: 'Save' }))
 
     expect(screen.getByText('Enter your current password.')).toBeInTheDocument()
@@ -693,8 +693,8 @@ describe('MyProfile', () => {
   ])('says so when changing the email meets $name', async ({ answer, alert }) => {
     renderPage({ 'POST /api/auth/email/change': answer }, {}, maya, <Account />)
     fireEvent.click(screen.getByRole('button', { name: 'Change email' }))
-    fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'my password' } })
-    fireEvent.change(screen.getByLabelText('New email'), { target: { value: 'new@example.com' } })
+    fireEvent.change(screen.getByLabelText('Current Password'), { target: { value: 'my password' } })
+    fireEvent.change(screen.getByLabelText('New Email'), { target: { value: 'new@example.com' } })
     fireEvent.click(screen.getByRole('button', { name: 'Send link' }))
 
     expect(await screen.findByText(alert)).toBeInTheDocument()
@@ -704,8 +704,8 @@ describe('MyProfile', () => {
     renderPage({}, {}, maya, <Account />)
     const send = async (to: string) => {
       fireEvent.click(screen.getByRole('button', { name: 'Change email' }))
-      fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'my password' } })
-      fireEvent.change(screen.getByLabelText('New email'), { target: { value: to } })
+      fireEvent.change(screen.getByLabelText('Current Password'), { target: { value: 'my password' } })
+      fireEvent.change(screen.getByLabelText('New Email'), { target: { value: to } })
       fireEvent.click(screen.getByRole('button', { name: 'Send link' }))
     }
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(null, { status: 202 }))))
@@ -723,8 +723,8 @@ describe('MyProfile', () => {
     renderPage({}, {}, maya, <Account />)
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({ error: { code: 'mail_failed', message: 'x' } }), { status: 502 }))))
     fireEvent.click(screen.getByRole('button', { name: 'Change email' }))
-    fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'my password' } })
-    fireEvent.change(screen.getByLabelText('New email'), { target: { value: 'new@example.com' } })
+    fireEvent.change(screen.getByLabelText('Current Password'), { target: { value: 'my password' } })
+    fireEvent.change(screen.getByLabelText('New Email'), { target: { value: 'new@example.com' } })
 
     fireEvent.click(screen.getByRole('button', { name: 'Send link' }))
 
@@ -734,7 +734,7 @@ describe('MyProfile', () => {
   it('moves keyboard focus into a form when it opens, and back to its Change when it closes', () => {
     renderPage({}, {}, maya, <Account />)
     fireEvent.click(screen.getByRole('button', { name: 'Change email' }))
-    expect(screen.getByLabelText('Current password')).toHaveFocus()
+    expect(screen.getByLabelText('Current Password')).toHaveFocus()
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
 
@@ -745,8 +745,8 @@ describe('MyProfile', () => {
     renderPage({}, {}, maya, <Account />)
     vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
     fireEvent.click(screen.getByRole('button', { name: 'Change email' }))
-    fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'my password' } })
-    fireEvent.change(screen.getByLabelText('New email'), { target: { value: 'new@example.com' } })
+    fireEvent.change(screen.getByLabelText('Current Password'), { target: { value: 'my password' } })
+    fireEvent.change(screen.getByLabelText('New Email'), { target: { value: 'new@example.com' } })
     fireEvent.click(screen.getByRole('button', { name: 'Send link' }))
     await screen.findByRole('button', { name: 'Sending…' })
 
@@ -759,7 +759,7 @@ describe('MyProfile', () => {
   it('asks for the current password before sending an email change', () => {
     const { fetch } = renderPage({}, {}, maya, <Account />)
     fireEvent.click(screen.getByRole('button', { name: 'Change email' }))
-    fireEvent.change(screen.getByLabelText('New email'), { target: { value: 'new@example.com' } })
+    fireEvent.change(screen.getByLabelText('New Email'), { target: { value: 'new@example.com' } })
     fireEvent.click(screen.getByRole('button', { name: 'Send link' }))
 
     expect(screen.getByText('Enter your current password.')).toBeInTheDocument()
@@ -776,8 +776,8 @@ describe('MyProfile', () => {
     expect(screen.queryByRole('form', { name: 'Change email' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Change email' }))
     expect(screen.queryByRole('form', { name: 'Change password' })).not.toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'my password' } })
-    fireEvent.change(screen.getByLabelText('New email'), { target: { value: ' New@Example.com ' } })
+    fireEvent.change(screen.getByLabelText('Current Password'), { target: { value: 'my password' } })
+    fireEvent.change(screen.getByLabelText('New Email'), { target: { value: ' New@Example.com ' } })
     fireEvent.click(screen.getByRole('button', { name: 'Send link' }))
 
     await vi.waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('We sent a link to New@Example.com.'))
@@ -873,16 +873,16 @@ describe('MyProfile', () => {
     delete answers['GET /api/me/contact-requests']
     fireEvent.click(screen.getByRole('button', { name: 'Yes, don’t share' }))
     await screen.findByText('Not shared. Darline won’t be told.')
-    fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Darline' } })
+    fireEvent.change(screen.getByLabelText('First Name'), { target: { value: 'Darline' } })
     client.setQueryData(personKeys.one('fritz'), { ...maya, id: 'fritz', first_name: 'Fritz' })
 
     act(() => client.setQueryData(authKeys.me, { id: 'u', email: 'maya@example.com', role: 'member', person_id: 'fritz' }))
 
     expect(await screen.findByText('No requests right now.')).toBeInTheDocument()
     expect(screen.queryByText('Not shared. Darline won’t be told.')).not.toBeInTheDocument()
-    expect(screen.getByLabelText('First name')).toHaveValue('')
-    fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Darline' } })
-    fireEvent.change(screen.getByLabelText('Last name'), { target: { value: 'Monestime' } })
+    expect(screen.getByLabelText('First Name')).toHaveValue('')
+    fireEvent.change(screen.getByLabelText('First Name'), { target: { value: 'Darline' } })
+    fireEvent.change(screen.getByLabelText('Last Name'), { target: { value: 'Monestime' } })
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
     expect(screen.getByLabelText('of (their relative’s name)')).toHaveValue('Fritz Pluviose')
@@ -959,7 +959,7 @@ describe('MyProfile', () => {
       save: async () => {
         fireEvent.click(screen.getByRole('button', { name: 'Edit your name and birthday' }))
         const form = within(screen.getByRole('form', { name: 'Your details' }))
-        fireEvent.change(form.getByLabelText('Last name'), { target: { value: 'Pluviose-Jean' } })
+        fireEvent.change(form.getByLabelText('Last Name'), { target: { value: 'Pluviose-Jean' } })
         fireEvent.click(form.getByRole('button', { name: 'Save' }))
         await screen.findByText('Maya Pluviose-Jean')
       },

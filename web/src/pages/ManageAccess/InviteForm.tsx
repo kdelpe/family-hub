@@ -146,7 +146,7 @@ export function InviteForm({ members, approval }: { members: UseQueryResult<Memb
           <h2 className={styles.stepTitle}>1 · Who are you inviting?</h2>
           <span className={styles.stepHint}>Find them in the tree first so we don’t add them twice.</span>
           <label htmlFor="ma-find" className="visually-hidden">
-            Find a person in the tree
+            Find a Person in the Tree
           </label>
           <input
             id="ma-find"
@@ -221,7 +221,7 @@ export function InviteForm({ members, approval }: { members: UseQueryResult<Memb
         <div className={styles.pair}>
           <div className={styles.step}>
           <h2 className={styles.stepTitle}>
-            <label htmlFor="ma-email">2 · Their email</label>
+            <label htmlFor="ma-email">2 · Their Email</label>
           </h2>
           <input
             id="ma-email"

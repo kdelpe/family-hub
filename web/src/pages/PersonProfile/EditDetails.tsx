@@ -216,7 +216,7 @@ export function EditDetails({ person: shown, onClose }: { person: Person; onClos
                 <div className={styles.grid}>
                   <div className={styles.field}>
                     <label htmlFor="ed-first" className={styles.label}>
-                      First name
+                      First Name
                     </label>
                     <input
                       id="ed-first"
@@ -236,8 +236,8 @@ export function EditDetails({ person: shown, onClose }: { person: Person; onClos
                       </span>
                     )}
                   </div>
-                  {text('ed-middle', 'Maiden or middle name', middle, setMiddle, true)}
-                  {text('ed-last', 'Last name', last, setLast)}
+                  {text('ed-middle', 'Maiden or Middle Name', middle, setMiddle, true)}
+                  {text('ed-last', 'Last Name', last, setLast)}
                   {text('ed-nickname', 'Nickname', nickname, setNickname, true)}
                 </div>
               </Part>
@@ -255,7 +255,7 @@ export function EditDetails({ person: shown, onClose }: { person: Person; onClos
 
               <Part title="Life">
                 <Choices
-                  label="Living or passed away"
+                  label="Living or Passed Away"
                   hideLabel
                   options={[
                     { id: 'living', label: 'Living' },
@@ -266,7 +266,7 @@ export function EditDetails({ person: shown, onClose }: { person: Person; onClos
                 />
                 {deceased && <DateRow
                     id="ed-died"
-                    label="Date of death"
+                    label="Date of Death"
                     optional
                     draft={died}
                     onChange={setDied}
@@ -441,7 +441,7 @@ function DateRow({
       </div>
       <div className={styles.field}>
         <label htmlFor={`${id}-sure`} className={styles.label}>
-          How sure
+          How Sure
         </label>
         <select
           id={`${id}-sure`}

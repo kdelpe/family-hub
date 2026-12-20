@@ -47,7 +47,7 @@ function renderAt(url: string, answer?: { status: number; body?: unknown }, clie
 }
 
 function confirmWith(password: string) {
-  fireEvent.change(screen.getByLabelText('Current password'), { target: { value: password } })
+  fireEvent.change(screen.getByLabelText('Current Password'), { target: { value: password } })
   fireEvent.click(screen.getByRole('button', { name: 'Confirm my new email' }))
 }
 
@@ -221,7 +221,7 @@ describe('ConfirmEmail', () => {
     confirmWith('not it')
 
     expect(await screen.findByRole('alert')).toHaveTextContent('That’s not your current password.')
-    expect(screen.getByLabelText('Current password')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByLabelText('Current Password')).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByRole('button', { name: 'Confirm my new email' })).toBeInTheDocument()
   })
 

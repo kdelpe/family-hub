@@ -186,7 +186,7 @@ function Search({
       onBlur={(event) => !event.currentTarget.contains(event.relatedTarget) && setOpen(false)}
     >
       <label htmlFor="tree-search" className="visually-hidden">
-        Find a relative
+        Find a Relative
       </label>
       <MenuIcon name="search" className={`${styles.toolIcon} ${styles.searchIcon}`} />
       <input

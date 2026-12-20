@@ -160,7 +160,7 @@ function ConfirmLink({ token }: { token: string }) {
             <p className={page.lead}>You’ll be signed out everywhere, and sign in again with this email and your same password.</p>
             <div className={page.field}>
               <label htmlFor="ce-current" className={page.label}>
-                Current password
+                Current Password
               </label>
               <PasswordInput
                 id="ce-current"

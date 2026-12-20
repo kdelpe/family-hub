@@ -115,7 +115,7 @@ describe('Stories', () => {
     vi.stubGlobal('fetch', fetch)
     renderPage()
 
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Search stories' }), { target: { value: ' socks ' } })
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search Stories' }), { target: { value: ' socks ' } })
 
     await waitFor(() => expect(printTitles(listSection())).toEqual(['How we came to Brooklyn']))
     expect(fetch).toHaveBeenCalledWith('/api/stories?q=socks', expect.anything())
@@ -125,7 +125,7 @@ describe('Stories', () => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ stories: [] })))
     renderPage()
 
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Search stories' }), { target: { value: 'zzz' } })
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search Stories' }), { target: { value: 'zzz' } })
 
     expect(await screen.findByText('No stories match “zzz”.')).toBeInTheDocument()
   })

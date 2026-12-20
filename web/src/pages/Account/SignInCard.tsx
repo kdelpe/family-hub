@@ -168,7 +168,7 @@ function PasswordForm({ email, onCancel }: { email: string; onCancel: () => void
       <input type="email" name="username" autoComplete="username" value={email} readOnly hidden />
       <div className={styles.field}>
         <label htmlFor="mp-current" className={styles.label}>
-          Current password
+          Current Password
         </label>
         <PasswordInput
           id="mp-current"
@@ -192,7 +192,7 @@ function PasswordForm({ email, onCancel }: { email: string; onCancel: () => void
       </div>
       <div className={styles.field}>
         <label htmlFor="mp-new" className={styles.label}>
-          New password
+          New Password
         </label>
         <PasswordInput
           id="mp-new"
@@ -215,7 +215,7 @@ function PasswordForm({ email, onCancel }: { email: string; onCancel: () => void
       </div>
       <div className={styles.field}>
         <label htmlFor="mp-confirm" className={styles.label}>
-          Confirm new password
+          Confirm New Password
         </label>
         <PasswordInput
           id="mp-confirm"
@@ -335,7 +335,7 @@ function EmailForm({
       <input type="email" name="username" autoComplete="username" value={email} readOnly hidden />
       <div className={styles.field}>
         <label htmlFor="mp-email-current" className={styles.label}>
-          Current password
+          Current Password
         </label>
         <PasswordInput
           id="mp-email-current"
@@ -358,7 +358,7 @@ function EmailForm({
       </div>
       <div className={styles.field}>
         <label htmlFor="mp-email-new" className={styles.label}>
-          New email
+          New Email
         </label>
         <input
           id="mp-email-new"

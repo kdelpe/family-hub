@@ -52,8 +52,8 @@ function renderPage(answers: Answers, url = '/auth/set-password#t=link-token') {
 }
 
 function choose(password: string, confirm = password) {
-  fireEvent.change(screen.getByLabelText('New password'), { target: { value: password } })
-  fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: confirm } })
+  fireEvent.change(screen.getByLabelText('New Password'), { target: { value: password } })
+  fireEvent.change(screen.getByLabelText('Confirm Password'), { target: { value: confirm } })
 }
 
 afterEach(() => {
@@ -77,19 +77,19 @@ describe('WelcomeInvite', () => {
 
     expect(await screen.findByRole('heading', { name: 'Welcome to the family, Darline' })).toBeInTheDocument()
     expect(screen.getByText(/Choose a password to finish setting up your account for/)).toHaveTextContent(invite.invitee_email)
-    expect(screen.getByLabelText('New password')).toHaveAttribute('type', 'text')
+    expect(screen.getByLabelText('New Password')).toHaveAttribute('type', 'text')
   })
 
   it('takes the token off the address bar once read', async () => {
     const { router } = renderPage({})
 
-    expect(await screen.findByLabelText('New password')).toBeInTheDocument()
+    expect(await screen.findByLabelText('New Password')).toBeInTheDocument()
     expect(router.state.location.hash).toBe('')
   })
 
   it('drops the token on Back, so an earlier entry never uses a later link', async () => {
     const { router } = renderPage({})
-    await screen.findByLabelText('New password')
+    await screen.findByLabelText('New Password')
     await act(() => router.navigate('/auth/set-password#t=new-token'))
     await vi.waitFor(() => expect(router.state.location.hash).toBe(''))
 
@@ -104,7 +104,7 @@ describe('WelcomeInvite', () => {
 
     await act(() => router.navigate('/auth/set-password#t=new-token'))
 
-    expect(await screen.findByLabelText('New password')).toBeInTheDocument()
+    expect(await screen.findByLabelText('New Password')).toBeInTheDocument()
     expect(router.state.location.hash).toBe('')
   })
 
@@ -118,7 +118,7 @@ describe('WelcomeInvite', () => {
 
   it('drops the token when the address changes to one without a link', async () => {
     const { router } = renderPage({})
-    await screen.findByLabelText('New password')
+    await screen.findByLabelText('New Password')
 
     await act(() => router.navigate('/auth/set-password'))
 
@@ -127,7 +127,7 @@ describe('WelcomeInvite', () => {
 
   it('announces a refusal again when the same short password is resubmitted', async () => {
     renderPage({})
-    await screen.findByLabelText('New password')
+    await screen.findByLabelText('New Password')
     choose('kafe')
     fireEvent.click(screen.getByRole('button', { name: 'Save password' }))
     const first = screen.getByRole('alert')
@@ -156,26 +156,26 @@ describe('WelcomeInvite', () => {
     { name: 'a password over the limit', password: 'k'.repeat(129), rule: 'Use at most 128 characters.' },
   ])('refuses $name before asking the server', async ({ password, rule }) => {
     const { fetch } = renderPage({})
-    await screen.findByLabelText('New password')
+    await screen.findByLabelText('New Password')
 
     choose(password)
     fireEvent.click(screen.getByRole('button', { name: 'Save password' }))
 
     expect(screen.getByRole('alert')).toHaveTextContent(rule)
     expect(screen.getByText(rule)).toHaveAttribute('id', 'wi-pw-error')
-    expect(screen.getByLabelText('New password')).toHaveAttribute('aria-describedby', 'wi-pw-error')
+    expect(screen.getByLabelText('New Password')).toHaveAttribute('aria-describedby', 'wi-pw-error')
     expect(fetch).not.toHaveBeenCalledWith('/api/auth/password/reset', expect.anything())
   })
 
   it('shows a password the server refuses under the field', async () => {
     renderPage({ reset: Response.json({ error: { code: 'password_too_common', message: 'x' } }, { status: 400 }) })
-    await screen.findByLabelText('New password')
+    await screen.findByLabelText('New Password')
 
     choose('password123')
     fireEvent.click(screen.getByRole('button', { name: 'Save password' }))
 
     expect(await screen.findByText('That password is too common — try a short phrase.')).toBeInTheDocument()
-    expect(screen.getByLabelText('New password')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByLabelText('New Password')).toHaveAttribute('aria-invalid', 'true')
   })
 
   it.each([
@@ -198,7 +198,7 @@ describe('WelcomeInvite', () => {
       preview: Response.json(preview),
       login: Response.json({ ...user, first_sign_in: firstSignIn || undefined }),
     })
-    await screen.findByLabelText('New password')
+    await screen.findByLabelText('New Password')
     // Left by whoever used this browser before.
     client.setQueryData(['persons', 'nadege'], { cached: true })
     client.setQueryData(authKeys.me, { ...user, id: 'someone-before' })
@@ -226,20 +226,20 @@ describe('WelcomeInvite', () => {
 
   it('asks for the same password twice before saving', async () => {
     const { fetch } = renderPage({})
-    await screen.findByLabelText('New password')
+    await screen.findByLabelText('New Password')
 
     choose('mango tree on rue sainte-anne', 'mango tree on rue sainte-ann')
     fireEvent.click(screen.getByRole('button', { name: 'Save password' }))
 
     expect(screen.getByRole('alert')).toHaveTextContent('The passwords don’t match.')
-    expect(screen.getByLabelText('Confirm password')).toHaveFocus()
-    expect(screen.getByLabelText('Confirm password')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByLabelText('Confirm Password')).toHaveFocus()
+    expect(screen.getByLabelText('Confirm Password')).toHaveAttribute('aria-invalid', 'true')
     expect(fetch).not.toHaveBeenCalledWith('/api/auth/password/reset', expect.anything())
   })
 
   it('explains a link that stopped working while the page was open', async () => {
     renderPage({ reset: invalidToken() })
-    await screen.findByLabelText('New password')
+    await screen.findByLabelText('New Password')
 
     choose('mango tree on rue sainte-anne')
     fireEvent.click(screen.getByRole('button', { name: 'Save password' }))
@@ -251,7 +251,7 @@ describe('WelcomeInvite', () => {
   it('keeps a half-typed password when someone signs in from another tab', async () => {
     const { fetch, client } = renderPage({})
     const stop = followSessionChanges(client)
-    await screen.findByLabelText('New password')
+    await screen.findByLabelText('New Password')
     choose('mango tree on rue sainte-anne')
 
     act(() => {
@@ -259,7 +259,7 @@ describe('WelcomeInvite', () => {
     })
 
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
-    expect(screen.getByLabelText('New password')).toHaveValue('mango tree on rue sainte-anne')
+    expect(screen.getByLabelText('New Password')).toHaveValue('mango tree on rue sainte-anne')
     // The preview endpoint is rate-limited, so the link isn't checked a second time either.
     expect(fetch.mock.calls.filter(([path]) => path === '/api/auth/invite/preview')).toHaveLength(1)
     stop()

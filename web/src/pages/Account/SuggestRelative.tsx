@@ -306,9 +306,9 @@ function SuggestSteps({ personId, yourName }: { personId: string; yourName: stri
           <>
             <h2 className={page.title}>Who should be here?</h2>
             <div className={`${page.field} ${ra.two} ${styles.names}`}>
-              <Field id="sr-first" describedBy={describe('sr-first')} label="First name" value={answers.first} onChange={set('first')} />
-              <Field id="sr-last" describedBy={describe('sr-last')} label="Last name" value={answers.last} onChange={set('last')} />
-              <Field id="sr-middle" label="Maiden or middle name" optional value={answers.middle} onChange={set('middle')} />
+              <Field id="sr-first" describedBy={describe('sr-first')} label="First Name" value={answers.first} onChange={set('first')} />
+              <Field id="sr-last" describedBy={describe('sr-last')} label="Last Name" value={answers.last} onChange={set('last')} />
+              <Field id="sr-middle" label="Maiden or Middle Name" optional value={answers.middle} onChange={set('middle')} />
               <Field id="sr-nickname" label="Nickname" optional value={answers.nickname} onChange={set('nickname')} />
             </div>
           </>
@@ -370,7 +370,7 @@ function SuggestSteps({ personId, yourName }: { personId: string; yourName: stri
         {step === 'email' && (
           <>
             <h2 className={page.title}>Where should we send their invitation?</h2>
-            <Field id="sr-email" describedBy={describe('sr-email')} label="Their email" type="email" value={answers.email} onChange={set('email')} />
+            <Field id="sr-email" describedBy={describe('sr-email')} label="Their Email" type="email" value={answers.email} onChange={set('email')} />
           </>
         )}
 
@@ -380,7 +380,7 @@ function SuggestSteps({ personId, yourName }: { personId: string; yourName: stri
               Anything else? <span className={ra.titleOptional}>(optional)</span>
             </h2>
             <label htmlFor="sr-note" className="visually-hidden">
-              Note for the admins
+              Note for the Admins
             </label>
             <textarea id="sr-note" rows={4} maxLength={maxNoteLength} value={answers.note} onChange={(e) => set('note')(e.target.value)}
               className={`${page.textarea} ${ra.note}`} />

@@ -10,7 +10,7 @@ export function completeName(p: { first_name: string; middle_name: string | null
   return [p.first_name, p.middle_name, maiden, p.last_name].filter(Boolean).join(' ')
 }
 
-// The one Maiden or middle name box: a maiden name on its own shows there, unless it's already the last name.
+// The one Maiden or Middle Name box: a maiden name on its own shows there, unless it's already the last name.
 export const maidenOrMiddle = (p: { middle_name: string | null; maiden_name: string | null; last_name: string | null }) =>
   p.middle_name ?? (same(p.maiden_name, p.last_name) ? null : p.maiden_name)
 

@@ -322,7 +322,7 @@ function Details({ person }: { person: Person }) {
         <div className={styles.nameFields}>
           <div className={styles.field}>
             <label htmlFor="mp-first" className={styles.label}>
-              First name
+              First Name
             </label>
             <input
               id="mp-first"
@@ -343,7 +343,7 @@ function Details({ person }: { person: Person }) {
           </div>
           <div className={styles.field}>
             <label htmlFor="mp-middle" className={styles.label}>
-              Maiden or middle name <span className={styles.optional}>(optional)</span>
+              Maiden or Middle Name <span className={styles.optional}>(optional)</span>
             </label>
             <input
               id="mp-middle"
@@ -357,7 +357,7 @@ function Details({ person }: { person: Person }) {
           </div>
           <div className={styles.field}>
             <label htmlFor="mp-last" className={styles.label}>
-              Last name
+              Last Name
             </label>
             <input
               id="mp-last"
