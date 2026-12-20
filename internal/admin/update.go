@@ -108,8 +108,8 @@ func (s *Users) update(ctx context.Context, in UpdateInput, email string) (Accou
 		}
 		// A login that's set up already signed up; one getting a new email adds it when it signs up again.
 		if in.PersonID != nil && locked.SetUp && !emailChanged {
-			if err := q.AddLoginEmailContact(ctx, in.ID); err != nil {
-				return Account{}, fmt.Errorf("add login email contact: %w", err)
+			if err := auth.AddLoginEmailContact(ctx, q, in.ID, *in.PersonID); err != nil {
+				return Account{}, err
 			}
 		}
 	}
@@ -131,9 +131,8 @@ func (s *Users) update(ctx context.Context, in UpdateInput, email string) (Accou
 			personID = in.PersonID
 		}
 		if personID != nil {
-			err := q.RenameLoginEmailContact(ctx, gen.RenameLoginEmailContactParams{PersonID: *personID, OldEmail: locked.Email, NewEmail: email})
-			if err != nil {
-				return Account{}, fmt.Errorf("rename login email contact: %w", err)
+			if err := auth.RenameLoginEmailContact(ctx, q, *personID, locked.Email, email); err != nil {
+				return Account{}, err
 			}
 		}
 		msg, err := s.invite(ctx, tx, in.ID, email, from)

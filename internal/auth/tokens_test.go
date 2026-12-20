@@ -10,6 +10,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	mailmocks "github.com/kdelpe/family-hub/internal/mail/mocks"
 )
 
 const newPassword = "purple staple orbit"
@@ -331,6 +333,60 @@ func emailContacts(t *testing.T, pool *pgxpool.Pool) []string {
 		return nil
 	}
 	return got
+}
+
+// A contact write holds its person; the automatic ones wait for it rather than write a row it's about to overwrite.
+func TestLoginEmailContactWaitsForAContactWrite(t *testing.T) {
+	tests := []struct {
+		name string
+		run  func(t *testing.T, svc *Service, pool *pgxpool.Pool, userID uuid.UUID) func() error
+		want []string
+	}{
+		{
+			name: "signing up",
+			run: func(t *testing.T, svc *Service, pool *pgxpool.Pool, userID uuid.UUID) func() error {
+				token, err := insertToken(t, pool, userID, purposeInvite)
+				require.NoError(t, err)
+				return func() error {
+					_, err := svc.SetPasswordWithToken(t.Context(), SetPasswordInput{Token: token, Password: newPassword})
+					return err
+				}
+			},
+			want: []string{"test@example.com|hidden"},
+		},
+		{
+			name: "confirming a new email",
+			run: func(t *testing.T, svc *Service, pool *pgxpool.Pool, userID uuid.UUID) func() error {
+				_, err := pool.Exec(t.Context(), `INSERT INTO contact_methods (person_id, kind, value) SELECT person_id, 'email', email FROM users`)
+				require.NoError(t, err)
+				token, _ := requestedChange(t, svc, pool, userID)
+				return func() error {
+					_, err := NewEmailChanges(svc, mailmocks.NewMailer(t), testBaseURL).Confirm(t.Context(), token, testPassword)
+					return err
+				}
+			},
+			want: []string{"new@example.com|hidden"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc, pool, userID := withTestUser(t)
+			linkTestUser(t, pool)
+			attempt := tt.run(t, svc, pool, userID)
+			svc.lockTimeout = 100 * time.Millisecond
+			holder, err := pool.Begin(t.Context())
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = holder.Rollback(context.Background()) })
+			_, err = holder.Exec(t.Context(), `SELECT 1 FROM persons FOR NO KEY UPDATE`)
+			require.NoError(t, err)
+
+			assert.ErrorIs(t, attempt(), ErrBusy)
+			require.NoError(t, holder.Rollback(t.Context()))
+			require.NoError(t, attempt(), "a busy refusal leaves the link usable")
+			assert.Equal(t, tt.want, emailContacts(t, pool))
+		})
+	}
 }
 
 func TestCreateInvite(t *testing.T) {
