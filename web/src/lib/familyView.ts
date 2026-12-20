@@ -22,7 +22,6 @@ export type FocusView = {
 // The generations around one person (architecture §7, design-notes §4.2). Each person appears once, in the
 // first place met, even where the family loops back on itself.
 export function focusView(links: FamilyLinks, focus: string): FocusView {
-  const parentsOf = (id: string) => treeParentsOf(links, id)
   const childrenOf = (id: string) => treeChildrenOf(links, id)
   const shown = new Set<string>()
   const fresh = (ids: string[]) => {
@@ -34,15 +33,16 @@ export function focusView(links: FamilyLinks, focus: string): FocusView {
   shown.add(focus)
   const partners = fresh(couples.filter((p) => !p.ended).map((p) => p.id))
   const formerPartners = fresh(couples.filter((p) => p.ended).map((p) => p.id))
-  const parents = fresh(parentsOf(focus))
-  const grandparents = parents.map((of) => ({ of, ids: fresh(parentsOf(of)) })).filter((g) => g.ids.length > 0)
+  const order = familyOrder(links)
+  const parents = fresh(order.parentsOf(focus))
+  const grandparents = parents.map((of) => ({ of, ids: fresh(order.parentsOf(of)) })).filter((g) => g.ids.length > 0)
   const mine = links.parentsOf(focus)
   // Their own children stay in the children row, though a parent of theirs also fosters them.
   const own = new Set(links.childrenOf(focus))
   // The siblings in their family's order, the focus person in their own place in it, so a card keeps its neighbours
   // when it's centered on (owner, 2026-12-20): those before them sit left of the household, the rest right of it.
   const sibs = new Set(fresh(parents.flatMap(childrenOf).filter((id) => !own.has(id))))
-  const row = siblingRow(links, focus, parents).filter((id) => id === focus || sibs.has(id))
+  const row = order.brood(focus).filter((id) => id === focus || sibs.has(id))
   const siblingsLeft = Math.max(0, row.indexOf(focus))
   const siblings = row
     .filter((id) => id !== focus)
@@ -54,18 +54,104 @@ export function focusView(links: FamilyLinks, focus: string): FocusView {
   const kids = fresh(childrenOf(focus))
   // Claimed in stored order, so who shows a grandchild met twice doesn't hang on the reordering.
   const grandchildren = kids
-    .map((of) => ({ of, ids: inFamilyOrder(links, of, fresh(childrenOf(of))) }))
+    .map((of) => ({ of, ids: order.sort(fresh(childrenOf(of))) }))
     .filter((g) => g.ids.length > 0)
-  const children = childGroups(links, focus, kids)
+  const children = order.groups(focus, kids)
   // Left to right, the families of grandchildren in their parents' order.
   const across = children.flatMap((g) => g.ids)
   grandchildren.sort((x, y) => across.indexOf(x.of) - across.indexOf(y.of))
   return { grandparents, parents, siblings, siblingsLeft, partners, formerPartners, children, grandchildren }
 }
 
-// A parent's children as their view shows them: one group per other family parent, so each marriage shows as its own
-// household. A foster link doesn't split a child from their household, and a foster child sits in the group with no
-// other parent. Each group is in its one family order (groupOrder), whichever parent's view it's in.
+// One order for each set of brothers and sisters (everyone linked through a shared parent), whoever is centered
+// (owner, 2026-12-20): the siblings row, each parent's children row, grandchildren and the parents row all follow it,
+// so nobody changes places as the view moves around the family.
+function familyOrder(links: FamilyLinks) {
+  const broods = new Map<string, string[]>()
+  const brood = (child: string) => {
+    let ids = broods.get(child)
+    if (!ids) {
+      ids = buildBrood(links, child)
+      for (const id of ids) broods.set(id, ids)
+      broods.set(child, ids)
+    }
+    return ids
+  }
+  const sort = (ids: string[]) => (ids.length < 2 ? ids : [...ids].sort((a, b) => brood(a).indexOf(a) - brood(b).indexOf(b)))
+  return {
+    brood,
+    sort,
+    // A parent's children, one group per other parent, the groups and the children in the family's order.
+    groups: (parent: string, ids: string[]) =>
+      storedGroups(links, parent, ids)
+        .map((g) => ({ ...g, ids: sort(g.ids) }))
+        .sort((x, y) => brood(x.ids[0]!).indexOf(x.ids[0]!) - brood(y.ids[0]!).indexOf(y.ids[0]!)),
+    // Parents as the family's first child with the same parents lists them, so brothers and sisters agree.
+    parentsOf: (child: string) => {
+      const mine = [...new Set(treeParentsOf(links, child))]
+      const same = (id: string) => {
+        const theirs = new Set(treeParentsOf(links, id))
+        return theirs.size === mine.length && mine.every((p) => theirs.has(p))
+      }
+      const first = brood(child).find(same) ?? child
+      return [...new Set(treeParentsOf(links, first))]
+    },
+  }
+}
+
+// A parent's children in the order their view shows them.
+export function childrenInOrder(links: FamilyLinks, parent: string) {
+  const order = familyOrder(links)
+  return order.groups(parent, allChildren(links, parent)).flatMap((g) => g.ids)
+}
+
+// The parent with the most children lays out the family first, each next parent (sharing a child with those placed)
+// then slots their other children in beside their brothers and sisters, keeping that parent's own order.
+function buildBrood(links: FamilyLinks, child: string) {
+  const parents = new Set<string>()
+  const kids = new Set([child])
+  const queue = [child]
+  while (queue.length > 0) {
+    for (const p of treeParentsOf(links, queue.pop()!)) {
+      if (parents.has(p)) continue
+      parents.add(p)
+      for (const c of allChildren(links, p)) {
+        if (!kids.has(c)) {
+          kids.add(c)
+          queue.push(c)
+        }
+      }
+    }
+  }
+  const remaining = [...parents].sort(byMostChildren(links))
+  let order: string[] = []
+  while (remaining.length > 0) {
+    const placed = new Set(order)
+    const next = Math.max(0, remaining.findIndex((p) => allChildren(links, p).some((c) => placed.has(c))))
+    const p = remaining.splice(next, 1)[0]!
+    order = mergeInto(order, childGroups(links, p, allChildren(links, p)).flatMap((g) => g.ids))
+  }
+  return order.length > 0 ? order : [child]
+}
+
+// Adds the new ones in `line` beside their neighbours there, keeping the order already set.
+function mergeInto(order: string[], line: string[]) {
+  const out = [...order]
+  const placed = new Set(out)
+  const first = line.findIndex((id) => placed.has(id))
+  if (first < 0) return [...out, ...line.filter((id) => !placed.has(id))]
+  out.splice(out.indexOf(line[first]!), 0, ...line.slice(0, first).filter((id) => !placed.has(id)))
+  let anchor = line[first]!
+  for (const id of line.slice(first + 1)) {
+    if (!out.includes(id)) out.splice(out.indexOf(anchor) + 1, 0, id)
+    anchor = id
+  }
+  return out
+}
+
+// A parent's children as their view would group them: one group per other family parent, so each marriage shows as
+// its own household. A foster link doesn't split a child from their household, and a foster child sits in the group
+// with no other parent. Each group is in its one order (groupOrder), whichever parent's view it's in.
 function childGroups(links: FamilyLinks, parent: string, ids: string[]) {
   return storedGroups(links, parent, ids).map((g) => {
     const order = groupOrder(links, parent, g.with)
@@ -74,7 +160,6 @@ function childGroups(links: FamilyLinks, parent: string, ids: string[]) {
     return { ...g, ids: [...placed, ...g.ids.filter((id) => !placed.includes(id))] }
   })
 }
-
 function storedGroups(links: FamilyLinks, parent: string, ids: string[]) {
   const byOtherParent = new Map<string, string[]>()
   for (const child of ids) {
@@ -122,30 +207,6 @@ function groupOrder(links: FamilyLinks, parent: string, others: string[]) {
   const ids = group.ids
   const hasKids = new Set(ids.filter((id) => treeChildrenOf(links, id).length > 0))
   return atOuterEnds(ids, hasKids, before + ids.length / 2 <= total / 2)
-}
-
-// Children in the order their parent's view shows them.
-function inFamilyOrder(links: FamilyLinks, parent: string, ids: string[]) {
-  const order = childGroups(links, parent, allChildren(links, parent)).flatMap((g) => g.ids)
-  return [...ids].sort((a, b) => order.indexOf(a) - order.indexOf(b))
-}
-
-// Brothers and sisters so that each parent's children keep the order that parent's view shows (owner, 2026-12-20):
-// the focus person's own household in the middle, each parent's groups before it to the left and after it to the
-// right, the parent with the most children nearest. So a half-brother keeps his place whoever is centered.
-function siblingRow(links: FamilyLinks, focus: string, parents: string[]) {
-  const left: string[] = []
-  const middle: string[] = []
-  const right: string[] = []
-  for (const p of [...parents].sort(byMostChildren(links))) {
-    const groups = childGroups(links, p, allChildren(links, p)).map((g) => g.ids)
-    const at = groups.findIndex((ids) => ids.includes(focus))
-    left.unshift(...groups.slice(0, Math.max(0, at)).flat())
-    middle.push(...(groups[at] ?? []))
-    right.push(...groups.slice(at + 1).flat())
-  }
-  const home = new Set(middle)
-  return [...new Set([...left.filter((id) => !home.has(id)), ...middle, ...right.filter((id) => !home.has(id))])]
 }
 
 function atOuterEnds(ids: string[], outer: ReadonlySet<string>, leftFirst: boolean) {

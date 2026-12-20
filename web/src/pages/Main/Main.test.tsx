@@ -338,6 +338,21 @@ describe('Main', () => {
     expect(fritz.querySelector('[data-peek]')).toBeNull()
   })
 
+  it('peeks a brother’s children in the order his own view shows them', () => {
+    // Ana has a child, so in Fritz's view she sits at the outer end, before Jonas though stored after him.
+    const data = {
+      persons: [...tree.persons, person('ana', 'Ana', 'female'), person('bo', 'Bo', 'male')],
+      relationships: [...tree.relationships, parent('fritz', 'ana'), parent('fabienne', 'ana'), parent('ana', 'bo')],
+    }
+    renderTree('maya', { data })
+    const fritz = document.querySelector<HTMLElement>('[data-person="fritz"]')!
+
+    fireEvent.focus(within(fritz).getByRole('button'))
+    const peeked = fritz.querySelector<HTMLElement>('[data-peek]')!.textContent!
+
+    expect(peeked.indexOf('Ana')).toBeLessThan(peeked.indexOf('Jonas'))
+  })
+
   it('hides your own children while a sibling’s children peek, and brings them back after', () => {
     const kid = person('kid', 'Kid', 'male')
     renderTree('maya', { data: { ...tree, persons: [...tree.persons, kid], relationships: [...tree.relationships, parent('maya', 'kid')] } })

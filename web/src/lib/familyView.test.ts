@@ -272,4 +272,43 @@ describe('focusView order', () => {
       expect(only(row(family, focus), shared), focus).toEqual(pats)
     }
   })
+
+  it('lists brothers’ and sisters’ parents, and the grandparents above, the same way for each', () => {
+    // A's parent links were stored Pat then Quinn, B's Quinn then Pat.
+    const family = familyLinks({
+      persons: [],
+      relationships: [parent('pat', 'a'), parent('quinn', 'a'), parent('quinn', 'b'), parent('pat', 'b'), ...parents('pat', 'gp'), ...parents('quinn', 'gq')],
+    })
+    const up = (focus: string) => {
+      const { parents, grandparents } = focusView(family, focus)
+      return { parents, grandparents: grandparents.map((g) => g.of) }
+    }
+
+    expect(up('b')).toEqual(up('a'))
+  })
+
+  it.each([
+    {
+      // Stored as p: x, a; q: y, a; s: x, y. Three families overlapping in a ring.
+      name: 'families overlapping in a ring',
+      relationships: [parent('p', 'x'), parent('s', 'x'), parent('q', 'y'), parent('s', 'y'), parent('p', 'a'), parent('q', 'a')],
+      kids: ['x', 'a', 'y'],
+    },
+    {
+      // Pat's a and b by birth; Quinn fosters b and has c.
+      name: 'a household mixing birth and foster links',
+      relationships: [...parents('a', 'pat'), ...parents('b', 'pat'), parent('quinn', 'b', 'foster'), ...parents('c', 'quinn')],
+      kids: ['a', 'b', 'c'],
+    },
+  ])('keeps brothers and sisters in one order whoever is centered: $name', ({ relationships, kids }) => {
+    const family = familyLinks({ persons: [], relationships })
+    const rows = kids.map((focus) => row(family, focus))
+
+    for (const [i, r] of rows.entries()) {
+      for (const other of rows) {
+        const shared = r.filter((id) => other.includes(id))
+        expect(other.filter((id) => shared.includes(id)), kids[i]).toEqual(shared)
+      }
+    }
+  })
 })

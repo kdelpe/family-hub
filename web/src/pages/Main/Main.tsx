@@ -7,7 +7,7 @@ import { type TreePerson, treeQuery } from '../../api/tree'
 import { PhotoFade } from '../../components/PhotoFade/PhotoFade'
 import { errorMessage } from '../../lib/errorMessage'
 import { familyLinks, type FamilyLinks } from '../../lib/familyLinks'
-import { focusView, type FocusView, treeChildrenOf, treeParentsOf } from '../../lib/familyView'
+import { childrenInOrder, focusView, type FocusView, treeChildrenOf, treeParentsOf } from '../../lib/familyView'
 import { useMotionPaused, useReducedMotion } from '../../lib/motion'
 import { fullName, initials, personMatches } from '../../lib/names'
 import { relationsTo } from '../../lib/relation'
@@ -326,7 +326,7 @@ function FocusTree({
 
   // A brother or sister's children, faded under their card while it's lifted (owner's call, 2026-12-19).
   const peekAt = hover && view.siblings.some((s) => s.id === hover) ? hover : null
-  const peekKids = peekAt ? treeChildrenOf(family, peekAt).filter((id) => people.has(id)) : []
+  const peekKids = peekAt ? childrenInOrder(family, peekAt).filter((id) => people.has(id)) : []
   // The rows below give way while it shows: the peek takes their place (owner's call, 2026-12-19).
   const givesWay = (key: string) => peekKids.length > 0 && /^(kids|down):|^(children|grandchildren)$/.test(key)
   // The sides are the view's (focusView), so the cards stay put however the tree got here (owner, 2026-12-20).
