@@ -338,6 +338,21 @@ describe('Main', () => {
     expect(fritz.querySelector('[data-peek]')).toBeNull()
   })
 
+  it('peeks a brother’s children in the order his own view shows them', () => {
+    // Ana has a child, so in Fritz's view she sits at the outer end, before Jonas though stored after him.
+    const data = {
+      persons: [...tree.persons, person('ana', 'Ana', 'female'), person('bo', 'Bo', 'male')],
+      relationships: [...tree.relationships, parent('fritz', 'ana'), parent('fabienne', 'ana'), parent('ana', 'bo')],
+    }
+    renderTree('maya', { data })
+    const fritz = document.querySelector<HTMLElement>('[data-person="fritz"]')!
+
+    fireEvent.focus(within(fritz).getByRole('button'))
+    const peeked = fritz.querySelector<HTMLElement>('[data-peek]')!.textContent!
+
+    expect(peeked.indexOf('Ana')).toBeLessThan(peeked.indexOf('Jonas'))
+  })
+
   it('hides your own children while a sibling’s children peek, and brings them back after', () => {
     const kid = person('kid', 'Kid', 'male')
     renderTree('maya', { data: { ...tree, persons: [...tree.persons, kid], relationships: [...tree.relationships, parent('maya', 'kid')] } })
@@ -929,6 +944,62 @@ describe('Main', () => {
     // A partner shares the household: no green, so nobody fades.
     fireEvent.pointerEnter(personOf('Fabienne'), { pointerType: 'mouse' })
     expect(dimmed()).toEqual([])
+  })
+
+  describe('cards staying put', () => {
+    // Jhonny and Gerda's Kervens, Roody and Cindy, then Jhonny and Lise's Ti-Jo; Roody has a son.
+    const brood = {
+      persons: [
+        ...['Jhonny', 'Gerda', 'Lise', 'Kervens', 'Roody', 'Cindy', 'Ti-Jo'].map((name) => person(name.toLowerCase(), name, 'male')),
+        person('roodyjr', 'Roody Jr', 'male'),
+      ],
+      relationships: [
+        ...['kervens', 'roody', 'cindy'].flatMap((kid) => [parent('jhonny', kid), parent('gerda', kid)]),
+        parent('jhonny', 'ti-jo'),
+        parent('lise', 'ti-jo'),
+        parent('roody', 'roodyjr'),
+      ],
+    }
+    const kids = ['kervens', 'roody', 'cindy', 'ti-jo']
+    // Each person shows once, so the page's order of the four is their row's.
+    const order = () => [...document.querySelectorAll<HTMLElement>('[data-person]')].map((el) => el.dataset.person!).filter((id) => kids.includes(id))
+    const liftAndCenter = (name: string) => {
+      fireEvent.pointerEnter(personOf(name), { pointerType: 'mouse' })
+      fireEvent.click(cardOf(name))
+    }
+
+    it('keeps the family’s row order from the parent’s view, whoever in it is centered on, and on a second click', () => {
+      renderTree('jhonny', { data: brood })
+      // Roody, who has a child, at the left end; Ti-Jo with his mother apart.
+      const family = ['roody', 'kervens', 'cindy', 'ti-jo']
+      expect(order()).toEqual(family)
+
+      for (const name of ['Cindy', 'Cindy', 'Roody', 'Ti-Jo', 'Kervens', 'Ti-Jo']) {
+        liftAndCenter(name)
+        expect(order(), name).toEqual(family)
+      }
+    })
+
+    it('puts a child with children at their group’s end, their family under them, the line dropping beside their card', () => {
+      // Jhonny's children with Gerda in one 670px frame from 0, the cards 230px apart; Roody's children 210px wide.
+      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+        return this.matches('[data-card]') ? 190 : this.matches('[data-unit="children-0"]') ? 670 : this.matches('[data-unit="down-roody"]') ? 210 : 0
+      })
+      vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (this: HTMLElement) {
+        const person = this.closest<HTMLElement>('[data-person]')
+        if (this.matches('[data-card]') && person?.closest('[data-unit="children-0"]')) {
+          return 10 + [...person.parentElement!.children].indexOf(person) * 230
+        }
+        return this.matches('[data-unit="down-roody"]') ? parseInt(this.style.left || '0') : 0
+      })
+      renderTree('jhonny', { data: brood })
+
+      const withGerda = document.querySelector<HTMLElement>('[data-unit="children-0"]')!
+      expect([...withGerda.querySelectorAll<HTMLElement>('[data-person]')].map((el) => el.dataset.person)).toEqual(['roody', 'kervens', 'cindy'])
+      // Out of the frame's left side by Roody, 80px, and straight down onto his family, centered under that.
+      expect(document.querySelector<HTMLElement>('[data-unit="down-roody"]')!.style.left).toBe('-185px')
+      expect(document.querySelector('[data-line="down:roody"]')!.getAttribute('d')).toMatch(/^M0 \S+ H-70 Q-80 \S+ -80 \S+ V\S+$/)
+    })
   })
 
   describe('flying the cards to their new places', () => {
