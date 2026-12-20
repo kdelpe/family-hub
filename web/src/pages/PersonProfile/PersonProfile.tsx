@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, Navigate, useParams } from 'react-router'
 
 import { ApiError } from '../../api/client'
 import { type Contact, type ContactMethod, contactsQuery, isRequestable, requestKinds } from '../../api/contacts'
@@ -59,6 +59,12 @@ export function PersonProfile() {
       </span>
     </div>
   )
+
+  // A member's own page is My profile, where they can edit it (owner, 2026-12-20). An admin keeps this one: its
+  // Family card is where they add their own relatives.
+  if (viewerId === id && !isAdmin) {
+    return <Navigate to="/profile" replace />
+  }
 
   const notFound = person.error instanceof ApiError && person.error.status === 404
   // A failed refresh keeps the page shown, unless they were taken off the tree.

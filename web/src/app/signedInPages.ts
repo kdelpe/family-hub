@@ -10,6 +10,8 @@ export const menuPages: MenuPage[] = [
   { path: '/members', label: 'Members', icon: 'book' },
   { path: '/events', label: 'Events', icon: 'calendar' },
   { path: '/stories', label: 'Stories', icon: 'mic' },
+  // Also in the account panel; here too, since it's the page people come back to (owner, 2026-12-20).
+  { path: '/profile', label: 'Profile', icon: 'person' },
 ]
 
 export const adminPages: MenuPage[] = [{ path: '/admin/members', label: 'Members & invites', icon: 'key' }]
