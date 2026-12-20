@@ -311,8 +311,11 @@ function Details({ person }: { person: Person }) {
       <Dialog.Root open={editing} onOpenChange={(next) => (next ? open() : close())}>
         <Who person={person} onEdit={open} onPhoto={() => setPhoto(true)} nickname>
           <Dialog.Trigger asChild>
-            <button type="button" aria-label="Edit your name and birthday" className={styles.edit}>
-              Edit
+            <button type="button" className={`pill ${styles.editInfo}`}>
+              <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24">
+                <path d="M4 20h4L19 9l-4-4L4 16z M13.5 6.5l4 4" />
+              </svg>
+              Edit info
             </button>
           </Dialog.Trigger>
         </Who>

@@ -128,7 +128,10 @@ function WhoWithEdit({ person }: { person: Person }) {
         photoLabel={`Change ${person.first_name}’s photo`}
         nickname
       >
-        <button ref={editButton} type="button" onClick={() => setEditing(true)} className={myProfile.edit}>
+        <button ref={editButton} type="button" onClick={() => setEditing(true)} className={`pill ${myProfile.editInfo}`}>
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24">
+            <path d="M4 20h4L19 9l-4-4L4 16z M13.5 6.5l4 4" />
+          </svg>
           Edit details
         </button>
       </Who>
