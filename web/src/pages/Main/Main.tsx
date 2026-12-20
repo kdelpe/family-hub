@@ -1322,19 +1322,29 @@ function sideExit(card: HTMLElement, stage: HTMLElement) {
   return { edge, x: edge + side * sideStep, y: Math.round((c.top + c.bottom) / 2), side }
 }
 
-// A lone grandchildren group sits right under its parent (or its side exit), so the line drops straight down (owner,
-// 2026-12-19).
-// Shifted with a relative left, which keeps its size and, unlike a transform, counts in offsetLeft for the lines.
+// The tree widens downward from the household (owner, 2026-12-19): the children's row is centered under the household,
+// and the grandchildren under their parent (a lone group, under its side exit) or under the children's row. Shifted
+// with a relative left, which keeps sizes and, unlike a transform, counts in offsetLeft for the lines.
 function underParent(stage: HTMLElement, rows: HTMLElement, view: FocusView) {
+  const rowOf = (unit: string) => rows.querySelector<HTMLElement>(`[data-unit="${unit}"]`)?.parentElement ?? null
+  const kids = view.children.length > 0 ? rowOf('children-0') : null
+  const grandkids = view.grandchildren.length > 0 ? rowOf(`down-${view.grandchildren[0]!.of}`) : null
   const lone = view.grandchildren.length === 1 ? view.grandchildren[0]! : null
-  const group = lone && rows.querySelector<HTMLElement>(`[data-unit="down-${lone.of}"]`)
-  const parent = lone && rows.querySelector<HTMLElement>(`[data-person="${lone.of}"] [data-card]`)
-  if (!group || !parent) {
-    return
+  const loneGroup = lone && rows.querySelector<HTMLElement>(`[data-unit="down-${lone.of}"]`)
+  for (const el of [kids, grandkids, loneGroup]) {
+    if (el) el.style.left = ''
   }
-  group.style.left = ''
-  const under = sideExit(parent, stage)?.x ?? offsetBox(parent, stage).x
-  group.style.left = `${Math.round(under - offsetBox(group, stage).x)}px`
+  const household = rows.querySelector<HTMLElement>('[data-unit="household"]')
+  const shift = (el: HTMLElement | null, to: number | undefined) => {
+    if (el && to !== undefined) el.style.left = `${Math.round(to - offsetBox(el, stage).x)}px`
+  }
+  shift(kids, household ? offsetBox(household, stage).x : undefined)
+  const parent = lone && rows.querySelector<HTMLElement>(`[data-person="${lone.of}"] [data-card]`)
+  if (loneGroup && parent) {
+    shift(loneGroup, sideExit(parent, stage)?.x ?? offsetBox(parent, stage).x)
+  } else {
+    shift(grandkids, kids ? offsetBox(kids, stage).x : undefined)
+  }
 }
 
 // Lines from each set of parents down to their children (owner's call, replacing the mockup's watermark tree).
@@ -1396,8 +1406,9 @@ function measure(panel: HTMLElement, rows: HTMLElement, view: FocusView, focus: 
     }
     const m = framed ? Math.round((f.bottom + framed.top) / 2) : t.top - 12
     // Your household sits right under the siblings' run: the line down from the parents ends on it (owner, 2026-12-19).
-    const endsOnRun = l.key === `sib:${focus}` && view.siblings.length > 0
     const dx = t.x - f.x
+    // Off to one side of the parents (siblings all on the other side), it gets a drop like each sibling's.
+    const endsOnRun = l.key === `sib:${focus}` && view.siblings.length > 0 && Math.abs(dx) < 1
     if (Math.abs(dx) < 1) {
       return { key: l.key, d: `M${f.x} ${f.bottom} V${endsOnRun ? m : t.top}`, delay: delay(l.to) }
     }
