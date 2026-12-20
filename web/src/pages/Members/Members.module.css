@@ -911,10 +911,12 @@
 }
 
 .portrait {
+  /* Bigger now the pages hold less (owner, 2026-12-19): 112px on the shortest page, up to 160px on a tall one. */
+  --portrait: clamp(112px, calc(var(--page-h) * 0.24), 160px);
   position: relative;
   overflow: hidden;
-  width: 96px;
-  height: 96px;
+  width: var(--portrait);
+  height: var(--portrait);
   flex: none;
   border-radius: 50%;
   background: var(--avatar);
@@ -925,7 +927,7 @@
   align-items: center;
   justify-content: center;
   font-family: var(--font-serif);
-  font-size: 31px;
+  font-size: calc(var(--portrait) * 0.32);
   color: var(--text);
 }
 
