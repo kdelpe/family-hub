@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Tree, TreeRelationship } from '../api/tree'
-import { familyLinks } from './familyLinks'
+import { type FamilyLinks, familyLinks } from './familyLinks'
 import { focusView } from './familyView'
 
 let n = 0
@@ -54,6 +54,7 @@ describe('focusView', () => {
         { id: 'fritz', half: false, foster: false },
         { id: 'sabine', half: true, foster: false },
       ],
+      siblingsLeft: 0,
       partners: ['stanley'],
       formerPartners: [],
       children: [
@@ -137,5 +138,88 @@ describe('focusView loops', () => {
       { with: [], ids: ['lise'] },
     ])
     expect(focusView(fostering, 'maya').siblings).toEqual([{ id: 'odette', half: false, foster: true }])
+  })
+})
+
+describe('focusView order', () => {
+  // Pat's children with Ann, then with Bea, each listed as stored; the ones named in `parents` have a child of their own.
+  const household = (groups: string[][], parents: string[]) =>
+    familyLinks({
+      persons: [],
+      relationships: [
+        ...groups.flatMap((kids, i) => kids.flatMap((kid) => [parent('pat', kid), parent(['ann', 'bea'][i]!, kid)])),
+        ...parents.map((kid) => parent(kid, `${kid}-child`)),
+      ],
+    })
+
+  it.each([
+    { name: 'none with children', groups: [['k1', 'k2', 'k3']], parents: [], want: [['k1', 'k2', 'k3']] },
+    { name: 'one in the middle of a lone group, to the left end', groups: [['k1', 'k2', 'k3']], parents: ['k2'], want: [['k2', 'k1', 'k3']] },
+    {
+      name: 'one in the middle of each of two groups, to their outer ends',
+      groups: [['a1', 'a2', 'a3'], ['b1', 'b2', 'b3']],
+      parents: ['a2', 'b2'],
+      want: [['a2', 'a1', 'a3'], ['b1', 'b3', 'b2']],
+    },
+    { name: 'two, one at each end, the earlier left', groups: [['k1', 'k2', 'k3', 'k4']], parents: ['k3', 'k2'], want: [['k2', 'k1', 'k4', 'k3']] },
+    {
+      name: 'three in a left group, the third next to the left end',
+      groups: [['k1', 'k2', 'k3', 'k4', 'k5'], ['b1']],
+      parents: ['k2', 'k3', 'k4'],
+      want: [['k2', 'k3', 'k1', 'k5', 'k4'], ['b1']],
+    },
+    {
+      name: 'three in a right group, the third next to the right end',
+      groups: [['a1'], ['k1', 'k2', 'k3', 'k4', 'k5']],
+      parents: ['k2', 'k3', 'k4'],
+      want: [['a1'], ['k2', 'k1', 'k5', 'k3', 'k4']],
+    },
+  ])('puts children with children at their group’s outer ends: $name', ({ groups, parents, want }) => {
+    const view = focusView(household(groups, parents), 'pat')
+
+    expect(view.children.map((g) => g.ids)).toEqual(want)
+    expect(view.grandchildren.map((g) => g.of)).toEqual(want.flat().filter((id) => parents.includes(id)))
+  })
+
+  it('lays out the same view however often it’s asked for', () => {
+    const family = household([['a1', 'a2', 'a3'], ['b1', 'b2', 'b3']], ['a2', 'b2'])
+
+    expect(focusView(family, 'pat')).toEqual(focusView(family, 'pat'))
+  })
+
+  // Siblings each centered on, and the parent: the family's row the same from every view.
+  const row = (family: FamilyLinks, focus: string) => {
+    const { siblings, siblingsLeft } = focusView(family, focus)
+    const ids = siblings.map((s) => s.id)
+    return [...ids.slice(0, siblingsLeft), focus, ...ids.slice(siblingsLeft)]
+  }
+
+  it.each([
+    {
+      // Kervens, Esther and Jonas; Esther has a child, so she's at the left end.
+      name: 'Esther, the only one with a child, at the left end',
+      parent: 'fritz',
+      relationships: [...['kervens', 'esther', 'jonas'].flatMap((kid) => parents(kid, 'fritz', 'fabienne')), ...parents('lise', 'esther')],
+      want: ['esther', 'kervens', 'jonas'],
+    },
+    {
+      // Kervens, Roody and Cindy, then their half-brother Ti-Jo; Roody has a child. Jhonny has the most children, so
+      // the row is his view's, whoever's centered.
+      name: 'a half-brother in his own group',
+      parent: 'jhonny',
+      relationships: [
+        ...['kervens', 'roody', 'cindy'].flatMap((kid) => parents(kid, 'jhonny', 'gerda')),
+        ...parents('tijo', 'lise', 'jhonny'),
+        ...parents('roodyjr', 'roody'),
+      ],
+      want: ['roody', 'kervens', 'cindy', 'tijo'],
+    },
+  ])('keeps the family’s order whoever in it is centered on: $name', ({ parent, relationships, want }) => {
+    const family = familyLinks({ persons: [], relationships })
+
+    expect(focusView(family, parent).children.flatMap((g) => g.ids)).toEqual(want)
+    for (const focus of want) {
+      expect(row(family, focus), focus).toEqual(want)
+    }
   })
 })

@@ -329,22 +329,11 @@ function FocusTree({
   const peekKids = peekAt ? treeChildrenOf(family, peekAt).filter((id) => people.has(id)) : []
   // The rows below give way while it shows: the peek takes their place (owner's call, 2026-12-19).
   const givesWay = (key: string) => peekKids.length > 0 && /^(kids|down):|^(children|grandchildren)$/.test(key)
-  const peekOnLeft = (id: string) => {
-    const was = from?.get(id)
-    const focusWas = from?.get(focus)
-    return focusWas && was ? was.left < focusWas.left : view.siblings.findIndex((s) => s.id === id) < Math.ceil(view.siblings.length / 2)
-  }
+  // The sides are the view's (focusView), so the cards stay put however the tree got here (owner, 2026-12-20).
+  const siblingAt = (id: string) => view.siblings.findIndex((s) => s.id === id)
+  const peekOnLeft = (id: string) => siblingAt(id) < view.siblingsLeft
   // An inner sibling's peek steps out toward the next card: only into the middle of that gap.
-  const peekTight = (id: string) => {
-    const left = peekOnLeft(id)
-    const was = from?.get(id)?.left
-    const same = view.siblings.filter((s) => s.id !== id && peekOnLeft(s.id) === left)
-    if (was === undefined) {
-      const i = view.siblings.findIndex((s) => s.id === id)
-      return same.some((s) => (view.siblings.indexOf(s) < i) === left)
-    }
-    return same.some((s) => ((from?.get(s.id)?.left ?? 0) < was) === left)
-  }
+  const peekTight = (id: string) => (peekOnLeft(id) ? siblingAt(id) > 0 : siblingAt(id) < view.siblings.length - 1)
   const card = (id: string, { sub, former }: { sub?: string; former?: boolean } = {}) => (
     <Person
       key={id}
@@ -394,18 +383,6 @@ function FocusTree({
             : null
     return card(id, { sub: word ? (rel ? `${rel} · ${word}` : word[0]!.toUpperCase() + word.slice(1)) : rel })
   })
-  // Centered on from another view, siblings keep the side of the new focus they were on, so the tree doesn't swap
-  // places and the view can just travel there (owner, 2026-12-19); otherwise half go each side.
-  const focusWas = from?.get(focus)
-  const onLeft = view.siblings.map(({ id }, i) => {
-    const was = from?.get(id)
-    return focusWas && was ? was.left < focusWas.left : i < Math.ceil(view.siblings.length / 2)
-  })
-  const byWas = (a: number, b: number) => (from?.get(view.siblings[a]!.id)?.left ?? 0) - (from?.get(view.siblings[b]!.id)?.left ?? 0)
-  const sides = view.siblings.map((_, i) => i)
-  const leftSide = sides.filter((i) => onLeft[i]).sort(byWas)
-  const rightSide = sides.filter((i) => !onLeft[i]).sort(byWas)
-
   // Top to bottom, the order the generations arrive in; a generation with nobody in it is left out.
   const generations: { key: string; label: string; ids: string[]; body: ReactNode }[] = []
   if (view.grandparents.length > 0) {
@@ -434,14 +411,14 @@ function FocusTree({
     ids: [focus, ...view.partners, ...view.formerPartners, ...view.siblings.map((x) => x.id)],
     body: (
       <>
-        {leftSide.map((i) => siblings[i])}
+        {siblings.slice(0, view.siblingsLeft)}
         <Group unit="household">
           {card(focus)}
           {view.partners.map((id) => card(id))}
           {/* The dashed outline marks a former partner; the words stay the viewer's relation where there is one. */}
           {view.formerPartners.map((id) => card(id, { former: true, sub: relations.get(id) ?? 'Former partner' }))}
         </Group>
-        {rightSide.map((i) => siblings[i])}
+        {siblings.slice(view.siblingsLeft)}
       </>
     ),
   })
@@ -1336,17 +1313,20 @@ function offsetBox(el: HTMLElement, panel: HTMLElement) {
   return { x: x + el.offsetWidth / 2, top: y, bottom: y + el.offsetHeight }
 }
 
-// A line from someone sharing a frame (Naïka beside her brother) leaves by the frame's nearer side, level with their
-// card, so their children can't read as the pair's (owner, 2026-12-19). Null when they're alone in the frame.
+// A line from someone sharing a frame (Naïka beside her brother) leaves by the frame's side, level with their card, so
+// their children can't read as the pair's (owner, 2026-12-19). Only from a card at the frame's end, which a parent
+// sits at (focusView): from one between, the side would be a sibling's, so it drops from the card. Null then, and
+// when they're alone in the frame.
 const sideStep = 80
 function sideExit(card: HTMLElement, stage: HTMLElement) {
   const frame = card.closest<HTMLElement>('[data-unit]')
-  if (!frame || frame.querySelectorAll('[data-card]').length < 2) {
+  const cards = frame ? [...frame.querySelectorAll('[data-card]')] : []
+  const side = cards.length < 2 ? 0 : card === cards[0] ? -1 : card === cards.at(-1) ? 1 : 0
+  if (!frame || side === 0) {
     return null
   }
   const c = offsetBox(card, stage)
   const f = offsetBox(frame, stage)
-  const side = c.x < f.x ? -1 : 1
   const edge = f.x + (side * frame.offsetWidth) / 2
   // Never past the middle of the gap to the next family, or the drop would cross its frame.
   const next = (side < 0 ? frame.previousElementSibling : frame.nextElementSibling) as HTMLElement | null
@@ -1355,27 +1335,49 @@ function sideExit(card: HTMLElement, stage: HTMLElement) {
 }
 
 // The tree widens downward from the household (owner, 2026-12-19): the children's row is centered under the household,
-// and the grandchildren under their parent (a lone group, under its side exit) or under the children's row. Shifted
-// with a relative left, which keeps sizes and, unlike a transform, counts in offsetLeft for the lines.
+// and each family of grandchildren under the line down from their parent, so it drops straight. Where two would
+// overlap, they're pushed apart evenly, no closer than the row lays them out. Shifted with a relative left, which keeps
+// sizes and, unlike a transform, counts in offsetLeft for the lines.
 function underParent(stage: HTMLElement, rows: HTMLElement, view: FocusView) {
-  const rowOf = (unit: string) => rows.querySelector<HTMLElement>(`[data-unit="${unit}"]`)?.parentElement ?? null
-  const kids = view.children.length > 0 ? rowOf('children-0') : null
-  const grandkids = view.grandchildren.length > 0 ? rowOf(`down-${view.grandchildren[0]!.of}`) : null
-  const lone = view.grandchildren.length === 1 ? view.grandchildren[0]! : null
-  const loneGroup = lone && rows.querySelector<HTMLElement>(`[data-unit="down-${lone.of}"]`)
-  for (const el of [kids, grandkids, loneGroup]) {
+  const kids = view.children.length > 0 ? rows.querySelector<HTMLElement>('[data-unit="children-0"]')?.parentElement : null
+  const families = view.grandchildren.flatMap((g) => {
+    const el = rows.querySelector<HTMLElement>(`[data-unit="down-${g.of}"]`)
+    const parent = rows.querySelector<HTMLElement>(`[data-person="${g.of}"] [data-card]`)
+    return el && parent ? [{ el, parent }] : []
+  })
+  for (const el of [kids, ...families.map((f) => f.el)]) {
     if (el) el.style.left = ''
   }
   const household = rows.querySelector<HTMLElement>('[data-unit="household"]')
-  const shift = (el: HTMLElement | null, to: number | undefined) => {
-    if (el && to !== undefined) el.style.left = `${Math.round(to - offsetBox(el, stage).x)}px`
+  if (kids && household) {
+    kids.style.left = `${Math.round(offsetBox(household, stage).x - offsetBox(kids, stage).x)}px`
   }
-  shift(kids, household ? offsetBox(household, stage).x : undefined)
-  const parent = lone && rows.querySelector<HTMLElement>(`[data-person="${lone.of}"] [data-card]`)
-  if (loneGroup && parent) {
-    shift(loneGroup, sideExit(parent, stage)?.x ?? offsetBox(parent, stage).x)
-  } else {
-    shift(grandkids, kids ? offsetBox(kids, stage).x : undefined)
+  // Left to right, each family joins the cluster before it while they'd overlap; a cluster sits where its members'
+  // wishes average out.
+  const laidOut = families.map((f) => offsetBox(f.el, stage).x)
+  const clusters: { first: number; offsets: number[]; wants: number[]; x: number }[] = []
+  families.forEach((f, i) => {
+    const want = sideExit(f.parent, stage)?.x ?? offsetBox(f.parent, stage).x
+    let cluster = { first: i, offsets: [0], wants: [want], x: want }
+    for (let prev = clusters.at(-1); prev; prev = clusters.at(-1)) {
+      const last = prev.first + prev.offsets.length - 1
+      const apart = laidOut[cluster.first]! - laidOut[last]!
+      if (cluster.x - (prev.x + prev.offsets.at(-1)!) >= apart) {
+        break
+      }
+      clusters.pop()
+      const from = prev.offsets.at(-1)! + apart
+      const offsets = [...prev.offsets, ...cluster.offsets.map((o) => o + from)]
+      const wants = [...prev.wants, ...cluster.wants]
+      cluster = { first: prev.first, offsets, wants, x: wants.reduce((sum, w, j) => sum + w - offsets[j]!, 0) / wants.length }
+    }
+    clusters.push(cluster)
+  })
+  for (const c of clusters) {
+    c.offsets.forEach((o, j) => {
+      const i = c.first + j
+      families[i]!.el.style.left = `${Math.round(c.x + o - laidOut[i]!)}px`
+    })
   }
 }
 
@@ -1444,7 +1446,9 @@ function measure(panel: HTMLElement, rows: HTMLElement, view: FocusView, focus: 
     const dx = t.x - f.x
     // Off to one side of the parents (siblings all on the other side), it gets a drop like each sibling's.
     const endsOnRun = l.key === `sib:${focus}` && view.siblings.length > 0 && Math.abs(dx) < 1
-    if (Math.abs(dx) < 1) {
+    // From a card between others, straight down onto their family wherever it's above it, as from a side exit.
+    const ontoFamily = l.key.startsWith('down:') && Math.abs(dx) <= l.to.offsetWidth / 2 - 30
+    if (Math.abs(dx) < 1 || ontoFamily) {
       return { key: l.key, d: `M${f.x} ${f.bottom} V${endsOnRun ? m : t.top}`, delay: delay(l.to) }
     }
     const r = Math.max(0, Math.min(10, Math.abs(dx) / 2, m - f.bottom, t.top - m))
