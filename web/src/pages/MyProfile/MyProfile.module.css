@@ -598,3 +598,9 @@ div.who > .whoWords {
   font-size: 14px;
   color: var(--muted);
 }
+
+/* The details dialog: wide enough for the names two by two, and left-aligned, unlike the photo's. */
+.detailsDialog {
+  width: min(560px, calc(100vw - 32px));
+  align-items: stretch;
+}

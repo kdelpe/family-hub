@@ -803,8 +803,8 @@ describe('MyProfile', () => {
   it('drops what was typed for you when an admin relinks your login to someone else', async () => {
     const { client } = renderPage()
     fireEvent.change(screen.getByLabelText('Headline'), { target: { value: 'Nurse in Boston.' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Edit your name and birthday' }))
     fireEvent.click(await screen.findByRole('button', { name: '+ Add a phone, email, address or social account' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Edit your name and birthday' }))
     client.setQueryData(personKeys.one('fritz'), { ...maya, id: 'fritz', first_name: 'Fritz', bio: 'Built the house in Jacmel.' })
 
     act(() => client.setQueryData(authKeys.me, { id: 'u', email: 'maya@example.com', role: 'member', person_id: 'fritz' }))

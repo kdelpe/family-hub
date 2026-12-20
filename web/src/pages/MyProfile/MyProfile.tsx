@@ -1,3 +1,4 @@
+import * as Dialog from '@radix-ui/react-dialog'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, Fragment, type ReactNode, useState } from 'react'
 import { Link } from 'react-router'
@@ -9,6 +10,7 @@ import { bornOn } from '../../lib/dates'
 import { refusedMessage } from '../../lib/errorMessage'
 import { Picture } from '../../components/Picture/Picture'
 import { PhotoDialog } from '../../components/PhotoDialog/PhotoDialog'
+import dialog from '../../components/PhotoDialog/PhotoDialog.module.css'
 import { completeName, initials, maidenOrMiddle, maxNameLength } from '../../lib/names'
 import { refreshPersonViews } from '../../lib/personViews'
 import { useSignedIn } from '../../lib/useSignedIn'
@@ -300,22 +302,22 @@ function Details({ person }: { person: Person }) {
     save.mutate()
   }
 
-  if (!editing) {
-    return (
-      <>
-        <Who person={person} onEdit={open} onPhoto={() => setPhoto(true)} nickname>
-          <button type="button" onClick={open} aria-label="Edit your name and birthday" className={styles.edit}>
-            Edit
-          </button>
-        </Who>
-        <PhotoDialog person={person} mine open={photo} onClose={() => setPhoto(false)} />
-      </>
-    )
-  }
-
+  const close = () => !save.isPending && setEditing(false)
   return (
-    <form noValidate onSubmit={onSubmit} aria-label="Your details" className={styles.who}>
-      <Picture mediaID={person.avatar_media_id} initials={initials(person)} className={styles.avatar} />
+    <>
+      <Who person={person} onEdit={open} onPhoto={() => setPhoto(true)} nickname>
+        <button type="button" onClick={open} aria-label="Edit your name and birthday" className={styles.edit}>
+          Edit
+        </button>
+      </Who>
+      <PhotoDialog person={person} mine open={photo} onClose={() => setPhoto(false)} />
+      {/* In a dialog, like the photo (owner, 2026-12-19): the card behind stays as it is. */}
+      <Dialog.Root open={editing} onOpenChange={(next) => !next && close()}>
+        <Dialog.Portal>
+          <Dialog.Overlay className={dialog.scrim} />
+          <Dialog.Content aria-describedby={undefined} className={`${dialog.dialog} ${styles.detailsDialog}`}>
+            <Dialog.Title className={dialog.title}>Your details</Dialog.Title>
+    <form noValidate onSubmit={onSubmit} aria-label="Your details" className={styles.detailsFields}>
       <div className={styles.detailsFields}>
         <div className={styles.nameFields}>
           <div className={styles.field}>
@@ -417,16 +419,15 @@ function Details({ person }: { person: Person }) {
           <button type="submit" aria-disabled={save.isPending || undefined} className={`pill ${styles.save}`}>
             Save
           </button>
-          <button
-            type="button"
-            onClick={() => !save.isPending && setEditing(false)}
-            aria-disabled={save.isPending || undefined}
-            className={`pill ${styles.cancel}`}
-          >
+          <button type="button" onClick={close} aria-disabled={save.isPending || undefined} className={`pill ${styles.cancel}`}>
             Cancel
           </button>
         </div>
       </div>
     </form>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+    </>
   )
 }
