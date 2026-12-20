@@ -315,7 +315,7 @@ function Details({ person }: { person: Person }) {
       <Dialog.Root open={editing} onOpenChange={(next) => !next && close()}>
         <Dialog.Portal>
           <Dialog.Overlay className={dialog.scrim} />
-          <Dialog.Content aria-describedby={undefined} className={`${dialog.dialog} ${styles.detailsDialog}`}>
+          <Dialog.Content aria-describedby={undefined} className={`${dialog.dialog} ${styles.formDialog}`}>
             <Dialog.Title className={dialog.title}>Your details</Dialog.Title>
     <form noValidate onSubmit={onSubmit} aria-label="Your details" className={styles.detailsFields}>
       <div className={styles.detailsFields}>

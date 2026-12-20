@@ -1,5 +1,6 @@
+import * as Dialog from '@radix-ui/react-dialog'
 import { useIsMutating, useMutation, useQuery } from '@tanstack/react-query'
-import { type FormEvent, useId, useState } from 'react'
+import { type FormEvent, useId, useRef, useState } from 'react'
 
 import {
   addContact,
@@ -13,9 +14,12 @@ import {
   updateContact,
 } from '../../api/contacts'
 import { sameSession, sessionGeneration } from '../../api/auth'
+import { BrandLogo, hasBrandLogo } from '../../components/BrandLogo/BrandLogo'
 import { ContactSwitch, contactSwitchKey } from '../../components/ContactSwitch/ContactSwitch'
+import dialog from '../../components/PhotoDialog/PhotoDialog.module.css'
 import { errorMessage, refusedMessage } from '../../lib/errorMessage'
 import { byType, contactTypes as types, typeName, typeOf } from '../../lib/contactTypes'
+import { type Address, countries, emptyAddress, joinAddress, splitAddress } from '../../lib/address'
 import { formatPhone } from '../../lib/phone'
 import { useContactSaved } from '../../lib/useContactSaved'
 import styles from './MyProfile.module.css'
@@ -24,6 +28,8 @@ import styles from './MyProfile.module.css'
 export function ContactDetails({ owner, hint }: { owner: ContactOwner; hint: string }) {
   const contacts = useQuery(editableContactsQuery(owner))
   const [adding, setAdding] = useState(false)
+  // Held open while a save runs, so its answer, or its failure, is never missed.
+  const addBusy = useIsMutating({ mutationKey: addKey(owner) }) > 0
   // Each open editor stands alone, so opening another never closes one mid-save.
   const [editing, setEditing] = useState<ReadonlySet<string>>(new Set())
   const edit = (id: string, open: boolean) =>
@@ -54,18 +60,33 @@ export function ContactDetails({ owner, hint }: { owner: ContactOwner; hint: str
           <ContactRow key={c.id} owner={owner} contact={c} onEdit={() => edit(c.id, true)} />
         ),
       )}
-      {adding ? (
-        <ContactForm owner={owner} onDone={() => setAdding(false)} />
-      ) : (
-        contacts.isSuccess && (
-          <button type="button" onClick={() => setAdding(true)} className={`pill ${styles.add}`}>
-            + Add a phone, email, address or social account
-          </button>
-        )
+      {contacts.isSuccess && (
+        <button type="button" onClick={() => setAdding(true)} className={`pill ${styles.add}`}>
+          + Add a phone, email, address or social account
+        </button>
       )}
+      {/* In a dialog, so the column never grows, with "Save and add another" for several (owner, 2026-12-19). */}
+      <Dialog.Root open={adding} onOpenChange={(next) => !next && !addBusy && setAdding(false)}>
+        <Dialog.Portal>
+          <Dialog.Overlay className={dialog.scrim} />
+          <Dialog.Content
+            aria-describedby={undefined}
+            onOpenAutoFocus={(e) => {
+              e.preventDefault()
+              ;(e.currentTarget as HTMLElement | null)?.querySelector<HTMLElement>('input, textarea')?.focus()
+            }}
+            className={`${dialog.dialog} ${styles.formDialog}`}
+          >
+            <Dialog.Title className={dialog.title}>Add a contact</Dialog.Title>
+            <ContactForm owner={owner} onDone={() => setAdding(false)} />
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
     </section>
   )
 }
+
+const addKey = (owner: ContactOwner) => ['contacts', 'add', owner.personId] as const
 
 function ContactRow({ owner, contact, onEdit }: { owner: ContactOwner; contact: ContactMethod; onEdit: () => void }) {
   const id = useId()
@@ -110,14 +131,31 @@ function ContactForm({ owner, contact: shown, onDone }: { owner: ContactOwner; c
   const [typeId, setTypeId] = useState(contact ? (typeOf(contact)?.id ?? 'other-kind') : 'phone')
   const [label, setLabel] = useState(contact?.label ?? '')
   const [value, setValue] = useState(contact?.value ?? '')
+  const [address, setAddress] = useState(() => (contact?.kind === 'address' ? splitAddress(contact.value) : emptyAddress))
+  // The street and city, checked here: the server only sees the joined text.
+  const [incomplete, setIncomplete] = useState(false)
   // A second step, since a removed row and who it was shared with can't be brought back.
   const [confirming, setConfirming] = useState(false)
+  // What "Save and add another" last added, said aloud and shown under the buttons.
+  const [added, setAdded] = useState('')
+  // Set just before a save; saves never overlap, so it's still that save's when the answer comes.
+  const another = useRef(false)
   const type = types.find((t) => t.id === typeId) ?? types[0]!
+  const addable = types.filter((t) => t.addable !== false)
   const isPhone = type.kind === 'phone' || type.platform === 'whatsapp'
+  const isAddress = type.kind === 'address'
+  const text = isAddress ? joinAddress(address) : value
+  // Only a phone's box shows, so one typed before switching type, or saved before, is never sent unseen.
+  const labelText = type.kind === 'phone' ? label.trim() || null : (contact?.label ?? null)
+  const setPart = (part: keyof Address, to: string) => {
+    setAddress((a) => ({ ...a, [part]: to }))
+    setIncomplete(false)
+  }
 
   const save = useMutation({
+    ...(!contact && { mutationKey: addKey(owner) }),
     mutationFn: () => {
-      const fields = { label: label.trim() || null, value }
+      const fields = { label: labelText, value: text }
       if (contact) {
         return updateContact(owner, contact.id, {
           ...(fields.label !== contact.label && { label: fields.label }),
@@ -132,7 +170,15 @@ function ContactForm({ owner, contact: shown, onDone }: { owner: ContactOwner; c
     onSuccess: (row, _, since) => {
       if (sameSession(since)) {
         saved((rows) => (contact ? rows.map((r) => (r.id === row.id ? row : r)) : [...rows, row]))
-        onDone()
+        if (!another.current) {
+          onDone()
+          return
+        }
+        setValue('')
+        setAddress((a) => ({ ...emptyAddress, country: a.country }))
+        setLabel('')
+        setAdded(`Added ${row.label ?? typeName(row)}.`)
+        document.getElementById(`${id}-value`)?.focus()
       }
     },
     onError,
@@ -152,61 +198,77 @@ function ContactForm({ owner, contact: shown, onDone }: { owner: ContactOwner; c
   // Each try clears the other's error, so the one shown is always the latest.
   const failed = save.error ?? remove.error
 
-  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
+  const submit = (andAnother: boolean) => {
     if (busy) {
       return
     }
-    if (contact && value === contact.value && (label.trim() || null) === contact.label) {
+    if (isAddress && (!address.street.trim() || !address.city.trim())) {
+      setIncomplete(true)
+      return
+    }
+    if (contact && text === contact.value && labelText === contact.label) {
       onDone()
       return
     }
     remove.reset()
+    setAdded('')
+    another.current = andAnother
     save.mutate()
+  }
+  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    submit(false)
   }
 
   return (
     // noValidate: the server's message says what's wrong more plainly than the browser's bubble.
-    <form noValidate className={styles.contactForm} onSubmit={onSubmit} aria-label={contact ? `Edit ${typeName(contact)}` : 'Add a contact'}>
+    <form
+      noValidate
+      className={contact ? styles.contactForm : styles.addForm}
+      onSubmit={onSubmit}
+      aria-label={contact ? `Edit ${typeName(contact)}` : 'Add a contact'}
+    >
       {!contact && (
-        <div className={styles.field}>
-          <label htmlFor={`${id}-type`} className={styles.label}>
-            Type
-          </label>
-          <select
-            id={`${id}-type`}
-            value={typeId}
-            disabled={busy}
-            onChange={(e) => {
-              setTypeId(e.target.value)
-              setValue('')
-              save.reset()
-            }}
-            className={styles.input}
-          >
-            {types.filter((t) => t.addable !== false).map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-          </select>
+        // Words for phone, email and address; the platforms' logos alone, named on hover and to screen readers.
+        <div role="group" aria-label="Type" className={styles.typeChips}>
+          {[addable.filter((t) => t.kind !== 'social'), addable.filter((t) => t.kind === 'social')].map((line, i) => (
+            <div key={i} className={styles.typeLine}>
+              {line.map((t) => {
+                const logo = hasBrandLogo(t.platform)
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    aria-pressed={t.id === typeId}
+                    {...(logo && { 'aria-label': t.name, title: t.name })}
+                    onClick={() => {
+                      if (busy || t.id === typeId) {
+                        return
+                      }
+                      setTypeId(t.id)
+                      setValue('')
+                      setAddress(emptyAddress)
+                      setIncomplete(false)
+                      save.reset()
+                    }}
+                    className={`pill ${logo ? styles.typeLogo : styles.typeChip}`}
+                  >
+                    {logo ? <BrandLogo platform={t.platform!} size={22} /> : <ContactIcon contact={t} />}
+                    {!logo && t.name}
+                  </button>
+                )
+              })}
+            </div>
+          ))}
         </div>
       )}
-      <div className={styles.field}>
-        <label htmlFor={`${id}-value`} className={styles.label}>
-          {contact ? typeName(contact) : type.kind === 'social' ? 'Handle or link' : type.name}
-        </label>
-        {type.kind === 'address' ? (
-          <textarea
-            id={`${id}-value`}
-            rows={3}
-            required
-            readOnly={busy}
-            value={value}
-            onChange={(e) => setValue(e.target.value)}
-            className={`${styles.input} ${styles.textarea}`}
-          />
-        ) : (
+      {isAddress ? (
+        <AddressFields id={id} address={address} busy={busy} onChange={setPart} />
+      ) : (
+        <div className={styles.field}>
+          <label htmlFor={`${id}-value`} className={styles.label}>
+            {contact ? typeName(contact) : type.platform === 'other' ? 'Handle or link' : type.kind === 'social' ? `${type.name} handle or link` : type.name}
+          </label>
           <input
             id={`${id}-value`}
             type={type.kind === 'email' ? 'email' : isPhone ? 'tel' : 'text'}
@@ -221,22 +283,30 @@ function ContactForm({ owner, contact: shown, onDone }: { owner: ContactOwner; c
             }}
             className={styles.input}
           />
-        )}
-      </div>
-      <div className={styles.field}>
-        <label htmlFor={`${id}-label`} className={styles.label}>
-          Label <span className={styles.optional}>(optional)</span>
-        </label>
-        <input
-          id={`${id}-label`}
-          readOnly={busy}
-          value={label}
-          placeholder={type.platform === 'other' ? 'Like Mastodon' : 'Like Mobile or Work'}
-          onChange={(e) => setLabel(e.target.value)}
-          className={styles.input}
-        />
-      </div>
-      {failed && (
+        </div>
+      )}
+      {/* Only phones: people rarely have two of anything else (owner, 2026-12-19). A label saved before stays. */}
+      {type.kind === 'phone' && (
+        <div className={styles.field}>
+          <label htmlFor={`${id}-label`} className={styles.label}>
+            Label <span className={styles.optional}>(optional)</span>
+          </label>
+          <input
+            id={`${id}-label`}
+            readOnly={busy}
+            value={label}
+            placeholder="Like Mobile or Work"
+            onChange={(e) => setLabel(e.target.value)}
+            className={styles.input}
+          />
+        </div>
+      )}
+      {incomplete && (
+        <p role="alert" className={styles.formError}>
+          Enter the street and the city.
+        </p>
+      )}
+      {failed && !incomplete && (
         <p role="alert" className={styles.formError}>
           {refusedMessage(failed)}
         </p>
@@ -271,6 +341,11 @@ function ContactForm({ owner, contact: shown, onDone }: { owner: ContactOwner; c
         <button type="submit" aria-disabled={busy || undefined} className={`pill ${styles.save}`}>
           Save
         </button>
+        {!contact && (
+          <button type="button" onClick={() => submit(true)} aria-disabled={busy || undefined} className={`pill ${styles.cancel}`}>
+            Save and add another
+          </button>
+        )}
         {/* Held while a save runs, so its answer, or its failure, is never missed. */}
         <button
           type="button"
@@ -278,7 +353,7 @@ function ContactForm({ owner, contact: shown, onDone }: { owner: ContactOwner; c
           aria-disabled={busy || undefined}
           className={`pill ${styles.cancel}`}
         >
-          Cancel
+          {added ? 'Done' : 'Cancel'}
         </button>
         {contact && (
           <button type="button" onClick={() => !busy && setConfirming(true)} aria-disabled={busy || undefined} className={styles.remove}>
@@ -287,12 +362,86 @@ function ContactForm({ owner, contact: shown, onDone }: { owner: ContactOwner; c
         )}
       </div>
       )}
+      {!contact && (
+        <p role="status" className={styles.small}>
+          {added}
+        </p>
+      )}
     </form>
   )
 }
 
+// Asked in parts, kept as one text (lib/address), so every page shows it as before (owner, 2026-12-19).
+function AddressFields({
+  id,
+  address,
+  busy,
+  onChange,
+}: {
+  id: string
+  address: Address
+  busy: boolean
+  onChange: (part: keyof Address, to: string) => void
+}) {
+  // need: 'yes', 'marked' (says "(optional)") or 'quiet' (may stay blank, unmarked: not every country has them).
+  const box = (part: keyof Address, label: string, autoComplete: string, need: 'yes' | 'marked' | 'quiet' = 'yes', fieldId = `${id}-${part}`) => (
+    <div className={styles.field}>
+      <label htmlFor={fieldId} className={styles.label}>
+        {label} {need === 'marked' && <span className={styles.optional}>(optional)</span>}
+      </label>
+      <input
+        id={fieldId}
+        required={need === 'yes'}
+        readOnly={busy}
+        autoComplete={autoComplete}
+        value={address[part]}
+        onChange={(e) => onChange(part, e.target.value)}
+        className={styles.input}
+      />
+    </div>
+  )
+  // One saved with a name this browser doesn't list stays choosable, so editing never changes it unasked.
+  const choices = address.country && !countries.includes(address.country) ? [address.country, ...countries] : countries
+  return (
+    <>
+      {box('street', 'Street address', 'address-line1', 'yes', `${id}-value`)}
+      {box('apt', 'Apt, suite, unit', 'address-line2', 'marked')}
+      <div className={styles.nameFields}>
+        {box('city', 'City', 'address-level2')}
+        {box('region', 'State, province or region', 'address-level1', 'quiet')}
+      </div>
+      <div className={styles.nameFields}>
+        {box('postal', 'ZIP or postal code', 'postal-code', 'quiet')}
+        <div className={styles.field}>
+          <label htmlFor={`${id}-country`} className={styles.label}>
+            Country
+          </label>
+          <select
+            id={`${id}-country`}
+            disabled={busy}
+            autoComplete="country-name"
+            value={address.country}
+            onChange={(e) => onChange('country', e.target.value)}
+            className={styles.input}
+          >
+            {!address.country && <option value="">Choose a country</option>}
+            {choices.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+    </>
+  )
+}
+
 // Plain line icons for now; the platforms' own logos may come later (owner, 2026-11-21).
-function ContactIcon({ contact }: { contact: ContactMethod }) {
+function ContactIcon({ contact }: { contact: Pick<ContactMethod, 'kind' | 'platform'> }) {
+  if (hasBrandLogo(contact.platform)) {
+    return <BrandLogo platform={contact.platform!} size={20} />
+  }
   const shape =
     contact.kind === 'phone' ? (
       <path d="M6 3h4l2 5-2.5 1.5a11 11 0 0 0 5 5L16 12l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 4 5a2 2 0 0 1 2-2z" />
@@ -303,8 +452,6 @@ function ContactIcon({ contact }: { contact: ContactMethod }) {
       </>
     ) : contact.kind === 'address' ? (
       <path d="M3 11l9-7 9 7 M5 10v10h14V10 M10 20v-6h4v6" />
-    ) : contact.platform === 'whatsapp' ? (
-      <path d="M4 20l1.5-4A8 8 0 1 1 9 19.5z" />
     ) : contact.kind === 'social' ? (
       <>
         <circle cx="12" cy="12" r="4" />

@@ -201,7 +201,7 @@ describe('MyProfile', () => {
     expect(sent(fetch, 'PATCH', `/api/me/contacts/${id}`)?.body).toBe(JSON.stringify({ visibility: want }))
   })
 
-  it('adds a contact as “Only me”, and says what the server refused', async () => {
+  it('adds a contact as “Only me”, without a label typed for another type, and says what the server refused', async () => {
     const { fetch } = renderPage({
       'POST /api/me/contacts': {
         status: 400,
@@ -211,14 +211,15 @@ describe('MyProfile', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: '+ Add a phone, email, address or social account' }))
     const form = within(screen.getByRole('form', { name: 'Add a contact' }))
-    fireEvent.change(form.getByLabelText('Type'), { target: { value: 'email' } })
+    fireEvent.change(form.getByLabelText(/Label/), { target: { value: 'Work' } })
+    fireEvent.click(form.getByRole('button', { name: 'Email' }))
+    expect(form.queryByLabelText(/Label/)).not.toBeInTheDocument()
     fireEvent.change(form.getByLabelText('Email'), { target: { value: 'maya@' } })
-    fireEvent.change(form.getByLabelText(/Label/), { target: { value: ' Work ' } })
     fireEvent.click(form.getByRole('button', { name: 'Save' }))
 
     expect(await form.findByRole('alert')).toHaveTextContent('The value must be an email address like name@example.com.')
     expect(sent(fetch, 'POST', '/api/me/contacts')?.body).toBe(
-      JSON.stringify({ kind: 'email', platform: null, visibility: 'hidden', label: 'Work', value: 'maya@' }),
+      JSON.stringify({ kind: 'email', platform: null, visibility: 'hidden', label: null, value: 'maya@' }),
     )
   })
 
@@ -230,6 +231,47 @@ describe('MyProfile', () => {
     fireEvent.change(value, { target: { value: '1111111111' } })
 
     expect(value).toHaveValue('111-111-1111')
+  })
+
+  it('asks for an address in parts and saves it as lines', async () => {
+    const { fetch } = renderPage({ 'POST /api/me/contacts': { status: 201, body: method({ id: 'c4', kind: 'address', value: '' }) } })
+
+    fireEvent.click(await screen.findByRole('button', { name: '+ Add a phone, email, address or social account' }))
+    const form = within(screen.getByRole('form', { name: 'Add a contact' }))
+    fireEvent.click(form.getByRole('button', { name: 'Address' }))
+    fireEvent.change(form.getByLabelText('Street address'), { target: { value: '88 Linden St' } })
+    fireEvent.click(form.getByRole('button', { name: 'Save' }))
+    expect(form.getByRole('alert')).toHaveTextContent('Enter the street and the city.')
+
+    fireEvent.change(form.getByLabelText('City'), { target: { value: 'Montreal' } })
+    fireEvent.change(form.getByLabelText(/State, province or region/), { target: { value: 'Quebec' } })
+    fireEvent.change(form.getByLabelText(/ZIP or postal code/), { target: { value: 'H2X 1Y4' } })
+    fireEvent.change(form.getByLabelText('Country'), { target: { value: 'Canada' } })
+    fireEvent.click(form.getByRole('button', { name: 'Save' }))
+
+    await vi.waitFor(() =>
+      expect(sent(fetch, 'POST', '/api/me/contacts')?.body).toBe(
+        JSON.stringify({ kind: 'address', platform: null, visibility: 'hidden', label: null, value: '88 Linden St\nMontreal, Quebec H2X 1Y4\nCanada' }),
+      ),
+    )
+  })
+
+  it('keeps the dialog open, emptied, after “Save and add another”', async () => {
+    const added = method({ id: 'c4', kind: 'social', platform: 'facebook', value: 'maya.p' })
+    renderPage({ 'POST /api/me/contacts': { status: 201, body: added } })
+
+    fireEvent.click(await screen.findByRole('button', { name: '+ Add a phone, email, address or social account' }))
+    const form = within(screen.getByRole('form', { name: 'Add a contact' }))
+    fireEvent.click(form.getByRole('button', { name: 'Facebook' }))
+    fireEvent.change(form.getByLabelText('Facebook handle or link'), { target: { value: 'maya.p' } })
+    fireEvent.click(form.getByRole('button', { name: 'Save and add another' }))
+
+    expect(await form.findByRole('status')).toHaveTextContent('Added Facebook.')
+    expect(form.getByLabelText('Facebook handle or link')).toHaveValue('')
+    expect(form.getByRole('button', { name: 'Facebook' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(form.getByRole('button', { name: 'Done' }))
+    expect(screen.queryByRole('form', { name: 'Add a contact' })).not.toBeInTheDocument()
+    expect(await screen.findByRole('switch', { name: 'Facebook' })).toBeInTheDocument()
   })
 
   it('edits and removes a contact', async () => {
@@ -424,7 +466,7 @@ describe('MyProfile', () => {
     fireEvent.click(await screen.findByRole('button', { name: '+ Add a phone, email, address or social account' }))
     const form = within(screen.getByRole('form', { name: 'Add a contact' }))
     fireEvent.change(form.getByLabelText('Phone'), { target: { value: '1115550000' } })
-    fireEvent.change(form.getByLabelText('Type'), { target: { value: 'email' } })
+    fireEvent.click(form.getByRole('button', { name: 'Email' }))
 
     expect(form.getByLabelText('Email')).toHaveValue('')
   })
@@ -800,21 +842,24 @@ describe('MyProfile', () => {
     expect(contactSwitches()).toHaveLength(1)
   })
 
-  it('drops what was typed for you when an admin relinks your login to someone else', async () => {
-    const { client } = renderPage()
-    fireEvent.change(screen.getByLabelText('Headline'), { target: { value: 'Nurse in Boston.' } })
-    fireEvent.click(await screen.findByRole('button', { name: '+ Add a phone, email, address or social account' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Edit your name and birthday' }))
-    client.setQueryData(personKeys.one('fritz'), { ...maya, id: 'fritz', first_name: 'Fritz', bio: 'Built the house in Jacmel.' })
+  // Each dialog in turn: both are modal, so only one is ever open.
+  it.each(['Edit your name and birthday', '+ Add a phone, email, address or social account'])(
+    'drops what was typed for you when an admin relinks your login to someone else (%s open)',
+    async (opener) => {
+      const { client } = renderPage()
+      fireEvent.change(screen.getByLabelText('Headline'), { target: { value: 'Nurse in Boston.' } })
+      fireEvent.click(await screen.findByRole('button', { name: opener }))
+      client.setQueryData(personKeys.one('fritz'), { ...maya, id: 'fritz', first_name: 'Fritz', bio: 'Built the house in Jacmel.' })
 
-    act(() => client.setQueryData(authKeys.me, { id: 'u', email: 'maya@example.com', role: 'member', person_id: 'fritz' }))
+      act(() => client.setQueryData(authKeys.me, { id: 'u', email: 'maya@example.com', role: 'member', person_id: 'fritz' }))
 
-    await vi.waitFor(() => expect(screen.getByLabelText('Headline')).toHaveValue('Built the house in Jacmel.'))
-    expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('aria-disabled', 'true')
-    // It was filled in with Maya's name and birthday.
-    expect(screen.queryByRole('form', { name: 'Your details' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('form', { name: 'Add a contact' })).not.toBeInTheDocument()
-  })
+      await vi.waitFor(() => expect(screen.getByLabelText('Headline')).toHaveValue('Built the house in Jacmel.'))
+      expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('aria-disabled', 'true')
+      // It was filled in with Maya's name and birthday.
+      expect(screen.queryByRole('form', { name: 'Your details' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('form', { name: 'Add a contact' })).not.toBeInTheDocument()
+    },
+  )
 
   it('drops answers given and a suggestion begun for you when an admin relinks your login', async () => {
     const asked = { id: 'r1', kind: 'phone', status: 'pending', created_at: '2026-11-01T10:00:00Z', decided_at: null, from: { person_id: 'darline', name: 'Darline Monestime' } }

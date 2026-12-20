@@ -646,10 +646,64 @@ div.who > .whoWords {
 }
 
 
-/* The details dialog: wide enough for the names two by two, and left-aligned, unlike the photo's. */
-.detailsDialog {
-  width: min(560px, calc(100vw - 32px));
+/* The details and add-a-contact dialogs: wide enough for the names two by two or a row of type chips, left-aligned,
+   unlike the photo's. */
+.formDialog {
+  width: min(600px, calc(100vw - 32px));
+  padding: 28px;
   align-items: stretch;
+  gap: 18px;
+}
+
+.addForm {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.typeChips {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.typeChip {
+  height: 40px;
+  padding: 0 16px 0 10px;
+  border: 1px solid var(--input-border);
+  border-radius: 20px;
+  background: var(--surface);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: inherit;
+  font-size: 15px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.typeChip svg {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.typeChip[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.typeChip[aria-pressed='true'] svg {
+  stroke: var(--on-accent);
+}
+
+.typeChip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 /* Three columns fit one screen (owner, 2026-12-19): the page doesn't scroll, a long column scrolls on its own. Its
@@ -679,4 +733,34 @@ div.who > .whoWords {
     margin: -28px -24px;
     padding: 28px 24px;
   }
+}
+
+.typeLine {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* A platform's logo alone in a circle; the chosen one gets the green ring the word chips' fill stands for. */
+.typeLogo {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--input-border);
+  border-radius: 50%;
+  background: var(--surface);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.typeLogo[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.typeLogo:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
