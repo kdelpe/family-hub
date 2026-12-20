@@ -329,6 +329,11 @@ function FocusTree({
   const peekKids = peekAt ? treeChildrenOf(family, peekAt).filter((id) => people.has(id)) : []
   // The rows below give way while it shows: the peek takes their place (owner's call, 2026-12-19).
   const givesWay = (key: string) => peekKids.length > 0 && /^(kids|down):|^(children|grandchildren)$/.test(key)
+  const peekOnLeft = (id: string) => {
+    const was = from?.get(id)
+    const focusWas = from?.get(focus)
+    return focusWas && was ? was.left < focusWas.left : view.siblings.findIndex((s) => s.id === id) < Math.ceil(view.siblings.length / 2)
+  }
   const card = (id: string, { sub, former }: { sub?: string; former?: boolean } = {}) => (
     <Person
       key={id}
@@ -340,7 +345,7 @@ function FocusTree({
       lifted={hover === id}
       dim={lit !== null && !lit.has(id)}
       peek={id === peekAt && peekKids.length > 0 ? peekKids.map((kid) => ({ person: people.get(kid)!, sub: relations.get(kid) ?? '' })) : undefined}
-      peekLeft={view.siblings.findIndex((s) => s.id === id) < Math.ceil(view.siblings.length / 2)}
+      peekLeft={peekOnLeft(id)}
       buttonRef={id === focus ? focusCard : undefined}
       onHover={(on) => {
         if (quietFocus.current) {
@@ -377,7 +382,17 @@ function FocusTree({
             : null
     return card(id, { sub: word ? (rel ? `${rel} · ${word}` : word[0]!.toUpperCase() + word.slice(1)) : rel })
   })
-  const split = Math.ceil(siblings.length / 2)
+  // Centered on from another view, siblings keep the side of the new focus they were on, so the tree doesn't swap
+  // places and the view can just travel there (owner, 2026-12-19); otherwise half go each side.
+  const focusWas = from?.get(focus)
+  const onLeft = view.siblings.map(({ id }, i) => {
+    const was = from?.get(id)
+    return focusWas && was ? was.left < focusWas.left : i < Math.ceil(view.siblings.length / 2)
+  })
+  const byWas = (a: number, b: number) => (from?.get(view.siblings[a]!.id)?.left ?? 0) - (from?.get(view.siblings[b]!.id)?.left ?? 0)
+  const sides = view.siblings.map((_, i) => i)
+  const leftSide = sides.filter((i) => onLeft[i]).sort(byWas)
+  const rightSide = sides.filter((i) => !onLeft[i]).sort(byWas)
 
   // Top to bottom, the order the generations arrive in; a generation with nobody in it is left out.
   const generations: { key: string; label: string; ids: string[]; body: ReactNode }[] = []
@@ -407,14 +422,14 @@ function FocusTree({
     ids: [focus, ...view.partners, ...view.formerPartners, ...view.siblings.map((x) => x.id)],
     body: (
       <>
-        {siblings.slice(0, split)}
+        {leftSide.map((i) => siblings[i])}
         <Group unit="household">
           {card(focus)}
           {view.partners.map((id) => card(id))}
           {/* The dashed outline marks a former partner; the words stay the viewer's relation where there is one. */}
           {view.formerPartners.map((id) => card(id, { former: true, sub: relations.get(id) ?? 'Former partner' }))}
         </Group>
-        {siblings.slice(split)}
+        {rightSide.map((i) => siblings[i])}
       </>
     ),
   })
@@ -489,7 +504,9 @@ function FocusTree({
     first: { top: number; left: number }
     tools: { bottom: number; right: number } | null
     card: { top: number; bottom: number } | null
-  }>({ treeTop: 0, first: { top: 0, left: 0 }, tools: null, card: null })
+    home: number | null
+    stageWidth: number
+  }>({ treeTop: 0, first: { top: 0, left: 0 }, tools: null, card: null, home: null, stageWidth: 0 })
   useLayoutEffect(() => {
     const p = panel.current
     const st = stage.current
@@ -522,6 +539,11 @@ function FocusTree({
         first,
         tools: box && { bottom: box.bottom - at.top + 12, right: box.right - at.left },
         card: card ? offsetBox(card, st) : null,
+        home: (() => {
+          const household = r.querySelector<HTMLElement>('[data-unit="household"]')
+          return household?.offsetWidth ? offsetBox(household, st).x : null
+        })(),
+        stageWidth: st.offsetWidth,
       })
     }
     draw()
@@ -549,8 +571,9 @@ function FocusTree({
   // Where the floating search reaches across the first row, that row starts below it: the room above it shrinks as the
   // tree zooms out, the search doesn't.
   const resting = (z: number) => {
-    const x = (width * (1 - z)) / 2
-    const { treeTop, first, tools, card } = anchor
+    const { treeTop, first, tools, card, home } = anchor
+    // The focus person's household in the middle, wherever it falls in its row (siblings can sit all to one side).
+    const x = home === null ? (width * (1 - z)) / 2 : width / 2 - home * z
     const under = tools && tools.right > x + first.left * z ? Math.max(0, tools.bottom - (first.top - treeTop) * z) : 0
     const edge = -treeTop * z + under
     const showCard = card ? Math.max(height - cardRoom - card.bottom * z, cardRoom - card.top * z) : edge
@@ -577,24 +600,28 @@ function FocusTree({
   const flown = useRef(false)
   useLayoutEffect(() => {
     const r = rows.current
-    if (!from || flown.current || !anchor.card || !r) {
+    // Not before the stage has taken the panel's width: measured sooner, its resting place is about to move.
+    if (!from || flown.current || !anchor.card || !r || (width > 0 && anchor.stageWidth !== width)) {
       return
     }
     flown.current = true
     const z = live.current.zoom
     // The view travels to the person chosen: their card starts where it was and the whole stage glides it to the
     // middle, so the eye keeps its place (owner, 2026-12-19); the others move around them on the way.
-    const focusWas = from.get(focus)
-    const focusNow = r.querySelector<HTMLElement>(`[data-person="${focus}"]`)?.getBoundingClientRect()
-    const pan = focusWas && focusNow ? { x: focusWas.left - focusNow.left, y: focusWas.top - focusNow.top } : { x: 0, y: 0 }
+    // Every card measured first, the glide taken from the same measurements, so the two can't disagree.
+    const placed = [...r.querySelectorAll<HTMLElement>('[data-person]')].map((person) => ({
+      id: person.dataset.person!,
+      card: person.querySelector<HTMLElement>('[data-card]'),
+      was: from.get(person.dataset.person!),
+      now: person.getBoundingClientRect(),
+    }))
+    const chosen = placed.find((p) => p.id === focus && p.was)
+    const pan = chosen ? { x: chosen.was!.left - chosen.now.left, y: chosen.was!.top - chosen.now.top } : { x: 0, y: 0 }
     let newcomer = 0
-    for (const person of r.querySelectorAll<HTMLElement>('[data-person]')) {
-      const card = person.querySelector<HTMLElement>('[data-card]')
+    for (const { card, was, now } of placed) {
       if (!card?.animate) {
         continue
       }
-      const was = from.get(person.dataset.person!)
-      const now = person.getBoundingClientRect()
       if (was) {
         const from = `translate(${(was.left - now.left - pan.x) / z}px, ${(was.top - now.top - pan.y) / z}px)`
         card.animate([{ transform: from }, { transform: 'none' }], { id: 'fly', duration: flyMs, easing: flyEasing })
@@ -629,7 +656,7 @@ function FocusTree({
       const start = `translate(${pan.x}px, ${pan.y}px) ${rest === 'none' ? '' : rest}`
       st.animate([{ transform: start }, { transform: rest }], { id: 'fly', duration: flyMs, easing: flyEasing })
     }
-  }, [anchor, focus, from])
+  }, [anchor, focus, from, width])
   // Reduced motion or Pause turned on mid-flight: everything lands at once.
   useEffect(() => {
     if (!still) {
