@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -274,6 +275,62 @@ func insertToken(t *testing.T, pool *pgxpool.Pool, userID uuid.UUID, purpose str
 	_, err = pool.Exec(t.Context(), `INSERT INTO auth_tokens (user_id, purpose, token_hash, expires_at) VALUES ($1, $2, $3, now() + interval '30 minutes')`,
 		userID, purpose, hashToken(raw))
 	return token, err
+}
+
+func TestSigningUpAddsTheLoginEmailAsAContact(t *testing.T) {
+	tests := []struct {
+		name    string
+		purpose string
+		linked  bool
+		listed  []string
+		want    []string
+	}{
+		{name: "an invite adds it, hidden", purpose: purposeInvite, linked: true, want: []string{"test@example.com|hidden"}},
+		{name: "one already listed isn't added again", purpose: purposeInvite, linked: true, listed: []string{"Test@Example.com|family"}, want: []string{"Test@Example.com|family"}},
+		{name: "a password reset isn't a sign-up", purpose: purposePasswordReset, linked: true},
+		{name: "a login linked to nobody", purpose: purposeInvite},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc, pool, userID := withTestUser(t)
+			if tt.linked {
+				linkTestUser(t, pool, tt.listed...)
+			}
+			token, err := insertToken(t, pool, userID, tt.purpose)
+			require.NoError(t, err)
+
+			_, err = svc.SetPasswordWithToken(t.Context(), SetPasswordInput{Token: token, Password: newPassword})
+
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, emailContacts(t, pool))
+		})
+	}
+}
+
+// linkTestUser links the test user to a new person with the given "address|visibility" email contacts.
+func linkTestUser(t *testing.T, pool *pgxpool.Pool, contacts ...string) {
+	t.Helper()
+	_, err := pool.Exec(t.Context(), `WITH p AS (INSERT INTO persons (first_name) VALUES ('Odile') RETURNING id)
+		UPDATE users SET person_id = (SELECT id FROM p)`)
+	require.NoError(t, err)
+	for _, c := range contacts {
+		_, err := pool.Exec(t.Context(), `INSERT INTO contact_methods (person_id, kind, value, visibility)
+			SELECT person_id, 'email', split_part($1, '|', 1), split_part($1, '|', 2) FROM users`, c)
+		require.NoError(t, err)
+	}
+}
+
+func emailContacts(t *testing.T, pool *pgxpool.Pool) []string {
+	t.Helper()
+	rows, err := pool.Query(t.Context(), `SELECT value || '|' || visibility FROM contact_methods WHERE kind = 'email' ORDER BY value`)
+	require.NoError(t, err)
+	got, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	require.NoError(t, err)
+	if len(got) == 0 {
+		return nil
+	}
+	return got
 }
 
 func TestCreateInvite(t *testing.T) {

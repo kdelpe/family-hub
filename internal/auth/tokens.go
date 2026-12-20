@@ -159,6 +159,11 @@ func (s *Service) setPasswordWithToken(ctx context.Context, in SetPasswordInput)
 	if err := qtx.SetPassword(ctx, gen.SetPasswordParams{ID: found.UserID, PasswordHash: hash}); err != nil {
 		return User{}, fmt.Errorf("set password: %w", err)
 	}
+	if found.Purpose == purposeInvite {
+		if err := qtx.AddLoginEmailContact(ctx, found.UserID); err != nil {
+			return User{}, fmt.Errorf("add login email contact: %w", err)
+		}
+	}
 	if err := qtx.DeleteUserSessions(ctx, found.UserID); err != nil {
 		return User{}, fmt.Errorf("delete sessions: %w", err)
 	}

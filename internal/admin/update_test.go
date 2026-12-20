@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
@@ -178,6 +179,66 @@ func TestUpdateLinksAPerson(t *testing.T) {
 			}
 			assert.Equal(t, got, listed(t, pool, id), "the same as the list shows")
 			assert.Equal(t, 1, countFor(t, pool, `SELECT count(*) FROM sessions WHERE user_id = $1`, id), "linking signs nobody out")
+		})
+	}
+}
+
+func TestUpdateKeepsTheLoginEmailContact(t *testing.T) {
+	newAddress := "new@example.com"
+	tests := []struct {
+		name   string
+		setup  string
+		linked bool
+		listed string
+		link   bool
+		email  *string
+		want   []string
+	}{
+		{name: "a new email moves the contact", linked: true, listed: "test@example.com|family", email: &newAddress, want: []string{"new@example.com|family"}},
+		{name: "linking a signed-up login adds it", link: true, want: []string{"test@example.com|hidden"}},
+		{name: "linking one that never signed up waits for its sign-up", setup: notSetUp, link: true},
+		{name: "linking with a new email waits for its sign-up", link: true, email: &newAddress},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			pool, id := withAccounts(t)
+			if tt.setup != "" {
+				_, err := pool.Exec(t.Context(), tt.setup, id)
+				require.NoError(t, err)
+			}
+			var rosa uuid.UUID
+			require.NoError(t, pool.QueryRow(t.Context(), `INSERT INTO persons (first_name) VALUES ('Rosa') RETURNING id`).Scan(&rosa))
+			if tt.linked {
+				_, err := pool.Exec(t.Context(), `UPDATE users SET person_id = $1 WHERE id = $2`, rosa, id)
+				require.NoError(t, err)
+			}
+			if tt.listed != "" {
+				_, err := pool.Exec(t.Context(), `INSERT INTO contact_methods (person_id, kind, value, visibility)
+					VALUES ($1, 'email', split_part($2, '|', 1), split_part($2, '|', 2))`, rosa, tt.listed)
+				require.NoError(t, err)
+			}
+			mailer := mailmocks.NewMailer(t)
+			if tt.email != nil {
+				mailer.EXPECT().Send(mock.Anything, mock.Anything).Return(nil).Once()
+			}
+			in := UpdateInput{ID: id, ActorID: userID(t, pool, otherAdminEmail), Email: tt.email, SetPerson: tt.link}
+			if tt.link {
+				in.PersonID = &rosa
+			}
+
+			_, err := NewUsers(pool, mailer, testBaseURL).Update(t.Context(), in)
+
+			require.NoError(t, err)
+			rows, err := pool.Query(t.Context(), `SELECT value || '|' || visibility FROM contact_methods ORDER BY value`)
+			require.NoError(t, err)
+			got, err := pgx.CollectRows(rows, pgx.RowTo[string])
+			require.NoError(t, err)
+			if len(tt.want) == 0 {
+				assert.Empty(t, got)
+			} else {
+				assert.Equal(t, tt.want, got)
+			}
 		})
 	}
 }

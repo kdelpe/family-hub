@@ -418,3 +418,25 @@ func TestMigration17CapitalizesLowercaseNames(t *testing.T) {
 		"older@example.com":    {"Older Request", ""},
 	}, got)
 }
+
+func TestMigration23AddsSignedUpLoginsEmails(t *testing.T) {
+	db := newTestSchema(t)
+	m, _, err := newMigrate(t.Context(), embedded, db.url)
+	require.NoError(t, err)
+	defer func() { _, _ = m.Close() }()
+	require.NoError(t, m.Migrate(22))
+	db.exec(t, `
+		INSERT INTO persons (first_name) VALUES ('Signed'), ('Listed'), ('Invited'), ('Deleted');
+		UPDATE persons SET deleted_at = now() WHERE first_name = 'Deleted';
+		INSERT INTO users (email, password_hash, person_id) SELECT lower(first_name) || '@example.com', CASE WHEN first_name <> 'Invited' THEN 'hash' END, id FROM persons;
+		INSERT INTO users (email, password_hash) VALUES ('unlinked@example.com', 'hash');
+		INSERT INTO contact_methods (person_id, kind, value, visibility) SELECT id, 'email', 'LISTED@example.com', 'family' FROM persons WHERE first_name = 'Listed'`)
+
+	require.NoError(t, m.Migrate(23))
+
+	rows, err := db.conn.Query(t.Context(), `SELECT value || '|' || visibility FROM contact_methods ORDER BY value`)
+	require.NoError(t, err)
+	got, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	require.NoError(t, err)
+	assert.Equal(t, []string{"LISTED@example.com|family", "signed@example.com|hidden"}, got)
+}

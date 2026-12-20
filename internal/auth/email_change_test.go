@@ -117,6 +117,32 @@ func TestConfirmEmailChange(t *testing.T) {
 	}
 }
 
+func TestConfirmEmailChangeMovesTheLoginEmailContact(t *testing.T) {
+	tests := []struct {
+		name   string
+		listed []string
+		want   []string
+	}{
+		{name: "the contact follows, keeping its switch", listed: []string{"test@example.com|family"}, want: []string{"new@example.com|family"}},
+		{name: "one edited to another address stays", listed: []string{"other@example.com|hidden"}, want: []string{"other@example.com|hidden"}},
+		{name: "the new address already listed", listed: []string{"new@example.com|family", "test@example.com|hidden"},
+			want: []string{"new@example.com|family", "test@example.com|hidden"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc, pool, userID := withTestUser(t)
+			linkTestUser(t, pool, tt.listed...)
+			token, _ := requestedChange(t, svc, pool, userID)
+
+			_, err := NewEmailChanges(svc, mailmocks.NewMailer(t), testBaseURL).Confirm(t.Context(), token, testPassword)
+
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, emailContacts(t, pool))
+		})
+	}
+}
+
 func TestConfirmNeedsTheCurrentPassword(t *testing.T) {
 	svc, pool, userID := withTestUser(t)
 	token, _ := requestedChange(t, svc, pool, userID)
