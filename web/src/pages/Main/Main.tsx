@@ -582,6 +582,11 @@ function FocusTree({
     }
     flown.current = true
     const z = live.current.zoom
+    // The view travels to the person chosen: their card starts where it was and the whole stage glides it to the
+    // middle, so the eye keeps its place (owner, 2026-12-19); the others move around them on the way.
+    const focusWas = from.get(focus)
+    const focusNow = r.querySelector<HTMLElement>(`[data-person="${focus}"]`)?.getBoundingClientRect()
+    const pan = focusWas && focusNow ? { x: focusWas.left - focusNow.left, y: focusWas.top - focusNow.top } : { x: 0, y: 0 }
     let newcomer = 0
     for (const person of r.querySelectorAll<HTMLElement>('[data-person]')) {
       const card = person.querySelector<HTMLElement>('[data-card]')
@@ -591,7 +596,7 @@ function FocusTree({
       const was = from.get(person.dataset.person!)
       const now = person.getBoundingClientRect()
       if (was) {
-        const from = `translate(${(was.left - now.left) / z}px, ${(was.top - now.top) / z}px)`
+        const from = `translate(${(was.left - now.left - pan.x) / z}px, ${(was.top - now.top - pan.y) / z}px)`
         card.animate([{ transform: from }, { transform: 'none' }], { id: 'fly', duration: flyMs, easing: flyEasing })
       } else {
         // Capped, so every newcomer has arrived by flyMs, when the lines start.
@@ -617,14 +622,21 @@ function FocusTree({
     for (const label of r.querySelectorAll<HTMLElement>('[data-label]')) {
       label.animate?.([{ opacity: 0 }, { opacity: 1 }], { id: 'fly', duration: 300, delay: 150, fill: 'backwards' })
     }
-  }, [anchor, from])
+    // Last, once every card is measured: the glide would otherwise count in their places.
+    const st = stage.current
+    if (st?.animate && (pan.x !== 0 || pan.y !== 0)) {
+      const rest = getComputedStyle(st).transform
+      const start = `translate(${pan.x}px, ${pan.y}px) ${rest === 'none' ? '' : rest}`
+      st.animate([{ transform: start }, { transform: rest }], { id: 'fly', duration: flyMs, easing: flyEasing })
+    }
+  }, [anchor, focus, from])
   // Reduced motion or Pause turned on mid-flight: everything lands at once.
   useEffect(() => {
     if (!still) {
       return
     }
-    for (const el of rows.current?.querySelectorAll<HTMLElement>('[data-card], [data-unit], [data-label]') ?? []) {
-      el.getAnimations?.().forEach((a) => a.id === 'fly' && a.finish())
+    for (const el of [stage.current, ...(rows.current?.querySelectorAll<HTMLElement>('[data-card], [data-unit], [data-label]') ?? [])]) {
+      el?.getAnimations?.().forEach((a) => a.id === 'fly' && a.finish())
     }
   }, [still])
 
