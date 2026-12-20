@@ -1,3 +1,4 @@
+import * as Dialog from '@radix-ui/react-dialog'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, Fragment, type ReactNode, useState } from 'react'
 import { Link } from 'react-router'
@@ -8,7 +9,8 @@ import { treeKeys } from '../../api/tree'
 import { bornOn } from '../../lib/dates'
 import { refusedMessage } from '../../lib/errorMessage'
 import { Picture } from '../../components/Picture/Picture'
-import { PhotoPicker } from '../../components/PhotoPicker/PhotoPicker'
+import { PhotoDialog } from '../../components/PhotoDialog/PhotoDialog'
+import dialog from '../../components/PhotoDialog/PhotoDialog.module.css'
 import { completeName, initials, maidenOrMiddle, maxNameLength } from '../../lib/names'
 import { refreshPersonViews } from '../../lib/personViews'
 import { useSignedIn } from '../../lib/useSignedIn'
@@ -32,7 +34,7 @@ export function MyProfile() {
           // Keyed by person: if an admin relinks the login, nothing typed for one person may be saved to another.
           <Fragment key={person.id}>
             <div className={styles.column}>
-              <StoryCard person={person} mine label="Your story" details={<Details person={person} />} />
+              <StoryCard person={person} mine label="Headline" details={<Details person={person} />} />
             </div>
             <div className={styles.column}>
               <ContactDetails owner={{ personId: person.id, mine: true }} hint="Nothing is shared until you turn it on." />
@@ -111,7 +113,7 @@ export function StoryCard({ person, mine, label, details }: { person: Person; mi
         </label>
         <textarea
           id="mp-bio"
-          rows={4}
+          rows={3}
           // Held still while it saves, so nothing typed meanwhile is lost when the saved text comes back.
           readOnly={save.isPending}
           value={text}
@@ -172,29 +174,37 @@ const cameraIcon = (
   </svg>
 )
 
-// The photo, name and birthday at the top of a profile card; children is its edit control. camera: the edit
-// control can change the photo too; nickname: shown in quotes under the name.
+// The photo, name and birthday at the top of a profile card; children is its edit control. onPhoto: the photo
+// opens its own flow, apart from the details (owner, 2026-12-19); nickname: shown in quotes under the name.
 export function Who({
   person,
   onEdit,
-  camera = true,
+  onPhoto,
+  photoLabel = 'Change your photo',
   nickname = false,
   children,
 }: {
   person: Person
   onEdit: () => void
-  camera?: boolean
+  onPhoto?: () => void
+  photoLabel?: string
   nickname?: boolean
   children: ReactNode
 }) {
   const born = bornOn(person.birth_date, person.birth_date_precision)
   return (
     <div className={styles.who}>
-      {/* A pointer shortcut to the edit control, so keyboards and screen readers meet one control, not two. */}
-      <button type="button" onClick={onEdit} tabIndex={-1} aria-hidden="true" className={styles.avatarButton}>
-        <Picture mediaID={person.avatar_media_id} initials={initials(person)} className={styles.avatar} />
-        {camera && <span className={styles.camera}>{cameraIcon}</span>}
-      </button>
+      {onPhoto ? (
+        <button type="button" onClick={onPhoto} aria-label={photoLabel} className={styles.avatarButton}>
+          <Picture mediaID={person.avatar_media_id} initials={initials(person)} className={styles.avatar} />
+          <span className={styles.camera}>{cameraIcon}</span>
+        </button>
+      ) : (
+        // A pointer shortcut to the edit control, so keyboards and screen readers meet one control, not two.
+        <button type="button" onClick={onEdit} tabIndex={-1} aria-hidden="true" className={styles.avatarButton}>
+          <Picture mediaID={person.avatar_media_id} initials={initials(person)} className={styles.avatar} />
+        </button>
+      )}
       <div className={styles.whoWords}>
         <span className={styles.name}>{completeName(person)}</span>
         {nickname && person.nickname && <span className={styles.nickname}>“{person.nickname}”</span>}
@@ -213,6 +223,7 @@ const exactDateOf = (p: Person) =>
 function Details({ person }: { person: Person }) {
   const queryClient = useQueryClient()
   const [editing, setEditing] = useState(false)
+  const [photo, setPhoto] = useState(false)
   const [first, setFirst] = useState('')
   const [middle, setMiddle] = useState('')
   const [last, setLast] = useState('')
@@ -291,24 +302,30 @@ function Details({ person }: { person: Person }) {
     save.mutate()
   }
 
-  if (!editing) {
-    return (
-      <Who person={person} onEdit={open} nickname>
-        <button type="button" onClick={open} aria-label="Edit your name, birthday and photo" className={styles.edit}>
-          Edit
-        </button>
-      </Who>
-    )
-  }
-
+  const close = () => !save.isPending && setEditing(false)
   return (
-    <form noValidate onSubmit={onSubmit} aria-label="Your details" className={styles.who}>
-      <PhotoPicker person={person} mine circle={styles.avatar} />
+    <>
+      <PhotoDialog person={person} mine open={photo} onClose={() => setPhoto(false)} />
+      {/* In a dialog, like the photo (owner, 2026-12-19): the card behind stays as it is. Edit is its Trigger, so
+          closing it hands focus back there. */}
+      <Dialog.Root open={editing} onOpenChange={(next) => (next ? open() : close())}>
+        <Who person={person} onEdit={open} onPhoto={() => setPhoto(true)} nickname>
+          <Dialog.Trigger asChild>
+            <button type="button" aria-label="Edit your name and birthday" className={styles.edit}>
+              Edit
+            </button>
+          </Dialog.Trigger>
+        </Who>
+        <Dialog.Portal>
+          <Dialog.Overlay className={dialog.scrim} />
+          <Dialog.Content aria-describedby={undefined} className={`${dialog.dialog} ${styles.formDialog}`}>
+            <Dialog.Title className={dialog.title}>Your details</Dialog.Title>
+    <form noValidate onSubmit={onSubmit} aria-label="Your details" className={styles.detailsFields}>
       <div className={styles.detailsFields}>
         <div className={styles.nameFields}>
           <div className={styles.field}>
             <label htmlFor="mp-first" className={styles.label}>
-              First name
+              First Name
             </label>
             <input
               id="mp-first"
@@ -329,7 +346,7 @@ function Details({ person }: { person: Person }) {
           </div>
           <div className={styles.field}>
             <label htmlFor="mp-middle" className={styles.label}>
-              Maiden or middle name <span className={styles.optional}>(optional)</span>
+              Maiden or Middle Name <span className={styles.optional}>(optional)</span>
             </label>
             <input
               id="mp-middle"
@@ -343,7 +360,7 @@ function Details({ person }: { person: Person }) {
           </div>
           <div className={styles.field}>
             <label htmlFor="mp-last" className={styles.label}>
-              Last name
+              Last Name
             </label>
             <input
               id="mp-last"
@@ -405,16 +422,15 @@ function Details({ person }: { person: Person }) {
           <button type="submit" aria-disabled={save.isPending || undefined} className={`pill ${styles.save}`}>
             Save
           </button>
-          <button
-            type="button"
-            onClick={() => !save.isPending && setEditing(false)}
-            aria-disabled={save.isPending || undefined}
-            className={`pill ${styles.cancel}`}
-          >
+          <button type="button" onClick={close} aria-disabled={save.isPending || undefined} className={`pill ${styles.cancel}`}>
             Cancel
           </button>
         </div>
       </div>
     </form>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+    </>
   )
 }

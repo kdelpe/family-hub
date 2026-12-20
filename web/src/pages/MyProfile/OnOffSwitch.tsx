@@ -1,5 +1,4 @@
 import switchStyles from '../../components/ContactSwitch/ContactSwitch.module.css'
-import styles from './MyProfile.module.css'
 
 // A setting's On/Off switch on My profile, in the contact rows' look.
 export function OnOffSwitch({
@@ -29,7 +28,7 @@ export function OnOffSwitch({
       <span aria-hidden="true" className={switchStyles.track}>
         <span className={switchStyles.knob} />
       </span>
-      <span className={`${switchStyles.status} ${styles.settingStatus}`}>{on ? 'On' : 'Off'}</span>
+      <span className={switchStyles.status}>{on ? 'On' : 'Off'}</span>
     </button>
   )
 }

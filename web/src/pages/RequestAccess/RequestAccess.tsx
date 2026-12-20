@@ -266,7 +266,7 @@ export function RequestAccess() {
                 <Field
                   id="ra-first"
                   describedBy={describe('ra-first')}
-                  label="First name"
+                  label="First Name"
                   value={answers.first}
                   onChange={set('first')}
                   autoComplete="given-name"
@@ -276,14 +276,14 @@ export function RequestAccess() {
                 <Field
                   id="ra-last"
                   describedBy={describe('ra-last')}
-                  label="Last name"
+                  label="Last Name"
                   value={answers.last}
                   onChange={set('last')}
                   autoComplete="family-name"
                   placeholder="Pluviose"
                   className={styles.cell}
                 />
-                <Field id="ra-maiden" label="Maiden or middle name" optional autoComplete="off" value={answers.maiden} onChange={set('maiden')} className={styles.cell} />
+                <Field id="ra-maiden" label="Maiden or Middle Name" optional autoComplete="off" value={answers.maiden} onChange={set('maiden')} className={styles.cell} />
                 <Field
                   className={styles.cell}
                   id="ra-nickname"
@@ -417,7 +417,7 @@ export function RequestAccess() {
                 Anything else? <span className={styles.titleOptional}>(optional)</span>
               </h1>
               <label htmlFor="ra-note" className="visually-hidden">
-                Note for the admins
+                Note for the Admins
               </label>
               <textarea id="ra-note" rows={4} maxLength={maxNoteLength} value={answers.note} onChange={(e) => set('note')(e.target.value)} className={`${page.textarea} ${styles.note}`} />
             </>

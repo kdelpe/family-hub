@@ -17,6 +17,7 @@ import { completeName, fullName, initials } from '../../lib/names'
 import { gendered, relationsTo } from '../../lib/relation'
 import { useSignedIn } from '../../lib/useSignedIn'
 import { AddRelative, addLabel } from './AddRelative'
+import mine from '../MyProfile/MyProfile.module.css'
 import styles from './PersonProfile.module.css'
 
 // A full profile (design-notes §4.9). Photos and moments join it with media and events (Phase 5).
@@ -94,58 +95,85 @@ export function PersonProfile() {
         ← Back to the family tree
       </Link>
 
-      <section aria-labelledby="pp-name" className={styles.hero}>
-        <Picture mediaID={p.avatar_media_id} initials={initials(p)} className={styles.portrait} />
-        <div className={styles.words}>
-          {relation && <span className={styles.relation}>{relation}</span>}
-          <h1 id="pp-name" className={styles.name}>
-            {completeName(p)}
-          </h1>
-          {p.nickname && <span className={styles.nickname}>“{p.nickname}”</span>}
-          {facts.length > 0 && <span className={styles.facts}>{facts.join(' · ')}</span>}
-          {p.bio && <p className={styles.bio}>{p.bio}</p>}
-          <div className={styles.actions}>
-            <Link to={`/tree?person=${encodeURIComponent(p.id)}`} className={`pill ${styles.center}`}>
-              Center the tree on {p.first_name}
-            </Link>
-            {isAdmin && (
-              <Link to={`/people/${encodeURIComponent(p.id)}/manage`} className={`pill ${styles.edit}`}>
-                Manage profile
+      {/* My profile's three columns (owner, 2026-12-19): who they are and their story, how to reach them, their family. */}
+      <div className={mine.columns}>
+        <div className={mine.column}>
+          <section aria-labelledby="pp-name" className={mine.card}>
+            <div className={`${mine.who} ${styles.centered}`}>
+              <Picture mediaID={p.avatar_media_id} initials={initials(p)} className={mine.avatar} />
+              <div className={mine.whoWords}>
+                {relation && <span className={styles.relation}>{relation}</span>}
+                <h1 id="pp-name" className={`${mine.name} ${styles.name}`}>
+                  {completeName(p)}
+                </h1>
+                {p.nickname && <span className={mine.nickname}>“{p.nickname}”</span>}
+                {facts.length > 0 && <span className={mine.muted}>{facts.join(' · ')}</span>}
+              </div>
+            </div>
+            {p.bio && (
+              <div className={styles.story}>
+                <h2 className={mine.label}>Headline</h2>
+                <p className={styles.bio}>{p.bio}</p>
+              </div>
+            )}
+            <div className={styles.actions}>
+              <Link to={`/tree?person=${encodeURIComponent(p.id)}`} className={`pill ${mine.seeMe}`}>
+                Center the tree on {p.first_name}
               </Link>
-            )}
-            {/* Only after a fetch that worked: a failed refresh mustn't keep showing a share taken back since. */}
-            {contacts.isSuccess && (
-              <Reach
-                // A fresh button per person, so an ask on one profile doesn't show on the next.
-                key={p.id}
-                personId={p.id}
-                contacts={contacts.data}
-                // Not while a refresh (or its retries) runs, since the share may have been taken back.
-                showShared={!contacts.isFetching}
-              />
-            )}
-          </div>
-          {contacts.error && <p role="alert">{errorMessage(contacts.error)}</p>}
+              {isAdmin && (
+                <Link to={`/people/${encodeURIComponent(p.id)}/manage`} className={`pill ${styles.edit}`}>
+                  Manage profile
+                </Link>
+              )}
+            </div>
+          </section>
         </div>
-      </section>
 
-      {tree.error && <p role="alert">{errorMessage(tree.error)}</p>}
-      {tree.data && links && (
-        <Family
-          // A fresh section per person, so a sheet or an Undo for one profile never shows on the next.
-          key={p.id}
-          tree={tree.data}
-          links={links}
-          person={p}
-          relations={relations}
-          isAdmin={isAdmin}
-          freshId={added?.added.person.id}
-          onAdded={(next) => {
-            undo.reset()
-            setAdded(next)
-          }}
-        />
-      )}
+        <div className={mine.column}>
+          <section aria-labelledby="pp-reach" className={mine.card}>
+            <h2 id="pp-reach" className={mine.cardTitle}>
+              How to reach {p.first_name}
+            </h2>
+            <div className={styles.reach}>
+              {/* Only after a fetch that worked: a failed refresh mustn't keep showing a share taken back since. */}
+              {contacts.isSuccess && (
+                <Reach
+                  // A fresh button per person, so an ask on one profile doesn't show on the next.
+                  key={p.id}
+                  personId={p.id}
+                  contacts={contacts.data}
+                  // Not while a refresh (or its retries) runs, since the share may have been taken back.
+                  showShared={!contacts.isFetching}
+                />
+              )}
+              {contacts.isSuccess && !contacts.data.some((c) => isRequestable(c) || c.shared_with_you) && (
+                <p className={mine.muted}>Nothing shared with you yet.</p>
+              )}
+            </div>
+            {contacts.error && <p role="alert">{errorMessage(contacts.error)}</p>}
+          </section>
+        </div>
+
+        <aside className={mine.column}>
+          {tree.error && <p role="alert">{errorMessage(tree.error)}</p>}
+          {tree.data && links && (
+            <Family
+              // A fresh section per person, so a sheet or an Undo for one profile never shows on the next.
+              key={p.id}
+              tree={tree.data}
+              links={links}
+              person={p}
+              relations={relations}
+              isAdmin={isAdmin}
+              freshId={added?.added.person.id}
+              onAdded={(next) => {
+                undo.reset()
+                setAdded(next)
+              }}
+            />
+          )}
+        </aside>
+      </div>
       {toast}
     </main>
   )
@@ -289,8 +317,8 @@ function Family({
   }
   const close = () => setAdding(null)
   return (
-    <section aria-labelledby="pp-family" className={styles.family}>
-      <h2 id="pp-family" className={styles.familyTitle}>
+    <section aria-labelledby="pp-family" className={mine.card}>
+      <h2 id="pp-family" className={mine.cardTitle}>
         {person.first_name}’s family
       </h2>
       {relatives.error && <p role="alert">{errorMessage(relatives.error)}</p>}

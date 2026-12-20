@@ -533,7 +533,7 @@ describe('Main', () => {
   it('finds a relative without accents and centers on them', () => {
     renderTree('fritz')
 
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Find a relative' }), { target: { value: 'nadege' } })
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find a Relative' }), { target: { value: 'nadege' } })
     fireEvent.click(within(screen.getByRole('list', { name: 'Matching relatives' })).getByRole('button', { name: /Nadège Pluviose/ }))
 
     expect(screen.getByRole('region', { name: 'Family tree centered on Nadège Pluviose' })).toBeInTheDocument()
@@ -546,7 +546,7 @@ describe('Main', () => {
 
     expect(cardOf('Jean-Robert')).toHaveTextContent('Jean-Robert Pluviose“Ti Bob”Father')
     expect(cardOf('Nadège')).toHaveTextContent('Nadège PluvioseMother')
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Find a relative' }), { target: { value: 'ti bo' } })
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find a Relative' }), { target: { value: 'ti bo' } })
     expect(within(screen.getByRole('list', { name: 'Matching relatives' })).getByRole('button', { name: /^Jean-Robert Pluviose\s*“Ti Bob”/ })).toBeInTheDocument()
   })
 
@@ -560,7 +560,7 @@ describe('Main', () => {
 
   it('closes the matches when focus leaves the search', () => {
     renderTree('fritz')
-    const search = screen.getByRole('searchbox', { name: 'Find a relative' })
+    const search = screen.getByRole('searchbox', { name: 'Find a Relative' })
 
     fireEvent.focus(search)
     fireEvent.change(search, { target: { value: 'sab' } })
@@ -573,7 +573,7 @@ describe('Main', () => {
   it('never calls the viewer a half-sibling', () => {
     renderTree('sabine')
 
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Find a relative' }), { target: { value: 'maya' } })
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find a Relative' }), { target: { value: 'maya' } })
     fireEvent.click(within(screen.getByRole('list', { name: 'Matching relatives' })).getByRole('button', { name: /Maya Pluviose/ }))
 
     expect(cardOf('Sabine')).toHaveTextContent(/You$/)
@@ -755,7 +755,7 @@ describe('Main', () => {
     const scrollBy = vi.fn()
     vi.stubGlobal('scrollBy', scrollBy)
     renderTree(null)
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Find a relative' }), { target: { value: 'maya' } })
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find a Relative' }), { target: { value: 'maya' } })
     const match = within(screen.getByRole('list', { name: 'Matching relatives' })).getByRole('button', { name: /Maya Pluviose/ })
     act(() => match.focus())
 
@@ -782,7 +782,7 @@ describe('Main', () => {
 
   it('lands keyboard focus on the tree once a first relative is picked from the search', () => {
     renderTree(null)
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Find a relative' }), { target: { value: 'maya' } })
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find a Relative' }), { target: { value: 'maya' } })
     const match = within(screen.getByRole('list', { name: 'Matching relatives' })).getByRole('button', { name: /Maya Pluviose/ })
     act(() => match.focus())
 

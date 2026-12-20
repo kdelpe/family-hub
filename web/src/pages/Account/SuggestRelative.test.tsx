@@ -44,10 +44,10 @@ afterEach(() => vi.unstubAllGlobals())
 describe('SuggestRelative', () => {
   it('opens straight on the form, one question per screen, and sends what was given', async () => {
     const { fetch } = renderPage({ 'POST /api/me/suggestions': { status: 202 } })
-    expect(screen.getByLabelText('First name')).toHaveFocus()
+    expect(screen.getByLabelText('First Name')).toHaveFocus()
 
-    type('First name', ' Darline ')
-    type('Last name', 'Monestime')
+    type('First Name', ' Darline ')
+    type('Last Name', 'Monestime')
     type('Nickname (optional)', 'Dada')
     next()
     fireEvent.change(screen.getByLabelText('Month'), { target: { value: '3' } })
@@ -57,7 +57,7 @@ describe('SuggestRelative', () => {
     fireEvent.change(screen.getByLabelText('They’re the'), { target: { value: 'cousin' } })
     expect(screen.getByLabelText('of (their relative’s name)')).toHaveValue('Maya Pluviose')
     next()
-    type('Their email', 'darline@example.com')
+    type('Their Email', 'darline@example.com')
     next()
     next()
     const review = within(screen.getByRole('region', { name: 'Check your suggestion' }))
@@ -80,16 +80,16 @@ describe('SuggestRelative', () => {
     })
 
     fireEvent.click(screen.getByRole('button', { name: 'Suggest someone else' }))
-    expect(screen.getByLabelText('First name')).toHaveValue('')
+    expect(screen.getByLabelText('First Name')).toHaveValue('')
   })
 
   it.each([
-    { name: 'a missing last name', step: () => type('First name', 'Darline'), alert: 'Add their last name.' },
+    { name: 'a missing last name', step: () => type('First Name', 'Darline'), alert: 'Add their last name.' },
     {
       name: 'a half-typed birthday',
       step: () => {
-        type('First name', 'Darline')
-        type('Last name', 'Monestime')
+        type('First Name', 'Darline')
+        type('Last Name', 'Monestime')
         next()
         type('Day', '14')
       },
@@ -104,12 +104,12 @@ describe('SuggestRelative', () => {
 
   it('skips the optional steps when left empty', async () => {
     const { fetch } = renderPage()
-    type('First name', 'Darline')
-    type('Last name', 'Monestime')
+    type('First Name', 'Darline')
+    type('Last Name', 'Monestime')
     next()
     next()
     next()
-    type('Their email', 'darline@example.com')
+    type('Their Email', 'darline@example.com')
     next()
     next()
     fireEvent.click(screen.getByRole('button', { name: 'Send suggestion' }))

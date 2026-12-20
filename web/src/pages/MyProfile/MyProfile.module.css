@@ -128,9 +128,19 @@ form.who {
   align-items: flex-start;
 }
 
+/* The photo and name centred over the card, as on everyone's profile (owner, 2026-12-19); the edit form stays a row. */
+div.who {
+  flex-direction: column;
+  text-align: center;
+}
+
+div.who > .whoWords {
+  align-items: center;
+}
+
 .avatar {
-  width: 96px;
-  height: 96px;
+  width: 128px;
+  height: 128px;
   flex: none;
   border-radius: 50%;
   background: var(--accent);
@@ -139,7 +149,7 @@ form.who {
   align-items: center;
   justify-content: center;
   font-family: var(--font-serif);
-  font-size: 32px;
+  font-size: 44px;
 }
 
 .whoWords {
@@ -302,7 +312,7 @@ form.who {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px 20px;
+  gap: 12px 14px;
   padding: 14px 0;
   border-top: 1px solid var(--divider);
 }
@@ -317,17 +327,76 @@ form.who {
 
 .labelLine {
   display: flex;
-  align-items: baseline;
-  gap: 10px;
+  align-items: center;
+  gap: 4px;
 }
 
 .contactLabel {
-  font-size: 14px;
+  font-size: 13px;
   color: var(--muted);
 }
 
+.contactIcon {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--accent-tint);
+  display: grid;
+  place-items: center;
+}
+
+.contactIcon svg,
+.pencil svg {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* A 32px circle; the negative margin keeps the row from growing. */
+.pencil {
+  width: 32px;
+  height: 32px;
+  margin: -6px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.pencil:hover,
+.pencil:focus-visible {
+  background: var(--accent-tint);
+}
+
+.pencil:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* On My profile the status sits before the switch, so the switches line up on the card's right edge (owner,
+   2026-12-19). First setup keeps the shared switch's order. */
+.contact > [role='switch'],
+.settingRow > [role='switch'] {
+  flex-direction: row-reverse;
+  margin-left: auto;
+  padding-right: 0;
+}
+
+.contact > [role='switch'] > :last-child,
+.settingRow > [role='switch'] > :last-child {
+  min-width: 0;
+  text-align: right;
+}
+
 .contactValue {
-  font-size: 18px;
+  font-size: 17px;
+  font-weight: 600;
   overflow-wrap: anywhere;
   white-space: pre-line;
 }
@@ -561,14 +630,12 @@ form.who {
 
 .settingRow {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px 20px;
+  gap: 12px;
 }
 
 .settingText {
-  flex: 1 1 260px;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -578,13 +645,122 @@ form.who {
   font-weight: 600;
 }
 
-/* "On" and "Off" need far less room than a contact row's status. */
-.settingStatus.settingStatus {
-  min-width: 2.5em;
+
+/* The details and add-a-contact dialogs: wide enough for the names two by two or a row of type chips, left-aligned,
+   unlike the photo's. */
+.formDialog {
+  width: min(600px, calc(100vw - 32px));
+  padding: 28px;
+  align-items: stretch;
+  gap: 18px;
 }
 
-.emailsNote {
-  margin: 0;
-  font-size: 14px;
-  color: var(--muted);
+.addForm {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.typeChips {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.typeChip {
+  height: 40px;
+  padding: 0 16px 0 10px;
+  border: 1px solid var(--input-border);
+  border-radius: 20px;
+  background: var(--surface);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: inherit;
+  font-size: 15px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.typeChip svg {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.typeChip[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.typeChip[aria-pressed='true'] svg {
+  stroke: var(--on-accent);
+}
+
+.typeChip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Three columns fit one screen (owner, 2026-12-19): the page doesn't scroll, a long column scrolls on its own. Its
+   padding, taken back by the margin, keeps the cards' shadows from being clipped. The photo shrinks on short screens
+   so the first card still fits. */
+@media (min-width: 1181px) {
+  .page {
+    box-sizing: border-box;
+    height: calc(100dvh - var(--account-bar, 0px));
+  }
+
+  .columns {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  div.who > .avatar,
+  div.who > .avatarButton > .avatar {
+    width: clamp(96px, calc(100dvh - 660px), 128px);
+    height: clamp(96px, calc(100dvh - 660px), 128px);
+  }
+
+  .columns > .column {
+    box-sizing: border-box;
+    max-height: 100%;
+    overflow-y: auto;
+    margin: -28px -24px;
+    padding: 28px 24px;
+  }
+}
+
+.typeLine {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* A platform's logo alone in a circle; the chosen one gets the green ring the word chips' fill stands for. */
+.typeLogo {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--input-border);
+  border-radius: 50%;
+  background: var(--surface);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.typeLogo[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.typeLogo:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }

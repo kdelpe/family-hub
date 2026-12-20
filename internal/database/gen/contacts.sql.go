@@ -11,6 +11,20 @@ import (
 	"github.com/google/uuid"
 )
 
+const addLoginEmailContact = `-- name: AddLoginEmailContact :exec
+INSERT INTO contact_methods (person_id, kind, value)
+SELECT u.person_id, 'email', u.email FROM users u
+JOIN persons p ON p.id = u.person_id AND p.deleted_at IS NULL
+WHERE u.id = $1 AND NOT EXISTS (SELECT 1 FROM contact_methods c
+  WHERE c.person_id = u.person_id AND c.kind = 'email' AND lower(c.value) = lower(u.email))
+`
+
+// A login's address joins its person's contacts, hidden, once they sign up (owner, 2026-12-19), unless they list it.
+func (q *Queries) AddLoginEmailContact(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, addLoginEmailContact, userID)
+	return err
+}
+
 const countContacts = `-- name: CountContacts :one
 SELECT count(*) FROM contact_methods WHERE person_id = $1
 `
@@ -323,6 +337,25 @@ func (q *Queries) PersonHasLogin(ctx context.Context, id *uuid.UUID) (bool, erro
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const renameLoginEmailContact = `-- name: RenameLoginEmailContact :exec
+UPDATE contact_methods m SET value = $1::text, updated_at = now()
+WHERE m.person_id = $2 AND m.kind = 'email' AND lower(m.value) = lower($3::text)
+  AND NOT EXISTS (SELECT 1 FROM contact_methods c
+    WHERE c.person_id = $2 AND c.kind = 'email' AND lower(c.value) = lower($1::text))
+`
+
+type RenameLoginEmailContactParams struct {
+	NewEmail string
+	PersonID uuid.UUID
+	OldEmail string
+}
+
+// The contact follows a new sign-in address, keeping its switch; one edited away from the old address is left alone.
+func (q *Queries) RenameLoginEmailContact(ctx context.Context, arg RenameLoginEmailContactParams) error {
+	_, err := q.db.Exec(ctx, renameLoginEmailContact, arg.NewEmail, arg.PersonID, arg.OldEmail)
+	return err
 }
 
 const requestableKinds = `-- name: RequestableKinds :many

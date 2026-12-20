@@ -12,6 +12,7 @@ import { useSignedIn } from '../../lib/useSignedIn'
 import { ContactDetails } from '../MyProfile/ContactDetails'
 import { StoryCard, Who } from '../MyProfile/MyProfile'
 import myProfile from '../MyProfile/MyProfile.module.css'
+import { PhotoDialog } from '../../components/PhotoDialog/PhotoDialog'
 import { EditDetails } from '../PersonProfile/EditDetails'
 import styles from './ManageProfile.module.css'
 
@@ -86,7 +87,7 @@ export function ManageProfile() {
           {note}
         </div>
         {/* Keyed by person, so nothing typed for one is saved to the next. */}
-        <StoryCard key={p.id} person={p} mine={false} label={`${p.first_name}’s story`} details={<WhoWithEdit person={p} />} />
+        <StoryCard key={p.id} person={p} mine={false} label="Headline" details={<WhoWithEdit person={p} />} />
         <ContactDetails
           key={`contacts-${p.id}`}
           owner={{ personId: p.id, mine: false, askable: !p.is_deceased && (members.data ? login === 'active' : undefined) }}
@@ -107,6 +108,7 @@ export function ManageProfile() {
 
 function WhoWithEdit({ person }: { person: Person }) {
   const [editing, setEditing] = useState(false)
+  const [photo, setPhoto] = useState(false)
   const editButton = useRef<HTMLButtonElement>(null)
   // After the sheet's cleanup has lifted inert from the page, or the focus call would be ignored.
   const sheetClosed = useRef(false)
@@ -119,11 +121,18 @@ function WhoWithEdit({ person }: { person: Person }) {
 
   return (
     <>
-      <Who person={person} onEdit={() => setEditing(true)} camera={false} nickname>
+      <Who
+        person={person}
+        onEdit={() => setEditing(true)}
+        onPhoto={() => setPhoto(true)}
+        photoLabel={`Change ${person.first_name}’s photo`}
+        nickname
+      >
         <button ref={editButton} type="button" onClick={() => setEditing(true)} className={myProfile.edit}>
           Edit details
         </button>
       </Who>
+      <PhotoDialog person={person} mine={false} open={photo} onClose={() => setPhoto(false)} />
       {editing && (
         <EditDetails
           person={person}

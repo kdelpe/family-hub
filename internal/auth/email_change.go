@@ -266,6 +266,11 @@ func (s *Service) confirmEmailChange(ctx context.Context, found gen.GetUsableTok
 		}
 		return "", fmt.Errorf("change email: %w", err)
 	}
+	if locked.PersonID != nil {
+		if err := RenameLoginEmailContact(ctx, qtx, *locked.PersonID, locked.Email, *found.NewEmail); err != nil {
+			return "", err
+		}
+	}
 	if err := qtx.DeleteUserSessions(ctx, found.UserID); err != nil {
 		return "", fmt.Errorf("delete sessions: %w", err)
 	}

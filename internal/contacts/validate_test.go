@@ -50,6 +50,9 @@ func TestNormalize(t *testing.T) {
 		{name: "a line break outside an address", in: Contact{Kind: "other", Value: "a\nb", Visibility: "hidden"}, wantErr: "isn't allowed"},
 		{name: "a NUL in an address", in: Contact{Kind: "address", Value: "a\x00b", Visibility: "hidden"}, wantErr: "isn't allowed"},
 		{name: "a value too long", in: Contact{Kind: "other", Value: strings.Repeat("a", maxValueLength+1), Visibility: "hidden"}, wantErr: "longer than 200"},
+		{name: "an email as long as a sign-in may be", in: Contact{Kind: "email", Value: emailOf(254), Visibility: "hidden"},
+			want: &Contact{Kind: "email", Value: emailOf(254), Visibility: "hidden"}},
+		{name: "an email too long", in: Contact{Kind: "email", Value: emailOf(255), Visibility: "hidden"}, wantErr: "longer than 254"},
 		{name: "a label over two lines", in: Contact{Kind: "other", Value: "a", Label: new("a\nb"), Visibility: "hidden"}, wantErr: "the label must be one line"},
 		{name: "an email with a name", in: Contact{Kind: "email", Value: "Maya <maya@example.com>", Visibility: "hidden"}, wantErr: "an email address"},
 		{name: "a phone with letters", in: Contact{Kind: "phone", Value: "call me", Visibility: "hidden"}, wantErr: "a phone number"},
@@ -100,4 +103,10 @@ func TestTheSeedsContactsAreValid(t *testing.T) {
 			assert.NoError(t, c.normalize(true), "editable through the API as seeded")
 		})
 	}
+}
+
+// emailOf builds an address n characters long (n ≥ 206) out of a full 64-character local part and 63-character labels.
+func emailOf(n int) string {
+	label := func(c string, size int) string { return strings.Repeat(c, size) }
+	return label("a", 64) + "@" + label("b", 63) + "." + label("c", 63) + "." + label("d", n-205) + ".example.com"
 }

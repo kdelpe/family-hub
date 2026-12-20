@@ -94,7 +94,7 @@ describe('AddStory', () => {
   it('walks from the storyteller to publishing, saving it and then sharing it', async () => {
     renderGuide()
 
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Find the storyteller' }), { target: { value: 'jean' } })
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find the Storyteller' }), { target: { value: 'jean' } })
     fireEvent.click(screen.getByRole('button', { name: /Jean-Robert Pluviose/ }))
     next()
     fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: '  How we came to Brooklyn ' } })

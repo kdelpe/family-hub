@@ -9,7 +9,7 @@ import { type Person, personKeys, updateOwnProfile } from '../../api/persons'
 import { ContactSwitch, contactSwitchKey } from '../../components/ContactSwitch/ContactSwitch'
 import { byType, typeName } from '../../lib/contactTypes'
 import { errorMessage, refusedMessage } from '../../lib/errorMessage'
-import { PhotoPicker } from '../../components/PhotoPicker/PhotoPicker'
+import { PhotoButton } from '../../components/PhotoDialog/PhotoButton'
 import { useSignedIn } from '../../lib/useSignedIn'
 import page from '../../styles/sunsetPage.module.css'
 import styles from './FirstSetup.module.css'
@@ -127,7 +127,7 @@ function Steps({ person }: { person: Person }) {
             Let the family see who you are
           </h1>
           <div className={styles.about}>
-            <PhotoPicker person={person} mine circle={styles.avatar} />
+            <PhotoButton person={person} mine circle={styles.avatar} />
             <div className={styles.bioField}>
               <label htmlFor="fs-bio" className={page.label}>
                 A line or two about you

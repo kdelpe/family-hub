@@ -14,6 +14,8 @@ const (
 	maxLabelLength   = 40
 	maxValueLength   = 200
 	maxAddressLength = 500
+	// A sign-in address may be this long (RFC 5321), and it becomes a contact on sign-up, so it must stay editable.
+	maxEmailLength = 254
 )
 
 var (
@@ -59,8 +61,11 @@ func visibilities(c *Contact) []string {
 func (c *Contact) checkValue(checkLink bool) error {
 	address := c.Kind == "address"
 	limit := maxValueLength
-	if address {
+	switch {
+	case address:
 		limit = maxAddressLength
+	case c.Kind == "email":
+		limit = maxEmailLength
 	}
 	switch {
 	case c.Value == "":

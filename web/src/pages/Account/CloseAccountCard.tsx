@@ -123,7 +123,7 @@ function CloseForm({ email, linked, onCancel }: { email: string; linked: boolean
       <input type="email" name="username" autoComplete="username" value={email} readOnly hidden />
       <div className={styles.field}>
         <label htmlFor="ca-current" className={styles.label}>
-          Current password
+          Current Password
         </label>
         <PasswordInput
           id="ca-current"

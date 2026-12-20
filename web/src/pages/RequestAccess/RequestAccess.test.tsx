@@ -26,8 +26,8 @@ const click = (name: string) => fireEvent.click(screen.getByRole('button', { nam
 const proceed = () => click('Continue')
 
 function aboutYou() {
-  type('First name', ' Nadège ')
-  type('Last name', 'Pluviose')
+  type('First Name', ' Nadège ')
+  type('Last Name', 'Pluviose')
   proceed()
   type('Month', '3')
   type('Day', '14')
@@ -45,8 +45,8 @@ function throughToReview() {
 }
 
 const toBirthday = () => {
-  type('First name', 'Nadège')
-  type('Last name', 'Pluviose')
+  type('First Name', 'Nadège')
+  type('Last Name', 'Pluviose')
   proceed()
 }
 
@@ -60,11 +60,11 @@ describe('RequestAccess', () => {
   it('asks one screen at a time and sends everything, thanking them by nickname', async () => {
     const fetch = renderPage()
     expect(screen.getByText('1 of 6')).toBeInTheDocument()
-    expect(screen.getByLabelText('First name')).toHaveAttribute('placeholder', 'Maya')
+    expect(screen.getByLabelText('First Name')).toHaveAttribute('placeholder', 'Maya')
     expect(screen.queryByRole('button', { name: 'Back' })).not.toBeInTheDocument()
-    type('First name', ' Nadège ')
-    type('Maiden or middle name (optional)', 'Monestime')
-    type('Last name', 'Pluviose')
+    type('First Name', ' Nadège ')
+    type('Maiden or Middle Name (optional)', 'Monestime')
+    type('Last Name', 'Pluviose')
     type('Nickname (optional)', 'Dede')
     proceed()
 
@@ -86,7 +86,7 @@ describe('RequestAccess', () => {
     proceed()
 
     expect(screen.getByRole('heading', { name: 'Anything else? (optional)' })).toBeInTheDocument()
-    type('Note for the admins', 'Cousin Maya told me.')
+    type('Note for the Admins', 'Cousin Maya told me.')
     proceed()
 
     expect(screen.getByRole('heading', { name: 'Check your request' })).toBeInTheDocument()
@@ -137,12 +137,12 @@ describe('RequestAccess', () => {
   })
 
   it.each([
-    { name: 'no first name', first: '  ', last: 'Pluviose', alert: 'Add your first name.', focus: 'First name' },
-    { name: 'no last name', first: 'Nadège', last: ' ', alert: 'Add your last name.', focus: 'Last name' },
+    { name: 'no first name', first: '  ', last: 'Pluviose', alert: 'Add your first name.', focus: 'First Name' },
+    { name: 'no last name', first: 'Nadège', last: ' ', alert: 'Add your last name.', focus: 'Last Name' },
   ])('stays on About you with $name', ({ first, last, alert, focus }) => {
     renderPage()
-    type('First name', first)
-    type('Last name', last)
+    type('First Name', first)
+    type('Last Name', last)
 
     proceed()
 
@@ -177,7 +177,7 @@ describe('RequestAccess', () => {
 
   it('says a maiden name once when it’s also the last name, as the server does', () => {
     renderPage()
-    type('Maiden or middle name (optional)', 'pluviosé-')
+    type('Maiden or Middle Name (optional)', 'pluviosé-')
     throughToReview()
 
     expect(screen.getByText('Nadège Pluviose')).toBeInTheDocument()
@@ -228,8 +228,8 @@ describe('RequestAccess', () => {
     throughToReview()
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit name' }))
-    expect(screen.getByLabelText('First name')).toHaveValue(' Nadège ')
-    type('First name', 'Nadia')
+    expect(screen.getByLabelText('First Name')).toHaveValue(' Nadège ')
+    type('First Name', 'Nadia')
     proceed()
 
     expect(screen.getByRole('heading', { name: 'Check your request' })).toBeInTheDocument()
@@ -237,11 +237,11 @@ describe('RequestAccess', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Edit birthday' }))
     expect(screen.getByLabelText('Year')).toHaveValue('1990')
     click('Back')
-    type('Last name', 'Pluviose-Monestime')
+    type('Last Name', 'Pluviose-Monestime')
     proceed()
     expect(screen.getByText('Nadia Pluviose-Monestime')).toBeInTheDocument()
     click('Back')
-    expect(screen.getByLabelText('Note for the admins')).toHaveValue('')
+    expect(screen.getByLabelText('Note for the Admins')).toHaveValue('')
     click('Back')
     expect(screen.getByLabelText('Email')).toHaveValue('nadege@example.com')
   })

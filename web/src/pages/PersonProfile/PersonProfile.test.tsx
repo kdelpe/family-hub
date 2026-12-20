@@ -351,7 +351,7 @@ describe('PersonProfile adding a relative', () => {
   const pick = (name: string | RegExp) => fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name }))
   const type = (text: string) => fireEvent.change(within(screen.getByRole('dialog')).getByRole('searchbox', { name: 'Name' }), { target: { value: text } })
   const open = async (label: string) => fireEvent.click(await screen.findByRole('button', { name: label }))
-  const addNew = (names: Partial<Record<'First name' | 'Maiden or middle name' | 'Last name' | 'Nickname', string>>) => {
+  const addNew = (names: Partial<Record<'First Name' | 'Maiden or Middle Name' | 'Last Name' | 'Nickname', string>>) => {
     pick(/^Add someone new/)
     const sheet = within(screen.getByRole('dialog'))
     for (const [label, value] of Object.entries(names)) {
@@ -381,11 +381,11 @@ describe('PersonProfile adding a relative', () => {
 
     const sheet = within(screen.getByRole('dialog'))
     expect(sheet.getByRole('heading', { name: 'What’s their name?' })).toBeInTheDocument()
-    const first = sheet.getByRole('textbox', { name: 'First name' })
+    const first = sheet.getByRole('textbox', { name: 'First Name' })
     expect(first).toHaveFocus()
     expect(first).toHaveValue('')
-    expect(sheet.getByRole('textbox', { name: /^Maiden or middle name\s*\(optional\)$/ })).toBeInTheDocument()
-    expect(sheet.getByRole('textbox', { name: 'Last name' })).toBeInTheDocument()
+    expect(sheet.getByRole('textbox', { name: /^Maiden or Middle Name\s*\(optional\)$/ })).toBeInTheDocument()
+    expect(sheet.getByRole('textbox', { name: 'Last Name' })).toBeInTheDocument()
     expect(sheet.getByRole('textbox', { name: /^Nickname\s*\(optional\)$/ })).toBeInTheDocument()
     fireEvent.change(first, { target: { value: '   ' } })
     expect(sheet.getByRole('button', { name: 'Next' })).toBeDisabled()
@@ -405,7 +405,7 @@ describe('PersonProfile adding a relative', () => {
       open: 'Add a child',
       steps: () => {
         type('Paolo')
-        addNew({ 'First name': ' Paolo ', 'Maiden or middle name': 'Jean', 'Last name': 'Pluviose', Nickname: 'Ti Paolo' })
+        addNew({ 'First Name': ' Paolo ', 'Maiden or Middle Name': 'Jean', 'Last Name': 'Pluviose', Nickname: 'Ti Paolo' })
         pick('Born to Nadège')
         pick(/^Jean-Robert Pluviose/)
       },
@@ -445,7 +445,7 @@ describe('PersonProfile adding a relative', () => {
       open: 'Add a brother or sister',
       steps: () => {
         type('Odette')
-        addNew({ 'First name': 'Odette', 'Maiden or middle name': '  ' })
+        addNew({ 'First Name': 'Odette', 'Maiden or Middle Name': '  ' })
       },
       sentence: 'Odette will be Nadège’s sibling. They’ll be linked as a child of Lucien.',
       body: { relation: 'sibling', person: { first_name: 'Odette', middle_name: null, last_name: null, nickname: null } },
@@ -483,7 +483,7 @@ describe('PersonProfile adding a relative', () => {
     })
     await open('Add a child')
     type('Paolo Pluviose')
-    addNew({ 'First name': 'Paolo', 'Last name': 'Pluviose' })
+    addNew({ 'First Name': 'Paolo', 'Last Name': 'Pluviose' })
     pick('Born to Nadège')
     pick(/^Someone else/)
     pick('Add Paolo')
@@ -529,7 +529,7 @@ describe('PersonProfile adding a relative', () => {
     })
     await open('Add a child')
     type('Paolo Pluviose')
-    addNew({ 'First name': 'Paolo', 'Last name': 'Pluviose' })
+    addNew({ 'First Name': 'Paolo', 'Last Name': 'Pluviose' })
     pick('Born to Nadège')
     pick(/^Jean-Robert Pluviose/)
     pick('Add Paolo')
@@ -560,7 +560,7 @@ describe('PersonProfile adding a relative', () => {
     renderPage({ role: 'admin', answers: { 'GET /api/tree': { status: 200, body: threeParents } } })
     await open('Add a brother or sister')
     type('Odette')
-    addNew({ 'First name': 'Odette' })
+    addNew({ 'First Name': 'Odette' })
 
     const options = within(screen.getByRole('dialog')).getAllByRole('button', { name: /^(Both|Only)/ })
     expect(options.map((b) => b.textContent)).toEqual([

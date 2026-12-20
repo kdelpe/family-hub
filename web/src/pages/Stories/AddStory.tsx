@@ -466,7 +466,7 @@ function StorytellerStep({ tellerId, onPick }: { tellerId: string | null; onPick
       <h2 className={styles.q}>Who is telling the story?</h2>
       <div className={styles.search}>
         <label htmlFor="as-find" className="visually-hidden">
-          Find the storyteller
+          Find the Storyteller
         </label>
         <MenuIcon name="search" className={styles.searchIcon} />
         <input

@@ -272,7 +272,7 @@ describe('ManageAccess', () => {
     expect(screen.getByRole('tab', { name: 'Invite someone' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('tab', { name: 'Invite someone' })).toHaveFocus()
     expect(screen.getByText('Selected')).toBeInTheDocument()
-    expect(screen.getByLabelText(/Their email/)).toHaveValue('kervens.p@example.com')
+    expect(screen.getByLabelText(/Their Email/)).toHaveValue('kervens.p@example.com')
     expect(screen.getByRole('button', { name: /Maya Pluviose.*You/ })).toHaveAttribute('aria-pressed', 'true')
 
     fireEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
@@ -337,9 +337,9 @@ describe('ManageAccess', () => {
     )
     renderPage()
     await openInvite()
-    type('Find a person in the tree', 'fabi')
+    type('Find a Person in the Tree', 'fabi')
     fireEvent.click(await screen.findByRole('button', { name: /Fabienne Pluviose/ }))
-    type('2 · Their email', 'fabienne.p@example.com')
+    type('2 · Their Email', 'fabienne.p@example.com')
     fireEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
     await vi.waitFor(() => expect(answer).toBeDefined())
 
@@ -352,7 +352,7 @@ describe('ManageAccess', () => {
     await vi.waitFor(() =>
       expect(fetch.mock.calls.filter(([url]) => url === '/api/admin/access-requests')).toHaveLength(2),
     )
-    expect(screen.getByLabelText(/Their email/)).toHaveValue('kervens.p@example.com')
+    expect(screen.getByLabelText(/Their Email/)).toHaveValue('kervens.p@example.com')
     expect(screen.getByText('Selected')).toBeInTheDocument()
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
@@ -370,7 +370,7 @@ describe('ManageAccess', () => {
       within(screen.getByRole('article', { name: 'Kervens Pluviose' })).getByRole('button', { name: 'Approve & invite' }),
     )
 
-    type('Find a person in the tree', 'fabi')
+    type('Find a Person in the Tree', 'fabi')
     answerTree(new Response(JSON.stringify(tree), { status: 200 }))
 
     expect(await screen.findByRole('button', { name: /Fabienne Pluviose/ })).toBeInTheDocument()
@@ -385,7 +385,7 @@ describe('ManageAccess', () => {
       within(screen.getByRole('article', { name: 'Kervens Pluviose' })).getByRole('button', { name: 'Approve & invite' }),
     )
 
-    type('2 · Their email', 'someone.else@example.com')
+    type('2 · Their Email', 'someone.else@example.com')
     fireEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
 
     await screen.findByRole('status')
@@ -449,7 +449,7 @@ describe('ManageAccess', () => {
     renderPage()
     await openInvite()
 
-    type('Find a person in the tree', 'plu')
+    type('Find a Person in the Tree', 'plu')
 
     const matches = within(await screen.findByRole('list', { name: 'People in the tree' })).getAllByRole('button')
     expect(matches.map((m) => m.textContent)).toEqual([
@@ -465,9 +465,9 @@ describe('ManageAccess', () => {
     renderPage()
     await openInvite()
 
-    type('Find a person in the tree', 'kerv')
+    type('Find a Person in the Tree', 'kerv')
     fireEvent.click(await screen.findByRole('button', { name: /Kervens Pluviose/ }))
-    type('2 · Their email', 'kervens.p@example.com')
+    type('2 · Their Email', 'kervens.p@example.com')
     fireEvent.click(screen.getByRole('button', { name: 'Admin' }))
     fireEvent.click(screen.getByRole('button', { name: /Nadège Pluviose/ }))
 
@@ -507,9 +507,9 @@ describe('ManageAccess', () => {
     )
     renderPage()
     await openInvite()
-    type('Find a person in the tree', 'kerv')
+    type('Find a Person in the Tree', 'kerv')
     fireEvent.click(await screen.findByRole('button', { name: /Kervens Pluviose/ }))
-    type('2 · Their email', 'kervens.p@example.com')
+    type('2 · Their Email', 'kervens.p@example.com')
     fireEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
 
     fireEvent.click(screen.getByRole('tab', { name: 'Everyone (4)' }))
@@ -524,7 +524,7 @@ describe('ManageAccess', () => {
     const fetch = stubApi(listAnswers)
     renderPage()
     await openInvite()
-    type('2 · Their email', 'kervens.p@example.com')
+    type('2 · Their Email', 'kervens.p@example.com')
 
     fireEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
 
@@ -541,9 +541,9 @@ describe('ManageAccess', () => {
     stubApi({ ...listAnswers, 'POST /api/admin/users': { status, body: { error: { code, message: 'x' } } } })
     renderPage()
     await openInvite()
-    type('Find a person in the tree', 'kerv')
+    type('Find a Person in the Tree', 'kerv')
     fireEvent.click(await screen.findByRole('button', { name: /Kervens Pluviose/ }))
-    type('2 · Their email', 'kervens.p@example.com')
+    type('2 · Their Email', 'kervens.p@example.com')
 
     fireEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
 

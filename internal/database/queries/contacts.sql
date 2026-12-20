@@ -76,3 +76,18 @@ DELETE FROM contact_methods WHERE person_id = @person_id;
 -- Asked of a login that's gone: nobody is left to answer, and an old share mustn't show details added later.
 -- name: DeletePersonContactRequests :execrows
 DELETE FROM contact_requests WHERE person_id = @person_id;
+
+-- A login's address joins its person's contacts, hidden, once they sign up (owner, 2026-12-19), unless they list it.
+-- name: AddLoginEmailContact :exec
+INSERT INTO contact_methods (person_id, kind, value)
+SELECT u.person_id, 'email', u.email FROM users u
+JOIN persons p ON p.id = u.person_id AND p.deleted_at IS NULL
+WHERE u.id = @user_id AND NOT EXISTS (SELECT 1 FROM contact_methods c
+  WHERE c.person_id = u.person_id AND c.kind = 'email' AND lower(c.value) = lower(u.email));
+
+-- The contact follows a new sign-in address, keeping its switch; one edited away from the old address is left alone.
+-- name: RenameLoginEmailContact :exec
+UPDATE contact_methods m SET value = @new_email::text, updated_at = now()
+WHERE m.person_id = @person_id AND m.kind = 'email' AND lower(m.value) = lower(@old_email::text)
+  AND NOT EXISTS (SELECT 1 FROM contact_methods c
+    WHERE c.person_id = @person_id AND c.kind = 'email' AND lower(c.value) = lower(@new_email::text));

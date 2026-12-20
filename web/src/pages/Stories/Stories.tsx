@@ -65,7 +65,7 @@ export function Stories() {
         {all.length > 0 && (
           <div className={styles.search}>
             <label htmlFor="story-search" className="visually-hidden">
-              Search stories
+              Search Stories
             </label>
             <MenuIcon name="search" className={styles.searchIcon} />
             <input

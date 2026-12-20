@@ -131,7 +131,7 @@ function SetPassword({ token, link }: { token: string; link: LinkPreview }) {
 
       <div className={page.field}>
         <label htmlFor="wi-pw" className={page.label}>
-          New password
+          New Password
         </label>
         <PasswordInput
           id="wi-pw"
@@ -161,7 +161,7 @@ function SetPassword({ token, link }: { token: string; link: LinkPreview }) {
       </div>
       <div className={page.field}>
         <label htmlFor="wi-confirm" className={page.label}>
-          Confirm password
+          Confirm Password
         </label>
         <PasswordInput
           id="wi-confirm"
