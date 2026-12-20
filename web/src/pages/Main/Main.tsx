@@ -1375,7 +1375,8 @@ function measure(panel: HTMLElement, rows: HTMLElement, view: FocusView, focus: 
     ...view.grandparents.map((g) => ({ key: `up:${g.of}`, from: unit(`up-${g.of}`), to: card(g.of) })),
     ...(view.parents.length
       ? [
-          { key: `sib:${focus}`, from: unit('parents'), to: unit('household') },
+          // With a partner in the frame, the line comes down by the focus person's card, so it reads as theirs.
+          { key: `sib:${focus}`, from: unit('parents'), to: view.partners.length ? card(focus) : unit('household') },
           ...view.siblings.map((s) => ({ key: `sib:${s.id}`, from: unit('parents'), to: card(s.id) })),
         ]
       : []),
@@ -1422,7 +1423,9 @@ function measure(panel: HTMLElement, rows: HTMLElement, view: FocusView, focus: 
     if (fromFrame && fromFrame !== l.from) {
       f.bottom = box(fromFrame).bottom
     }
-    const m = framed ? Math.round((f.bottom + framed.top) / 2) : t.top - 12
+    const sibling = l.key.startsWith('sib:') && view.siblings.length ? card(view.siblings[0]!.id) : null
+    // One run for all the parents' children: a framed one drops from the siblings' run, not a run of its own.
+    const m = sibling ? box(sibling).top - 12 : framed ? Math.round((f.bottom + framed.top) / 2) : t.top - 12
     // Your household sits right under the siblings' run: the line down from the parents ends on it (owner, 2026-12-19).
     const dx = t.x - f.x
     // Off to one side of the parents (siblings all on the other side), it gets a drop like each sibling's.
