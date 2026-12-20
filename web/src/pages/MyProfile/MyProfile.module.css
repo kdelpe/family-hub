@@ -128,6 +128,16 @@ form.who {
   align-items: flex-start;
 }
 
+/* The photo and name centred over the card, as on everyone's profile (owner, 2026-12-19); the edit form stays a row. */
+div.who {
+  flex-direction: column;
+  text-align: center;
+}
+
+div.who > .whoWords {
+  align-items: center;
+}
+
 .avatar {
   width: 96px;
   height: 96px;

@@ -256,12 +256,12 @@
 }
 
 /* Photo and name centred over the card (owner, 2026-12-19). */
-.centered {
+div.centered {
   flex-direction: column;
   align-items: center;
   text-align: center;
 }
 
-.centered > div {
+div.centered > div {
   align-items: center;
 }
