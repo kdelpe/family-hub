@@ -506,7 +506,8 @@ function FocusTree({
     card: { top: number; bottom: number } | null
     home: number | null
     stageWidth: number
-  }>({ treeTop: 0, first: { top: 0, left: 0 }, tools: null, card: null, home: null, stageWidth: 0 })
+    panelTop: number
+  }>({ treeTop: 0, first: { top: 0, left: 0 }, tools: null, card: null, home: null, stageWidth: 0, panelTop: 0 })
   useLayoutEffect(() => {
     const p = panel.current
     const st = stage.current
@@ -544,6 +545,7 @@ function FocusTree({
           return household?.offsetWidth ? offsetBox(household, st).x : null
         })(),
         stageWidth: st.offsetWidth,
+        panelTop: at.top,
       })
     }
     draw()
@@ -577,6 +579,11 @@ function FocusTree({
     const under = tools && tools.right > x + first.left * z ? Math.max(0, tools.bottom - (first.top - treeTop) * z) : 0
     const edge = -treeTop * z + under
     const showCard = card ? Math.max(height - cardRoom - card.bottom * z, cardRoom - card.top * z) : edge
+    // Centered on from another view, the person chosen stays at the height they were: the view only slides across.
+    const was = from?.get(focus)
+    if (was && card && was.height > 0) {
+      return { x, y: was.top - anchor.panelTop - card.top * z }
+    }
     return { x, y: Math.min(edge, showCard) }
   }
 
