@@ -12,6 +12,7 @@ import {
 } from '../../api/contacts'
 import { Picture } from '../../components/Picture/Picture'
 import { AskButton } from '../../components/AskButton/AskButton'
+import { BrandLogo, hasBrandLogo } from '../../components/BrandLogo/BrandLogo'
 import { CheckPill } from '../../components/CheckPill/CheckPill'
 import { LogoMark } from '../../components/Logo/Logo'
 import { PhotoFade } from '../../components/PhotoFade/PhotoFade'
@@ -24,6 +25,13 @@ const flourish = (where: string) => (
   <svg aria-hidden="true" width="34" height="34" viewBox="0 0 34 34" className={`${styles.flourish} ${where}`}>
     <path d="M3 31 V12 C3 6 6 3 12 3 H31 M9 31 V15 C9 11 11 9 15 9 H31" />
     <circle cx="15" cy="15" r="2.2" />
+  </svg>
+)
+
+const envelope = (
+  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" className={styles.linkIcon}>
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="M3 7l9 6 9-6" />
   </svg>
 )
 
@@ -167,7 +175,7 @@ function Body({ page, book, viewerId, paused, goTo }: { page: BookPage } & Omit<
       )
     case 'welcome':
       return (
-        <div className={styles.textPage}>
+        <div className={`${styles.textPage} ${styles.welcomePage}`}>
           <span className={styles.kicker}>Welcome</span>
           <h2 className={styles.welcomeTitle}>Everyone in our family, in one book</h2>
           <ol className={styles.steps}>
@@ -175,9 +183,6 @@ function Body({ page, book, viewerId, paused, goTo }: { page: BookPage } & Omit<
             <Step title="Say hello">Email and social accounts appear when someone chooses to share them.</Step>
             <Step title="Ask for the rest">Phone numbers, WhatsApp and addresses are never printed here. Ask, and they decide.</Step>
           </ol>
-          <div className={styles.ownPage}>
-            Your own page comes from <Link to="/profile">My profile ›</Link>
-          </div>
         </div>
       )
     case 'contents': {
@@ -307,29 +312,41 @@ function PersonPage({ entry, relation, paused }: { entry: DirectoryEntry; relati
       </Link>
       <div aria-hidden="true" className={styles.rule} />
       <div className={styles.reach}>
-        {emails.length > 0 && (
-          <Section label="Email">
-            {emails.map((c) => (
-              <span key={c.id} className={styles.emailRow}>
-                <span className={styles.emailValue}>{c.value}</span>
-                {mailto(c.value) && (
-                  <a
-                    href={mailto(c.value)}
-                    className={`pill tap ${styles.emailButton}`}
-                    aria-label={emails.length > 1 ? `Email ${entry.first_name} at ${c.value}` : `Email ${entry.first_name}`}
-                  >
-                    Email
-                  </a>
-                )}
-              </span>
-            ))}
-          </Section>
-        )}
-        {socials.length > 0 && (
-          <Section label="Find them on">
+        {/* No labels or Email button: the address is the link, and the platforms' logos say where they lead (owner, 2026-12-19). */}
+        {emails.length + socials.length > 0 && (
+          <div className={styles.links}>
+            {emails.map((c) => {
+              const href = mailto(c.value)
+              return href ? (
+                <a key={c.id} href={href} aria-label={`Email ${entry.first_name} at ${c.value}`} className={styles.emailLink}>
+                  {envelope}
+                  {c.value}
+                </a>
+              ) : (
+                <span key={c.id} className={styles.emailLink}>
+                  {envelope}
+                  {c.value}
+                </span>
+              )
+            })}
             {socials.map((c) => {
               // The platform's name, so a label like "Old account" never hides where the link goes.
               const platformName = c.kind === 'other' || c.platform === 'other' ? (c.label ?? 'Other') : platformLabel(c.platform)
+              if (c.href && hasBrandLogo(c.platform)) {
+                return (
+                  <a
+                    key={c.id}
+                    href={c.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`${entry.first_name} on ${platformName}`}
+                    title={platformName}
+                    className={`pill tap ${styles.socialLogo}`}
+                  >
+                    <BrandLogo platform={c.platform!} size={22} />
+                  </a>
+                )
+              }
               // A value the server won't link (an "Other" account) still shows, as text.
               const label = c.href ? platformName : `${platformName}: ${c.value}`
               return c.href ? (
@@ -344,7 +361,7 @@ function PersonPage({ entry, relation, paused }: { entry: DirectoryEntry; relati
                 </span>
               )
             })}
-          </Section>
+          </div>
         )}
         {(asks.length > 0 || sharedWithYou.length > 0 || onRequest.length > 0) && (
           <Section label="Ask to share">
