@@ -15,8 +15,21 @@ import styles from './PhotoPicker.module.css'
 type Picked = { picture: Blob; side: number; preview: string }
 
 // Pick a photo, see its centre square in the circle, then keep it or choose another (owner's pick, 2026-12-16).
-// circle sizes the picture; mine words it for the person's own profile.
-export function PhotoPicker({ person, mine, circle }: { person: Person; mine: boolean; circle?: string }) {
+// circle sizes the picture; mine words it for the person's own profile. openAtOnce: straight to the file chooser,
+// still inside the click that opened the picker; onDone: after a save or removal.
+export function PhotoPicker({
+  person,
+  mine,
+  circle,
+  openAtOnce = false,
+  onDone,
+}: {
+  person: Person
+  mine: boolean
+  circle?: string
+  openAtOnce?: boolean
+  onDone?: () => void
+}) {
   const queryClient = useQueryClient()
   const toast = useToast()
   const input = useRef<HTMLInputElement>(null)
@@ -52,6 +65,11 @@ export function PhotoPicker({ person, mine, circle }: { person: Person; mine: bo
   }
   const avatarID = saved && saved.was === person.avatar_media_id ? saved.now : person.avatar_media_id
   useEffect(() => () => void (picked && URL.revokeObjectURL(picked.preview)), [picked])
+  useEffect(() => {
+    if (openAtOnce) {
+      input.current?.click()
+    }
+  }, [openAtOnce])
 
   const save = useMutation({
     mutationFn: (p: Picked) => uploadAvatar(person.id, p.picture, p.side),
@@ -63,6 +81,7 @@ export function PhotoPicker({ person, mine, circle }: { person: Person; mine: bo
       show(mediaID)
       setPicked(null)
       tell('Photo saved.')
+      onDone?.()
     },
     onError: (error, picked, since) => {
       // Someone else may be signed in by now; the note is only for the one who saved.
@@ -85,6 +104,7 @@ export function PhotoPicker({ person, mine, circle }: { person: Person; mine: bo
       removed.current = true
       setAsking(false)
       tell('Photo removed.')
+      onDone?.()
     },
   })
   const busy = save.isPending || remove.isPending

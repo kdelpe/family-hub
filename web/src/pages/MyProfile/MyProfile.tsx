@@ -172,29 +172,35 @@ const cameraIcon = (
   </svg>
 )
 
-// The photo, name and birthday at the top of a profile card; children is its edit control. camera: the edit
-// control can change the photo too; nickname: shown in quotes under the name.
+// The photo, name and birthday at the top of a profile card; children is its edit control. onPhoto: the photo
+// opens its own flow, apart from the details (owner, 2026-12-19); nickname: shown in quotes under the name.
 export function Who({
   person,
   onEdit,
-  camera = true,
+  onPhoto,
   nickname = false,
   children,
 }: {
   person: Person
   onEdit: () => void
-  camera?: boolean
+  onPhoto?: () => void
   nickname?: boolean
   children: ReactNode
 }) {
   const born = bornOn(person.birth_date, person.birth_date_precision)
   return (
     <div className={styles.who}>
-      {/* A pointer shortcut to the edit control, so keyboards and screen readers meet one control, not two. */}
-      <button type="button" onClick={onEdit} tabIndex={-1} aria-hidden="true" className={styles.avatarButton}>
-        <Picture mediaID={person.avatar_media_id} initials={initials(person)} className={styles.avatar} />
-        {camera && <span className={styles.camera}>{cameraIcon}</span>}
-      </button>
+      {onPhoto ? (
+        <button type="button" onClick={onPhoto} aria-label="Change your photo" className={styles.avatarButton}>
+          <Picture mediaID={person.avatar_media_id} initials={initials(person)} className={styles.avatar} />
+          <span className={styles.camera}>{cameraIcon}</span>
+        </button>
+      ) : (
+        // A pointer shortcut to the edit control, so keyboards and screen readers meet one control, not two.
+        <button type="button" onClick={onEdit} tabIndex={-1} aria-hidden="true" className={styles.avatarButton}>
+          <Picture mediaID={person.avatar_media_id} initials={initials(person)} className={styles.avatar} />
+        </button>
+      )}
       <div className={styles.whoWords}>
         <span className={styles.name}>{completeName(person)}</span>
         {nickname && person.nickname && <span className={styles.nickname}>“{person.nickname}”</span>}
@@ -213,6 +219,7 @@ const exactDateOf = (p: Person) =>
 function Details({ person }: { person: Person }) {
   const queryClient = useQueryClient()
   const [editing, setEditing] = useState(false)
+  const [photo, setPhoto] = useState(false)
   const [first, setFirst] = useState('')
   const [middle, setMiddle] = useState('')
   const [last, setLast] = useState('')
@@ -291,10 +298,21 @@ function Details({ person }: { person: Person }) {
     save.mutate()
   }
 
+  if (photo) {
+    return (
+      <div className={styles.who}>
+        <PhotoPicker person={person} mine circle={styles.avatar} openAtOnce onDone={() => setPhoto(false)} />
+        <button type="button" onClick={() => setPhoto(false)} className={`pill ${styles.cancel}`}>
+          Cancel
+        </button>
+      </div>
+    )
+  }
+
   if (!editing) {
     return (
-      <Who person={person} onEdit={open} nickname>
-        <button type="button" onClick={open} aria-label="Edit your name, birthday and photo" className={styles.edit}>
+      <Who person={person} onEdit={open} onPhoto={() => setPhoto(true)} nickname>
+        <button type="button" onClick={open} aria-label="Edit your name and birthday" className={styles.edit}>
           Edit
         </button>
       </Who>
@@ -303,7 +321,7 @@ function Details({ person }: { person: Person }) {
 
   return (
     <form noValidate onSubmit={onSubmit} aria-label="Your details" className={styles.who}>
-      <PhotoPicker person={person} mine circle={styles.avatar} />
+      <Picture mediaID={person.avatar_media_id} initials={initials(person)} className={styles.avatar} />
       <div className={styles.detailsFields}>
         <div className={styles.nameFields}>
           <div className={styles.field}>

@@ -119,7 +119,7 @@ function WhoWithEdit({ person }: { person: Person }) {
 
   return (
     <>
-      <Who person={person} onEdit={() => setEditing(true)} camera={false} nickname>
+      <Who person={person} onEdit={() => setEditing(true)} nickname>
         <button ref={editButton} type="button" onClick={() => setEditing(true)} className={myProfile.edit}>
           Edit details
         </button>
