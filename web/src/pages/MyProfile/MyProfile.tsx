@@ -305,14 +305,17 @@ function Details({ person }: { person: Person }) {
   const close = () => !save.isPending && setEditing(false)
   return (
     <>
-      <Who person={person} onEdit={open} onPhoto={() => setPhoto(true)} nickname>
-        <button type="button" onClick={open} aria-label="Edit your name and birthday" className={styles.edit}>
-          Edit
-        </button>
-      </Who>
       <PhotoDialog person={person} mine open={photo} onClose={() => setPhoto(false)} />
-      {/* In a dialog, like the photo (owner, 2026-12-19): the card behind stays as it is. */}
-      <Dialog.Root open={editing} onOpenChange={(next) => !next && close()}>
+      {/* In a dialog, like the photo (owner, 2026-12-19): the card behind stays as it is. Edit is its Trigger, so
+          closing it hands focus back there. */}
+      <Dialog.Root open={editing} onOpenChange={(next) => (next ? open() : close())}>
+        <Who person={person} onEdit={open} onPhoto={() => setPhoto(true)} nickname>
+          <Dialog.Trigger asChild>
+            <button type="button" aria-label="Edit your name and birthday" className={styles.edit}>
+              Edit
+            </button>
+          </Dialog.Trigger>
+        </Who>
         <Dialog.Portal>
           <Dialog.Overlay className={dialog.scrim} />
           <Dialog.Content aria-describedby={undefined} className={`${dialog.dialog} ${styles.formDialog}`}>

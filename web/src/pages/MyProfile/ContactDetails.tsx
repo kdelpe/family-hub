@@ -60,13 +60,16 @@ export function ContactDetails({ owner, hint }: { owner: ContactOwner; hint: str
           <ContactRow key={c.id} owner={owner} contact={c} onEdit={() => edit(c.id, true)} />
         ),
       )}
-      {contacts.isSuccess && (
-        <button type="button" onClick={() => setAdding(true)} className={`pill ${styles.add}`}>
-          + Add a phone, email, address or social account
-        </button>
-      )}
-      {/* In a dialog, so the column never grows, with "Save and add another" for several (owner, 2026-12-19). */}
-      <Dialog.Root open={adding} onOpenChange={(next) => !next && !addBusy && setAdding(false)}>
+      {/* In a dialog, so the column never grows, with "Save and add another" for several (owner, 2026-12-19). The
+          button is its Trigger, so closing it hands focus back there. */}
+      <Dialog.Root open={adding} onOpenChange={(next) => (next ? setAdding(true) : !addBusy && setAdding(false))}>
+        {contacts.isSuccess && (
+          <Dialog.Trigger asChild>
+            <button type="button" className={`pill ${styles.add}`}>
+              + Add a phone, email, address or social account
+            </button>
+          </Dialog.Trigger>
+        )}
         <Dialog.Portal>
           <Dialog.Overlay className={dialog.scrim} />
           <Dialog.Content

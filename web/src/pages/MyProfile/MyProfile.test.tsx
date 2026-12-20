@@ -256,6 +256,20 @@ describe('MyProfile', () => {
     )
   })
 
+  it.each([
+    { opener: '+ Add a phone, email, address or social account', form: 'Add a contact' },
+    { opener: 'Edit your name and birthday', form: 'Your details' },
+  ])('hands focus back to $opener when its dialog closes', async ({ opener, form }) => {
+    renderPage()
+
+    const button = await screen.findByRole('button', { name: opener })
+    button.focus()
+    fireEvent.click(button)
+    fireEvent.click(within(screen.getByRole('form', { name: form })).getByRole('button', { name: 'Cancel' }))
+
+    await vi.waitFor(() => expect(button).toHaveFocus())
+  })
+
   it('keeps the dialog open, emptied, after “Save and add another”', async () => {
     const added = method({ id: 'c4', kind: 'social', platform: 'facebook', value: 'maya.p' })
     renderPage({ 'POST /api/me/contacts': { status: 201, body: added } })
