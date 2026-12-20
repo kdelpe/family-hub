@@ -1,20 +1,27 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { m, useDragControls } from 'motion/react'
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 
 import { onSessionEnded, sameSession, sessionGeneration } from '../../api/auth'
 import type { DatePrecision } from '../../api/events'
-import { type Person, type PersonChanges, personKeys, updatePerson } from '../../api/persons'
+import { maxBioLength, type Person, type PersonChanges, personKeys, updatePerson } from '../../api/persons'
 import { type DateDraft, dateDraft, dateHint, dateOf, precisions } from '../../components/DateWithPrecision/dateDraft'
-import { PhotoButton } from '../../components/PhotoDialog/PhotoButton'
+import dialog from '../../components/PhotoDialog/PhotoDialog.module.css'
 import { months } from '../../lib/dates'
 import { refusedMessage } from '../../lib/errorMessage'
-import { useMotionPaused, useReducedMotion } from '../../lib/motion'
 import { maidenOrMiddle } from '../../lib/names'
 import { refreshPersonViews } from '../../lib/personViews'
-import sheet from './AddRelative.module.css'
+import mine from '../MyProfile/MyProfile.module.css'
 import styles from './EditDetails.module.css'
+
+type Tab = 'name' | 'born' | 'life'
+
+const tabs: { id: Tab; label: string }[] = [
+  { id: 'name', label: 'Name' },
+  { id: 'born', label: 'Birthday' },
+  { id: 'life', label: 'Life' },
+]
 
 const sexes: { id: NonNullable<Person['gender']>; label: string }[] = [
   { id: 'female', label: 'Female' },
@@ -23,8 +30,9 @@ const sexes: { id: NonNullable<Person['gender']>; label: string }[] = [
   { id: 'unknown', label: 'Not known' },
 ]
 
-// Everything the tree keeps about someone, for admins, whether or not they have a login (design-notes §4.9).
-export function EditDetails({ person: shown, onClose }: { person: Person; onClose: () => void }) {
+// Everything the tree keeps about someone, for admins, whether or not they have a login (design-notes §4.9). The photo
+// is changed on the profile itself.
+export function EditDetails({ person: shown, mine: own = false, onClose }: { person: Person; mine?: boolean; onClose: () => void }) {
   const queryClient = useQueryClient()
   // What the form opened with: a refetch meanwhile mustn't turn untouched fields into changes that undo someone else's.
   const [person] = useState(shown)
@@ -34,12 +42,12 @@ export function EditDetails({ person: shown, onClose }: { person: Person; onClos
   const [middle, setMiddle] = useState(shownMiddle)
   const [last, setLast] = useState(person.last_name ?? '')
   const [nickname, setNickname] = useState(person.nickname ?? '')
+  const [bio, setBio] = useState(person.bio ?? '')
   const [born, setBorn] = useState(() => dateDraft(person.birth_date, person.birth_date_precision))
   const [place, setPlace] = useState(person.birth_place ?? '')
   const [sex, setSex] = useState(person.gender)
   const [deceased, setDeceased] = useState(person.is_deceased)
   const [died, setDied] = useState(() => dateDraft(person.death_date, person.death_date_precision))
-  const [bio, setBio] = useState(person.bio ?? '')
   const [noFirst, setNoFirst] = useState(false)
 
   // Only when the box is changed: a save of other fields mustn't write back a name someone else fixed meanwhile.
@@ -51,6 +59,7 @@ export function EditDetails({ person: shown, onClose }: { person: Person; onClos
     middle_name: middle.trim() !== shownMiddle ? middle.trim() || null : person.middle_name,
     last_name: last.trim() || null,
     nickname: nickname.trim() || null,
+    bio: bio.trim() || null,
     maiden_name: movesMaiden ? null : person.maiden_name,
     birth_date: birthDate === 'invalid' ? null : birthDate,
     birth_date_precision: birthDate && birthDate !== 'invalid' ? born.precision : null,
@@ -59,7 +68,6 @@ export function EditDetails({ person: shown, onClose }: { person: Person; onClos
     is_deceased: deceased,
     death_date: deathDate === 'invalid' ? null : deathDate,
     death_date_precision: deathDate && deathDate !== 'invalid' ? died.precision : null,
-    bio: bio.trim() || null,
   }
   const diedTooEarly = after.birth_date !== null && after.death_date !== null && endsBefore(after.death_date, after.birth_date)
   const changes = Object.fromEntries(
@@ -73,17 +81,13 @@ export function EditDetails({ person: shown, onClose }: { person: Person; onClos
     }
   }
 
-  // Like Add a relative, it slides away before it closes; not while saving, so a refusal has a sheet to show on.
-  const [leaving, setLeaving] = useState(false)
   const closed = useRef(false)
-  const fallback = useRef<ReturnType<typeof setTimeout>>(undefined)
-  // Gone (Back to another profile): a late save mustn't close the next person's sheet.
+  // Gone (Back to another profile): a late save mustn't close the next person's dialog.
   useEffect(() => {
     // Dev's StrictMode unmounts and remounts once on open.
     closed.current = false
     return () => {
       closed.current = true
-      clearTimeout(fallback.current)
     }
   }, [])
   const finish = () => {
@@ -92,11 +96,10 @@ export function EditDetails({ person: shown, onClose }: { person: Person; onClos
       onClose()
     }
   }
-  const dismiss = (saved = false) => {
-    if ((saved || !save.isPending) && !leaving) {
-      setLeaving(true)
-      // Motion's features load after the page, so the slide may never run; it closes regardless.
-      fallback.current = setTimeout(finish, 500)
+  // Not while saving, so a refusal has a dialog to show on.
+  const dismiss = () => {
+    if (!save.isPending) {
+      finish()
     }
   }
   const save = useMutation({
@@ -108,10 +111,18 @@ export function EditDetails({ person: shown, onClose }: { person: Person; onClos
         queryClient.setQueryData<Person>(personKeys.one(person.id), updated)
         refreshPersonViews(queryClient)
       }
-      dismiss(true)
+      finish()
     },
     onError: onSessionEnded(queryClient),
   })
+
+  // Short pages you jump between (owner, 2026-12-20): an edit usually changes one thing, so Save works from any of them.
+  const [tab, setTab] = useState<Tab>('name')
+  // Opens the page holding a field that needs fixing, then moves there (its hint is linked to it, so it's read out).
+  const fix = (on: Tab, id: string) => {
+    flushSync(() => setTab(on))
+    document.getElementById(id)?.focus()
+  }
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -120,16 +131,15 @@ export function EditDetails({ person: shown, onClose }: { person: Person; onClos
     }
     if (after.first_name === '') {
       setNoFirst(true)
-      document.getElementById('ed-first')?.focus()
+      fix('name', 'ed-first')
       return
     }
-    // Its hint is linked to the field, so moving there reads it out.
     if (birthDate === 'invalid') {
-      document.getElementById(fieldToFix('ed-born', born))?.focus()
+      fix('born', fieldToFix('ed-born', born))
       return
     }
     if (deathDate === 'invalid' || diedTooEarly) {
-      document.getElementById(fieldToFix('ed-died', died))?.focus()
+      fix('life', fieldToFix('ed-died', died))
       return
     }
     if (Object.keys(changes).length === 0) {
@@ -138,11 +148,6 @@ export function EditDetails({ person: shown, onClose }: { person: Person; onClos
     }
     save.mutate()
   }
-
-  const drag = useDragControls()
-  const [motionPaused] = useMotionPaused()
-  const still = useReducedMotion() || motionPaused
-  const heading = useRef<HTMLHeadingElement>(null)
 
   const text = (id: string, label: string, value: string, onChange: (v: string) => void, optional = false) => (
     <div className={styles.field}>
@@ -157,155 +162,146 @@ export function EditDetails({ person: shown, onClose }: { person: Person; onClos
   return (
     <Dialog.Root open onOpenChange={(open) => !open && dismiss()}>
       <Dialog.Portal>
-        <Dialog.Overlay asChild>
-          <m.div className={still ? sheet.scrim : `${sheet.scrim} ${sheet.fadeIn}`} initial={false} animate={{ opacity: leaving ? 0 : 1 }} />
-        </Dialog.Overlay>
+        <Dialog.Overlay className={dialog.scrim} />
         <Dialog.Content
-          asChild
-          aria-describedby="ed-intro"
-          onOpenAutoFocus={(e) => {
-            e.preventDefault()
-            heading.current?.focus()
-          }}
-          // The profile puts focus back on Edit details itself.
+          aria-describedby={undefined}
+          // The profile puts focus back on Edit info itself.
           onCloseAutoFocus={(e) => e.preventDefault()}
+          className={`${dialog.dialog} ${mine.formDialog}`}
         >
-          <m.div
-            className={still ? sheet.sheet : `${sheet.sheet} ${sheet.rise}`}
-            inert={leaving}
-            initial={false}
-            animate={{ y: leaving ? '100%' : 0 }}
-            transition={{ type: 'spring', stiffness: 340, damping: 34 }}
-            onAnimationComplete={() => leaving && finish()}
-            drag="y"
-            dragListener={false}
-            dragControls={drag}
-            dragConstraints={{ top: 0, bottom: 0 }}
-            dragElastic={{ top: 0, bottom: 0.6 }}
-            onDragEnd={(_, info) => {
-              if (info.offset.y > 110 || info.velocity.y > 600) {
-                dismiss()
-              }
-            }}
-          >
-            <div aria-hidden="true" className={sheet.grab} onPointerDown={(e) => drag.start(e)} />
-            <div className={`${sheet.bar} ${styles.bar}`}>
-              <button type="button" className={`${sheet.nav} ${sheet.cancel}`} onClick={() => dismiss()}>
+          <Dialog.Title className={dialog.title}>{own ? 'Your details' : `${person.first_name}’s details`}</Dialog.Title>
+          <div role="tablist" aria-label={own ? 'Your details' : `${person.first_name}’s details`} className={styles.tabs}>
+            {tabs.map(({ id, label }, i) => (
+              <button
+                key={id}
+                id={`ed-tab-${id}`}
+                type="button"
+                role="tab"
+                aria-selected={tab === id}
+                aria-controls={`ed-panel-${id}`}
+                tabIndex={tab === id ? 0 : -1}
+                onClick={() => setTab(id)}
+                onKeyDown={(e) => {
+                  const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+                  if (step) {
+                    e.preventDefault()
+                    const next = tabs[(i + step + tabs.length) % tabs.length]!.id
+                    flushSync(() => setTab(next))
+                    document.getElementById(`ed-tab-${next}`)?.focus()
+                  }
+                }}
+                className={styles.tab}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <form noValidate onSubmit={submit} className={styles.form}>
+            {/* Held still while saving: the dialog closes on success, so anything typed meanwhile would be lost. */}
+            <fieldset disabled={save.isPending} className={styles.fields}>
+            <Part id="name" shown={tab}>
+              <div className={styles.grid}>
+                <div className={styles.field}>
+                  <label htmlFor="ed-first" className={styles.label}>
+                    First Name
+                  </label>
+                  <input
+                    id="ed-first"
+                    type="text"
+                    value={first}
+                    onChange={(e) => {
+                      setFirst(e.target.value)
+                      setNoFirst(false)
+                    }}
+                    aria-invalid={noFirst}
+                    aria-describedby={noFirst ? 'ed-first-error' : undefined}
+                    className={styles.input}
+                  />
+                  {noFirst && (
+                    <span id="ed-first-error" role="alert" className={styles.error}>
+                      Write their first name.
+                    </span>
+                  )}
+                </div>
+                {text('ed-middle', 'Maiden or Middle Name', middle, setMiddle, true)}
+                {text('ed-last', 'Last Name', last, setLast)}
+                {text('ed-nickname', 'Nickname', nickname, setNickname, true)}
+              </div>
+              <div className={styles.field}>
+                <label htmlFor="ed-headline" className={styles.label}>
+                  Headline<span className={styles.optional}> (optional)</span>
+                </label>
+                <textarea
+                  id="ed-headline"
+                  rows={2}
+                  maxLength={maxBioLength}
+                  value={bio}
+                  onChange={(e) => setBio(e.target.value)}
+                  className={`${styles.input} ${styles.textarea}`}
+                />
+              </div>
+            </Part>
+
+            <Part id="born" shown={tab}>
+              <DateRow id="ed-born" label="Birthday" draft={born} onChange={setBorn} />
+              {text('ed-place', 'Birthplace', place, setPlace, true)}
+              <Choices
+                label="Sex"
+                centered
+                options={sexes}
+                chosen={sex}
+                onChoose={(id) => setSex(id)}
+              />
+            </Part>
+
+            <Part id="life" shown={tab}>
+              <Choices
+                label="Living or Passed Away"
+                hideLabel
+                large
+                options={[
+                  { id: 'living', label: 'Living' },
+                  { id: 'passed', label: 'Passed away' },
+                ]}
+                chosen={deceased ? 'passed' : 'living'}
+                onChoose={(id) => setDeceased(id === 'passed')}
+              />
+              {deceased && <DateRow
+                  id="ed-died"
+                  label="Date of Death"
+                  optional
+                  draft={died}
+                  onChange={setDied}
+                  problem={diedTooEarly ? 'The date of death can’t be before the birthday.' : null}
+                />}
+            </Part>
+
+            </fieldset>
+
+            {save.error && (
+              <p role="alert" className={mine.formError}>
+                {refusedMessage(save.error)}
+              </p>
+            )}
+            <div className={mine.actions}>
+              <button type="submit" aria-disabled={save.isPending || undefined} className={`pill ${mine.save}`}>
+                {save.isPending ? 'Saving…' : 'Save'}
+              </button>
+              <button type="button" onClick={dismiss} aria-disabled={save.isPending || undefined} className={`pill ${mine.cancel}`}>
                 Cancel
               </button>
             </div>
-            <form noValidate onSubmit={submit} className={styles.form}>
-              <div className={styles.head}>
-                <Dialog.Title asChild>
-                  <h2 ref={heading} tabIndex={-1} className={sheet.question}>
-                    Edit {person.first_name}’s details
-                  </h2>
-                </Dialog.Title>
-                <p id="ed-intro" className={styles.intro}>
-                  For everyone in the tree, with a login or not. Leave out anything you don’t know.
-                </p>
-              </div>
-
-              <Part title="Photo">
-                <PhotoButton person={person} mine={false} circle={styles.photo} />
-              </Part>
-
-              {/* Held still while saving: the sheet closes on success, so anything typed meanwhile would be lost. */}
-              <fieldset disabled={save.isPending} className={styles.fields}>
-              <Part title="Name">
-                <div className={styles.grid}>
-                  <div className={styles.field}>
-                    <label htmlFor="ed-first" className={styles.label}>
-                      First Name
-                    </label>
-                    <input
-                      id="ed-first"
-                      type="text"
-                      value={first}
-                      onChange={(e) => {
-                        setFirst(e.target.value)
-                        setNoFirst(false)
-                      }}
-                      aria-invalid={noFirst}
-                      aria-describedby={noFirst ? 'ed-first-error' : undefined}
-                      className={styles.input}
-                    />
-                    {noFirst && (
-                      <span id="ed-first-error" role="alert" className={styles.error}>
-                        Write their first name.
-                      </span>
-                    )}
-                  </div>
-                  {text('ed-middle', 'Maiden or Middle Name', middle, setMiddle, true)}
-                  {text('ed-last', 'Last Name', last, setLast)}
-                  {text('ed-nickname', 'Nickname', nickname, setNickname, true)}
-                </div>
-              </Part>
-
-              <Part title="Born">
-                <DateRow id="ed-born" label="Birthday" draft={born} onChange={setBorn} />
-                {text('ed-place', 'Birthplace', place, setPlace, true)}
-                <Choices
-                  label="Sex"
-                  options={sexes}
-                  chosen={sex}
-                  onChoose={(id) => setSex(id)}
-                />
-              </Part>
-
-              <Part title="Life">
-                <Choices
-                  label="Living or Passed Away"
-                  hideLabel
-                  options={[
-                    { id: 'living', label: 'Living' },
-                    { id: 'passed', label: 'Passed away' },
-                  ]}
-                  chosen={deceased ? 'passed' : 'living'}
-                  onChoose={(id) => setDeceased(id === 'passed')}
-                />
-                {deceased && <DateRow
-                    id="ed-died"
-                    label="Date of Death"
-                    optional
-                    draft={died}
-                    onChange={setDied}
-                    problem={diedTooEarly ? 'The date of death can’t be before the birthday.' : null}
-                  />}
-              </Part>
-
-              <Part title="About">
-                <div className={styles.field}>
-                  <label htmlFor="ed-bio" className={styles.label}>
-                    A few words<span className={styles.optional}> (optional)</span>
-                  </label>
-                  <textarea id="ed-bio" rows={3} value={bio} onChange={(e) => setBio(e.target.value)} className={`${styles.input} ${styles.text}`} />
-                </div>
-              </Part>
-              </fieldset>
-
-              {save.error && (
-                <p role="alert" className={sheet.problem}>
-                  {refusedMessage(save.error)}
-                </p>
-              )}
-              <div className={styles.foot}>
-                <button type="submit" aria-disabled={save.isPending} className={`pill ${styles.save}`}>
-                  {save.isPending ? 'Saving…' : 'Save'}
-                </button>
-              </div>
-            </form>
-          </m.div>
+          </form>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
   )
 }
 
-function Part({ title, children }: { title: string; children: ReactNode }) {
+// Every page stays mounted, only hidden, so what's typed on one is kept while another shows.
+function Part({ id, shown, children }: { id: Tab; shown: Tab; children: ReactNode }) {
   return (
-    <section className={styles.part} aria-label={title}>
-      <h3 className={styles.partTitle}>{title}</h3>
+    <section role="tabpanel" id={`ed-panel-${id}`} aria-labelledby={`ed-tab-${id}`} hidden={id !== shown} className={styles.part}>
       {children}
     </section>
   )
@@ -314,12 +310,17 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
 function Choices<T extends string>({
   label,
   hideLabel = false,
+  large = false,
+  centered = large,
   options,
   chosen,
   onChoose,
 }: {
   label: string
   hideLabel?: boolean
+  // The Life page's one question: bigger and centred, so the page isn't cramped (owner, 2026-12-20).
+  large?: boolean
+  centered?: boolean
   options: { id: T; label: string }[]
   chosen: T | null
   onChoose: (id: T) => void
@@ -331,7 +332,7 @@ function Choices<T extends string>({
           {label}
         </span>
       )}
-      <div className={styles.choices}>
+      <div className={`${styles.choices} ${large ? styles.choicesLarge : ''} ${centered ? styles.choicesCentered : ''}`}>
         {options.map((o) => (
           <button
             key={o.id}
@@ -465,5 +466,40 @@ function DateRow({
         </select>
       </div>
     </div>
+  )
+}
+
+// Edit info and the dialog it opens, handing focus back to it afterwards: on anyone's profile for an admin, and on an
+// admin's own My profile, where it covers everything the tree keeps, not just names and birthday (2026-12-20).
+export function EditInfoButton({ person, mine: own = false }: { person: Person; mine?: boolean }) {
+  const [editing, setEditing] = useState(false)
+  const button = useRef<HTMLButtonElement>(null)
+  // After the dialog's cleanup has lifted inert from the page, or the focus call would be ignored.
+  const closed = useRef(false)
+  useEffect(() => {
+    if (!editing && closed.current) {
+      closed.current = false
+      button.current?.focus()
+    }
+  }, [editing])
+  return (
+    <>
+      <button ref={button} type="button" onClick={() => setEditing(true)} className={`pill ${mine.editInfo}`}>
+        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24">
+          <path d="M4 20h4L19 9l-4-4L4 16z M13.5 6.5l4 4" />
+        </svg>
+        Edit info
+      </button>
+      {editing && (
+        <EditDetails
+          person={person}
+          mine={own}
+          onClose={() => {
+            closed.current = true
+            setEditing(false)
+          }}
+        />
+      )}
+    </>
   )
 }

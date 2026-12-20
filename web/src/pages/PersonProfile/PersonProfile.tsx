@@ -1,22 +1,26 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useMemo, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router'
 
+import { membersQuery } from '../../api/admin'
 import { ApiError } from '../../api/client'
-import { type Contact, type ContactMethod, contactsQuery, isRequestable, requestKinds } from '../../api/contacts'
-import { getPerson, getPersons, type Person, personKeys } from '../../api/persons'
-import { type AddedRelative, type Relation, undoRelative } from '../../api/relatives'
-import { type Tree, treeKeys, treeQuery } from '../../api/tree'
-import { AskButton, SharedValue } from '../../components/AskButton/AskButton'
-import { birthday, lifespan, year } from '../../lib/dates'
+import { type Contact, type ContactMethod, contactsQuery, isRequestable, kindWords, type RequestKind, requestKinds } from '../../api/contacts'
+import { getPerson, type Person, personKeys } from '../../api/persons'
+import { treeQuery } from '../../api/tree'
+import { AskButton } from '../../components/AskButton/AskButton'
+import { birthday, lifespan } from '../../lib/dates'
+import { mailtoLink } from '../../lib/email'
 import { errorMessage } from '../../lib/errorMessage'
-import { familyGroups } from '../../lib/familyGroups'
-import { familyLinks, type FamilyLinks } from '../../lib/familyLinks'
-import { Picture } from '../../components/Picture/Picture'
-import { completeName, fullName, initials } from '../../lib/names'
-import { gendered, relationsTo } from '../../lib/relation'
+import { familyLinks } from '../../lib/familyLinks'
+import { PhotoDialog } from '../../components/PhotoDialog/PhotoDialog'
+import { byType, typeName } from '../../lib/contactTypes'
+import { fullName } from '../../lib/names'
+import { relationsTo } from '../../lib/relation'
 import { useSignedIn } from '../../lib/useSignedIn'
-import { AddRelative, addLabel } from './AddRelative'
+import { ContactDetails, ContactIcon, iconTone } from '../MyProfile/ContactDetails'
+import { ProfileHeader } from '../MyProfile/MyProfile'
+import { AddRelativeButton, SuggestRelativeLink } from './AddRelativeButton'
+import { EditInfoButton } from './EditDetails'
 import mine from '../MyProfile/MyProfile.module.css'
 import styles from './PersonProfile.module.css'
 
@@ -26,43 +30,20 @@ export function PersonProfile() {
   const { user } = useSignedIn()
   const viewerId = user?.person_id ?? null
   const isAdmin = user?.role === 'admin'
-  // Up here, not in Family: Undo stays while the admin opens the new person's profile to check it.
-  const [added, setAdded] = useState<Added | null>(null)
-  const queryClient = useQueryClient()
-  const undo = useMutation({
-    mutationFn: ({ added, isNew }: Added) => undoRelative(added, isNew),
-    // Every person read too: the profile on screen may be the one just taken off.
-    onSettled: () => Promise.all([treeKeys.all, ['persons']].map((queryKey) => queryClient.invalidateQueries({ queryKey }))),
-    // Only that add's toast: another add may have come in while this Undo ran.
-    onSuccess: (_, undone) => setAdded((current) => (current === undone ? null : current)),
-  })
   const person = useQuery({ queryKey: personKeys.one(id), queryFn: ({ signal }) => getPerson(id, { signal }) })
   const tree = useQuery(treeQuery)
-  const contacts = useQuery(contactsQuery(id))
+  // Admins edit the rows in place, through their own query; the read-only rows are for members.
+  const contacts = useQuery({ ...contactsQuery(id), enabled: !isAdmin })
+  // Only to know whether they can be asked: someone who has passed away needs no login.
+  const members = useQuery({ ...membersQuery, enabled: isAdmin && person.data?.is_deceased === false })
   const links = useMemo(() => tree.data && familyLinks(tree.data), [tree.data])
   const relations = useMemo(
     () => (tree.data && links && viewerId ? relationsTo(tree.data, viewerId, links) : new Map<string, string>()),
     [tree.data, links, viewerId],
   )
 
-  // On every state of the page: Undo may be wanted while a profile loads, or after it took off the person shown.
-  const toast = added && (
-    <div role="status" className={styles.toast}>
-      <span>{undo.error ? errorMessage(undo.error) : added.text}</span>
-      <span className={styles.toastActions}>
-        <button type="button" onClick={() => undo.mutate(added)} disabled={undo.isPending}>
-          {undo.isPending ? 'Undoing…' : 'Undo'}
-        </button>
-        <button type="button" onClick={() => setAdded(null)}>
-          Done
-        </button>
-      </span>
-    </div>
-  )
-
-  // A member's own page is My profile, where they can edit it (owner, 2026-12-20). An admin keeps this one: its
-  // Family card is where they add their own relatives.
-  if (viewerId === id && !isAdmin) {
+  // Your own page is My profile, where you can edit it (owner, 2026-12-20).
+  if (viewerId === id) {
     return <Navigate to="/profile" replace />
   }
 
@@ -79,312 +60,135 @@ export function PersonProfile() {
         ) : (
           <p role="alert">{errorMessage(person.error)}</p>
         )}
-        {toast}
       </main>
     )
   }
   if (!person.data) {
-    return toast || null
+    return null
   }
   const p = person.data
   const name = fullName(p)
+  const login = members.data?.find((m) => m.person?.id === p.id)?.status
   const relation = relations.get(p.id)
   const facts = [
     p.is_deceased ? lifespan(p) : birthday(p.birth_date) && `Birthday ${birthday(p.birth_date)}`,
     p.birth_place,
-  ].filter(Boolean)
+  ]
 
   return (
     <main className={styles.page}>
       <title>{`${name} — Pluviose Family Hub`}</title>
-      <Link to="/tree" className={styles.back}>
+      {/* Back to the tree centred on them, not on you (owner, 2026-12-20). */}
+      <Link to={`/tree?person=${encodeURIComponent(p.id)}`} className={styles.back}>
         ← Back to the family tree
       </Link>
 
-      {/* My profile's three columns (owner, 2026-12-19): who they are and their story, how to reach them, their family. */}
-      <div className={mine.columns}>
-        <div className={mine.column}>
-          <section aria-labelledby="pp-name" className={mine.card}>
-            <div className={`${mine.who} ${styles.centered}`}>
-              <Picture mediaID={p.avatar_media_id} initials={initials(p)} className={mine.avatar} />
-              <div className={mine.whoWords}>
-                {relation && <span className={styles.relation}>{relation}</span>}
-                <h1 id="pp-name" className={`${mine.name} ${styles.name}`}>
-                  {completeName(p)}
-                </h1>
-                {p.nickname && <span className={mine.nickname}>“{p.nickname}”</span>}
-                {facts.length > 0 && <span className={mine.muted}>{facts.join(' · ')}</span>}
-              </div>
-            </div>
-            {p.bio && (
-              <div className={styles.story}>
-                <h2 className={mine.label}>Headline</h2>
-                <p className={styles.bio}>{p.bio}</p>
-              </div>
-            )}
-            <div className={styles.actions}>
-              <Link to={`/tree?person=${encodeURIComponent(p.id)}`} className={`pill ${mine.seeMe}`}>
-                Center the tree on {p.first_name}
-              </Link>
-              {isAdmin && (
-                <Link to={`/people/${encodeURIComponent(p.id)}/manage`} className={`pill ${styles.edit}`}>
-                  Manage profile
-                </Link>
-              )}
-            </div>
-          </section>
-        </div>
-
-        <div className={mine.column}>
-          <section aria-labelledby="pp-reach" className={mine.card}>
-            <h2 id="pp-reach" className={mine.cardTitle}>
-              How to reach {p.first_name}
+      {/* My profile's card (owner's pick A1 sunset, 2026-12-20): who they are across the top, how to reach them below.
+          Admins edit in place; keyed by person, so nothing typed for one is saved to the next. */}
+      <div className={`${mine.profileCard} ${mine.pairs}`}>
+        {isAdmin ? (
+          <AdminHeader key={p.id} person={p} kicker={relation} facts={facts} />
+        ) : (
+          <ProfileHeader person={p} kicker={relation} facts={facts}>
+            {viewerId && <SuggestRelativeLink personId={p.id} />}
+          </ProfileHeader>
+        )}
+        {isAdmin ? (
+          <ContactDetails
+            key={`contacts-${p.id}`}
+            owner={{ personId: p.id, mine: false, askable: !p.is_deceased && (members.data ? login === 'active' : undefined) }}
+          />
+        ) : (
+          <section aria-labelledby="pp-reach" className={mine.contactsSection}>
+            <h2 id="pp-reach" className={`${mine.cardTitle} ${mine.contactsHead}`}>
+              Contact info
             </h2>
-            <div className={styles.reach}>
-              {/* Only after a fetch that worked: a failed refresh mustn't keep showing a share taken back since. */}
-              {contacts.isSuccess && (
-                <Reach
-                  // A fresh button per person, so an ask on one profile doesn't show on the next.
-                  key={p.id}
-                  personId={p.id}
-                  contacts={contacts.data}
-                  // Not while a refresh (or its retries) runs, since the share may have been taken back.
-                  showShared={!contacts.isFetching}
-                />
-              )}
-              {contacts.isSuccess && !contacts.data.some((c) => isRequestable(c) || c.shared_with_you) && (
-                <p className={mine.muted}>Nothing shared with you yet.</p>
-              )}
-            </div>
+            {/* Only after a fetch that worked: a failed refresh mustn't keep showing a share taken back since. */}
+            {contacts.isSuccess && (
+              <ContactRows
+                // Fresh buttons per person, so an ask on one profile doesn't show on the next.
+                key={p.id}
+                personId={p.id}
+                contacts={contacts.data}
+                // Not while a refresh (or its retries) runs, since the share may have been taken back.
+                showShared={!contacts.isFetching}
+              />
+            )}
             {contacts.error && <p role="alert">{errorMessage(contacts.error)}</p>}
           </section>
-        </div>
-
-        <aside className={mine.column}>
-          {tree.error && <p role="alert">{errorMessage(tree.error)}</p>}
-          {tree.data && links && (
-            <Family
-              // A fresh section per person, so a sheet or an Undo for one profile never shows on the next.
-              key={p.id}
-              tree={tree.data}
-              links={links}
-              person={p}
-              relations={relations}
-              isAdmin={isAdmin}
-              freshId={added?.added.person.id}
-              onAdded={(next) => {
-                undo.reset()
-                setAdded(next)
-              }}
-            />
-          )}
-        </aside>
+        )}
       </div>
-      {toast}
     </main>
   )
 }
 
-// The dashed request buttons, and any phone, WhatsApp or address shared with you (never asked-for values).
-function Reach({ personId, contacts, showShared }: { personId: string; contacts: Contact[]; showShared: boolean }) {
-  const shared = showShared ? contacts.filter((c): c is ContactMethod => !isRequestable(c) && c.shared_with_you) : []
+// The header with the photo and details editable by an admin, and Add a relative.
+function AdminHeader({ person, kicker, facts }: { person: Person; kicker?: string; facts: (string | null | undefined)[] }) {
+  const [photo, setPhoto] = useState(false)
   return (
     <>
-      {contacts
-        .filter(isRequestable)
-        .sort((a, b) => requestKinds.indexOf(a.kind) - requestKinds.indexOf(b.kind))
-        .map((c) => (
-          <AskButton
-            key={c.kind}
-            personId={personId}
-            kind={c.kind}
-            asked={c.my_request_status === 'requested'}
-            size="large"
-          />
-        ))}
-      {shared.map((c) => (
-        <SharedValue key={c.id} contact={c} />
-      ))}
+      <ProfileHeader person={person} kicker={kicker} facts={facts} onPhoto={() => setPhoto(true)} photoLabel={`Change ${person.first_name}’s photo`}>
+        <EditInfoButton person={person} />
+        <AddRelativeButton person={person} />
+      </ProfileHeader>
+      <PhotoDialog person={person} mine={false} open={photo} onClose={() => setPhoto(false)} />
     </>
   )
 }
 
-type Added = { added: AddedRelative; isNew: boolean; text: string }
+const stubIcon = (kind: RequestKind): Pick<ContactMethod, 'kind' | 'platform'> =>
+  kind === 'whatsapp' ? { kind: 'social', platform: 'whatsapp' } : { kind, platform: null }
 
-function Family({
-  tree,
-  links,
-  person,
-  relations,
-  isAdmin,
-  freshId,
-  onAdded,
-}: {
-  tree: Tree
-  links: FamilyLinks
-  person: Person
-  relations: Map<string, string>
-  isAdmin: boolean
-  freshId: string | undefined
-  onAdded: (added: Added) => void
-}) {
-  const byId = new Map(tree.persons.map((t) => [t.id, t]))
-  const g = familyGroups(tree, person.id, links)
-  const [adding, setAdding] = useState<Relation | null>(null)
-  const opener = useRef<HTMLButtonElement | null>(null)
-  // After the sheet's cleanup has lifted inert from the page, or the focus call would be ignored.
-  useEffect(() => {
-    if (!adding) {
-      opener.current?.focus()
-    }
-  }, [adding])
-  // The tree carries no dates (§10), so the relatives shown are fetched for theirs.
-  const shown = [
-    ...new Set([
-      ...g.parents,
-      ...g.fosterParents,
-      ...g.partners.map((x) => x.id),
-      ...g.siblings,
-      ...g.children,
-      ...g.fosterChildren,
-      ...g.stepChildren.map((s) => s.id),
-      ...g.grandchildren,
-    ]),
-  ].sort()
-  const relatives = useQuery({
-    queryKey: personKeys.some(shown),
-    queryFn: ({ signal }) => getPersons(shown, { signal }),
-    enabled: shown.length > 0,
-  })
-  const details = new Map(relatives.data?.map((r) => [r.id, r]))
-  const via = new Map(g.stepChildren.map((s) => [s.id, s.via]))
-  const born = (id: string) => year(details.get(id)?.birth_date ?? null, null) ?? '9999'
-  const name = (id: string) => (byId.get(id) ? fullName(byId.get(id)!) : '')
-  // Oldest first where years are known (they're masked for members), else by name; fathers before mothers.
-  const byAge = (ids: string[]) => [...ids].sort((a, b) => born(a).localeCompare(born(b)) || name(a).localeCompare(name(b)))
-  const parents = [...g.parents].sort((a, b) => Number(byId.get(b)?.gender === 'male') - Number(byId.get(a)?.gender === 'male'))
-
-  // Who they are to you; for someone who has passed, their years; else their birthday.
-  const note = (id: string) => {
-    const d = details.get(id)
-    if (d?.is_deceased) {
-      return lifespan(d) ?? relations.get(id) ?? null
-    }
-    const b = d && birthday(d.birth_date, 'short')
-    return relations.get(id) ?? (b ? `Birthday ${b}` : null)
+// My profile's rows (owner, 2026-12-20): what's shared with the family or with you, then what you can ask for.
+function ContactRows({ personId, contacts, showShared }: { personId: string; contacts: Contact[]; showShared: boolean }) {
+  const shown = contacts
+    .filter((c): c is ContactMethod => !isRequestable(c) && (c.visibility === 'family' || (showShared && c.shared_with_you)))
+    .sort(byType)
+  const asks = contacts.filter(isRequestable).sort((a, b) => requestKinds.indexOf(a.kind) - requestKinds.indexOf(b.kind))
+  if (shown.length === 0 && asks.length === 0) {
+    return <p className={mine.muted}>Nothing shared with you yet.</p>
   }
-  const stepNote = (id: string, via: string) => {
-    const child = byId.get(id)
-    const parent = byId.get(via)
-    return parent && child ? `${parent.first_name}’s ${gendered(child.gender, 'son', 'daughter', 'child')}` : null
-  }
-  const partnerTitle = (married: boolean, ended: boolean) =>
-    married ? (ended ? 'Formerly married to' : 'Married to') : ended ? 'Former partner' : 'Partner'
-  // Foster links aren't family (§3.4), but an admin who adds one should see it land.
-  const foster = (id: string, word: string) => ({ id, note: relations.get(id) ?? word })
-
-  type Group = { title: string; people: { id: string; note: string | null }[]; add?: Relation }
-  const partnerGroups: Group[] = [true, false]
-    .flatMap((married) =>
-      [false, true].map((ended) => ({
-        title: partnerTitle(married, ended),
-        people: g.partners.filter((x) => x.married === married && x.ended === ended).map((x) => ({ id: x.id, note: note(x.id) })),
-      })),
-    )
-    .filter((group) => group.people.some((x) => byId.has(x.id)))
-  // An admin adds a partner from the last partner group, or from an empty one.
-  const partnerAdd: Group[] =
-    partnerGroups.length > 0
-      ? partnerGroups.map((group, i) => (i === partnerGroups.length - 1 ? { ...group, add: 'partner' } : group))
-      : [{ title: 'Partners', people: [], add: 'partner' }]
-
-  const groups = [
-    {
-      title: 'Parents',
-      people: [...parents.map((id) => ({ id, note: note(id) })), ...g.fosterParents.map((id) => foster(id, 'Foster parent'))],
-      add: 'parent' as const,
-    },
-    ...partnerAdd,
-    { title: 'Siblings', people: byAge(g.siblings).map((id) => ({ id, note: note(id) })), add: 'sibling' as const },
-    {
-      title: 'Children',
-      people: [...byAge(g.children).map((id) => ({ id, note: note(id) })), ...g.fosterChildren.map((id) => foster(id, 'Foster child'))],
-      add: 'child' as const,
-    },
-    {
-      title: 'Step-children',
-      people: byAge([...via.keys()]).map((id) => ({ id, note: stepNote(id, via.get(id)!) })),
-    },
-    { title: 'Grandchildren', people: byAge(g.grandchildren).map((id) => ({ id, note: note(id) })) },
-  ].filter((group: Group) => group.people.some((x) => byId.has(x.id)) || (isAdmin && group.add))
-
-  if (groups.length === 0) {
-    return null
-  }
-  const close = () => setAdding(null)
   return (
-    <section aria-labelledby="pp-family" className={mine.card}>
-      <h2 id="pp-family" className={mine.cardTitle}>
-        {person.first_name}’s family
-      </h2>
-      {relatives.error && <p role="alert">{errorMessage(relatives.error)}</p>}
-      {groups.map((group: Group) => (
-        // Keyed by its Add card where it has one, so the card (and focus on it) survives a partner group renaming.
-        <div key={group.add ?? group.title} className={styles.group}>
-          <h3 className={styles.groupTitle}>{group.title}</h3>
-          <ul className={styles.cards}>
-            {group.people.map(({ id, note: text }) => {
-              const relative = byId.get(id)
-              return (
-                relative && (
-                  <li key={id}>
-                    <Link to={`/people/${id}`} className={id === freshId ? `${styles.card} ${styles.fresh}` : styles.card}>
-                      <Picture mediaID={relative.avatar_media_id} initials={initials(relative)} className={styles.avatar} />
-                      <span className={styles.cardWords}>
-                        <span className={styles.cardName}>{fullName(relative)}</span>
-                        {text && <span className={styles.cardNote}>{text}</span>}
-                      </span>
-                    </Link>
-                  </li>
-                )
-              )
-            })}
-            {isAdmin && group.add && (
-              <li>
-                <button
-                  type="button"
-                  className={styles.addCard}
-                  onClick={(e) => {
-                    opener.current = e.currentTarget
-                    setAdding(group.add!)
-                  }}
+    <div className={mine.contactList}>
+      {shown.map((c) => {
+        const link = c.kind === 'email' ? mailtoLink(c.value) : (c.href ?? undefined)
+        return (
+          <div key={c.id} className={mine.contact}>
+            <span aria-hidden="true" data-tone={iconTone(c)} className={mine.contactIcon}>
+              <ContactIcon contact={c} />
+            </span>
+            <div className={mine.contactText}>
+              {link ? (
+                <a
+                  href={link}
+                  {...(c.kind !== 'email' && { target: '_blank', rel: 'noopener noreferrer' })}
+                  className={`${mine.contactValue} ${styles.valueLink}`}
                 >
-                  <span aria-hidden="true" className={styles.plus}>
-                    +
-                  </span>
-                  {addLabel[group.add]}
-                </button>
-              </li>
-            )}
-          </ul>
+                  {c.value}
+                </a>
+              ) : (
+                <span className={mine.contactValue}>{c.value}</span>
+              )}
+              <span className={mine.contactLabel}>
+                {c.label ?? typeName(c)}
+                {c.shared_with_you && c.visibility !== 'family' && ' · shared with you'}
+              </span>
+            </div>
+          </div>
+        )
+      })}
+      {asks.map((c) => (
+        <div key={c.kind} className={mine.contact}>
+          <span aria-hidden="true" data-tone={iconTone(stubIcon(c.kind))} className={mine.contactIcon}>
+            <ContactIcon contact={stubIcon(c.kind)} />
+          </span>
+          <div className={mine.contactText}>
+            <span className={mine.contactValue}>{kindWords[c.kind]}</span>
+            <span className={mine.contactLabel}>Ask, and they decide</span>
+          </div>
+          <AskButton personId={personId} kind={c.kind} asked={c.my_request_status === 'requested'} size="small" />
         </div>
       ))}
-      {adding && (
-        <AddRelative
-          key={adding}
-          tree={tree}
-          byId={byId}
-          links={links}
-          person={person}
-          relation={adding}
-          onRelation={setAdding}
-          onClose={close}
-          onAdded={(relative, isNew, word) => {
-            close()
-            onAdded({ added: relative, isNew, text: `${relative.person.first_name} added as ${person.first_name}’s ${word}.` })
-          }}
-        />
-      )}
-    </section>
+    </div>
   )
 }

@@ -28,7 +28,7 @@ func TestCreateRefusesAnInvalidPerson(t *testing.T) {
 		{name: "last name too long", in: PersonInput{FirstName: "Rosa", LastName: new(strings.Repeat("a", maxNameLength+1))}, wantErrMsg: "the last name is longer than 100 characters"},
 		{name: "nickname too long", in: PersonInput{FirstName: "Rosa", Nickname: new(strings.Repeat("a", maxNameLength+1))}, wantErrMsg: "the nickname is longer than 100 characters"},
 		{name: "a line break in the nickname", in: PersonInput{FirstName: "Rosa", Nickname: new("Ti\nRo")}, wantErrMsg: "the nickname contains a character that isn't allowed"},
-		{name: "bio too long", in: PersonInput{FirstName: "Rosa", Bio: new(strings.Repeat("a", maxBioLength+1))}, wantErrMsg: "the bio is longer than 5000 characters"},
+		{name: "bio too long", in: PersonInput{FirstName: "Rosa", Bio: new(strings.Repeat("a", maxBioLength+1))}, wantErrMsg: "the bio is longer than 150 characters"},
 		{name: "unknown side", in: PersonInput{FirstName: "Rosa", Side: new("north")}, wantErrMsg: "side must be one of first, second, both, married_in"},
 		{name: "unknown gender", in: PersonInput{FirstName: "Rosa", Gender: new("x")}, wantErrMsg: "gender must be one of male, female, other, unknown"},
 		{name: "a date without its precision", in: PersonInput{FirstName: "Rosa", BirthDate: new("1950")}, wantErrMsg: "give the birth date and its precision together"},
@@ -356,6 +356,40 @@ func TestUpdateChangesOnlyTheFieldsSent(t *testing.T) {
 			tt.want(&want)
 			assert.Equal(t, want, got)
 			assert.Equal(t, want, stored)
+		})
+	}
+}
+
+func TestUpdateKeepsABioLongerThanTheCap(t *testing.T) {
+	svc, admin := newService(t)
+	rosa, err := svc.CreatePerson(t.Context(), admin, PersonInput{FirstName: "Rosa"})
+	require.NoError(t, err)
+	// Saved before the cap, straight into the table.
+	long := strings.Repeat("a", maxBioLength+1)
+	_, err = svc.pool.Exec(t.Context(), `UPDATE persons SET bio = $1 WHERE id = $2`, long, rosa.ID)
+	require.NoError(t, err)
+
+	tests := []struct {
+		name    string
+		patch   PersonPatch
+		wantBio string
+		wantErr error
+	}{
+		{name: "another field changes, the bio stays", patch: PersonPatch{Nickname: Opt[*string]{Set: true, Value: new("Grann")}}, wantBio: long},
+		{name: "the same bio sent back is refused", patch: PersonPatch{Bio: Opt[*string]{Set: true, Value: new(long)}}, wantErr: ErrInvalidPerson},
+		{name: "a bio within the cap replaces it", patch: PersonPatch{Bio: Opt[*string]{Set: true, Value: new("Short.")}}, wantBio: "Short."},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := svc.UpdatePerson(t.Context(), Viewer{IsAdmin: true}, rosa.ID, tt.patch)
+
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			require.NotNil(t, got.Bio)
+			assert.Equal(t, tt.wantBio, *got.Bio)
 		})
 	}
 }

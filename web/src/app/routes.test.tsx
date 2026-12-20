@@ -26,6 +26,8 @@ function stubApi({ personFails = false } = {}) {
           return personFails
             ? json(500, { error: { code: 'internal', message: 'x' } })
             : json(200, { id: 'p1', first_name: 'Maya', last_name: 'Pluviose' })
+        case '/api/persons/p2':
+          return json(200, { id: 'p2', first_name: 'Nadège', last_name: 'Pluviose' })
         default:
           return json(404, { error: { code: 'not_found', message: 'not found' } })
       }
@@ -122,4 +124,12 @@ it.each(['/people', '/directory'])('%s, which Members replaced, lands on Members
   // The menu shows before the redirect lands, so wait for it rather than checking once.
   await waitFor(() => expect(within(menu).getByRole('link', { name: 'Members' })).toHaveAttribute('aria-current', 'page'))
   expect(await screen.findByRole('heading', { level: 1, name: 'Members' })).toBeInTheDocument()
+})
+
+it('/people/:id/manage, which the profile itself replaced, lands on the profile', async () => {
+  const { signIn } = stubApi()
+  signIn()
+  renderAt('/people/p2/manage')
+
+  expect(await screen.findByRole('heading', { level: 1, name: 'Nadège Pluviose' })).toBeInTheDocument()
 })

@@ -1,11 +1,9 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, Fragment, type ReactNode, useState } from 'react'
-import { Link } from 'react-router'
 
 import { onSessionEnded, sameSession, sessionGeneration } from '../../api/auth'
-import { type Person, personKeys, updateOwnProfile, updatePerson } from '../../api/persons'
-import { treeKeys } from '../../api/tree'
+import { maxBioLength, type Person, personKeys, updateOwnProfile } from '../../api/persons'
 import { bornOn } from '../../lib/dates'
 import { refusedMessage } from '../../lib/errorMessage'
 import { Picture } from '../../components/Picture/Picture'
@@ -16,6 +14,8 @@ import { refreshPersonViews } from '../../lib/personViews'
 import { useSignedIn } from '../../lib/useSignedIn'
 import { ContactDetails } from './ContactDetails'
 import { EmailsCard } from './EmailsCard'
+import { AddRelativeButton, SuggestRelativeLink } from '../PersonProfile/AddRelativeButton'
+import { EditInfoButton } from '../PersonProfile/EditDetails'
 import styles from './MyProfile.module.css'
 
 // design-notes §4.8. Photo uploads arrive in Phase 5.
@@ -27,137 +27,63 @@ export function MyProfile() {
 
   return (
     <main className={styles.page}>
-      <h1 className={styles.title}>My profile</h1>
-      {/* Three columns (owner's pick A, 2026-12-18): you and your story, how to reach you, then emails. */}
-      <div className={styles.columns}>
-        {person ? (
-          // Keyed by person: if an admin relinks the login, nothing typed for one person may be saved to another.
-          <Fragment key={person.id}>
-            <div className={styles.column}>
-              <StoryCard person={person} mine label="Headline" details={<Details person={person} />} />
-            </div>
-            <div className={styles.column}>
+      {person ? (
+        // Keyed by person: if an admin relinks the login, nothing typed for one person may be saved to another.
+        <Fragment key={person.id}>
+          {/* Not a heading: the header's name is the page's h1. */}
+          <p className={styles.title}>My profile</p>
+          {/* One card, the header across its top and contacts under it, with emails beside (owner's pick A1 sunset,
+              2026-12-20). */}
+          <div className={styles.withEmails}>
+            <div className={styles.profileCard}>
+              <MyHeader person={person} isAdmin={user.role === 'admin'} />
               <ContactDetails owner={{ personId: person.id, mine: true }} hint="Nothing is shared until you turn it on." />
             </div>
-          </Fragment>
-        ) : (
-          <div className={styles.column}>
-            {!personSettled ? (
-              // Briefly, after an admin relinks the login: who it's linked to now is still loading.
-              <p className={styles.card}>Loading…</p>
-            ) : user.person_id ? (
-              <p role="alert" className={styles.card}>
-                Your profile didn’t load. Refresh the page to try again.
-              </p>
-            ) : (
-              <p className={styles.card}>
-                Your login isn’t linked to you in the tree yet, so there’s no profile to fill in. An admin can link it.
-              </p>
-            )}
+            {/* Requests, sign-in and Suggest a relative live in the account menu (owner's call, 2026-11-21; kept 2026-12-18). */}
+            <EmailsCard />
           </div>
-        )}
-        {/* Requests, sign-in and Suggest a relative live in the account menu (owner's call, 2026-11-21; kept 2026-12-18). */}
-        <aside className={styles.column}>
-          <EmailsCard />
-          {person && (
-            <Link to="/tree" className={`pill ${styles.seeMe}`}>
-              See me in the tree
-            </Link>
+        </Fragment>
+      ) : (
+        <>
+          <h1 className={styles.title}>My profile</h1>
+          {!personSettled ? (
+            // Briefly, after an admin relinks the login: who it's linked to now is still loading.
+            <p className={styles.card}>Loading…</p>
+          ) : user.person_id ? (
+            <p role="alert" className={styles.card}>
+              Your profile didn’t load. Refresh the page to try again.
+            </p>
+          ) : (
+            <p className={styles.card}>
+              Your login isn’t linked to you in the tree yet, so there’s no profile to fill in. An admin can link it.
+            </p>
           )}
-        </aside>
-      </div>
+          <EmailsCard />
+        </>
+      )}
     </main>
   )
 }
 
-// Your own (mine), or anyone's on an admin's Manage profile.
-export function StoryCard({ person, mine, label, details }: { person: Person; mine: boolean; label: string; details: ReactNode }) {
-  const queryClient = useQueryClient()
-  const [draft, setDraft] = useState<string | null>(null)
-  const [justSaved, setJustSaved] = useState(false)
-  const saved = (person.bio ?? '').trim()
-  const text = draft ?? person.bio ?? ''
-  const changed = draft !== null && draft.trim() !== saved
-  const save = useMutation({
-    mutationFn: () => (mine ? updateOwnProfile : updatePerson)(person.id, { bio: text.trim() || null }),
-    onMutate: sessionGeneration,
-    onSuccess: (updated, _, since) => {
-      if (!sameSession(since)) {
-        return
-      }
-      // Only the story: a details save answering out of order mustn't be undone by this one.
-      queryClient.setQueryData<Person>(personKeys.one(person.id), (old) => old && { ...old, bio: updated.bio })
-      // Where a story shows: profiles and the tree's excerpt. A read that left before this save mustn't land after it.
-      for (const queryKey of [['persons'], treeKeys.all]) {
-        void queryClient.invalidateQueries({ queryKey })
-      }
-      setDraft(null)
-      setJustSaved(true)
-    },
-    onError: onSessionEnded(queryClient),
-  })
-
-  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    if (changed && !save.isPending) {
-      save.mutate()
-    }
-  }
-
+// No "See me in the tree": the Family tree tab opens on you. Your own page sends you here, so this is where an admin
+// adds their own relatives, and a member suggests one (owner, 2026-12-20).
+function MyHeader({ person, isAdmin }: { person: Person; isAdmin: boolean }) {
+  const [photo, setPhoto] = useState(false)
+  const born = bornOn(person.birth_date, person.birth_date_precision)
   return (
-    <section aria-label="Photo and story" className={styles.card}>
-      {details}
-      <form className={styles.story} onSubmit={onSubmit}>
-        <label htmlFor="mp-bio" className={styles.label}>
-          {label}
-        </label>
-        <textarea
-          id="mp-bio"
-          rows={3}
-          // Held still while it saves, so nothing typed meanwhile is lost when the saved text comes back.
-          readOnly={save.isPending}
-          value={text}
-          onChange={(e) => {
-            setDraft(e.target.value)
-            setJustSaved(false)
-            save.reset()
-          }}
-          className={`${styles.input} ${styles.bio}`}
-        />
-        <div className={styles.actions}>
-          <button
-            type="submit"
-            aria-disabled={!changed || save.isPending || undefined}
-            className={`pill ${styles.save}`}
-          >
-            Save
-          </button>
-          {changed && (
-            <button
-              type="button"
-              onClick={() => {
-                if (!save.isPending) {
-                  setDraft(null)
-                  save.reset()
-                }
-              }}
-              aria-disabled={save.isPending || undefined}
-              className={`pill ${styles.cancel}`}
-            >
-              Cancel
-            </button>
-          )}
-        </div>
-        <span role="status" className={styles.small}>
-          {justSaved && 'Saved.'}
-        </span>
-        {save.isError && (
-          <p role="alert" className={styles.formError}>
-            {refusedMessage(save.error)}
-          </p>
-        )}
-      </form>
-    </section>
+    <>
+      <ProfileHeader
+        person={person}
+        facts={[born ? `Born ${born}` : 'No birthday yet', person.birth_place]}
+        onPhoto={() => setPhoto(true)}
+        photoLabel="Change your photo"
+      >
+        {/* An admin's own page is this one, so they get the full dialog: birthplace, sex, death date, date precision. */}
+        {isAdmin ? <EditInfoButton person={person} mine /> : <Details person={person} />}
+        {isAdmin ? <AddRelativeButton person={person} /> : <SuggestRelativeLink />}
+      </ProfileHeader>
+      <PhotoDialog person={person} mine open={photo} onClose={() => setPhoto(false)} />
+    </>
   )
 }
 
@@ -174,44 +100,46 @@ const cameraIcon = (
   </svg>
 )
 
-// The photo, name and birthday at the top of a profile card; children is its edit control. onPhoto: the photo
-// opens its own flow, apart from the details (owner, 2026-12-19); nickname: shown in quotes under the name.
-export function Who({
+// The top of a profile's card (owner's pick A1 sunset, 2026-12-20): the photo, who they are to you (kicker), the name,
+// their Headline as a quote, then the actions (children). onPhoto makes the photo a button that opens its own flow.
+export function ProfileHeader({
   person,
-  onEdit,
+  kicker,
+  facts,
   onPhoto,
-  photoLabel = 'Change your photo',
-  nickname = false,
+  photoLabel,
   children,
 }: {
   person: Person
-  onEdit: () => void
+  kicker?: string
+  facts: (string | null | undefined)[]
   onPhoto?: () => void
   photoLabel?: string
-  nickname?: boolean
   children: ReactNode
 }) {
-  const born = bornOn(person.birth_date, person.birth_date_precision)
+  const picture = <Picture mediaID={person.avatar_media_id} initials={initials(person)} className={styles.avatar} />
+  const line = facts.filter(Boolean).join(' · ')
   return (
-    <div className={styles.who}>
+    <section aria-labelledby="profile-name" className={styles.header}>
       {onPhoto ? (
         <button type="button" onClick={onPhoto} aria-label={photoLabel} className={styles.avatarButton}>
-          <Picture mediaID={person.avatar_media_id} initials={initials(person)} className={styles.avatar} />
+          {picture}
           <span className={styles.camera}>{cameraIcon}</span>
         </button>
       ) : (
-        // A pointer shortcut to the edit control, so keyboards and screen readers meet one control, not two.
-        <button type="button" onClick={onEdit} tabIndex={-1} aria-hidden="true" className={styles.avatarButton}>
-          <Picture mediaID={person.avatar_media_id} initials={initials(person)} className={styles.avatar} />
-        </button>
+        picture
       )}
-      <div className={styles.whoWords}>
-        <span className={styles.name}>{completeName(person)}</span>
-        {nickname && person.nickname && <span className={styles.nickname}>“{person.nickname}”</span>}
-        <span className={styles.muted}>{born ? `Born ${born}` : 'No birthday yet'}</span>
-        {children}
+      <div className={styles.headerInfo}>
+        {kicker && <span className={styles.kicker}>{kicker}</span>}
+        <h1 id="profile-name" className={styles.headerName}>
+          {completeName(person)}
+        </h1>
+        {person.nickname && <span className={styles.nickname}>“{person.nickname}”</span>}
+        {line && <span className={styles.headerMeta}>{line}</span>}
+        {person.bio && <p className={styles.quote}>“{person.bio}”</p>}
       </div>
-    </div>
+      <div className={styles.headerActions}>{children}</div>
+    </section>
   )
 }
 
@@ -223,11 +151,11 @@ const exactDateOf = (p: Person) =>
 function Details({ person }: { person: Person }) {
   const queryClient = useQueryClient()
   const [editing, setEditing] = useState(false)
-  const [photo, setPhoto] = useState(false)
   const [first, setFirst] = useState('')
   const [middle, setMiddle] = useState('')
   const [last, setLast] = useState('')
   const [nickname, setNickname] = useState('')
+  const [bio, setBio] = useState('')
   const [date, setDate] = useState('')
   const [noFirst, setNoFirst] = useState(false)
   const [future, setFuture] = useState(false)
@@ -247,6 +175,7 @@ function Details({ person }: { person: Person }) {
     ...(optional(middle) !== shownMiddle && { middle_name: optional(middle), ...(movesMaiden && { maiden_name: null }) }),
     ...(optional(last) !== opened.last_name && { last_name: optional(last) }),
     ...(optional(nickname) !== opened.nickname && { nickname: optional(nickname) }),
+    ...(optional(bio) !== opened.bio && { bio: optional(bio) }),
     ...(date !== exactDate && date !== '' && { birth_date: date, birth_date_precision: 'day' as const }),
     // Emptying the field clears the date; a partial one shows empty, so it's kept.
     ...(date === '' && exactDate !== '' && { birth_date: null, birth_date_precision: null }),
@@ -259,10 +188,10 @@ function Details({ person }: { person: Person }) {
       if (!sameSession(since)) {
         return
       }
-      const { first_name, middle_name, maiden_name, last_name, nickname, birth_date, birth_date_precision } = updated
+      const { first_name, middle_name, maiden_name, last_name, nickname, bio, birth_date, birth_date_precision } = updated
       queryClient.setQueryData<Person>(
         personKeys.one(person.id),
-        (old) => old && { ...old, first_name, middle_name, maiden_name, last_name, nickname, birth_date, birth_date_precision },
+        (old) => old && { ...old, first_name, middle_name, maiden_name, last_name, nickname, bio, birth_date, birth_date_precision },
       )
       refreshPersonViews(queryClient)
       setEditing(false)
@@ -276,6 +205,7 @@ function Details({ person }: { person: Person }) {
     setMiddle(maidenOrMiddle(person) ?? '')
     setLast(person.last_name ?? '')
     setNickname(person.nickname ?? '')
+    setBio(person.bio ?? '')
     setDate(exactDateOf(person))
     setNoFirst(false)
     setFuture(false)
@@ -305,20 +235,17 @@ function Details({ person }: { person: Person }) {
   const close = () => !save.isPending && setEditing(false)
   return (
     <>
-      <PhotoDialog person={person} mine open={photo} onClose={() => setPhoto(false)} />
-      {/* In a dialog, like the photo (owner, 2026-12-19): the card behind stays as it is. Edit is its Trigger, so
+      {/* In a dialog, like the photo (owner, 2026-12-19): the header behind stays as it is. Edit is its Trigger, so
           closing it hands focus back there. */}
       <Dialog.Root open={editing} onOpenChange={(next) => (next ? open() : close())}>
-        <Who person={person} onEdit={open} onPhoto={() => setPhoto(true)} nickname>
-          <Dialog.Trigger asChild>
-            <button type="button" className={`pill ${styles.editInfo}`}>
-              <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24">
-                <path d="M4 20h4L19 9l-4-4L4 16z M13.5 6.5l4 4" />
-              </svg>
-              Edit info
-            </button>
-          </Dialog.Trigger>
-        </Who>
+        <Dialog.Trigger asChild>
+          <button type="button" className={`pill ${styles.editInfo}`}>
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24">
+              <path d="M4 20h4L19 9l-4-4L4 16z M13.5 6.5l4 4" />
+            </svg>
+            Edit info
+          </button>
+        </Dialog.Trigger>
         <Dialog.Portal>
           <Dialog.Overlay className={dialog.scrim} />
           <Dialog.Content aria-describedby={undefined} className={`${dialog.dialog} ${styles.formDialog}`}>
@@ -389,6 +316,20 @@ function Details({ person }: { person: Person }) {
               className={styles.input}
             />
           </div>
+        </div>
+        <div className={styles.field}>
+          <label htmlFor="mp-headline" className={styles.label}>
+            Headline <span className={styles.optional}>(optional)</span>
+          </label>
+          <textarea
+            id="mp-headline"
+            rows={2}
+            maxLength={maxBioLength}
+            readOnly={save.isPending}
+            value={bio}
+            onChange={(e) => setBio(e.target.value)}
+            className={`${styles.input} ${styles.textarea}`}
+          />
         </div>
         <div className={styles.field}>
           <label htmlFor="mp-birthday" className={styles.label}>

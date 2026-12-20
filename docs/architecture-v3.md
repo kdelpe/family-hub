@@ -207,7 +207,7 @@ CREATE TABLE persons (
   death_date            DATE,
   death_date_precision  TEXT CHECK (death_date_precision IN ('day','month','year','circa')),
   is_deceased           BOOLEAN NOT NULL DEFAULT false, -- true even when date unknown
-  bio                   TEXT,
+  bio                   TEXT,                           -- the Headline: the server holds a changed one to 150 characters (2026-12-20)
   search_name           TEXT GENERATED ALWAYS AS (first_name || coalesce(' ' || last_name, '')) STORED,  -- no trailing space; concat_ws isn't immutable so can't be used here
   avatar_media_id       UUID,                           -- FK added below
   created_by            UUID REFERENCES users(id) ON DELETE SET NULL,

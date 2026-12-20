@@ -1,10 +1,11 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
-import { Link, Navigate } from 'react-router'
+import { Link, Navigate, useSearchParams } from 'react-router'
 
 import { relationships, suggestRelative } from '../../api/accessRequests'
 import { authKeys, onSessionEnded, sameSession, sessionGeneration } from '../../api/auth'
 import { ApiError } from '../../api/client'
+import { getPerson, personKeys } from '../../api/persons'
 import { bornOn, months } from '../../lib/dates'
 import { looksLikeEmail } from '../../lib/email'
 import { refusedMessage } from '../../lib/errorMessage'
@@ -85,6 +86,14 @@ const firstField: Record<Step, string> = {
 
 export function SuggestRelative() {
   const { user, person, personSettled } = useSignedIn()
+  // Opened from someone's profile (owner, 2026-12-20): "of" starts as their name, not yours.
+  const [params] = useSearchParams()
+  const of = params.get('of')
+  const other = useQuery({
+    queryKey: personKeys.one(of ?? ''),
+    queryFn: ({ signal }) => getPerson(of!, { signal }),
+    enabled: !!of && of !== person?.id,
+  })
   if (!user) {
     return null
   }
@@ -96,10 +105,12 @@ export function SuggestRelative() {
     <main className={`${styles.page} ${styles.centered}`}>
       <title>Suggest a relative — Pluviose Family Hub</title>
       <h1 className={styles.title}>Suggest a relative</h1>
-      {person ? (
-        // A relink starts over, so nothing typed for the old person is sent as the new one.
-        <SuggestSteps key={person.id} personId={person.id} yourName={fullName(person)} />
-      ) : !personSettled ? (
+      {person && !other.isLoading ? (
+        // A relink, or a suggestion for someone else, starts over, so nothing typed for one is sent as another. Someone
+        // who didn't load
+        // leaves "of" as you.
+        <SuggestSteps key={`${person.id}:${of ?? ''}`} personId={person.id} relativeName={fullName(other.data ?? person)} />
+      ) : !personSettled || other.isLoading ? (
         <p className={styles.card}>Loading…</p>
       ) : (
         <p role="alert" className={styles.card}>
@@ -110,7 +121,7 @@ export function SuggestRelative() {
   )
 }
 
-function SuggestSteps({ personId, yourName }: { personId: string; yourName: string }) {
+function SuggestSteps({ personId, relativeName }: { personId: string; relativeName: string }) {
   const blank: Answers = {
     first: '',
     middle: '',
@@ -120,8 +131,9 @@ function SuggestSteps({ personId, yourName }: { personId: string; yourName: stri
     day: '',
     year: '',
     relationship: '',
-    // Most people suggest their own relatives; the admins' queue then finds this name in the tree.
-    relative: yourName,
+    // Most people suggest their own relatives, or the relatives of the profile they came from; the admins' queue then
+    // finds this name in the tree.
+    relative: relativeName,
     email: '',
     note: '',
   }

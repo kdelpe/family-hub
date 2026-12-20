@@ -1,38 +1,20 @@
-.bar {
-  justify-content: flex-end;
-}
-
 .form {
   display: flex;
   flex-direction: column;
   gap: 24px;
 }
 
-.head {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.intro {
-  margin: 0;
-  font-size: 15px;
-  color: var(--text-2);
-}
-
 .part {
+  grid-area: 1 / 1;
+  align-self: start;
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
 
-.partTitle {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--muted);
+/* Hidden but still holding its room (owner, 2026-12-20); visibility keeps it out of reach and unread. */
+.part[hidden] {
+  visibility: hidden;
 }
 
 .grid {
@@ -71,7 +53,7 @@
   color: var(--text);
 }
 
-.text {
+.textarea {
   padding: 12px 16px;
   line-height: 1.45;
   resize: vertical;
@@ -82,9 +64,8 @@
   margin: 0;
   padding: 0;
   border: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
+  /* The pages share one cell, so the dialog keeps the tallest one's height and doesn't jump between tabs. */
+  display: grid;
 }
 
 /* Month and year wrap onto two lines where the column is too narrow for both, as on small phones. */
@@ -127,41 +108,60 @@
   cursor: pointer;
 }
 
+.choicesCentered {
+  justify-content: center;
+}
+
+.choicesLarge {
+  gap: 14px;
+  padding: 16px 0 8px;
+}
+
+.choicesLarge .choice {
+  min-width: 170px;
+  min-height: 56px;
+  border-radius: 28px;
+  font-size: 17px;
+}
+
 .choice[aria-pressed='true'] {
   border-color: var(--accent);
   background: var(--accent-tint);
 }
 
-.foot {
+/* Name · Birthday · Life, as pill tabs like Members & invites', centred and sharing the row (owner, 2026-12-20). */
+.tabs {
+  align-self: center;
+  box-sizing: border-box;
+  width: min(100%, 440px);
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  background: var(--surface-soft);
   display: flex;
-  justify-content: flex-end;
+  gap: 4px;
 }
 
-.save {
-  min-height: 48px;
-  padding: 0 24px;
+.tab {
+  flex: 1;
+  height: 36px;
+  padding: 0 18px;
   border: 0;
-  border-radius: 24px;
-  background: var(--accent);
-  color: var(--on-accent);
+  border-radius: 18px;
+  background: transparent;
   font: inherit;
+  font-size: 15px;
   font-weight: 600;
+  color: var(--text-2);
   cursor: pointer;
 }
 
-.save[aria-disabled='true'] {
-  opacity: 0.6;
-  cursor: default;
+.tab[aria-selected='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
-
-.photo {
-  width: 96px;
-  height: 96px;
-  border-radius: 50%;
-  background: var(--avatar);
-  display: grid;
-  place-items: center;
-  font-family: var(--font-serif);
-  font-size: 32px;
+.tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }

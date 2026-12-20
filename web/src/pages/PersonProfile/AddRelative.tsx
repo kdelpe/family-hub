@@ -22,13 +22,6 @@ type Names = { first: string; middle: string; last: string; nickname: string }
 
 const relationWord: Record<Relation, string> = { parent: 'parent', child: 'child', partner: 'partner', sibling: 'brother or sister' }
 
-export const addLabel: Record<Relation, string> = {
-  parent: 'Add a parent',
-  child: 'Add a child',
-  partner: 'Add a partner',
-  sibling: 'Add a brother or sister',
-}
-
 type Answers = { kind: ParentKind; married: boolean; ended: boolean; siblings: 'full' | 'half' | 'unproven' }
 
 // The relative's link word for the last screen and the toast: "daughter", "former wife", "adoptive father".

@@ -53,7 +53,8 @@ export function ContactSwitch({
         <span aria-hidden="true" className={styles.track}>
           <span className={styles.knob} />
         </span>
-        <span id={statusId} className={styles.status}>
+        {/* The tone lets a page draw the status as a coloured pill (My profile's, 2026-12-20). */}
+        <span id={statusId} data-tone={cantAsk || !on ? 'off' : contact.visibility === 'family' ? 'family' : 'ask'} className={styles.status}>
           {cantAsk
             ? 'Hidden: needs a login to ask'
             : contact.visibility === 'hidden'

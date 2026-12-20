@@ -24,8 +24,9 @@ import { formatPhone } from '../../lib/phone'
 import { useContactSaved } from '../../lib/useContactSaved'
 import styles from './MyProfile.module.css'
 
-// Your own on My profile; anyone's on an admin's Manage profile. hint says who decides what's shared.
-export function ContactDetails({ owner, hint }: { owner: ContactOwner; hint: string }) {
+// Your own on My profile, with a hint on who decides what's shared; anyone's on their profile, for an admin, without one
+// (owner, 2026-12-20).
+export function ContactDetails({ owner, hint }: { owner: ContactOwner; hint?: string }) {
   const contacts = useQuery(editableContactsQuery(owner))
   const [adding, setAdding] = useState(false)
   // Held open while a save runs, so its answer, or its failure, is never missed.
@@ -44,32 +45,36 @@ export function ContactDetails({ owner, hint }: { owner: ContactOwner; hint: str
     })
 
   return (
-    <section aria-labelledby="mp-contact" className={styles.card}>
-      <div className={styles.cardHeading}>
-        <h2 id="mp-contact" className={styles.cardTitle}>
-          Contact details
-        </h2>
-        <span className={styles.muted}>{hint}</span>
-      </div>
-      {(contacts.isPending || contacts.error instanceof RelinkedError) && <p className={styles.muted}>Loading…</p>}
-      {contacts.isError && !(contacts.error instanceof RelinkedError) && <p role="alert">{errorMessage(contacts.error)}</p>}
-      {(contacts.data && !(contacts.error instanceof NotYoursError) ? [...contacts.data].sort(byType) : []).map((c) =>
-        editing.has(c.id) ? (
-          <ContactForm key={c.id} owner={owner} contact={c} onDone={() => edit(c.id, false)} />
-        ) : (
-          <ContactRow key={c.id} owner={owner} contact={c} onEdit={() => edit(c.id, true)} />
-        ),
-      )}
-      {/* In a dialog, so the column never grows, with "Save and add another" for several (owner, 2026-12-19). The
-          button is its Trigger, so closing it hands focus back there. */}
+    <section aria-labelledby="mp-contact" className={styles.contactsSection}>
+      {/* In a dialog, so the list never grows, with "Save and add another" for several (owner, 2026-12-19). "+ Add" beside
+          the title is its Trigger (owner's pick A1 sunset, 2026-12-20), so closing it hands focus back there. */}
       <Dialog.Root open={adding} onOpenChange={(next) => (next ? setAdding(true) : !addBusy && setAdding(false))}>
-        {contacts.isSuccess && (
-          <Dialog.Trigger asChild>
-            <button type="button" className={`pill ${styles.add}`}>
-              + Add a phone, email, address or social account
-            </button>
-          </Dialog.Trigger>
-        )}
+        <div className={styles.contactsHead}>
+          <div className={styles.cardHeading}>
+            <h2 id="mp-contact" className={styles.cardTitle}>
+              Contact info
+            </h2>
+            {hint && <span className={styles.muted}>{hint}</span>}
+          </div>
+          {contacts.isSuccess && (
+            <Dialog.Trigger asChild>
+              <button type="button" aria-label="Add a contact" className={`pill ${styles.addSmall}`}>
+                <span aria-hidden="true">+</span> Add
+              </button>
+            </Dialog.Trigger>
+          )}
+        </div>
+        {(contacts.isPending || contacts.error instanceof RelinkedError) && <p className={styles.muted}>Loading…</p>}
+        {contacts.isError && !(contacts.error instanceof RelinkedError) && <p role="alert">{errorMessage(contacts.error)}</p>}
+        <div className={styles.contactList}>
+          {(contacts.data && !(contacts.error instanceof NotYoursError) ? [...contacts.data].sort(byType) : []).map((c) =>
+            editing.has(c.id) ? (
+              <ContactForm key={c.id} owner={owner} contact={c} onDone={() => edit(c.id, false)} />
+            ) : (
+              <ContactRow key={c.id} owner={owner} contact={c} onEdit={() => edit(c.id, true)} />
+            ),
+          )}
+        </div>
         <Dialog.Portal>
           <Dialog.Overlay className={dialog.scrim} />
           <Dialog.Content
@@ -99,7 +104,7 @@ function ContactRow({ owner, contact, onEdit }: { owner: ContactOwner; contact: 
   return (
     // An icon, the value, then its type with a pencil to edit (owner's pick, 2026-12-19).
     <div className={styles.contact}>
-      <span aria-hidden="true" className={styles.contactIcon}>
+      <span aria-hidden="true" data-tone={iconTone(contact)} className={styles.contactIcon}>
         <ContactIcon contact={contact} />
       </span>
       <div className={styles.contactText}>
@@ -456,7 +461,11 @@ function AddressFields({
 }
 
 // Plain line icons for now; the platforms' own logos may come later (owner, 2026-11-21).
-function ContactIcon({ contact }: { contact: Pick<ContactMethod, 'kind' | 'platform'> }) {
+// Which tinted circle a contact's icon sits in (owner's pick A1 sunset, 2026-12-20): a brand's logo on white.
+export const iconTone = (contact: Pick<ContactMethod, 'kind' | 'platform'>) =>
+  hasBrandLogo(contact.platform) ? 'logo' : contact.kind === 'phone' || contact.kind === 'email' || contact.kind === 'address' ? contact.kind : undefined
+
+export function ContactIcon({ contact }: { contact: Pick<ContactMethod, 'kind' | 'platform'> }) {
   if (hasBrandLogo(contact.platform)) {
     return <BrandLogo platform={contact.platform!} size={20} />
   }

@@ -1,40 +1,13 @@
 .page {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1360px;
+  margin-inline: auto;
   padding: 32px 40px;
   display: flex;
   flex-direction: column;
   gap: 24px;
   line-height: normal;
-}
-
-.columns {
-  display: grid;
-  grid-template-columns: minmax(280px, 340px) minmax(0, 1fr) minmax(260px, 320px);
-  gap: 28px;
-  align-items: start;
-}
-
-.column {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-}
-
-/* Narrower windows: you and your contacts side by side, emails under them. */
-@media (max-width: 1180px) {
-  .columns {
-    grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
-  }
-
-  .columns > aside {
-    grid-column: 1 / -1;
-  }
-}
-
-@media (max-width: 800px) {
-  .columns {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 .title {
@@ -56,11 +29,140 @@
   box-shadow: var(--card-lift);
 }
 
-.who {
+/* A profile's one card (owner's pick A1 sunset, 2026-12-20): the header on the site's sunset, then the contacts. */
+.profileCard {
+  min-width: 0;
+  border-radius: 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 24px var(--card-far);
+  overflow: hidden;
   display: flex;
-  flex-wrap: wrap;
-  gap: 20px;
+  flex-direction: column;
+}
+
+.header {
+  display: flex;
   align-items: center;
+  gap: 28px;
+  padding: 30px 32px;
+  background: linear-gradient(115deg, var(--profile-sunset-1) 0%, var(--profile-sunset-2) 50%, var(--profile-sunset-3) 100%);
+}
+
+.header .avatar {
+  width: 132px;
+  height: 132px;
+  font-size: 46px;
+  box-shadow:
+    0 0 0 5px var(--surface),
+    0 0 0 8px var(--gold);
+}
+
+.headerInfo {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.kicker {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--terracotta);
+}
+
+.headerName {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 34px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.headerMeta {
+  font-size: 16px;
+  color: var(--muted);
+}
+
+.quote {
+  margin: 6px 0 0;
+  font-family: var(--font-serif);
+  font-size: 19px;
+  font-style: italic;
+  /* Only the upright Fraunces ships; let the browser slant it, as the mockup does (base.css turns synthesis off). */
+  font-synthesis-style: auto;
+  line-height: 1.45;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.headerActions {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* One width for both pills, the wider one's; see-through enough for the sunset, solid enough to read. */
+.headerActions > .editInfo {
+  height: 38px;
+  justify-content: center;
+  background: color-mix(in srgb, var(--surface) 85%, transparent);
+}
+
+.headerActions > a,
+.headerActions > div > button[aria-expanded] {
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
+}
+
+/* My profile: emails beside the card, or under it on narrower windows. */
+.withEmails {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.contactsSection {
+  min-width: 0;
+  padding: 22px 32px 18px;
+  border-top: 1px solid var(--divider);
+  display: flex;
+  flex-direction: column;
+}
+
+.contactsHead {
+  margin-bottom: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.addSmall {
+  flex: none;
+  height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--on-accent);
+  cursor: pointer;
+}
+
+.addSmall:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .avatarButton {
@@ -124,20 +226,6 @@
   }
 }
 
-form.who {
-  align-items: flex-start;
-}
-
-/* The photo and name centred over the card, as on everyone's profile (owner, 2026-12-19); the edit form stays a row. */
-div.who {
-  flex-direction: column;
-  text-align: center;
-}
-
-div.who > .whoWords {
-  align-items: center;
-}
-
 .avatar {
   width: 128px;
   height: 128px;
@@ -150,21 +238,6 @@ div.who > .whoWords {
   justify-content: center;
   font-family: var(--font-serif);
   font-size: 44px;
-}
-
-.whoWords {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-}
-
-.name {
-  font-family: var(--font-serif);
-  font-size: 26px;
-  overflow-wrap: anywhere;
 }
 
 .nickname {
@@ -196,7 +269,6 @@ div.who > .whoWords {
   white-space: nowrap;
 }
 
-.story,
 .field {
   display: flex;
   flex-direction: column;
@@ -226,12 +298,6 @@ div.who > .whoWords {
 
 .textarea {
   padding: 12px 14px;
-  line-height: 1.5;
-  resize: vertical;
-}
-
-.bio {
-  padding: 14px;
   line-height: 1.5;
   resize: vertical;
 }
@@ -268,11 +334,6 @@ div.who > .whoWords {
   background: var(--accent);
   color: var(--on-accent);
   font-weight: 600;
-}
-
-.story .save[aria-disabled='true'] {
-  opacity: 0.55;
-  cursor: default;
 }
 
 .cancel {
@@ -354,6 +415,32 @@ div.who > .whoWords {
   stroke-linejoin: round;
 }
 
+/* Tinted by kind (owner's pick A1 sunset, 2026-12-20); a brand's logo on white. */
+.contactIcon[data-tone='phone'] {
+  background: var(--icon-phone-tint);
+}
+
+.contactIcon[data-tone='phone'] svg {
+  stroke: var(--icon-phone);
+}
+
+.contactIcon[data-tone='email'] {
+  background: var(--icon-email-tint);
+}
+
+.contactIcon[data-tone='address'] {
+  background: var(--icon-address-tint);
+}
+
+.contactIcon[data-tone='address'] svg {
+  stroke: var(--icon-address);
+}
+
+.contactIcon[data-tone='logo'] {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
 /* A 32px circle; the negative margin keeps the row from growing. */
 .pencil {
   width: 32px;
@@ -393,8 +480,32 @@ div.who > .whoWords {
   text-align: right;
 }
 
+/* A row's status as a coloured pill before its switch (owner's pick A1 sunset, 2026-12-20). */
+.contact > [role='switch'] > [data-tone] {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.contact > [role='switch'] > [data-tone='family'] {
+  background: var(--status-family);
+  color: var(--accent);
+}
+
+.contact > [role='switch'] > [data-tone='ask'] {
+  background: var(--status-ask);
+  color: var(--terracotta);
+}
+
+.contact > [role='switch'] > [data-tone='off'] {
+  background: var(--status-off);
+  color: var(--muted);
+}
+
 .contactValue {
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 600;
   overflow-wrap: anywhere;
   white-space: pre-line;
@@ -411,10 +522,11 @@ div.who > .whoWords {
   cursor: pointer;
 }
 
-/* The name card's edit button: an outlined pill under the birthday, easy to find (owner, 2026-12-20). */
+/* The header's edit button: an outlined pill, easy to find (owner, 2026-12-20). */
 .editInfo {
+  box-sizing: border-box;
   height: 36px;
-  margin-top: 4px;
+  text-decoration: none;
   padding: 0 16px;
   border: 1px solid var(--input-border);
   border-radius: 18px;
@@ -460,18 +572,6 @@ div.who > .whoWords {
 
 .contactForm .input {
   background: var(--surface);
-}
-
-.add {
-  align-self: flex-start;
-  min-height: 44px;
-  padding: 0 18px;
-  border: 1px dashed var(--line);
-  border-radius: 22px;
-  background: transparent;
-  font-family: inherit;
-  font-size: inherit;
-  color: var(--text);
 }
 
 .side {
@@ -607,23 +707,6 @@ div.who > .whoWords {
   gap: 14px;
 }
 
-.seeMe {
-  height: 48px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 24px;
-  background: var(--accent);
-  color: var(--on-accent);
-  text-decoration: none;
-  font-weight: 600;
-}
-
-.seeMe:hover,
-.seeMe:focus-visible {
-  color: var(--on-accent);
-}
-
 @media (max-width: 600px) {
   .page {
     padding: 24px 16px;
@@ -635,6 +718,14 @@ div.who > .whoWords {
   }
 
   .card {
+    padding: 18px;
+  }
+
+  .header {
+    padding: 24px 18px;
+  }
+
+  .contactsSection {
     padding: 18px;
   }
 }
@@ -723,32 +814,109 @@ div.who > .whoWords {
   outline-offset: 2px;
 }
 
-/* Three columns fit one screen (owner, 2026-12-19): the page doesn't scroll, a long column scrolls on its own. Its
-   padding, taken back by the margin, keeps the cards' shadows from being clipped. The photo shrinks on short screens
-   so the first card still fits. */
-@media (min-width: 1181px) {
-  .page {
-    box-sizing: border-box;
-    height: calc(100dvh - var(--account-bar, 0px));
+/* Narrower windows: the header stacks, centred, and the page scrolls as a whole. */
+@media (max-width: 1180px) {
+  .header {
+    flex-direction: column;
+    text-align: center;
   }
 
-  .columns {
-    flex: 1 1 auto;
+  .headerInfo {
+    align-items: center;
+  }
+
+  .headerActions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+}
+
+/* The page fits one screen (owner, 2026-12-20): only the contacts scroll, under the title, with a scrollbar that always
+   shows, so it's clear there's more. */
+@media (min-width: 1181px) {
+  .page {
+    height: calc(100dvh - var(--account-bar, 0px));
+    padding-top: 8px;
+    gap: 0;
+  }
+
+  /* The mockup's spacing (owner's pick A, 2026-12-20): 8px above the title or back link, 20px under it. */
+  .page > .title {
+    margin: 8px 0 20px;
+  }
+
+  /* As tall as its contacts, like the mockup, up to the room that's left; then the list scrolls (owner, 2026-12-20). */
+  /* The contacts give way first; if the header alone can't fit (a tall Headline on a short window), the card itself
+     scrolls rather than clipping it. */
+  .profileCard {
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .header {
+    flex: none;
+  }
+
+  .contactsSection {
+    flex: 0 1 auto;
     min-height: 0;
   }
 
-  div.who > .avatar,
-  div.who > .avatarButton > .avatar {
-    width: clamp(96px, calc(100dvh - 660px), 128px);
-    height: clamp(96px, calc(100dvh - 660px), 128px);
+  .withEmails {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: start;
+    gap: 28px;
   }
 
-  .columns > .column {
-    box-sizing: border-box;
+  .withEmails > .profileCard {
     max-height: 100%;
+  }
+
+  /* Someone else's contacts, two to a line (owner's pick A, 2026-12-20). */
+  .pairs .contactList {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-content: start;
+    column-gap: 32px;
+  }
+
+  .pairs .contactList > .contactForm {
+    grid-column: 1 / -1;
+  }
+
+  .contactsSection .contactList {
+    flex: 0 1 auto;
+    min-height: 0;
     overflow-y: auto;
-    margin: -28px -24px;
-    padding: 28px 24px;
+    padding-right: 10px;
+  }
+
+  .contactsSection .contactList::-webkit-scrollbar {
+    width: 8px;
+  }
+
+  .contactsSection .contactList::-webkit-scrollbar-thumb {
+    border-radius: 4px;
+    background: var(--line);
+  }
+
+  .contactsSection .contactList::-webkit-scrollbar-track {
+    border-radius: 4px;
+    background: var(--divider);
+  }
+
+  /* Firefox, which has no ::-webkit-scrollbar; elsewhere these would turn the styled bar back into an overlay one. */
+  @supports not selector(::-webkit-scrollbar) {
+    .contactsSection .contactList {
+      scrollbar-width: thin;
+      scrollbar-color: var(--line) var(--divider);
+    }
   }
 }
 
