@@ -581,8 +581,10 @@ function FocusTree({
     const showCard = card ? Math.max(height - cardRoom - card.bottom * z, cardRoom - card.top * z) : edge
     // Centered on from another view, the person chosen stays at the height they were: the view only slides across.
     const was = from?.get(focus)
-    if (was && card && was.height > 0) {
-      return { x, y: was.top - anchor.panelTop - card.top * z }
+    const keptTop = was ? was.top - anchor.panelTop : 0
+    // Only when the card was in the panel: one chosen by search from off the view gets the usual placement.
+    if (was && card && was.height > 0 && keptTop >= 0 && keptTop + (card.bottom - card.top) * z <= height) {
+      return { x, y: keptTop - card.top * z }
     }
     return { x, y: Math.min(edge, showCard) }
   }
@@ -727,11 +729,17 @@ function FocusTree({
   const takeOverGlide = () => {
     stopFling()
     const st = stage.current
-    if (!glidingNow.current || !st || typeof DOMMatrixReadOnly === 'undefined') {
+    const flight = st?.getAnimations?.().filter((a) => a.id === 'fly') ?? []
+    if ((!glidingNow.current && flight.length === 0) || !st || typeof DOMMatrixReadOnly === 'undefined') {
       return
     }
     const shown = getComputedStyle(st).transform
     const m = new DOMMatrixReadOnly(shown === 'none' ? undefined : shown)
+    // A pan to a newly chosen person stops where it's shown; the cards, flying relative to it, land at once.
+    flight.forEach((a) => a.cancel())
+    for (const el of rows.current?.querySelectorAll<HTMLElement>('[data-card], [data-unit], [data-label]') ?? []) {
+      el.getAnimations?.().forEach((a) => a.id === 'fly' && a.finish())
+    }
     endGlide()
     live.current = { at: { x: m.e, y: m.f }, zoom: m.a }
     setMoved({ x: m.e, y: m.f })
@@ -1326,7 +1334,10 @@ function sideExit(card: HTMLElement, stage: HTMLElement) {
   const f = offsetBox(frame, stage)
   const side = c.x < f.x ? -1 : 1
   const edge = f.x + (side * frame.offsetWidth) / 2
-  return { edge, x: edge + side * sideStep, y: Math.round((c.top + c.bottom) / 2), side }
+  // Never past the middle of the gap to the next family, or the drop would cross its frame.
+  const next = (side < 0 ? frame.previousElementSibling : frame.nextElementSibling) as HTMLElement | null
+  const gap = next?.offsetWidth ? Math.abs(offsetBox(next, stage).x - (side * next.offsetWidth) / 2 - edge) : Infinity
+  return { edge, x: edge + side * Math.min(sideStep, gap / 2), y: Math.round((c.top + c.bottom) / 2), side }
 }
 
 // The tree widens downward from the household (owner, 2026-12-19): the children's row is centered under the household,

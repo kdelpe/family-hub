@@ -262,16 +262,17 @@
   transition: transform 0.3s ease;
 }
 
+/* Rows run past the stage's width, so the lines do too; the panel does the clipping. */
 .lines {
   position: absolute;
   inset: 0;
-  overflow: hidden;
-  border-radius: 22px;
+  overflow: visible;
   pointer-events: none;
 }
 
 .lines svg {
   display: block;
+  overflow: visible;
 }
 
 /* With pathLength="100", each line draws in with the sign-in tree's trick (design-notes §6.1); its delay is
