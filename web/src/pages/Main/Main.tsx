@@ -329,6 +329,9 @@ function FocusTree({
   const peekKids = peekAt ? childrenInOrder(family, peekAt).filter((id) => people.has(id)) : []
   // The rows below give way while it shows: the peek takes their place (owner's call, 2026-12-19).
   const givesWay = (key: string) => peekKids.length > 0 && /^(kids|down):|^(children|grandchildren)$/.test(key)
+  // The centered person's own lines, up through their parents to each brother and sister and down to their children,
+  // stay a soft green; a lifted card's chain still runs bold on top (owner, 2026-12-20).
+  const nearFocus = (key: string) => /^(sib|kids):/.test(key)
   // The sides are the view's (focusView), so the cards stay put however the tree got here (owner, 2026-12-20).
   const siblingAt = (id: string) => view.siblings.findIndex((s) => s.id === id)
   const peekOnLeft = (id: string) => siblingAt(id) < view.siblingsLeft
@@ -1104,7 +1107,7 @@ function FocusTree({
                     data-line={l.key}
                     d={l.d}
                     pathLength={100}
-                    className={givesWay(l.key) ? styles.givenWay : undefined}
+                    className={[nearFocus(l.key) && styles.near, givesWay(l.key) && styles.givenWay].filter(Boolean).join(' ') || undefined}
                     style={{ animationDelay: `${l.delay}ms` }}
                   />
                 ))}

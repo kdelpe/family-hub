@@ -288,6 +288,10 @@
   animation: draw 0.4s ease-out both;
 }
 
+.lines .near {
+  stroke: color-mix(in srgb, var(--accent) 55%, white);
+}
+
 .lines .over {
   stroke: transparent;
   stroke-width: 2.5;

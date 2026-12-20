@@ -338,6 +338,16 @@ describe('Main', () => {
     expect(fritz.querySelector('[data-peek]')).toBeNull()
   })
 
+  it('keeps the centered person’s own lines a soft green, up to their brothers and sisters and down to their children', () => {
+    renderTree('fritz')
+    const soft = [...document.querySelectorAll('[data-line]')]
+      .filter((l) => /near/.test(l.getAttribute('class') ?? ''))
+      .map((l) => l.getAttribute('data-line'))
+      .sort()
+
+    expect(soft).toEqual(['kids:0', 'kids:1', 'sib:fritz', 'sib:maya', 'sib:sabine'])
+  })
+
   it('peeks a brother’s children in the order his own view shows them', () => {
     // Ana has a child, so in Fritz's view she sits at the outer end, before Jonas though stored after him.
     const data = {
