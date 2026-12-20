@@ -55,13 +55,17 @@ describe('focusView', () => {
         { id: 'sabine', half: true, foster: false },
       ],
       siblingsLeft: 0,
+      families: [
+        { parents: ['jeanrobert', 'nadege'], ids: ['maya', 'fritz'] },
+        { parents: ['jeanrobert', 'guerline'], ids: ['sabine'] },
+      ],
       partners: ['stanley'],
       formerPartners: [],
       children: [
         { with: ['stanley'], ids: ['naika'] },
         { with: [], ids: ['tim'] },
       ],
-      grandchildren: [{ of: 'naika', ids: ['naomie'] }],
+      grandchildren: [{ of: 'naika', with: [], ids: ['naomie'] }],
     })
   })
 
@@ -74,12 +78,24 @@ describe('focusView', () => {
     ])
     expect(view.partners).toEqual(['nadege'])
     expect(view.formerPartners).toEqual(['guerline'])
-    expect(view.grandchildren).toEqual([{ of: 'maya', ids: ['naika', 'tim'] }])
+    expect(view.grandchildren).toEqual([
+      { of: 'maya', with: ['stanley'], ids: ['naika'] },
+      { of: 'maya', with: [], ids: ['tim'] },
+    ])
   })
 
   it.each([
-    { name: 'no parents recorded', focus: 'joseph', want: { parents: [], siblings: [], grandparents: [] } },
-    { name: 'one parent recorded', focus: 'naomie', want: { parents: ['naika'], siblings: [], grandparents: [{ of: 'naika', ids: ['maya', 'stanley'] }] } },
+    { name: 'no parents recorded', focus: 'joseph', want: { parents: [], siblings: [], families: [], grandparents: [] } },
+    {
+      name: 'one parent recorded',
+      focus: 'naomie',
+      want: {
+        parents: ['naika'],
+        siblings: [],
+        families: [{ parents: ['naika'], ids: ['naomie'] }],
+        grandparents: [{ of: 'naika', ids: ['maya', 'stanley'] }],
+      },
+    },
   ])('$name', ({ focus, want }) => {
     expect(focusView(family, focus)).toMatchObject(want)
   })
@@ -231,7 +247,7 @@ describe('focusView order', () => {
       relationships: [...parents('p', 'g'), ...['a', 'b', 'c'].flatMap((kid) => parents(kid, 'p')), ...parents('b1', 'b')],
     })
 
-    expect(focusView(family, 'g').grandchildren).toEqual([{ of: 'p', ids: ['b', 'a', 'c'] }])
+    expect(focusView(family, 'g').grandchildren).toEqual([{ of: 'p', with: [], ids: ['b', 'a', 'c'] }])
     expect(focusView(family, 'p').children.flatMap((g) => g.ids)).toEqual(['b', 'a', 'c'])
   })
 
