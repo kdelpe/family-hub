@@ -13,6 +13,7 @@ describe('joinAddress and splitAddress', () => {
     },
     { name: 'no apt', parts: address({ street: '88 Linden St', city: 'Boston', region: 'MA', country: 'United States' }), text: '88 Linden St\nBoston, MA\nUnited States' },
     { name: 'a postal code in two words', parts: address({ street: '1 Rue Main', city: 'Montreal', region: 'Quebec', postal: 'H2X 1Y4', country: 'Canada' }), text: '1 Rue Main\nMontreal, Quebec H2X 1Y4\nCanada' },
+    { name: 'a postal code ending in letters', parts: address({ street: 'Damrak 1', city: 'Amsterdam', region: 'Noord-Holland', postal: '1012 AB', country: 'Netherlands' }), text: 'Damrak 1\nAmsterdam, Noord-Holland 1012 AB\nNetherlands' },
     { name: 'a postal code without a region', parts: address({ street: '1 Rue Main', city: 'Paris', postal: '75001', country: 'France' }), text: '1 Rue Main\nParis, 75001\nFrance' },
     { name: 'a region of two words', parts: address({ street: 'Rue 3', city: 'Les Cayes', region: 'Sud Est', country: 'Haiti' }), text: 'Rue 3\nLes Cayes, Sud Est\nHaiti' },
     { name: 'no country', parts: address({ street: '88 Linden St', city: 'Boston' }), text: '88 Linden St\nBoston' },

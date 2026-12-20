@@ -51,11 +51,9 @@ export function splitAddress(value: string): Address {
   const comma = locality.indexOf(', ')
   const city = comma < 0 ? locality : locality.slice(0, comma)
   const rest = comma < 0 ? [] : locality.slice(comma + 2).split(' ')
-  // The postal code is the trailing words with a digit in them: "02118", "H2X 1Y4".
-  let cut = rest.length
-  while (cut > 0 && /\d/.test(rest[cut - 1]!)) {
-    cut--
-  }
+  // The postal code runs from the first word with a digit to the end: "02118", "H2X 1Y4", "1012 AB", "SW1A 1AA".
+  const digit = rest.findIndex((word) => /\d/.test(word))
+  const cut = digit < 0 ? rest.length : digit
   return {
     street: lines[0]!,
     apt: lines.length === 3 ? lines[1]! : '',
