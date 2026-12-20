@@ -6,7 +6,8 @@ export type ContactType = {
   kind: ContactMethod['kind']
   platform: string | null
   hint: string
-  // Kind "other" rows come only from an admin; members add an "Other account" instead.
+  // Shown for rows already saved, never offered when adding: kind "other" rows come only from an admin (members add
+  // an "Other account"), and WhatsApp is nearly always the phone number already listed (owner, 2026-12-19).
   addable?: false
 }
 
@@ -23,7 +24,7 @@ export const contactTypes: ContactType[] = [
   { id: 'phone', name: 'Phone', kind: 'phone', platform: null, hint: '555-010-0000' },
   { id: 'email', name: 'Email', kind: 'email', platform: null, hint: 'name@example.com' },
   { id: 'address', name: 'Address', kind: 'address', platform: null, hint: '' },
-  { ...social('whatsapp'), hint: '555-010-0000' },
+  { ...social('whatsapp'), hint: '555-010-0000', addable: false },
   social('instagram'),
   social('facebook'),
   social('tiktok'),
