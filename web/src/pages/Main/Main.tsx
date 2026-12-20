@@ -334,6 +334,17 @@ function FocusTree({
     const focusWas = from?.get(focus)
     return focusWas && was ? was.left < focusWas.left : view.siblings.findIndex((s) => s.id === id) < Math.ceil(view.siblings.length / 2)
   }
+  // An inner sibling's peek steps out toward the next card: only into the middle of that gap.
+  const peekTight = (id: string) => {
+    const left = peekOnLeft(id)
+    const was = from?.get(id)?.left
+    const same = view.siblings.filter((s) => s.id !== id && peekOnLeft(s.id) === left)
+    if (was === undefined) {
+      const i = view.siblings.findIndex((s) => s.id === id)
+      return same.some((s) => (view.siblings.indexOf(s) < i) === left)
+    }
+    return same.some((s) => ((from?.get(s.id)?.left ?? 0) < was) === left)
+  }
   const card = (id: string, { sub, former }: { sub?: string; former?: boolean } = {}) => (
     <Person
       key={id}
@@ -346,6 +357,7 @@ function FocusTree({
       dim={lit !== null && !lit.has(id)}
       peek={id === peekAt && peekKids.length > 0 ? peekKids.map((kid) => ({ person: people.get(kid)!, sub: relations.get(kid) ?? '' })) : undefined}
       peekLeft={peekOnLeft(id)}
+      peekTight={peekTight(id)}
       buttonRef={id === focus ? focusCard : undefined}
       onHover={(on) => {
         if (quietFocus.current) {
@@ -1230,6 +1242,7 @@ function Person({
   dim,
   peek,
   peekLeft,
+  peekTight,
   buttonRef,
   onHover,
   onCenter,
@@ -1243,6 +1256,7 @@ function Person({
   dim: boolean
   peek?: { person: TreePerson; sub: string }[]
   peekLeft?: boolean
+  peekTight?: boolean
   buttonRef?: Ref<HTMLButtonElement>
   onHover: (on: boolean) => void
   onCenter: () => void
@@ -1280,9 +1294,9 @@ function Person({
         )}
       </div>
       {/* Out by the card's outer side, like a line from a shared frame, then down to the children. */}
-      {peek && <span aria-hidden="true" className={`${styles.peekLine} ${peekLeft ? styles.peekLeft : styles.peekRight}`} />}
+      {peek && <span aria-hidden="true" className={`${styles.peekLine} ${peekLeft ? styles.peekLeft : styles.peekRight} ${peekTight ? styles.peekTight : ''}`} />}
       {peek && (
-        <div aria-hidden="true" data-peek className={`${styles.peek} ${peekLeft ? styles.peekLeft : styles.peekRight}`}>
+        <div aria-hidden="true" data-peek className={`${styles.peek} ${peekLeft ? styles.peekLeft : styles.peekRight} ${peekTight ? styles.peekTight : ''}`}>
           {peek.map(({ person: kid, sub: kidSub }) => (
             <span key={kid.id} className={`${styles.card} ${styles.peekCard}`}>
               <Picture mediaID={kid.avatar_media_id} initials={initials(kid)} className={styles.avatar} />

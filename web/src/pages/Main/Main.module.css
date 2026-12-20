@@ -450,12 +450,22 @@
   animation: peek-in 0.25s ease-out both;
 }
 
+.peek,
+.peekLine {
+  --peek-step: 80px;
+}
+
+/* Half the 56px gap to the next card. */
+.peekTight {
+  --peek-step: 28px;
+}
+
 .peek.peekLeft {
-  left: -80px;
+  left: calc(-1 * var(--peek-step));
 }
 
 .peek.peekRight {
-  left: calc(100% + 80px);
+  left: calc(100% + var(--peek-step));
 }
 
 .peekLine {
@@ -463,7 +473,7 @@
   top: 50%;
   z-index: 3;
   box-sizing: border-box;
-  width: 80px;
+  width: var(--peek-step);
   height: calc(50% + 72px);
   border-top: 2.5px solid var(--land-gold);
   pointer-events: none;
@@ -495,6 +505,7 @@
 /* On the inner row and by visibility: the rows' and lines' own animations hold their opacity. */
 .givenWay > .row {
   opacity: 0;
+  visibility: hidden;
   transition: opacity 0.2s ease;
 }
 
