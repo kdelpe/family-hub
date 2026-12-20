@@ -99,7 +99,7 @@ export function PersonProfile() {
       <div className={mine.columns}>
         <div className={mine.column}>
           <section aria-labelledby="pp-name" className={mine.card}>
-            <div className={mine.who}>
+            <div className={`${mine.who} ${styles.centered}`}>
               <Picture mediaID={p.avatar_media_id} initials={initials(p)} className={mine.avatar} />
               <div className={mine.whoWords}>
                 {relation && <span className={styles.relation}>{relation}</span>}
@@ -112,7 +112,7 @@ export function PersonProfile() {
             </div>
             {p.bio && (
               <div className={styles.story}>
-                <h2 className={mine.label}>{p.first_name}’s story</h2>
+                <h2 className={mine.label}>Headline</h2>
                 <p className={styles.bio}>{p.bio}</p>
               </div>
             )}

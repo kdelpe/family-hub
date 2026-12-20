@@ -102,7 +102,7 @@ describe('ManageProfile', () => {
     expect(screen.getByText('Nadège Marie Monestime Pluviose')).toBeInTheDocument()
     expect(screen.getByText('“Grann”')).toBeInTheDocument()
     expect(screen.getByText('Born February 2, 1948')).toBeInTheDocument()
-    expect(screen.getByLabelText('Nadège’s story')).toHaveValue('Taught third grade for thirty years.')
+    expect(screen.getByLabelText('Headline')).toHaveValue('Taught third grade for thirty years.')
     expect(await screen.findByText('(555) 010-4402')).toBeInTheDocument()
     expect(screen.getByRole('switch', { name: 'Mobile' })).toHaveAccessibleDescription('Hidden')
     expect(screen.getByText('What you add starts hidden. Turn it on only once Nadège says it’s OK.')).toBeInTheDocument()
@@ -165,7 +165,7 @@ describe('ManageProfile', () => {
       },
     })
 
-    fireEvent.change(await screen.findByLabelText('Nadège’s story'), { target: { value: 'Retired.' } })
+    fireEvent.change(await screen.findByLabelText('Headline'), { target: { value: 'Retired.' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     fireEvent.click(await screen.findByRole('switch', { name: 'Mobile' }))
 

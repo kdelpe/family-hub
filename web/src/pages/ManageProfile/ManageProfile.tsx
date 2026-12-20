@@ -86,7 +86,7 @@ export function ManageProfile() {
           {note}
         </div>
         {/* Keyed by person, so nothing typed for one is saved to the next. */}
-        <StoryCard key={p.id} person={p} mine={false} label={`${p.first_name}’s story`} details={<WhoWithEdit person={p} />} />
+        <StoryCard key={p.id} person={p} mine={false} label="Headline" details={<WhoWithEdit person={p} />} />
         <ContactDetails
           key={`contacts-${p.id}`}
           owner={{ personId: p.id, mine: false, askable: !p.is_deceased && (members.data ? login === 'active' : undefined) }}

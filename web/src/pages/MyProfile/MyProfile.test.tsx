@@ -146,7 +146,7 @@ describe('MyProfile', () => {
 
     expect(screen.getByText('Maya Pluviose')).toBeInTheDocument()
     expect(screen.getByText('Born June 6, 1978')).toBeInTheDocument()
-    expect(screen.getByLabelText('Your story')).toHaveValue('Keeper of the family recipes.')
+    expect(screen.getByLabelText('Headline')).toHaveValue('Keeper of the family recipes.')
     const switches = await within(await screen.findByRole('region', { name: 'Contact details' })).findAllByRole('switch')
     expect(switches.map((s) => s.textContent)).toEqual([
       'Only me',
@@ -173,12 +173,12 @@ describe('MyProfile', () => {
     })
 
     expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('aria-disabled', 'true')
-    fireEvent.change(screen.getByLabelText('Your story'), { target: { value: '  Nurse in Boston. ' } })
+    fireEvent.change(screen.getByLabelText('Headline'), { target: { value: '  Nurse in Boston. ' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     expect(await screen.findByText('Saved.')).toBeInTheDocument()
     expect(sent(fetch, 'PATCH', '/api/persons/maya')?.body).toBe(JSON.stringify({ bio: 'Nurse in Boston.' }))
-    expect(screen.getByLabelText('Your story')).toHaveValue('Nurse in Boston.')
+    expect(screen.getByLabelText('Headline')).toHaveValue('Nurse in Boston.')
     // Still there for the next edit, but nothing to save until the text changes.
     expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('aria-disabled', 'true')
     expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument()
@@ -794,14 +794,14 @@ describe('MyProfile', () => {
 
   it('drops what was typed for you when an admin relinks your login to someone else', async () => {
     const { client } = renderPage()
-    fireEvent.change(screen.getByLabelText('Your story'), { target: { value: 'Nurse in Boston.' } })
+    fireEvent.change(screen.getByLabelText('Headline'), { target: { value: 'Nurse in Boston.' } })
     fireEvent.click(screen.getByRole('button', { name: 'Edit your name, birthday and photo' }))
     fireEvent.click(await screen.findByRole('button', { name: '+ Add a phone, email, address or social account' }))
     client.setQueryData(personKeys.one('fritz'), { ...maya, id: 'fritz', first_name: 'Fritz', bio: 'Built the house in Jacmel.' })
 
     act(() => client.setQueryData(authKeys.me, { id: 'u', email: 'maya@example.com', role: 'member', person_id: 'fritz' }))
 
-    await vi.waitFor(() => expect(screen.getByLabelText('Your story')).toHaveValue('Built the house in Jacmel.'))
+    await vi.waitFor(() => expect(screen.getByLabelText('Headline')).toHaveValue('Built the house in Jacmel.'))
     expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('aria-disabled', 'true')
     // It was filled in with Maya's name and birthday.
     expect(screen.queryByRole('form', { name: 'Your details' })).not.toBeInTheDocument()
@@ -894,11 +894,11 @@ describe('MyProfile', () => {
       name: 'story',
       saved: { ...maya, bio: 'Nurse in Boston.' },
       save: async () => {
-        fireEvent.change(screen.getByLabelText('Your story'), { target: { value: 'Nurse in Boston.' } })
+        fireEvent.change(screen.getByLabelText('Headline'), { target: { value: 'Nurse in Boston.' } })
         fireEvent.click(screen.getByRole('button', { name: 'Save' }))
         await screen.findByText('Saved.')
       },
-      shown: () => expect(screen.getByLabelText('Your story')).toHaveValue('Nurse in Boston.'),
+      shown: () => expect(screen.getByLabelText('Headline')).toHaveValue('Nurse in Boston.'),
     },
     {
       name: 'name',

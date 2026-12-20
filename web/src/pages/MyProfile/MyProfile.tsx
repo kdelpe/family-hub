@@ -32,7 +32,7 @@ export function MyProfile() {
           // Keyed by person: if an admin relinks the login, nothing typed for one person may be saved to another.
           <Fragment key={person.id}>
             <div className={styles.column}>
-              <StoryCard person={person} mine label="Your story" details={<Details person={person} />} />
+              <StoryCard person={person} mine label="Headline" details={<Details person={person} />} />
             </div>
             <div className={styles.column}>
               <ContactDetails owner={{ personId: person.id, mine: true }} hint="Nothing is shared until you turn it on." />

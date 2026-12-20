@@ -254,3 +254,14 @@
   flex-wrap: wrap;
   gap: 10px;
 }
+
+/* Photo and name centred over the card (owner, 2026-12-19). */
+.centered {
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.centered > div {
+  align-items: center;
+}
