@@ -1,0 +1,272 @@
+import * as Dialog from '@radix-ui/react-dialog'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { AnimatePresence, m } from 'motion/react'
+import { type ChangeEvent, type PointerEvent, useEffect, useRef, useState } from 'react'
+
+import { onSessionEnded, sameSession, sessionGeneration } from '../../api/auth'
+import { removeAvatar, uploadAvatar } from '../../api/media'
+import { type Person, personKeys } from '../../api/persons'
+import { errorMessage } from '../../lib/errorMessage'
+import { initials } from '../../lib/names'
+import { refreshPersonViews } from '../../lib/personViews'
+import { type Placement, squarePhoto } from '../../lib/squarePhoto'
+import { Picture } from '../Picture/Picture'
+import { useToast } from '../Toaster/Toaster'
+import styles from './PhotoDialog.module.css'
+
+const view = 280
+const maxZoom = 3
+
+type Picked = { file: File; url: string; width: number; height: number }
+
+// The photo's own flow in a dialog (owner, 2026-12-19): choose, drag and zoom it in the circle, then Use this photo;
+// Remove photo lives here too. The page behind never changes. mine words it for the person's own profile.
+export function PhotoDialog({ person, mine, open, onClose }: { person: Person; mine: boolean; open: boolean; onClose: () => void }) {
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  const input = useRef<HTMLInputElement>(null)
+  const [picked, setPicked] = useState<Picked | null>(null)
+  const [place, setPlace] = useState<Placement>({ zoom: 1, x: 0, y: 0 })
+  const [problem, setProblem] = useState('')
+  const [asking, setAsking] = useState(false)
+  const drag = useRef<{ id: number; x: number; y: number; from: Placement } | null>(null)
+  useEffect(() => () => void (picked && URL.revokeObjectURL(picked.url)), [picked])
+
+  // Straight to the file chooser, still inside the click that opened the dialog.
+  useEffect(() => {
+    if (open) {
+      input.current?.click()
+    }
+  }, [open])
+
+  const show = (avatar: string | null) => {
+    queryClient.setQueryData<Person>(personKeys.one(person.id), (old) => old && { ...old, avatar_media_id: avatar })
+    refreshPersonViews(queryClient)
+  }
+  const close = () => {
+    setPicked(null)
+    setPlace({ zoom: 1, x: 0, y: 0 })
+    setProblem('')
+    setAsking(false)
+    onClose()
+  }
+  const save = useMutation({
+    mutationFn: async ({ file, place }: { file: File; place: Placement }) => {
+      const { picture, side } = await squarePhoto(file, place)
+      return uploadAvatar(person.id, picture, side)
+    },
+    onMutate: sessionGeneration,
+    onSuccess: (mediaID, _, since) => {
+      if (sameSession(since)) {
+        show(mediaID)
+        toast({ text: 'Photo saved.' })
+        close()
+      }
+    },
+    onError: (error, vars, since) => {
+      if (sameSession(since)) {
+        onSessionEnded(queryClient)(error, vars, since)
+        setProblem(`The photo wasn’t saved. ${errorMessage(error)}`)
+      }
+    },
+  })
+  const remove = useMutation({
+    mutationFn: () => removeAvatar(person.id),
+    onMutate: sessionGeneration,
+    onSuccess: (_, __, since) => {
+      if (sameSession(since)) {
+        show(null)
+        toast({ text: 'Photo removed.' })
+        close()
+      }
+    },
+    onError: (error, vars, since) => {
+      if (sameSession(since)) {
+        onSessionEnded(queryClient)(error, vars, since)
+        setProblem(errorMessage(error))
+      }
+    },
+  })
+  const busy = save.isPending || remove.isPending
+
+  const onPick = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    // So picking the same file again still fires a change.
+    event.target.value = ''
+    if (!file) {
+      return
+    }
+    setProblem('')
+    setAsking(false)
+    const url = URL.createObjectURL(file)
+    const img = new Image()
+    img.onload = () => {
+      setPlace({ zoom: 1, x: 0, y: 0 })
+      setPicked({ file, url, width: img.naturalWidth, height: img.naturalHeight })
+    }
+    img.onerror = () => {
+      URL.revokeObjectURL(url)
+      setProblem('That photo couldn’t be opened. Try a JPEG or PNG.')
+    }
+    img.src = url
+  }
+
+  // The photo always covers the circle: it can move only as far as its edges allow at this zoom.
+  const placed = (next: Placement): Placement => {
+    if (!picked) {
+      return next
+    }
+    const zoom = Math.min(maxZoom, Math.max(1, next.zoom))
+    const short = Math.min(picked.width, picked.height)
+    const room = (side: number) => ((side * zoom) / short - 1) / 2
+    const limit = (v: number, r: number) => Math.min(r, Math.max(-r, v))
+    return { zoom, x: limit(next.x, room(picked.width)), y: limit(next.y, room(picked.height)) }
+  }
+  const onDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (!picked || busy) {
+      return
+    }
+    e.currentTarget.setPointerCapture?.(e.pointerId)
+    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, from: place }
+  }
+  const onMove = (e: PointerEvent<HTMLDivElement>) => {
+    const d = drag.current
+    if (d && d.id === e.pointerId) {
+      // Placement is in circle widths, so a drag of the circle's width moves it by 1.
+      setPlace(placed({ zoom: d.from.zoom, x: d.from.x + (e.clientX - d.x) / view, y: d.from.y + (e.clientY - d.y) / view }))
+    }
+  }
+  const onUp = () => {
+    drag.current = null
+  }
+
+  const short = picked ? Math.min(picked.width, picked.height) : 1
+  const size = picked && { width: (picked.width / short) * view * place.zoom, height: (picked.height / short) * view * place.zoom }
+  const whose = mine ? 'your' : `${person.first_name}’s`
+  const has = person.avatar_media_id !== null
+
+  return (
+    <Dialog.Root open={open} onOpenChange={(next) => !next && !busy && close()}>
+      <input ref={input} type="file" accept="image/*" hidden onChange={onPick} data-testid="photo-file" />
+      <AnimatePresence>
+        {open && (
+          <Dialog.Portal forceMount>
+            <Dialog.Overlay asChild forceMount>
+              <m.div className={styles.scrim} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
+            </Dialog.Overlay>
+            <Dialog.Content
+              asChild
+              forceMount
+              aria-describedby={undefined}
+              // The file chooser takes focus first; the dialog keeps it after.
+              onOpenAutoFocus={(e) => e.preventDefault()}
+            >
+              <m.div
+                className={styles.dialog}
+                initial={{ opacity: 0, scale: 0.96 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.96 }}
+                transition={{ duration: 0.18 }}
+              >
+                <Dialog.Title className={styles.title}>{mine ? 'Your photo' : `${person.first_name}’s photo`}</Dialog.Title>
+                <div
+                  className={picked ? `${styles.stage} ${styles.movable}` : styles.stage}
+                  onPointerDown={onDown}
+                  onPointerMove={onMove}
+                  onPointerUp={onUp}
+                  onPointerCancel={onUp}
+                  onWheel={(e) => picked && setPlace(placed({ ...place, zoom: place.zoom - e.deltaY / 400 }))}
+                >
+                  {picked && size ? (
+                    <img
+                      src={picked.url}
+                      alt={mine ? 'Your new photo' : `${person.first_name}’s new photo`}
+                      draggable={false}
+                      className={styles.photo}
+                      style={{
+                        width: size.width,
+                        height: size.height,
+                        transform: `translate(-50%, -50%) translate(${place.x * view}px, ${place.y * view}px)`,
+                      }}
+                    />
+                  ) : (
+                    <Picture mediaID={person.avatar_media_id} initials={initials(person)} className={styles.current} />
+                  )}
+                  <span aria-hidden="true" className={styles.ring} />
+                </div>
+
+                {picked && (
+                  <>
+                    <p className={styles.hint}>Drag to move it. Zoom to fit.</p>
+                    <label className={styles.zoom}>
+                      <span>Zoom</span>
+                      <input
+                        type="range"
+                        min={1}
+                        max={maxZoom}
+                        step={0.01}
+                        value={place.zoom}
+                        disabled={busy}
+                        onChange={(e) => setPlace(placed({ ...place, zoom: Number(e.target.value) }))}
+                      />
+                    </label>
+                  </>
+                )}
+
+                {problem && (
+                  <p role="alert" className={styles.problem}>
+                    {problem}
+                  </p>
+                )}
+
+                {asking ? (
+                  <div className={styles.confirm}>
+                    <p>Remove {whose} photo? The initials show again in its place.</p>
+                    <div className={styles.buttons}>
+                      <button type="button" disabled={busy} onClick={() => remove.mutate()} className={`pill ${styles.danger}`}>
+                        {remove.isPending ? 'Removing…' : 'Yes, remove'}
+                      </button>
+                      <button type="button" disabled={busy} onClick={() => setAsking(false)} className={`pill ${styles.secondary}`}>
+                        Keep it
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className={styles.buttons}>
+                    {picked ? (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => save.mutate({ file: picked.file, place })}
+                        className={`pill ${styles.primary}`}
+                      >
+                        {save.isPending ? 'Saving…' : 'Use this photo'}
+                      </button>
+                    ) : (
+                      <button type="button" disabled={busy} onClick={() => input.current?.click()} className={`pill ${styles.primary}`}>
+                        {has ? 'Choose a new photo' : 'Choose a photo'}
+                      </button>
+                    )}
+                    {picked && (
+                      <button type="button" disabled={busy} onClick={() => input.current?.click()} className={`pill ${styles.secondary}`}>
+                        Choose another
+                      </button>
+                    )}
+                    {!picked && has && (
+                      <button type="button" disabled={busy} onClick={() => setAsking(true)} className={`pill ${styles.secondary}`}>
+                        Remove photo
+                      </button>
+                    )}
+                    <button type="button" disabled={busy} onClick={close} className={styles.cancel}>
+                      Cancel
+                    </button>
+                  </div>
+                )}
+              </m.div>
+            </Dialog.Content>
+          </Dialog.Portal>
+        )}
+      </AnimatePresence>
+    </Dialog.Root>
+  )
+}

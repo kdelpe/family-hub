@@ -8,7 +8,7 @@ import { treeKeys } from '../../api/tree'
 import { bornOn } from '../../lib/dates'
 import { refusedMessage } from '../../lib/errorMessage'
 import { Picture } from '../../components/Picture/Picture'
-import { PhotoPicker } from '../../components/PhotoPicker/PhotoPicker'
+import { PhotoDialog } from '../../components/PhotoDialog/PhotoDialog'
 import { completeName, initials, maidenOrMiddle, maxNameLength } from '../../lib/names'
 import { refreshPersonViews } from '../../lib/personViews'
 import { useSignedIn } from '../../lib/useSignedIn'
@@ -178,12 +178,14 @@ export function Who({
   person,
   onEdit,
   onPhoto,
+  photoLabel = 'Change your photo',
   nickname = false,
   children,
 }: {
   person: Person
   onEdit: () => void
   onPhoto?: () => void
+  photoLabel?: string
   nickname?: boolean
   children: ReactNode
 }) {
@@ -191,7 +193,7 @@ export function Who({
   return (
     <div className={styles.who}>
       {onPhoto ? (
-        <button type="button" onClick={onPhoto} aria-label="Change your photo" className={styles.avatarButton}>
+        <button type="button" onClick={onPhoto} aria-label={photoLabel} className={styles.avatarButton}>
           <Picture mediaID={person.avatar_media_id} initials={initials(person)} className={styles.avatar} />
           <span className={styles.camera}>{cameraIcon}</span>
         </button>
@@ -298,24 +300,16 @@ function Details({ person }: { person: Person }) {
     save.mutate()
   }
 
-  if (photo) {
-    return (
-      <div className={styles.who}>
-        <PhotoPicker person={person} mine circle={styles.avatar} openAtOnce onDone={() => setPhoto(false)} />
-        <button type="button" onClick={() => setPhoto(false)} className={`pill ${styles.cancel}`}>
-          Cancel
-        </button>
-      </div>
-    )
-  }
-
   if (!editing) {
     return (
-      <Who person={person} onEdit={open} onPhoto={() => setPhoto(true)} nickname>
-        <button type="button" onClick={open} aria-label="Edit your name and birthday" className={styles.edit}>
-          Edit
-        </button>
-      </Who>
+      <>
+        <Who person={person} onEdit={open} onPhoto={() => setPhoto(true)} nickname>
+          <button type="button" onClick={open} aria-label="Edit your name and birthday" className={styles.edit}>
+            Edit
+          </button>
+        </Who>
+        <PhotoDialog person={person} mine open={photo} onClose={() => setPhoto(false)} />
+      </>
     )
   }
 
