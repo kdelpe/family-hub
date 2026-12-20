@@ -45,7 +45,8 @@ export function AddRelativeButton({ person }: { person: Person }) {
     onSuccess: (_, undone) => setAdded((current) => (current === undone ? null : current)),
   })
 
-  if (tree.error) {
+  // Only with no tree at all: a failed refresh after an add mustn't take away the open sheet or the Undo.
+  if (tree.error && !tree.data) {
     return <p role="alert">{errorMessage(tree.error)}</p>
   }
   if (!tree.data || !links) {

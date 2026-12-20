@@ -259,6 +259,24 @@ describe('AddRelativeButton', () => {
     expect(deletes).toEqual(['/api/relationships/n1', '/api/persons/paolo'])
   })
 
+  it('keeps the message and Undo when the tree’s refresh after an add fails', async () => {
+    renderButton({
+      answers: {
+        'GET /api/tree': [{ status: 200, body: tree }, { status: 503 }],
+        'POST /api/persons/nadege/relatives': added(full('sabine'), ['n1']),
+      },
+    })
+    await open('A parent')
+    type('Sabine')
+    pick(/^Sabine Pluviose/)
+    pick('Adopted Nadège')
+    pick('Add Sabine')
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Sabine added as Nadège’s')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument())
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
   it('puts the toast away on Done, keeping the add', async () => {
     const fetch = renderButton({ answers: { 'POST /api/persons/nadege/relatives': added(full('sabine'), ['n1']) } })
     await open('A parent')
