@@ -34,29 +34,29 @@ export function EmailsCard() {
       {setting.isError && <p role="alert">{errorMessage(setting.error)}</p>}
       {setting.data && (
         <>
-          <div className={styles.settingRow}>
-            <div className={styles.settingText}>
+          {/* The switch on the label's line, the note under both (owner, 2026-12-19). */}
+          <div className={styles.settingText}>
+            <div className={styles.settingRow}>
               <span id="mp-reminders" className={styles.settingLabel}>
                 Reminder emails
               </span>
-              <span id="mp-reminders-hint" className={styles.muted}>
-                Birthdays and upcoming events, at 8 am.
-              </span>
+              <OnOffSwitch
+                on={on}
+                pending={toggle.isPending}
+                labelledBy="mp-reminders"
+                describedBy="mp-reminders-hint"
+                onToggle={() => toggle.mutate()}
+              />
             </div>
-            <OnOffSwitch
-              on={on}
-              pending={toggle.isPending}
-              labelledBy="mp-reminders"
-              describedBy="mp-reminders-hint"
-              onToggle={() => toggle.mutate()}
-            />
+            <span id="mp-reminders-hint" className={styles.muted}>
+              Birthdays and upcoming events
+            </span>
           </div>
           {toggle.isError && (
             <p role="alert" className={styles.formError}>
               {refusedMessage(toggle.error)}
             </p>
           )}
-          <p className={styles.emailsNote}>To {setting.data.email}</p>
         </>
       )}
     </section>

@@ -939,13 +939,14 @@ describe('MyProfile', () => {
 })
 
 describe('MyProfile emails', () => {
-  it('shows the reminder switch on, and the address it goes to', async () => {
+  it('shows the reminder switch on, beside its label, with no address', async () => {
     renderPage()
 
     const card = await screen.findByRole('region', { name: 'Emails' })
     expect(await within(card).findByRole('switch', { name: 'Reminder emails' })).toBeChecked()
     expect(within(card).getByText('On')).toBeInTheDocument()
-    expect(within(card).getByText('To maya@example.com')).toBeInTheDocument()
+    expect(within(card).getByText('Birthdays and upcoming events')).toBeInTheDocument()
+    expect(within(card).queryByText('To maya@example.com')).not.toBeInTheDocument()
   })
 
   it('turns them off, and says what went wrong when it can’t', async () => {

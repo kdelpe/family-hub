@@ -571,14 +571,12 @@ div.who > .whoWords {
 
 .settingRow {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px 20px;
+  gap: 12px;
 }
 
 .settingText {
-  flex: 1 1 260px;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -593,11 +591,6 @@ div.who > .whoWords {
   min-width: 2.5em;
 }
 
-.emailsNote {
-  margin: 0;
-  font-size: 14px;
-  color: var(--muted);
-}
 
 /* The details dialog: wide enough for the names two by two, and left-aligned, unlike the photo's. */
 .detailsDialog {
