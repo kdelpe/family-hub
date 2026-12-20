@@ -60,8 +60,24 @@ export function PhotoDialog({
     },
     [],
   )
-  // Radix only hands focus back to its own Trigger; this dialog opens from plain buttons.
+  // Radix only hands focus back to its own Trigger; this dialog opens from plain buttons. Safari doesn't focus a
+  // clicked button, so the opener is what the last press acted on: the button under the pointer, or what had focus.
   const opener = useRef<HTMLElement | null>(null)
+  const lastPressed = useRef<HTMLElement | null>(null)
+  useEffect(() => {
+    const onPointer = (e: globalThis.PointerEvent) => {
+      lastPressed.current = e.target instanceof Element ? e.target.closest<HTMLElement>('button, a') : null
+    }
+    const onKey = () => {
+      lastPressed.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    }
+    document.addEventListener('pointerdown', onPointer, true)
+    document.addEventListener('keydown', onKey, true)
+    return () => {
+      document.removeEventListener('pointerdown', onPointer, true)
+      document.removeEventListener('keydown', onKey, true)
+    }
+  }, [])
   useEffect(() => () => void (picked && URL.revokeObjectURL(picked.url)), [picked])
 
   const show = (avatar: string | null) => {
@@ -208,7 +224,7 @@ export function PhotoDialog({
               aria-describedby={undefined}
               onOpenAutoFocus={() => {
                 const focused = document.activeElement
-                opener.current = focused instanceof HTMLElement && focused !== document.body ? focused : null
+                opener.current = lastPressed.current ?? (focused instanceof HTMLElement && focused !== document.body ? focused : null)
               }}
               onCloseAutoFocus={(e) => {
                 e.preventDefault()
@@ -231,7 +247,7 @@ export function PhotoDialog({
                   onPointerMove={onMove}
                   onPointerUp={onUp}
                   onPointerCancel={onUp}
-                  onWheel={(e) => picked && setPlace(placed({ ...place, zoom: place.zoom - e.deltaY / 400 }))}
+                  onWheel={(e) => picked && !busy && setPlace(placed({ ...place, zoom: place.zoom - e.deltaY / 400 }))}
                 >
                   {picked && size ? (
                     <img
@@ -279,7 +295,7 @@ export function PhotoDialog({
                   <div className={styles.confirm}>
                     <p>Remove {whose} photo? The initials show again in its place.</p>
                     <div className={styles.buttons}>
-                      <button type="button" disabled={busy} onClick={() => remove.mutate()} className={`pill ${styles.danger}`}>
+                      <button type="button" disabled={busy} onClick={() => shown.current && !busy && remove.mutate()} className={`pill ${styles.danger}`}>
                         {remove.isPending ? 'Removing…' : 'Yes, remove'}
                       </button>
                       <button type="button" disabled={busy} onClick={() => setAsking(false)} className={`pill ${styles.secondary}`}>
@@ -293,7 +309,8 @@ export function PhotoDialog({
                       <button
                         type="button"
                         disabled={busy}
-                        onClick={() => save.mutate({ file: picked.file, place })}
+                        // The fading copy keeps its handlers, so a press after closing checks shown.
+                        onClick={() => shown.current && !busy && save.mutate({ file: picked.file, place })}
                         className={`pill ${styles.primary}`}
                       >
                         {save.isPending ? 'Saving…' : 'Use this photo'}

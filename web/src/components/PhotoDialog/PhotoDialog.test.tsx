@@ -216,6 +216,37 @@ describe('PhotoDialog', () => {
     await vi.waitFor(() => expect(button).toHaveFocus())
   })
 
+  it('hands focus back to the camera when a click didn’t focus it, as in Safari', async () => {
+    renderButton(maya, {})
+    fireEvent.click(dialog().getByRole('button', { name: 'Cancel' }))
+    const button = screen.getByRole('button', { name: 'Change your photo' })
+
+    fireEvent.pointerDown(button)
+    fireEvent.click(button)
+    fireEvent.click(dialog().getByRole('button', { name: 'Cancel' }))
+
+    await vi.waitFor(() => expect(button).toHaveFocus())
+  })
+
+  it('keeps the crop still while saving, and ignores a press on the closing dialog', async () => {
+    const upload = later<Response>()
+    renderButton(maya, { ...saving, 'POST /api/persons/maya/avatar/upload-url': () => upload.promise })
+    pick()
+    const use = await dialog().findByRole('button', { name: 'Use this photo' })
+    const stage = dialog().getByRole('group', { name: 'Photo position: move it with the arrow keys' })
+
+    fireEvent.click(use)
+    await dialog().findByRole('button', { name: 'Saving…' })
+    fireEvent.wheel(stage, { deltaY: -400 })
+    expect(dialog().getByRole<HTMLInputElement>('slider', { name: 'Zoom' }).value).toBe('1')
+    upload.settle(new Response(null, { status: 500 }))
+    await dialog().findByText(/^The photo wasn’t saved\./)
+
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+    fireEvent.click(use)
+    expect(squarePhoto).toHaveBeenCalledOnce()
+  })
+
   it('follows the person again once they’ve caught up with the saved photo', async () => {
     const fetch = renderButton(maya, saving)
     pick()
