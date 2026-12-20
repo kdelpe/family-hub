@@ -1,7 +1,7 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, m } from 'motion/react'
-import { type ChangeEvent, type PointerEvent, useEffect, useRef, useState } from 'react'
+import { type ChangeEvent, type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from 'react'
 
 import { onSessionEnded, sameSession, sessionGeneration } from '../../api/auth'
 import { removeAvatar, uploadAvatar } from '../../api/media'
@@ -16,6 +16,8 @@ import styles from './PhotoDialog.module.css'
 
 const view = 280
 const maxZoom = 3
+// An arrow key moves the photo this share of the circle; with Shift, five times as far.
+const step = 0.02
 
 type Picked = { file: File; url: string; width: number; height: number }
 
@@ -50,6 +52,16 @@ export function PhotoDialog({
   useEffect(() => {
     shown.current = open
   }, [open])
+  // Left behind (the page changed): failures go to a toast, and a photo still opening is dropped.
+  useEffect(
+    () => () => {
+      shown.current = false
+      picks.current++
+    },
+    [],
+  )
+  // Radix only hands focus back to its own Trigger; this dialog opens from plain buttons.
+  const opener = useRef<HTMLElement | null>(null)
   useEffect(() => () => void (picked && URL.revokeObjectURL(picked.url)), [picked])
 
   const show = (avatar: string | null) => {
@@ -58,6 +70,7 @@ export function PhotoDialog({
     refreshPersonViews(queryClient)
   }
   const close = () => {
+    picks.current++
     setPicked(null)
     setPlace({ zoom: 1, x: 0, y: 0 })
     setProblem('')
@@ -102,7 +115,11 @@ export function PhotoDialog({
     onError: (error, vars, since) => {
       if (sameSession(since)) {
         onSessionEnded(queryClient)(error, vars, since)
-        setProblem(errorMessage(error))
+        if (shown.current) {
+          setProblem(errorMessage(error))
+        } else {
+          toast({ text: `The photo wasn’t removed. ${errorMessage(error)}` })
+        }
       }
     },
   })
@@ -117,6 +134,8 @@ export function PhotoDialog({
     }
     setProblem('')
     setAsking(false)
+    // Gone at once, so Use this photo can't save the last one while this one opens.
+    setPicked(null)
     const pick = ++picks.current
     photoSize(file).then(
       (size) => {
@@ -158,6 +177,16 @@ export function PhotoDialog({
   const onUp = () => {
     drag.current = null
   }
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const moves: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
+    const move = moves[e.key]
+    if (!picked || busy || !move) {
+      return
+    }
+    e.preventDefault()
+    const by = e.shiftKey ? step * 5 : step
+    setPlace(placed({ ...place, x: place.x + move[0] * by, y: place.y + move[1] * by }))
+  }
 
   const short = picked ? Math.min(picked.width, picked.height) : 1
   const size = picked && { width: (picked.width / short) * view * place.zoom, height: (picked.height / short) * view * place.zoom }
@@ -177,6 +206,14 @@ export function PhotoDialog({
               asChild
               forceMount
               aria-describedby={undefined}
+              onOpenAutoFocus={() => {
+                const focused = document.activeElement
+                opener.current = focused instanceof HTMLElement && focused !== document.body ? focused : null
+              }}
+              onCloseAutoFocus={(e) => {
+                e.preventDefault()
+                opener.current?.focus()
+              }}
             >
               <m.div
                 className={styles.dialog}
@@ -188,6 +225,8 @@ export function PhotoDialog({
                 <Dialog.Title className={styles.title}>{mine ? 'Your photo' : `${person.first_name}’s photo`}</Dialog.Title>
                 <div
                   className={picked ? `${styles.stage} ${styles.movable}` : styles.stage}
+                  {...(picked && { tabIndex: 0, role: 'group', 'aria-label': 'Photo position: move it with the arrow keys' })}
+                  onKeyDown={onKey}
                   onPointerDown={onDown}
                   onPointerMove={onMove}
                   onPointerUp={onUp}

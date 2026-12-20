@@ -11,7 +11,11 @@ import styles from './PhotoDialog.module.css'
 export function PhotoButton({ person, mine, circle }: { person: Person; mine: boolean; circle?: string }) {
   const [open, setOpen] = useState(false)
   const [saved, setSaved] = useState<{ was: string | null; now: string | null } | null>(null)
-  const avatar = saved && saved.was === person.avatar_media_id ? saved.now : person.avatar_media_id
+  // Once the person read back differs from what the save replaced, it has caught up (or changed since): it wins.
+  if (saved && saved.was !== person.avatar_media_id) {
+    setSaved(null)
+  }
+  const avatar = saved ? saved.now : person.avatar_media_id
   return (
     <>
       <button

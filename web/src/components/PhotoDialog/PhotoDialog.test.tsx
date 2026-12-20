@@ -43,15 +43,21 @@ function renderButton(person: Person, answers: Record<string, () => Promise<Resp
   })
   vi.stubGlobal('fetch', fetch)
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(
+  // null leaves the button out, as when the page holding it is left.
+  const tree = (shown: Person | null) => (
     <QueryClientProvider client={client}>
-      <Toaster>
-        <PhotoButton person={person} mine />
-      </Toaster>
-    </QueryClientProvider>,
+      <Toaster>{shown && <PhotoButton person={shown} mine />}</Toaster>
+    </QueryClientProvider>
   )
+  const { rerender } = render(tree(person))
   fireEvent.click(screen.getByRole('button', { name: 'Change your photo' }))
-  return fetch
+  return Object.assign(fetch, { show: (next: Person | null) => rerender(tree(next)) })
+}
+
+const later = <T,>() => {
+  let settle: (value: T) => void = () => {}
+  const promise = new Promise<T>((resolve) => (settle = resolve))
+  return { promise, settle }
 }
 
 const dialog = () => within(screen.getByRole('dialog', { name: 'Your photo' }))
@@ -158,6 +164,89 @@ describe('PhotoDialog', () => {
 
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(dialog().getByRole('img', { name: 'Your new photo' })).toHaveAttribute('src', 'blob:newer.jpg')
+  })
+
+  it('drops a photo still opening when the dialog is closed', async () => {
+    const opening = later<{ width: number; height: number }>()
+    vi.mocked(photoSize).mockReturnValueOnce(opening.promise)
+    renderButton(maya, {})
+
+    pick()
+    fireEvent.click(dialog().getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Change your photo' }))
+    opening.settle({ width: 400, height: 400 })
+
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(dialog().queryByRole('img', { name: 'Your new photo' })).not.toBeInTheDocument()
+    expect(URL.createObjectURL).not.toHaveBeenCalled()
+  })
+
+  it('takes the last photo away while another one opens, so it can’t be saved instead', async () => {
+    renderButton(maya, {})
+    pick('first.jpg')
+    await dialog().findByRole('button', { name: 'Use this photo' })
+    vi.mocked(photoSize).mockReturnValueOnce(later<{ width: number; height: number }>().promise)
+
+    pick('second.jpg')
+
+    expect(dialog().queryByRole('button', { name: 'Use this photo' })).not.toBeInTheDocument()
+  })
+
+  it('moves the photo with the arrow keys, further with Shift', async () => {
+    renderButton(maya, saving)
+    pick()
+    const stage = await dialog().findByRole('group', { name: 'Photo position: move it with the arrow keys' })
+
+    fireEvent.keyDown(stage, { key: 'ArrowRight', shiftKey: true })
+    fireEvent.keyDown(stage, { key: 'ArrowUp' })
+    fireEvent.click(dialog().getByRole('button', { name: 'Use this photo' }))
+
+    await vi.waitFor(() => expect(squarePhoto).toHaveBeenCalledWith(expect.any(File), { zoom: 1, x: 0.1, y: -0.02 }))
+  })
+
+  it('hands focus back to the button that opened it', async () => {
+    renderButton(maya, {})
+    fireEvent.click(dialog().getByRole('button', { name: 'Cancel' }))
+    const button = screen.getByRole('button', { name: 'Change your photo' })
+    button.focus()
+
+    fireEvent.click(button)
+    fireEvent.click(dialog().getByRole('button', { name: 'Cancel' }))
+
+    await vi.waitFor(() => expect(button).toHaveFocus())
+  })
+
+  it('follows the person again once they’ve caught up with the saved photo', async () => {
+    const fetch = renderButton(maya, saving)
+    pick()
+    fireEvent.click(await dialog().findByRole('button', { name: 'Use this photo' }))
+    await screen.findByText('Photo saved.')
+
+    fetch.show({ ...maya, avatar_media_id: 'm1' })
+    const button = screen.getByRole('button', { name: 'Change your photo' })
+    await vi.waitFor(() => expect(button.querySelector('img')).not.toBeNull())
+    // Then an admin removes it.
+    fetch.show(maya)
+
+    expect(button.querySelector('img')).toBeNull()
+  })
+
+  it('says in a toast when removing fails after the page was left', async () => {
+    const answer = later<Response>()
+    const fetch = renderButton(
+      { ...maya, avatar_media_id: 'm1' },
+      {
+        'GET /api/media/m1/url?variant=display': () => json(200, { url: 'https://media.example.com/m1?sig' }),
+        'DELETE /api/persons/maya/avatar': () => answer.promise,
+      },
+    )
+    fireEvent.click(dialog().getByRole('button', { name: 'Remove photo' }))
+    fireEvent.click(dialog().getByRole('button', { name: 'Yes, remove' }))
+
+    fetch.show(null)
+    answer.settle(new Response(JSON.stringify({ error: { code: 'internal', message: 'x' } }), { status: 500 }))
+
+    expect(await screen.findByText(/^The photo wasn’t removed\./)).toBeInTheDocument()
   })
 
   it('removes the picture once asked again in the dialog', async () => {

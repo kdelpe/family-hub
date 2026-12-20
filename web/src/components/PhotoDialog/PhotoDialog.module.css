@@ -184,7 +184,8 @@
 }
 
 .buttons button:focus-visible,
-.zoom input:focus-visible {
+.zoom input:focus-visible,
+.stage:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
