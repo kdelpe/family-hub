@@ -70,6 +70,7 @@ describe('FirstSetup', () => {
   it('walks through the two steps and back, saving nothing unchanged', async () => {
     const { fetch } = renderPage()
     expect(await screen.findByLabelText('A line or two about you')).toHaveValue('Physical therapist in Miami.')
+    expect(screen.getByLabelText('A line or two about you')).toHaveAttribute('maxlength', '150')
     expect(screen.getByText('1 of 2')).toBeInTheDocument()
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuetext', 'Step 1 of 2')
     expect(screen.getByText('DP')).toBeInTheDocument()

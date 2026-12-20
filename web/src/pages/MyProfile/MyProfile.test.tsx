@@ -115,7 +115,7 @@ function holdNextRead(fetch: ReturnType<typeof renderPage>['fetch'], url: string
   return { isHeld: () => held, release: (body: unknown) => release(body) }
 }
 
-const contactSwitches = () => within(screen.getByRole('region', { name: 'Contact details' })).getAllByRole('switch')
+const contactSwitches = () => within(screen.getByRole('region', { name: 'Contact info' })).getAllByRole('switch')
 
 // Coming back to the window refreshes what the page shows.
 const refocus = () =>
@@ -141,13 +141,20 @@ afterEach(() => {
 })
 
 describe('MyProfile', () => {
-  it('shows who you are, your story and your contacts in the mockup’s order', async () => {
+  it('shows who you are and your headline as a quote in the header, then your contacts in the mockup’s order', async () => {
     renderPage()
 
-    expect(screen.getByText('Maya Pluviose')).toBeInTheDocument()
-    expect(screen.getByText('Born June 6, 1978')).toBeInTheDocument()
-    expect(screen.getByLabelText('Headline')).toHaveValue('Keeper of the family recipes.')
-    const switches = await within(await screen.findByRole('region', { name: 'Contact details' })).findAllByRole('switch')
+    const header = within(screen.getByRole('region', { name: 'Maya Pluviose' }))
+    expect(header.getByRole('heading', { level: 1, name: 'Maya Pluviose' })).toBeInTheDocument()
+    expect(header.getByText('Born June 6, 1978')).toBeInTheDocument()
+    expect(header.getByText('“Keeper of the family recipes.”')).toBeInTheDocument()
+    expect(header.getByRole('button', { name: 'Change your photo' })).toBeInTheDocument()
+    // The Headline is edited in Edit info's dialog, never on the page.
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    const contacts = within(await screen.findByRole('region', { name: 'Contact info' }))
+    expect(await contacts.findByRole('button', { name: 'Add a contact' })).toHaveTextContent('+ Add')
+    expect(contacts.getByText('Nothing is shared until you turn it on.')).toBeInTheDocument()
+    const switches = contacts.getAllByRole('switch')
     expect(switches.map((s) => s.textContent)).toEqual([
       'Only me',
       'Visible to family',
@@ -157,31 +164,57 @@ describe('MyProfile', () => {
     expect(screen.getByRole('switch', { name: 'Instagram' })).toBeInTheDocument()
   })
 
-  it('keeps reminder emails and See me in the tree in the side column', async () => {
-    renderPage()
+  it.each([
+    { name: 'with the birthplace when set', place: 'Port-au-Prince, Haiti', line: 'Born June 6, 1978 · Port-au-Prince, Haiti' },
+    { name: 'alone without one', place: null, line: 'Born June 6, 1978' },
+  ])('shows your birthday in the header, $name', ({ place, line }) => {
+    renderPage({}, {}, { ...maya, birth_place: place })
 
-    // Requests, sign-in and Suggest a relative live in the account menu now.
-    const aside = within(screen.getByRole('complementary'))
-    expect(aside.queryAllByRole('heading').map((h) => h.textContent)).toEqual(['Emails'])
-    expect(aside.getByRole('link', { name: 'See me in the tree' })).toBeInTheDocument()
-    expect(await within(await screen.findByRole('region', { name: 'Contact details' })).findAllByRole('switch')).not.toEqual([])
+    expect(within(screen.getByRole('region', { name: 'Maya Pluviose' })).getByText(line)).toBeInTheDocument()
   })
 
-  it('saves the story only once it changed', async () => {
-    const { fetch } = renderPage({
-      'PATCH /api/persons/maya': { status: 200, body: { ...maya, bio: 'Nurse in Boston.' } },
-    })
+  it.each([
+    { role: 'member' as const, addRelative: false },
+    { role: 'admin' as const, addRelative: true },
+  ])('puts Edit info and Add a relative for an admin, or Suggest a relative, in the header, and emails beside the contacts: $role', async ({ role, addRelative }) => {
+    const tree = { persons: [{ ...maya, side: 'first', bio_excerpt: null }], relationships: [] }
+    renderPage({ 'GET /api/tree': { status: 200, body: tree } }, { role })
 
-    expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('aria-disabled', 'true')
-    fireEvent.change(screen.getByLabelText('Headline'), { target: { value: '  Nurse in Boston. ' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    // Requests and sign-in live in the account menu; the Family tree tab opens on you.
+    const header = within(screen.getByRole('region', { name: 'Maya Pluviose' }))
+    expect(header.getByRole('button', { name: 'Edit info' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'See me in the tree' })).not.toBeInTheDocument()
+    expect(await within(await screen.findByRole('region', { name: 'Contact info' })).findAllByRole('switch')).not.toEqual([])
+    expect(screen.getByRole('region', { name: 'Emails' })).toBeInTheDocument()
+    if (addRelative) {
+      expect(await header.findByRole('button', { name: 'Add a relative' })).toBeInTheDocument()
+      expect(header.queryByRole('link', { name: 'Suggest a relative' })).not.toBeInTheDocument()
+    } else {
+      expect(header.queryByRole('button', { name: 'Add a relative' })).not.toBeInTheDocument()
+      expect(header.getByRole('link', { name: 'Suggest a relative' })).toHaveAttribute('href', '/suggest')
+    }
+  })
 
-    expect(await screen.findByText('Saved.')).toBeInTheDocument()
-    expect(sent(fetch, 'PATCH', '/api/persons/maya')?.body).toBe(JSON.stringify({ bio: 'Nurse in Boston.' }))
-    expect(screen.getByLabelText('Headline')).toHaveValue('Nurse in Boston.')
-    // Still there for the next edit, but nothing to save until the text changes.
-    expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('aria-disabled', 'true')
-    expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument()
+  it.each([
+    { name: 'a new one, trimmed', typed: '  Nurse in Boston. ', bio: 'Nurse in Boston.', shown: '“Nurse in Boston.”' },
+    { name: 'an emptied one, as none', typed: '  ', bio: null, shown: null },
+  ])('saves your headline through Edit info: $name', async ({ typed, bio, shown }) => {
+    const { fetch } = renderPage({ 'PATCH /api/persons/maya': { status: 200, body: { ...maya, bio } } })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit info' }))
+    const form = within(screen.getByRole('form', { name: 'Your details' }))
+    const headline = form.getByLabelText(/^Headline/)
+    expect(headline).toHaveValue('Keeper of the family recipes.')
+    expect(headline).toHaveAttribute('maxlength', '150')
+    fireEvent.change(headline, { target: { value: typed } })
+    fireEvent.click(form.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(screen.queryByRole('form', { name: 'Your details' })).not.toBeInTheDocument())
+    expect(sent(fetch, 'PATCH', '/api/persons/maya')?.body).toBe(JSON.stringify({ bio }))
+    expect(screen.queryByText('“Keeper of the family recipes.”')).not.toBeInTheDocument()
+    if (shown) {
+      expect(screen.getByText(shown)).toBeInTheDocument()
+    }
   })
 
   it.each([
@@ -209,7 +242,7 @@ describe('MyProfile', () => {
       },
     })
 
-    fireEvent.click(await screen.findByRole('button', { name: '+ Add a phone, email, address or social account' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a contact' }))
     const form = within(screen.getByRole('form', { name: 'Add a contact' }))
     fireEvent.change(form.getByLabelText(/Label/), { target: { value: 'Work' } })
     fireEvent.click(form.getByRole('button', { name: 'Email' }))
@@ -226,7 +259,7 @@ describe('MyProfile', () => {
   it('puts dashes in a phone number as it’s typed', async () => {
     renderPage()
 
-    fireEvent.click(await screen.findByRole('button', { name: '+ Add a phone, email, address or social account' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a contact' }))
     const value = within(screen.getByRole('form', { name: 'Add a contact' })).getByLabelText('Phone')
     fireEvent.change(value, { target: { value: '1111111111' } })
 
@@ -236,7 +269,7 @@ describe('MyProfile', () => {
   it('asks for an address in parts and saves it as lines', async () => {
     const { fetch } = renderPage({ 'POST /api/me/contacts': { status: 201, body: method({ id: 'c4', kind: 'address', value: '' }) } })
 
-    fireEvent.click(await screen.findByRole('button', { name: '+ Add a phone, email, address or social account' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a contact' }))
     const form = within(screen.getByRole('form', { name: 'Add a contact' }))
     fireEvent.click(form.getByRole('button', { name: 'Address' }))
     fireEvent.change(form.getByLabelText('Street Address'), { target: { value: '88 Linden St' } })
@@ -257,7 +290,7 @@ describe('MyProfile', () => {
   })
 
   it.each([
-    { opener: '+ Add a phone, email, address or social account', form: 'Add a contact' },
+    { opener: 'Add a contact', form: 'Add a contact' },
     { opener: 'Edit info', form: 'Your details' },
   ])('hands focus back to $opener when its dialog closes', async ({ opener, form }) => {
     renderPage()
@@ -270,11 +303,26 @@ describe('MyProfile', () => {
     await vi.waitFor(() => expect(button).toHaveFocus())
   })
 
+  it.each([
+    { role: 'member' as const, tabs: [] as string[], form: 'Your details' },
+    { role: 'admin' as const, tabs: ['Name', 'Birthday', 'Life'], form: null },
+  ])('opens the full details dialog from Edit info for an admin, the short one for a member: $role', async ({ role, tabs, form }) => {
+    renderPage({}, { role })
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit info' }))
+
+    const dialog = within(await screen.findByRole('dialog', { name: 'Your details' }))
+    expect(dialog.queryAllByRole('tab').map((t) => t.textContent)).toEqual(tabs)
+    if (form) {
+      expect(dialog.getByRole('form', { name: form })).toBeInTheDocument()
+    }
+  })
+
   it('keeps the dialog open, emptied, after “Save and add another”', async () => {
     const added = method({ id: 'c4', kind: 'social', platform: 'facebook', value: 'maya.p' })
     renderPage({ 'POST /api/me/contacts': { status: 201, body: added } })
 
-    fireEvent.click(await screen.findByRole('button', { name: '+ Add a phone, email, address or social account' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a contact' }))
     const form = within(screen.getByRole('form', { name: 'Add a contact' }))
     fireEvent.click(form.getByRole('button', { name: 'Facebook' }))
     fireEvent.change(form.getByLabelText('Facebook Handle or Link'), { target: { value: 'maya.p' } })
@@ -497,7 +545,7 @@ describe('MyProfile', () => {
   it('starts the value afresh when the type changes', async () => {
     renderPage()
 
-    fireEvent.click(await screen.findByRole('button', { name: '+ Add a phone, email, address or social account' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a contact' }))
     const form = within(screen.getByRole('form', { name: 'Add a contact' }))
     fireEvent.change(form.getByLabelText('Phone'), { target: { value: '1115550000' } })
     fireEvent.click(form.getByRole('button', { name: 'Email' }))
@@ -548,7 +596,7 @@ describe('MyProfile', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit info' }))
     const form = within(screen.getByRole('form', { name: 'Your details' }))
-    expect(form.getAllByRole('textbox').map((box) => box.id)).toEqual(['mp-first', 'mp-middle', 'mp-last', 'mp-nickname'])
+    expect(form.getAllByRole('textbox').map((box) => box.id)).toEqual(['mp-first', 'mp-middle', 'mp-last', 'mp-nickname', 'mp-headline'])
     expect(form.getByLabelText(/Maiden or Middle Name/)).toHaveValue('Monestim')
     fireEvent.change(form.getByLabelText(/Maiden or Middle Name/), { target: { value: 'Monestime ' } })
     fireEvent.click(form.getByRole('button', { name: 'Save' }))
@@ -877,21 +925,24 @@ describe('MyProfile', () => {
   })
 
   // Each dialog in turn: both are modal, so only one is ever open.
-  it.each(['Edit info', '+ Add a phone, email, address or social account'])(
+  it.each(['Edit info', 'Add a contact'])(
     'drops what was typed for you when an admin relinks your login to someone else (%s open)',
     async (opener) => {
       const { client } = renderPage()
-      fireEvent.change(screen.getByLabelText('Headline'), { target: { value: 'Nurse in Boston.' } })
       fireEvent.click(await screen.findByRole('button', { name: opener }))
+      if (opener === 'Edit info') {
+        fireEvent.change(screen.getByLabelText(/^Headline/), { target: { value: 'Nurse in Boston.' } })
+      }
       client.setQueryData(personKeys.one('fritz'), { ...maya, id: 'fritz', first_name: 'Fritz', bio: 'Built the house in Jacmel.' })
 
       act(() => client.setQueryData(authKeys.me, { id: 'u', email: 'maya@example.com', role: 'member', person_id: 'fritz' }))
 
-      await vi.waitFor(() => expect(screen.getByLabelText('Headline')).toHaveValue('Built the house in Jacmel.'))
-      expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('aria-disabled', 'true')
-      // It was filled in with Maya's name and birthday.
+      expect(await screen.findByText('“Built the house in Jacmel.”')).toBeInTheDocument()
+      // It was filled in with Maya's name, birthday and headline.
       expect(screen.queryByRole('form', { name: 'Your details' })).not.toBeInTheDocument()
       expect(screen.queryByRole('form', { name: 'Add a contact' })).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Edit info' }))
+      expect(screen.getByLabelText(/^Headline/)).toHaveValue('Built the house in Jacmel.')
     },
   )
 
@@ -973,19 +1024,21 @@ describe('MyProfile', () => {
     act(() => void client.invalidateQueries({ queryKey: contactKeys.mine('maya') }))
 
     expect(await screen.findByText(/Your login isn’t linked to you in the tree yet/)).toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: 'Contact details' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Contact info' })).not.toBeInTheDocument()
   })
 
   it.each([
     {
-      name: 'story',
+      name: 'headline',
       saved: { ...maya, bio: 'Nurse in Boston.' },
       save: async () => {
-        fireEvent.change(screen.getByLabelText('Headline'), { target: { value: 'Nurse in Boston.' } })
-        fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-        await screen.findByText('Saved.')
+        fireEvent.click(screen.getByRole('button', { name: 'Edit info' }))
+        const form = within(screen.getByRole('form', { name: 'Your details' }))
+        fireEvent.change(form.getByLabelText(/^Headline/), { target: { value: 'Nurse in Boston.' } })
+        fireEvent.click(form.getByRole('button', { name: 'Save' }))
+        await screen.findByText('“Nurse in Boston.”')
       },
-      shown: () => expect(screen.getByLabelText('Headline')).toHaveValue('Nurse in Boston.'),
+      shown: () => expect(screen.getByText('“Nurse in Boston.”')).toBeInTheDocument(),
     },
     {
       name: 'name',

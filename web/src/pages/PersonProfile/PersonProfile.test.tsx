@@ -1,12 +1,12 @@
 import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { domMax, LazyMotion, MotionGlobalConfig } from 'motion/react'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import type { Member } from '../../api/admin'
 import { authKeys } from '../../api/auth'
-import { type Contact, contactKeys } from '../../api/contacts'
+import { type Contact, contactKeys, type ContactMethod } from '../../api/contacts'
 import { type Person, personKeys } from '../../api/persons'
 import type { Tree, TreePerson } from '../../api/tree'
 import { PersonProfile } from './PersonProfile'
@@ -62,13 +62,6 @@ const nadege = full('nadege', {
   birth_place: 'Brooklyn, New York',
   bio: 'Taught third grade for thirty years.',
 })
-const everyone = [
-  full('lucien', { is_deceased: true, birth_date: '1935', birth_date_precision: 'circa', death_date: '1998', death_date_precision: 'year' }),
-  nadege,
-  full('jeanrobert'),
-  full('maya'),
-  full('sabine'),
-]
 
 type Answer = { status: number; body?: unknown }
 
@@ -77,29 +70,25 @@ function renderPage({
   contacts = [{ kind: 'phone', requestable: true, my_request_status: 'none' }],
   answers = {},
   cached = {},
-  motion = false,
+  members = [],
   at = '/people/nadege',
 }: {
   role?: 'member' | 'admin'
   contacts?: Contact[]
+  // Logins, as an admin's page reads them to know who can be asked.
+  members?: Member[]
   answers?: Record<string, Answer | Answer[]>
   cached?: Record<string, { person: Person; contacts: Contact[] }>
-  // Motion's features loaded and animating, as in the app; otherwise m.* elements render plainly.
-  motion?: boolean
   at?: string
 } = {}) {
   const all: Record<string, Answer | Answer[]> = {
     'GET /api/persons/nadege': { status: 200, body: nadege },
     'GET /api/tree': { status: 200, body: tree },
     'GET /api/persons/nadege/contacts': { status: 200, body: { contacts } },
+    'GET /api/admin/users?limit=100': { status: 200, body: { users: members, next_cursor: null } },
     ...answers,
   }
   const fetch = vi.fn((url: string, init?: RequestInit) => {
-    const ids = url.startsWith('/api/persons?ids=') ? url.slice('/api/persons?ids='.length).split(',') : null
-    if (ids && !answers[`GET ${url}`]) {
-      const persons = everyone.filter((p) => ids.includes(p.id))
-      return Promise.resolve(new Response(JSON.stringify({ persons }), { status: 200 }))
-    }
     const queued = all[`${init?.method ?? 'GET'} ${url}`]
     // A list answers in turn, then keeps giving its last answer.
     const answer = Array.isArray(queued) ? (queued.length > 1 ? queued.shift() : queued[0]) : queued
@@ -121,72 +110,76 @@ function renderPage({
     ],
     { initialEntries: [at] },
   )
-  const page = (
+  render(
     <QueryClientProvider client={client}>
       <RouterProvider router={router} />
-    </QueryClientProvider>
+    </QueryClientProvider>,
   )
-  if (motion) {
-    MotionGlobalConfig.skipAnimations = false
-  }
-  render(motion ? <LazyMotion features={domMax}>{page}</LazyMotion> : page)
-  return fetch
+  return { fetch, router }
 }
 
+const contactDetails = async () => within(await screen.findByRole('region', { name: 'Contact info' }))
+
 afterEach(() => {
-  MotionGlobalConfig.skipAnimations = true
   vi.unstubAllGlobals()
   focusManager.setFocused(undefined)
 })
 
 describe('PersonProfile', () => {
-  it.each([
-    { role: 'member' as const, myProfile: true },
-    { role: 'admin' as const, myProfile: false },
-  ])('sends a $role opening their own page to My profile: $myProfile', async ({ role, myProfile }) => {
+  it.each(['member' as const, 'admin' as const])('sends a %s opening their own page to My profile', async (role) => {
     renderPage({ role, at: '/people/maya', answers: { 'GET /api/persons/maya': { status: 200, body: full('maya') } } })
 
-    if (myProfile) {
-      expect(await screen.findByText('My profile page')).toBeInTheDocument()
+    expect(await screen.findByText('My profile page')).toBeInTheDocument()
+  })
+
+  it('shows who they are to you, their facts and their headline as a quote in the header, with no Edit info for a member', async () => {
+    renderPage()
+
+    const header = within(await screen.findByRole('region', { name: 'Nadège Monestime Pluviose' }))
+    expect(header.getByRole('heading', { level: 1, name: 'Nadège Monestime Pluviose' })).toBeInTheDocument()
+    // Who they are to you sits above the name, a label; the line under it is only their facts.
+    const relation = await header.findByText('Mother')
+    expect(relation.compareDocumentPosition(header.getByRole('heading', { level: 1 })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(header.getByText('Birthday November 19 · Brooklyn, New York')).toBeInTheDocument()
+    expect(header.getByText('“Taught third grade for thirty years.”')).toBeInTheDocument()
+    expect(header.queryByRole('button', { name: 'Edit info' })).not.toBeInTheDocument()
+    expect(header.queryByRole('button', { name: 'Change Nadège’s photo' })).not.toBeInTheDocument()
+    expect(header.getByRole('link', { name: 'Suggest a relative' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /in the tree/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '← Back to the family tree' })).toHaveAttribute('href', '/tree?person=nadege')
+  })
+
+  it.each([
+    { role: 'member' as const, shown: false },
+    { role: 'admin' as const, shown: true },
+  ])('offers Add a relative to an admin, and Suggest a relative of them to a member: $role', async ({ role, shown }) => {
+    renderPage({ role })
+
+    await screen.findByRole('heading', { level: 1 })
+    if (shown) {
+      fireEvent.click(await screen.findByRole('button', { name: 'Add a relative' }))
+      expect(screen.getByRole('list', { name: 'Add to Nadège’s family' })).toBeInTheDocument()
     } else {
-      expect(await screen.findByRole('heading', { level: 1, name: /Maya/ })).toBeInTheDocument()
+      await screen.findByText('Mother')
+      expect(screen.queryByRole('button', { name: 'Add a relative' })).not.toBeInTheDocument()
+    }
+    const suggest = screen.queryByRole('link', { name: 'Suggest a relative' })
+    if (shown) {
+      expect(suggest).not.toBeInTheDocument()
+    } else {
+      expect(suggest).toHaveAttribute('href', '/suggest?of=nadege')
     }
   })
 
-  it('asks only for the relatives it shows, never everyone', async () => {
-    const fetch = renderPage()
-
-    await screen.findByText('c. 1935 – 1998')
-
-    const asked = fetch.mock.calls.map(([url]) => url).filter((url) => url.startsWith('/api/persons?'))
-    expect(asked).toEqual([`/api/persons?ids=${['jeanrobert', 'lucien', 'maya', 'sabine'].join(',')}`])
-  })
-
-  it('shows who they are to you, their facts, and their family', async () => {
-    renderPage()
-
-    expect(await screen.findByRole('heading', { level: 1, name: 'Nadège Monestime Pluviose' })).toBeInTheDocument()
-    expect(screen.getByText('Mother')).toBeInTheDocument()
-    expect(screen.getByText('Birthday November 19 · Brooklyn, New York')).toBeInTheDocument()
-    expect(screen.getByText('Taught third grade for thirty years.')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Center the tree on Nadège' })).toHaveAttribute('href', '/tree?person=nadege')
-
-    const family = screen.getByRole('region', { name: 'Nadège’s family' })
-    await within(family).findByText('c. 1935 – 1998')
-    const group = (title: string) => within(screen.getByRole('heading', { name: title }).parentElement!).getAllByRole('link')
-    expect(group('Parents').map((a) => a.textContent)).toEqual(['LMLucien Monestimec. 1935 – 1998'])
-    expect(group('Married to').map((a) => a.textContent)).toEqual(['JPJean-Robert PluvioseFather'])
-    expect(group('Children').map((a) => a.textContent)).toEqual(['MPMaya PluvioseYou'])
-    expect(group('Step-children').map((a) => a.textContent)).toEqual(['SPSabine PluvioseJean-Robert’s daughter'])
-    expect(group('Children')[0]).toHaveAttribute('href', '/people/maya')
-  })
-
   it('asks for a phone number, then says it was asked', async () => {
-    const fetch = renderPage({
+    const { fetch } = renderPage({
       answers: { 'POST /api/persons/nadege/contact-requests': { status: 200, body: { kind: 'phone', my_request_status: 'requested' } } },
     })
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Request phone number' }))
+    const card = await contactDetails()
+    expect(card.getByText('Phone number')).toBeInTheDocument()
+    expect(card.getByText('Ask, and they decide')).toBeInTheDocument()
+    fireEvent.click(await card.findByRole('button', { name: 'Request phone number' }))
 
     expect(await screen.findByText('Phone number requested', { selector: '[role=status]' })).toBeInTheDocument()
     expect(fetch).toHaveBeenCalledWith(
@@ -197,7 +190,7 @@ describe('PersonProfile', () => {
 
   it('starts fresh on the next profile after asking on this one', async () => {
     const phone: Contact[] = [{ kind: 'phone', requestable: true, my_request_status: 'none' }]
-    renderPage({
+    const { router } = renderPage({
       // Seen before, so the next profile's buttons render at once instead of after a load.
       cached: { jeanrobert: { person: full('jeanrobert'), contacts: phone } },
       answers: {
@@ -209,7 +202,7 @@ describe('PersonProfile', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Request phone number' }))
     await screen.findByText('Phone number requested', { selector: '[role=status]' })
-    fireEvent.click(screen.getByRole('link', { name: /Jean-Robert Pluviose/ }))
+    await act(() => router.navigate('/people/jeanrobert'))
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Jean-Robert Pluviose' })).toBeInTheDocument()
     expect(await screen.findByRole('button', { name: 'Request phone number' })).toBeInTheDocument()
@@ -227,7 +220,7 @@ describe('PersonProfile', () => {
       href: null,
       shared_with_you: true,
     }
-    renderPage({
+    const { router } = renderPage({
       answers: {
         'GET /api/persons/nadege/contacts': [
           { status: 200, body: { contacts: [sharedPhone] } },
@@ -238,16 +231,16 @@ describe('PersonProfile', () => {
         'GET /api/persons/jeanrobert/contacts': { status: 200, body: { contacts: [] } },
       },
     })
-    expect(await screen.findByText('Phone: +1 718 555 0123')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('link', { name: /Jean-Robert Pluviose/ }))
+    expect(await screen.findByText('+1 718 555 0123')).toBeInTheDocument()
+    await act(() => router.navigate('/people/jeanrobert'))
     await screen.findByRole('heading', { level: 1, name: 'Jean-Robert Pluviose' })
 
-    fireEvent.click(await screen.findByRole('link', { name: /Nadège Pluviose/ }))
+    await act(() => router.navigate('/people/nadege'))
 
     expect(screen.getByRole('heading', { level: 1, name: 'Nadège Monestime Pluviose' })).toBeInTheDocument()
-    expect(screen.queryByText('Phone: +1 718 555 0123')).not.toBeInTheDocument()
+    expect(screen.queryByText('+1 718 555 0123')).not.toBeInTheDocument()
     expect(await screen.findByText('Phone number requested', { selector: ':not([role=status])' })).toBeInTheDocument()
-    expect(screen.queryByText('Phone: +1 718 555 0123')).not.toBeInTheDocument()
+    expect(screen.queryByText('+1 718 555 0123')).not.toBeInTheDocument()
   })
 
   it('drops the button when the number was already shared', async () => {
@@ -262,9 +255,8 @@ describe('PersonProfile', () => {
   })
 
   it.each([
-    { name: 'the tree', key: 'GET /api/tree' },
+    { name: 'the person', key: 'GET /api/persons/nadege' },
     { name: 'the contacts', key: 'GET /api/persons/nadege/contacts' },
-    { name: 'the relatives', key: `GET /api/persons?ids=${['jeanrobert', 'lucien', 'maya', 'sabine'].join(',')}` },
   ])('says when $name can’t load', async ({ key }) => {
     renderPage({ answers: { [key]: { status: 500, body: { error: { code: 'internal', message: 'x' } } } } })
 
@@ -304,17 +296,69 @@ describe('PersonProfile', () => {
     },
   ]
 
-  // An admin gets every row, none marked shared with them.
   it.each([
     { name: 'shared with you', sharedWithYou: true, shown: true },
-    { name: 'an admin’s view', sharedWithYou: false, shown: false },
-  ])('shows a phone number only when $name', async ({ sharedWithYou, shown }) => {
-    renderPage({ role: sharedWithYou ? 'member' : 'admin', contacts: contactsWith(sharedWithYou) })
+    { name: 'not shared with you', sharedWithYou: false, shown: false },
+  ])('shows a phone number on request only when $name, and what the family sees always', async ({ sharedWithYou, shown }) => {
+    renderPage({ contacts: contactsWith(sharedWithYou) })
 
-    await screen.findByRole('heading', { level: 1, name: 'Nadège Monestime Pluviose' })
-    await screen.findByRole('link', { name: 'Center the tree on Nadège' })
-    expect(Boolean(screen.queryByText('Mobile: (555) 010-4121'))).toBe(shown)
-    expect(screen.queryByText(/nadege\.p@example\.com/)).not.toBeInTheDocument()
+    const card = await contactDetails()
+    expect(await card.findByRole('link', { name: 'nadege.p@example.com' })).toHaveAttribute('href', 'mailto:nadege.p@example.com')
+    expect(card.getByText('Email')).toBeInTheDocument()
+    expect(Boolean(card.queryByText('(555) 010-4121'))).toBe(shown)
+    expect(Boolean(card.queryByText('Mobile · shared with you'))).toBe(shown)
+  })
+
+  it('opens a social account in a new tab', async () => {
+    const instagram: Contact = {
+      id: 'c3',
+      kind: 'social',
+      platform: 'instagram',
+      label: null,
+      value: '@nadege.p',
+      visibility: 'family',
+      href: 'https://www.instagram.com/nadege.p',
+      shared_with_you: false,
+    }
+    renderPage({ contacts: [instagram] })
+
+    const card = await contactDetails()
+    const link = await card.findByRole('link', { name: '@nadege.p' })
+    expect(link).toHaveAttribute('href', 'https://www.instagram.com/nadege.p')
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(card.getByText('Instagram')).toBeInTheDocument()
+  })
+
+  it('lists contacts in My profile’s type order', async () => {
+    const row = (id: string, kind: ContactMethod['kind'], value: string, platform: string | null = null): Contact => ({
+      id,
+      kind,
+      platform,
+      label: null,
+      value,
+      visibility: 'family',
+      href: null,
+      shared_with_you: false,
+    })
+    renderPage({
+      contacts: [
+        row('c1', 'social', '@nadege.p', 'instagram'),
+        row('c2', 'email', 'nadege.p@example.com'),
+        row('c3', 'phone', '(555) 010-4121'),
+        { kind: 'address', requestable: true, my_request_status: 'none' },
+      ],
+    })
+
+    const card = await contactDetails()
+    await card.findByText('(555) 010-4121')
+    const values = ['(555) 010-4121', 'nadege.p@example.com', '@nadege.p', 'Address'].map((text) => card.getByText(text))
+    values.slice(1).forEach((value, i) => expect(values[i]!.compareDocumentPosition(value) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy())
+  })
+
+  it('says when nothing is shared with you', async () => {
+    renderPage({ contacts: [] })
+
+    expect(await (await contactDetails()).findByText('Nothing shared with you yet.')).toBeInTheDocument()
   })
 
   it('hides a shared phone number once a later refresh fails', async () => {
@@ -326,7 +370,7 @@ describe('PersonProfile', () => {
         ],
       },
     })
-    expect(await screen.findByText('Mobile: (555) 010-4121')).toBeInTheDocument()
+    expect(await screen.findByText('(555) 010-4121')).toBeInTheDocument()
 
     // Coming back to the window refreshes the contacts; this time the server fails.
     act(() => {
@@ -335,12 +379,12 @@ describe('PersonProfile', () => {
     })
 
     expect(await screen.findByRole('alert')).toBeInTheDocument()
-    expect(screen.queryByText('Mobile: (555) 010-4121')).not.toBeInTheDocument()
+    expect(screen.queryByText('(555) 010-4121')).not.toBeInTheDocument()
   })
 
   it('hides a shared phone number while a refresh is on its way', async () => {
-    const fetch = renderPage({ contacts: contactsWith(true) })
-    expect(await screen.findByText('Mobile: (555) 010-4121')).toBeInTheDocument()
+    const { fetch } = renderPage({ contacts: contactsWith(true) })
+    expect(await screen.findByText('(555) 010-4121')).toBeInTheDocument()
     const answer = fetch.getMockImplementation()!
     let respond: (value: Response) => void = () => {}
     fetch.mockImplementation((url, init) =>
@@ -352,9 +396,9 @@ describe('PersonProfile', () => {
       focusManager.setFocused(true)
     })
 
-    await waitFor(() => expect(screen.queryByText('Mobile: (555) 010-4121')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByText('(555) 010-4121')).not.toBeInTheDocument())
     act(() => respond(Response.json({ contacts: contactsWith(true) })))
-    expect(await screen.findByText('Mobile: (555) 010-4121')).toBeInTheDocument()
+    expect(await screen.findByText('(555) 010-4121')).toBeInTheDocument()
   })
 
   it('says when there’s no such person', async () => {
@@ -363,420 +407,6 @@ describe('PersonProfile', () => {
     expect(await screen.findByText(/We couldn’t find that person/)).toBeInTheDocument()
     expect(document.title).toBe('Not found — Pluviose Family Hub')
     expect(screen.getByRole('link', { name: 'See everyone in Members' })).toHaveAttribute('href', '/members')
-  })
-})
-
-describe('PersonProfile adding a relative', () => {
-  const pick = (name: string | RegExp) => fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name }))
-  const type = (text: string) => fireEvent.change(within(screen.getByRole('dialog')).getByRole('searchbox', { name: 'Name' }), { target: { value: text } })
-  const open = async (label: string) => fireEvent.click(await screen.findByRole('button', { name: label }))
-  const addNew = (names: Partial<Record<'First Name' | 'Maiden or Middle Name' | 'Last Name' | 'Nickname', string>>) => {
-    pick(/^Add someone new/)
-    const sheet = within(screen.getByRole('dialog'))
-    for (const [label, value] of Object.entries(names)) {
-      fireEvent.change(sheet.getByRole('textbox', { name: new RegExp(`^${label}`) }), { target: { value } })
-    }
-    pick('Next')
-  }
-  const paolo = { ...full('nadege'), id: 'paolo', first_name: 'Paolo', last_name: 'Pluviose' }
-  const added = (person: Person, ids: string[]) => ({ status: 201, body: { person, relationships: ids.map((id) => ({ id })) } })
-
-  it.each([
-    { role: 'member' as const, want: [] },
-    { role: 'admin' as const, want: [['Parents', 'Add a parent'], ['Married to', 'Add a partner'], ['Siblings', 'Add a brother or sister'], ['Children', 'Add a child']] },
-  ])('shows the Add cards, in their groups, to $role only', async ({ role, want }) => {
-    renderPage({ role })
-    await screen.findByRole('heading', { name: 'Parents' })
-
-    const cards = screen.queryAllByRole('button', { name: /^Add a/ })
-    expect(cards.map((b) => [b.closest('div')!.querySelector('h3')!.textContent, b.textContent!.replace('+', '')])).toEqual(want)
-  })
-
-  it('asks for each part of a new name, keeps it from a stray Escape, and moves on only with a first name', async () => {
-    renderPage({ role: 'admin' })
-    await open('Add a child')
-    type('Ti Paolo')
-    pick(/^Add someone new/)
-
-    const sheet = within(screen.getByRole('dialog'))
-    expect(sheet.getByRole('heading', { name: 'What’s their name?' })).toBeInTheDocument()
-    const first = sheet.getByRole('textbox', { name: 'First Name' })
-    expect(first).toHaveFocus()
-    expect(first).toHaveValue('')
-    expect(sheet.getByRole('textbox', { name: /^Maiden or Middle Name\s*\(optional\)$/ })).toBeInTheDocument()
-    expect(sheet.getByRole('textbox', { name: 'Last Name' })).toBeInTheDocument()
-    expect(sheet.getByRole('textbox', { name: /^Nickname\s*\(optional\)$/ })).toBeInTheDocument()
-    fireEvent.change(first, { target: { value: '   ' } })
-    expect(sheet.getByRole('button', { name: 'Next' })).toBeDisabled()
-
-    fireEvent.change(first, { target: { value: 'Jean Robert' } })
-    fireEvent.keyDown(first, { key: 'Escape' })
-    await new Promise((done) => setTimeout(done, 600))
-    expect(screen.getByRole('dialog')).toBeInTheDocument()
-    expect(first).toHaveValue('Jean Robert')
-    pick('Next')
-    expect(sheet.getByRole('heading', { name: 'How is Jean Robert Nadège’s child?' })).toBeInTheDocument()
-  })
-
-  it.each([
-    {
-      name: 'a new child, with their other parent',
-      open: 'Add a child',
-      steps: () => {
-        type('Paolo')
-        addNew({ 'First Name': ' Paolo ', 'Maiden or Middle Name': 'Jean', 'Last Name': 'Pluviose', Nickname: 'Ti Paolo' })
-        pick('Born to Nadège')
-        pick(/^Jean-Robert Pluviose/)
-      },
-      sentence: 'Paolo Pluviose “Ti Paolo” will be Nadège’s child. Jean-Robert is the other parent.',
-      body: {
-        relation: 'child',
-        person: { first_name: 'Paolo', middle_name: 'Jean', last_name: 'Pluviose', nickname: 'Ti Paolo' },
-        subtype: 'biological',
-        other_parent_id: 'jeanrobert',
-      },
-    },
-    {
-      name: 'a former partner already in the tree',
-      open: 'Add a partner',
-      steps: () => {
-        type('sab')
-        pick(/^Sabine Pluviose/)
-        pick('No, partners')
-        pick(/^No, it ended/)
-      },
-      sentence: 'Sabine Pluviose will be Nadège’s former partner.',
-      body: { relation: 'partner', person_id: 'sabine', subtype: 'partner', ended: true },
-    },
-    {
-      name: 'an adoptive mother',
-      open: 'Add a parent',
-      steps: () => {
-        type('Sabine')
-        pick(/^Sabine Pluviose/)
-        pick('Adopted Nadège')
-      },
-      sentence: 'Sabine Pluviose will be Nadège’s adoptive mother.',
-      body: { relation: 'parent', person_id: 'sabine', subtype: 'adoptive' },
-    },
-    {
-      name: 'a new sister, through the one parent recorded',
-      open: 'Add a brother or sister',
-      steps: () => {
-        type('Odette')
-        addNew({ 'First Name': 'Odette', 'Maiden or Middle Name': '  ' })
-      },
-      sentence: 'Odette will be Nadège’s sibling. They’ll be linked as a child of Lucien.',
-      body: { relation: 'sibling', person: { first_name: 'Odette', middle_name: null, last_name: null, nickname: null } },
-    },
-  ])('adds $name', async ({ open: label, steps, sentence, body }) => {
-    const fetch = renderPage({ role: 'admin', answers: { 'POST /api/persons/nadege/relatives': added(paolo, ['n1']) } })
-    await open(label)
-
-    steps()
-
-    const dialog = screen.getByRole('dialog')
-    expect(within(dialog).getByText(sentence)).toBeInTheDocument()
-    fireEvent.click(within(dialog).getByRole('button', { name: /^Add / }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(fetch).toHaveBeenCalledWith('/api/persons/nadege/relatives', expect.objectContaining({ method: 'POST', body: JSON.stringify(body) }))
-  })
-
-  it('shows the new relative, and Undo takes off the links and the person added', async () => {
-    const withPaolo: Tree = {
-      persons: [...tree.persons, slim('paolo', 'Paolo', 'male')],
-      relationships: [...tree.relationships, { id: 'n1', type: 'parent_child', subtype: 'biological', parent_id: 'nadege', child_id: 'paolo' }],
-    }
-    const fetch = renderPage({
-      role: 'admin',
-      answers: {
-        'GET /api/tree': [
-          { status: 200, body: tree },
-          { status: 200, body: withPaolo },
-          { status: 200, body: tree },
-        ],
-        'POST /api/persons/nadege/relatives': added(paolo, ['n1']),
-        'DELETE /api/relationships/n1': { status: 204 },
-        'DELETE /api/persons/paolo': { status: 204 },
-      },
-    })
-    await open('Add a child')
-    type('Paolo Pluviose')
-    addNew({ 'First Name': 'Paolo', 'Last Name': 'Pluviose' })
-    pick('Born to Nadège')
-    pick(/^Someone else/)
-    pick('Add Paolo')
-
-    expect(await screen.findByText('Paolo added as Nadège’s child.')).toBeInTheDocument()
-    const card = await screen.findByRole('link', { name: /Paolo Pluviose/ })
-    expect(card.className).toMatch(/fresh/)
-    expect(screen.getByRole('button', { name: 'Add a child' })).toHaveFocus()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
-
-    await waitFor(() => expect(screen.queryByText('Paolo added as Nadège’s child.')).not.toBeInTheDocument())
-    const deletes = fetch.mock.calls.filter(([, init]) => init?.method === 'DELETE').map(([url]) => url)
-    expect(deletes).toEqual(['/api/relationships/n1', '/api/persons/paolo'])
-    await waitFor(() => expect(screen.queryByRole('link', { name: /Paolo Pluviose/ })).not.toBeInTheDocument())
-  })
-
-  it('keeps someone already in the tree when undone', async () => {
-    const fetch = renderPage({
-      role: 'admin',
-      answers: { 'POST /api/persons/nadege/relatives': added(full('sabine'), ['n1']), 'DELETE /api/relationships/n1': { status: 204 } },
-    })
-    await open('Add a parent')
-    type('Sabine')
-    pick(/^Sabine Pluviose/)
-    pick('Adopted Nadège')
-    pick('Add Sabine')
-    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
-
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument())
-    expect(fetch.mock.calls.filter(([, init]) => init?.method === 'DELETE').map(([url]) => url)).toEqual(['/api/relationships/n1'])
-  })
-
-  it('carries on from where a failed Undo stopped', async () => {
-    const fetch = renderPage({
-      role: 'admin',
-      answers: {
-        'POST /api/persons/nadege/relatives': added(paolo, ['n1', 'n2']),
-        'DELETE /api/relationships/n1': [{ status: 204 }, { status: 404, body: { error: { code: 'not_found', message: 'not found' } } }],
-        'DELETE /api/relationships/n2': [{ status: 503, body: { error: { code: 'busy', message: 'busy' } } }, { status: 204 }],
-        'DELETE /api/persons/paolo': { status: 204 },
-      },
-    })
-    await open('Add a child')
-    type('Paolo Pluviose')
-    addNew({ 'First Name': 'Paolo', 'Last Name': 'Pluviose' })
-    pick('Born to Nadège')
-    pick(/^Jean-Robert Pluviose/)
-    pick('Add Paolo')
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
-    expect(await screen.findByText('The family hub is busy right now. Try again in a moment.')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
-
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument())
-    expect(fetch.mock.calls.filter(([, init]) => init?.method === 'DELETE').map(([url]) => url)).toEqual([
-      '/api/relationships/n1',
-      '/api/relationships/n2',
-      '/api/relationships/n1',
-      '/api/relationships/n2',
-      '/api/persons/paolo',
-    ])
-  })
-
-  it('offers “Both” only to someone with two parents', async () => {
-    const threeParents: Tree = {
-      persons: [...tree.persons, slim('rose', 'Rose', 'female'), slim('marc', 'Marc', 'male')],
-      relationships: [
-        ...tree.relationships,
-        { id: 'p2', type: 'parent_child', subtype: 'biological', parent_id: 'rose', child_id: 'nadege' },
-        { id: 'p3', type: 'parent_child', subtype: 'adoptive', parent_id: 'marc', child_id: 'nadege' },
-      ],
-    }
-    renderPage({ role: 'admin', answers: { 'GET /api/tree': { status: 200, body: threeParents } } })
-    await open('Add a brother or sister')
-    type('Odette')
-    addNew({ 'First Name': 'Odette' })
-
-    const options = within(screen.getByRole('dialog')).getAllByRole('button', { name: /^(Both|Only)/ })
-    expect(options.map((b) => b.textContent)).toEqual([
-      'LMOnly Lucien Monestime',
-      'RPOnly Rose Pluviose',
-      'MPOnly Marc Pluviose',
-    ])
-  })
-
-  it('links an existing half sibling only through the parent they lack', async () => {
-    const twoParents: Tree = {
-      persons: [...tree.persons, slim('rose', 'Rose', 'female'), slim('ti', 'Ti', 'female')],
-      relationships: [
-        ...tree.relationships,
-        { id: 'p2', type: 'parent_child', subtype: 'biological', parent_id: 'rose', child_id: 'nadege' },
-        { id: 'p3', type: 'parent_child', subtype: 'biological', parent_id: 'rose', child_id: 'ti' },
-      ],
-    }
-    renderPage({ role: 'admin', answers: { 'GET /api/tree': { status: 200, body: twoParents } } })
-    await open('Add a brother or sister')
-    type('Ti')
-    pick(/^Ti Pluviose/)
-
-    expect(within(screen.getByRole('dialog')).getByRole('button', { name: /^Only Rose Pluviose/ })).toBeDisabled()
-    pick(/^Both: Lucien and Rose/)
-
-    expect(screen.getByText('Ti Pluviose will be Nadège’s sister. They’ll be linked as a child of Lucien.')).toBeInTheDocument()
-  })
-
-  it.each([
-    { name: 'a half-sister, each with a parent the other lacks', who: 'Ti', only: /^Only Rose Pluviose/, sentence: 'Ti Pluviose will be Nadège’s half-sister. They’ll be linked as a child of Rose.' },
-    {
-      name: 'the neutral word, when the parents recorded prove neither',
-      who: 'Jean-Robert',
-      only: /^Only Lucien Monestime/,
-      sentence: 'Jean-Robert Pluviose will be Nadège’s sibling. They’ll be linked as a child of Lucien.',
-    },
-  ])('calls an existing sibling $name', async ({ who, only, sentence }) => {
-    const twoParents: Tree = {
-      persons: [...tree.persons, slim('rose', 'Rose', 'female'), slim('zoe', 'Zoé', 'female'), slim('ti', 'Ti', 'female')],
-      relationships: [
-        ...tree.relationships,
-        { id: 'p2', type: 'parent_child', subtype: 'biological', parent_id: 'rose', child_id: 'nadege' },
-        { id: 'p3', type: 'parent_child', subtype: 'biological', parent_id: 'zoe', child_id: 'ti' },
-      ],
-    }
-    renderPage({ role: 'admin', answers: { 'GET /api/tree': { status: 200, body: twoParents } } })
-    await open('Add a brother or sister')
-    type(who)
-    pick(new RegExp(`^${who} Pluviose`))
-    pick(only)
-
-    expect(screen.getByText(sentence)).toBeInTheDocument()
-  })
-
-  it('leaves out an other parent the child already has', async () => {
-    // Sabine is Jean-Robert's daughter; Nadège adopts her, with Jean-Robert as the other parent.
-    const fetch = renderPage({ role: 'admin', answers: { 'POST /api/persons/nadege/relatives': added(full('sabine'), ['n1']) } })
-    await open('Add a child')
-    type('Sabine')
-    pick(/^Sabine Pluviose/)
-    pick('Adopted by Nadège')
-    pick(/^Jean-Robert Pluviose/)
-    pick('Add Sabine')
-
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    const body = { relation: 'child', person_id: 'sabine', subtype: 'adoptive' }
-    expect(fetch).toHaveBeenCalledWith('/api/persons/nadege/relatives', expect.objectContaining({ body: JSON.stringify(body) }))
-  })
-
-  it('keeps Tab inside the sheet', async () => {
-    renderPage({ role: 'admin' })
-    await open('Add a parent')
-    const dialog = screen.getByRole('dialog')
-    const cancel = within(dialog).getByRole('button', { name: 'Cancel' })
-    const search = within(dialog).getByRole('searchbox', { name: 'Name' })
-
-    // Cancel is the first stop on this screen (Back is hidden), and the search box the last.
-    search.focus()
-    fireEvent.keyDown(search, { key: 'Tab' })
-    expect(cancel).toHaveFocus()
-    fireEvent.keyDown(cancel, { key: 'Tab', shiftKey: true })
-    expect(search).toHaveFocus()
-  })
-
-  it.each([
-    // Steps of 10px every 30ms are slow, about 330px/s; 30px every 16ms is a flick, about 1,900px/s.
-    { name: 'a long slow drag closes it, giving focus back to its card', by: 200, step: 10, every: 30, closes: true },
-    { name: 'a short downward flick closes it', by: 60, step: 30, every: 16, closes: true },
-    { name: 'a short slow drag leaves it open', by: 60, step: 10, every: 30, closes: false },
-  ])('drags the sheet by its handle: $name', async ({ by, step, every, closes }) => {
-    renderPage({ role: 'admin', motion: true })
-    await open('Add a parent')
-    const grab = document.querySelector<HTMLElement>('[class*="grab"]')!
-    const at = (y: number) => ({ pointerId: 1, isPrimary: true, button: 0, buttons: 1, clientX: 100, clientY: y, pageX: 100, pageY: y })
-
-    fireEvent.pointerDown(grab, at(600))
-    for (let y = 600 + step; y <= 600 + by; y += step) {
-      fireEvent.pointerMove(window, at(y))
-      await act(() => new Promise((r) => setTimeout(r, every)))
-    }
-    fireEvent.pointerUp(window, at(600 + by))
-
-    if (closes) {
-      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), { timeout: 3000 })
-      await waitFor(() => expect(screen.getByRole('button', { name: 'Add a parent' })).toHaveFocus())
-    } else {
-      await act(() => new Promise((r) => setTimeout(r, 700)))
-      expect(screen.getByRole('dialog')).toBeInTheDocument()
-    }
-  })
-
-  it('stays open when dragged down while it saves, the answer still to show', async () => {
-    const fetch = renderPage({ role: 'admin', motion: true })
-    const answered = fetch.getMockImplementation()!
-    fetch.mockImplementation((url: string, init?: RequestInit) =>
-      init?.method === 'POST' ? new Promise<Response>(() => {}) : answered(url, init),
-    )
-    await open('Add a child')
-    type('Sabine')
-    pick(/^Sabine Pluviose/)
-    pick('Adopted by Nadège')
-    pick(/^Jean-Robert Pluviose/)
-    pick('Add Sabine')
-    expect(await within(screen.getByRole('dialog')).findByRole('button', { name: 'Adding…' })).toBeDisabled()
-    const grab = document.querySelector<HTMLElement>('[class*="grab"]')!
-    const at = (y: number) => ({ pointerId: 1, isPrimary: true, button: 0, buttons: 1, clientX: 100, clientY: y, pageX: 100, pageY: y })
-
-    fireEvent.pointerDown(grab, at(600))
-    for (let y = 610; y <= 800; y += 10) {
-      fireEvent.pointerMove(window, at(y))
-      await act(() => new Promise((r) => setTimeout(r, 30)))
-    }
-    fireEvent.pointerUp(window, at(800))
-    await act(() => new Promise((r) => setTimeout(r, 700)))
-
-    expect(screen.getByRole('dialog')).toBeInTheDocument()
-  })
-
-  it('clears a filled search box on Escape before closing', async () => {
-    renderPage({ role: 'admin' })
-    await open('Add a parent')
-    type('Sab')
-    const search = within(screen.getByRole('dialog')).getByRole('searchbox', { name: 'Name' })
-
-    fireEvent.keyDown(search, { key: 'Escape' })
-    expect(search).toHaveValue('')
-    fireEvent.keyDown(search, { key: 'Escape' })
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-  })
-
-  it('says why the server refused, and stays open to go back', async () => {
-    renderPage({
-      role: 'admin',
-      answers: {
-        'POST /api/persons/nadege/relatives': {
-          status: 409,
-          body: { error: { code: 'conflict', message: 'relationship conflict: the child already has two biological parents' } },
-        },
-      },
-    })
-    await open('Add a parent')
-    type('Sabine')
-    pick(/^Sabine Pluviose/)
-    pick('Birth mother')
-    pick('Add Sabine')
-
-    expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent('The child already has two biological parents.')
-    pick('← Back')
-    expect(screen.getByRole('heading', { name: 'How is Sabine Nadège’s parent?' })).toHaveFocus()
-  })
-
-  it('can’t pick someone already related that way', async () => {
-    renderPage({ role: 'admin' })
-    await open('Add a child')
-
-    type('Maya')
-
-    expect(within(screen.getByRole('dialog')).getByRole('button', { name: /^Maya Pluviose/ })).toBeDisabled()
-    expect(screen.getByText('Already Nadège’s child')).toBeInTheDocument()
-  })
-
-  it('asks for a parent before a sibling, and Cancel or Escape closes', async () => {
-    const noParents: Tree = { ...tree, relationships: tree.relationships.filter((r) => r.id !== 'r1') }
-    renderPage({ role: 'admin', answers: { 'GET /api/tree': { status: 200, body: noParents } } })
-    await open('Add a brother or sister')
-
-    expect(screen.getByRole('heading', { name: 'Who are Nadège’s parents?' })).toBeInTheDocument()
-    pick(/^Add a parent for Nadège/)
-    expect(screen.getByRole('heading', { name: 'Who is Nadège’s parent?' })).toBeInTheDocument()
-
-    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    await open('Add a parent')
-    pick('Cancel')
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Add a parent' })).toHaveFocus())
   })
 })
 
@@ -791,17 +421,300 @@ describe('Profile header', () => {
     gender: 'female',
   })
 
-  it('shows the middle name and nickname in the header, and no Manage profile for members', async () => {
+  it('shows the middle name and nickname in the header', async () => {
     renderPage({ answers: { 'GET /api/persons/nadege': { status: 200, body: rose } } })
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Nadège Marie Pluviose' })).toBeInTheDocument()
     expect(screen.getByText('“Grann”')).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Manage profile' })).not.toBeInTheDocument()
+  })
+})
+
+describe('PersonProfile for an admin', () => {
+  const managed = full('nadege', {
+    middle_name: 'Marie',
+    maiden_name: 'Monestime',
+    nickname: 'Grann',
+    birth_date: '1948-02-02',
+    birth_date_precision: 'day',
+    gender: 'female',
+    bio: 'Taught third grade for thirty years.',
+  })
+  const phone: ContactMethod = {
+    id: 'c1',
+    kind: 'phone',
+    platform: null,
+    label: 'Mobile',
+    value: '(555) 010-4402',
+    visibility: 'hidden',
+    href: null,
+    shared_with_you: false,
+  }
+  const withLogin = [
+    { id: 'u2', email: 'nadege@example.com', role: 'member', person: { id: 'nadege', first_name: 'Nadège', last_name: 'Pluviose' }, status: 'active', invite_expires_at: null },
+  ] as Member[]
+  const renderAdmin = ({ person = managed, answers = {}, members = withLogin }: { person?: Person; answers?: Record<string, Answer | Answer[]>; members?: Member[] } = {}) =>
+    renderPage({ role: 'admin', contacts: [phone], members, answers: { 'GET /api/persons/nadege': { status: 200, body: person }, ...answers } })
+  const openEdit = async () => {
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit info' }))
+    return within(screen.getByRole('dialog', { name: 'Nadège’s details' }))
+  }
+  const patches = (fetch: ReturnType<typeof vi.fn>) => fetch.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === 'PATCH')
+
+  it.each([
+    { role: 'member' as const, editable: false },
+    { role: 'admin' as const, editable: true },
+  ])('edits the profile in place for an admin only: $role', async ({ role, editable }) => {
+    renderPage({ role, contacts: [{ ...phone, visibility: 'family' }], members: withLogin, answers: { 'GET /api/persons/nadege': { status: 200, body: managed } } })
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Nadège Marie Monestime Pluviose' })).toBeInTheDocument()
+    expect(await screen.findByText('(555) 010-4402')).toBeInTheDocument()
+    expect(await screen.findByText('Mother')).toBeInTheDocument()
+    expect(screen.getByText('“Taught third grade for thirty years.”')).toBeInTheDocument()
+    expect(Boolean(screen.queryByRole('button', { name: 'Edit info' }))).toBe(editable)
+    expect(Boolean(screen.queryByRole('button', { name: 'Change Nadège’s photo' }))).toBe(editable)
+    expect(Boolean(screen.queryByRole('switch', { name: 'Mobile' }))).toBe(editable)
+    // The Headline is edited in Edit info's dialog, never on the page.
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
   })
 
-  it('links admins to Manage profile', async () => {
-    renderPage({ role: 'admin', answers: { 'GET /api/persons/nadege': { status: 200, body: rose } } })
+  it('shows their details, story and every contact, worded for them', async () => {
+    renderAdmin()
 
-    expect(await screen.findByRole('link', { name: 'Manage profile' })).toHaveAttribute('href', '/people/nadege/manage')
+    expect(await screen.findByText('“Grann”')).toBeInTheDocument()
+    expect(await screen.findByText('Mother')).toBeInTheDocument()
+    expect(screen.getByText('Birthday February 2')).toBeInTheDocument()
+    expect(screen.getByText('“Taught third grade for thirty years.”')).toBeInTheDocument()
+    expect(await screen.findByRole('switch', { name: 'Mobile' })).toHaveAccessibleDescription('Hidden')
+    expect(screen.queryByText(/What you add starts hidden/)).not.toBeInTheDocument()
+  })
+
+  it('won’t let a phone be asked for without a login to answer', async () => {
+    const { fetch } = renderAdmin({ members: [] })
+
+    const mobile = await screen.findByRole('switch', { name: 'Mobile' })
+    await waitFor(() => expect(mobile).toHaveAccessibleDescription('Hidden: needs a login to ask'))
+    expect(mobile).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(mobile)
+    expect(patches(fetch)).toEqual([])
+  })
+
+  it('saves their headline and contacts through the admin routes', async () => {
+    const { fetch } = renderAdmin({
+      answers: {
+        'PATCH /api/persons/nadege': { status: 200, body: { ...managed, bio: 'Retired.' } },
+        'PATCH /api/persons/nadege/contacts/c1': { status: 200, body: { ...phone, visibility: 'on_request' } },
+        'GET /api/persons/nadege/contacts': [
+          { status: 200, body: { contacts: [phone] } },
+          { status: 200, body: { contacts: [{ ...phone, visibility: 'on_request' }] } },
+        ],
+      },
+    })
+
+    const dialog = await openEdit()
+    const headline = dialog.getByLabelText('Headline (optional)')
+    expect(headline).toHaveValue('Taught third grade for thirty years.')
+    expect(headline).toHaveAttribute('maxlength', '150')
+    fireEvent.change(headline, { target: { value: ' Retired. ' } })
+    fireEvent.click(dialog.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    fireEvent.click(await screen.findByRole('switch', { name: 'Mobile' }))
+
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Mobile' })).toHaveAccessibleDescription('Family can ask'))
+    expect(patches(fetch).map(([url, init]) => [url, JSON.parse((init as RequestInit).body as string)])).toEqual([
+      ['/api/persons/nadege', { bio: 'Retired.' }],
+      ['/api/persons/nadege/contacts/c1', { visibility: 'on_request' }],
+    ])
+  })
+
+  it('edits the details in a dialog without the photo, the headline on the Name tab, and Cancel puts focus back', async () => {
+    renderAdmin()
+    const dialog = await openEdit()
+
+    expect(dialog.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Name', 'Birthday', 'Life'])
+    expect(dialog.getByRole('tab', { name: 'Name' })).toHaveAttribute('aria-selected', 'true')
+    expect(dialog.getByRole('tabpanel', { name: 'Name' })).toContainElement(dialog.getByLabelText('First Name'))
+    expect(dialog.getByRole('tabpanel', { name: 'Name' })).toContainElement(dialog.getByLabelText('Headline (optional)'))
+    fireEvent.click(dialog.getByRole('tab', { name: 'Birthday' }))
+    expect(dialog.getByRole('tabpanel', { name: 'Birthday' })).toContainElement(dialog.getByLabelText('Birthday', { selector: 'input' }))
+    expect(dialog.queryByRole('tabpanel', { name: 'Name' })).not.toBeInTheDocument()
+    expect(dialog.queryByRole('button', { name: /photo/i })).not.toBeInTheDocument()
+    fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit info' })).toHaveFocus())
+  })
+
+  it('can’t be closed while it saves', async () => {
+    const { fetch } = renderAdmin()
+    const answer = fetch.getMockImplementation()!
+    fetch.mockImplementation((url, init) => (init?.method === 'PATCH' ? new Promise<Response>(() => {}) : answer(url, init)))
+    const dialog = await openEdit()
+
+    fireEvent.change(dialog.getByLabelText('Nickname (optional)'), { target: { value: 'Ti Nad' } })
+    fireEvent.click(dialog.getByRole('button', { name: 'Save' }))
+    expect(await dialog.findByRole('button', { name: 'Saving…' })).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }))
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+
+    expect(screen.getByRole('dialog', { name: 'Nadège’s details' })).toBeInTheDocument()
+  })
+
+  it('moves a maiden name on its own to the middle name when its box is changed', async () => {
+    const lone = { ...managed, middle_name: null }
+    const { fetch } = renderAdmin({
+      person: lone,
+      answers: { 'PATCH /api/persons/nadege': { status: 200, body: { ...lone, middle_name: 'Monestime', maiden_name: null } } },
+    })
+    const dialog = await openEdit()
+
+    expect(dialog.getByLabelText('Maiden or Middle Name (optional)')).toHaveValue('Monestime')
+    fireEvent.change(dialog.getByLabelText('Maiden or Middle Name (optional)'), { target: { value: 'Monestimé' } })
+    fireEvent.click(dialog.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(JSON.parse(patches(fetch)[0]![1].body as string)).toEqual({ middle_name: 'Monestimé', maiden_name: null })
+  })
+
+  it('sends only what changed, then shows it and puts focus back', async () => {
+    const { fetch } = renderAdmin({
+      answers: {
+        'GET /api/persons/nadege': [
+          { status: 200, body: managed },
+          { status: 200, body: { ...managed, nickname: 'Ti Nad', gender: 'unknown' } },
+        ],
+        'PATCH /api/persons/nadege': { status: 200, body: { ...managed, nickname: 'Ti Nad', gender: 'unknown' } },
+      },
+    })
+    const dialog = await openEdit()
+
+    expect(dialog.getByLabelText('Maiden or Middle Name (optional)')).toHaveValue('Marie')
+    fireEvent.change(dialog.getByLabelText('Nickname (optional)'), { target: { value: ' Ti Nad ' } })
+    fireEvent.click(dialog.getByRole('tab', { name: 'Birthday' }))
+    expect(dialog.getByLabelText('Birthday', { selector: 'input' })).toHaveValue('1948-02-02')
+    expect(dialog.getByRole('button', { name: 'Female' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(dialog.getByRole('button', { name: 'Not known' }))
+    fireEvent.click(dialog.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(JSON.parse(patches(fetch)[0]![1].body as string)).toEqual({ nickname: 'Ti Nad', gender: 'unknown' })
+    expect(await screen.findByText('“Ti Nad”')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit info' })).toHaveFocus())
+  })
+
+  it('asks for a date of death once passed away, and needs a first name, opening the page to fix', async () => {
+    const { fetch } = renderAdmin()
+    const dialog = await openEdit()
+
+    fireEvent.change(dialog.getByLabelText('First Name'), { target: { value: '  ' } })
+    fireEvent.click(dialog.getByRole('tab', { name: 'Life' }))
+    expect(dialog.queryByLabelText('Date of Death (optional)')).not.toBeInTheDocument()
+    fireEvent.click(dialog.getByRole('button', { name: 'Passed away' }))
+    fireEvent.change(dialog.getAllByLabelText('How Sure')[1]!, { target: { value: 'year' } })
+    fireEvent.change(dialog.getByLabelText('Date of Death (optional)'), { target: { value: '201' } })
+    expect(dialog.getByText('Write the year with four digits, like 1965.')).toBeInTheDocument()
+
+    fireEvent.click(dialog.getByRole('button', { name: 'Save' }))
+
+    expect(dialog.getByRole('tab', { name: 'Name' })).toHaveAttribute('aria-selected', 'true')
+    expect(dialog.getByRole('alert')).toHaveTextContent('Write their first name.')
+    expect(dialog.getByLabelText('First Name')).toHaveFocus()
+
+    fireEvent.change(dialog.getByLabelText('First Name'), { target: { value: 'Nadège' } })
+    fireEvent.click(dialog.getByRole('button', { name: 'Save' }))
+    expect(dialog.getByRole('tab', { name: 'Life' })).toHaveAttribute('aria-selected', 'true')
+    expect(dialog.getByLabelText('Date of Death (optional)')).toHaveFocus()
+    expect(patches(fetch)).toEqual([])
+  })
+
+  it('won’t send a death before the birthday, and says what the server refused', async () => {
+    const { fetch } = renderAdmin({
+      answers: {
+        'PATCH /api/persons/nadege': {
+          status: 400,
+          body: { error: { code: 'validation_error', message: 'invalid person: the nickname is longer than 100 characters' } },
+        },
+      },
+    })
+    const dialog = await openEdit()
+
+    fireEvent.click(dialog.getByRole('tab', { name: 'Life' }))
+    fireEvent.click(dialog.getByRole('button', { name: 'Passed away' }))
+    fireEvent.change(dialog.getAllByLabelText('How Sure')[1]!, { target: { value: 'year' } })
+    fireEvent.change(dialog.getByLabelText('Date of Death (optional)'), { target: { value: '1940' } })
+    fireEvent.click(dialog.getByRole('button', { name: 'Save' }))
+
+    expect(dialog.getByText('The date of death can’t be before the birthday.')).toBeInTheDocument()
+    expect(dialog.getByLabelText('Date of Death (optional)')).toHaveFocus()
+    expect(patches(fetch)).toEqual([])
+
+    fireEvent.change(dialog.getByLabelText('Date of Death (optional)'), { target: { value: '2019' } })
+    fireEvent.click(dialog.getByRole('button', { name: 'Save' }))
+
+    expect(await dialog.findByRole('alert')).toHaveTextContent('The nickname is longer than 100 characters.')
+  })
+
+  it('keeps a year-only birthday through Exact day and back', async () => {
+    const { fetch } = renderAdmin({ person: { ...managed, birth_date: '1948', birth_date_precision: 'year' } })
+    const dialog = await openEdit()
+    const sure = dialog.getAllByLabelText('How Sure')[0]!
+
+    fireEvent.change(sure, { target: { value: 'day' } })
+    fireEvent.change(sure, { target: { value: 'year' } })
+
+    expect(dialog.getByLabelText('Birthday', { selector: 'input' })).toHaveValue('1948')
+    fireEvent.click(dialog.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(patches(fetch)).toEqual([])
+  })
+
+  it.each([
+    {
+      name: 'keeps a cleared birthday cleared when How Sure changes',
+      person: managed,
+      steps: (dialog: ReturnType<typeof within>) => {
+        fireEvent.change(dialog.getByLabelText('Birthday', { selector: 'input' }), { target: { value: '' } })
+        fireEvent.change(dialog.getAllByLabelText('How Sure')[0]!, { target: { value: 'year' } })
+        expect(dialog.getByLabelText('Birthday', { selector: 'input' })).toHaveValue('')
+      },
+      body: { birth_date: null, birth_date_precision: null },
+    },
+    {
+      name: 'sends a birthday with its precision even when only the day changed',
+      person: managed,
+      steps: (dialog: ReturnType<typeof within>) => fireEvent.change(dialog.getByLabelText('Birthday', { selector: 'input' }), { target: { value: '1948-02-03' } }),
+      body: { birth_date: '1948-02-03', birth_date_precision: 'day' },
+    },
+    {
+      name: 'clears the date of death along with marking them living',
+      person: { ...managed, is_deceased: true },
+      steps: (dialog: ReturnType<typeof within>) => {
+        fireEvent.click(dialog.getByRole('tab', { name: 'Life' }))
+        fireEvent.click(dialog.getByRole('button', { name: 'Living' }))
+      },
+      body: { is_deceased: false, death_date: null, death_date_precision: null },
+    },
+  ])('$name', async ({ person, steps, body }) => {
+    const { fetch } = renderAdmin({ person, answers: { 'PATCH /api/persons/nadege': { status: 200, body: managed } } })
+    const dialog = await openEdit()
+
+    steps(dialog)
+    fireEvent.click(dialog.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(patches(fetch)[0]?.[1].body).toBe(JSON.stringify(body)))
+  })
+
+  it('points at the month when it’s missing', async () => {
+    renderAdmin()
+    const dialog = await openEdit()
+
+    fireEvent.change(dialog.getAllByLabelText('How Sure')[0]!, { target: { value: 'month' } })
+    expect(dialog.getByLabelText('Birthday: month')).toHaveValue('02')
+    fireEvent.change(dialog.getByLabelText('Birthday: month'), { target: { value: '' } })
+    fireEvent.click(dialog.getByRole('button', { name: 'Save' }))
+
+    const month = dialog.getByLabelText('Birthday: month')
+    expect(month).toHaveFocus()
+    expect(month).toHaveAttribute('aria-invalid', 'true')
+    expect(month).toHaveAccessibleDescription('Pick the month too.')
   })
 })

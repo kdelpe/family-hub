@@ -5,11 +5,9 @@ import { ApiError } from '../../api/client'
 import {
   askFor,
   contactKeys,
-  type ContactMethod,
   type DirectoryEntry,
   directoryKeys,
   isRequestable,
-  kindOf,
   kindWords,
   type RequestKind,
 } from '../../api/contacts'
@@ -102,15 +100,5 @@ export function AskButton({
         </span>
       )}
     </>
-  )
-}
-
-// A phone, WhatsApp or address its owner shared with you after you asked.
-export function SharedValue({ contact }: { contact: ContactMethod }) {
-  const kind = kindOf(contact)
-  return (
-    <span className={styles.shared}>
-      {contact.label ?? (kind === 'phone' ? 'Phone' : kindWords[kind ?? 'address'])}: {contact.value}
-    </span>
   )
 }

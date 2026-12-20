@@ -16,6 +16,7 @@ import { BrandLogo, hasBrandLogo } from '../../components/BrandLogo/BrandLogo'
 import { CheckPill } from '../../components/CheckPill/CheckPill'
 import { LogoMark } from '../../components/Logo/Logo'
 import { PhotoFade } from '../../components/PhotoFade/PhotoFade'
+import { mailtoLink } from '../../lib/email'
 import { familyName } from '../../lib/familySides'
 import { fullName, initials } from '../../lib/names'
 import { type Book, type BookPage, letterOf, nameOf, pageNumber, pageTints } from './bookPages'
@@ -41,14 +42,6 @@ const linkIcon = (
   </svg>
 )
 
-// The local part may hold "?" or "&", which would add recipients or headers; "@" stays as is for mail apps.
-const mailto = (email: string) => {
-  const at = email.lastIndexOf('@')
-  if (at < 0) {
-    return undefined
-  }
-  return `mailto:${encodeURIComponent(email.slice(0, at))}@${encodeURIComponent(email.slice(at + 1))}`
-}
 
 const inSentence: Record<RequestKind, string> = { phone: 'phone number', whatsapp: 'WhatsApp', address: 'address' }
 
@@ -316,7 +309,7 @@ function PersonPage({ entry, relation, paused }: { entry: DirectoryEntry; relati
         {emails.length + socials.length > 0 && (
           <div className={styles.links}>
             {emails.map((c) => {
-              const href = mailto(c.value)
+              const href = mailtoLink(c.value)
               return href ? (
                 <a key={c.id} href={href} aria-label={`Email ${entry.first_name} at ${c.value}`} className={styles.emailLink}>
                   {envelope}

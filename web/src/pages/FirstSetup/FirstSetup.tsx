@@ -5,7 +5,7 @@ import { Link, Navigate } from 'react-router'
 import { onSessionEnded, sameSession, sessionGeneration } from '../../api/auth'
 import { ApiError } from '../../api/client'
 import { myContactsQuery, NotYoursError, RelinkedError } from '../../api/contacts'
-import { type Person, personKeys, updateOwnProfile } from '../../api/persons'
+import { maxBioLength, type Person, personKeys, updateOwnProfile } from '../../api/persons'
 import { ContactSwitch, contactSwitchKey } from '../../components/ContactSwitch/ContactSwitch'
 import { byType, typeName } from '../../lib/contactTypes'
 import { errorMessage, refusedMessage } from '../../lib/errorMessage'
@@ -135,6 +135,7 @@ function Steps({ person }: { person: Person }) {
               <textarea
                 id="fs-bio"
                 rows={4}
+                maxLength={maxBioLength}
                 // Held still while it saves, so nothing typed meanwhile is lost.
                 readOnly={saveBio.isPending}
                 value={bio}

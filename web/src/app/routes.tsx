@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Navigate, type RouteObject } from 'react-router'
+import { Navigate, type RouteObject, useParams } from 'react-router'
 
 import { SignInLayout } from '../components/SignInLayout/SignInLayout'
 import { FirstSetup } from '../pages/FirstSetup/FirstSetup'
@@ -11,7 +11,6 @@ import { Events } from '../pages/Events/Events'
 import { HomeHearth } from '../pages/HomeHearth/HomeHearth'
 import { Login } from '../pages/Login/Login'
 import { Main } from '../pages/Main/Main'
-import { ManageProfile } from '../pages/ManageProfile/ManageProfile'
 import { ManageAccess } from '../pages/ManageAccess/ManageAccess'
 import { Members } from '../pages/Members/Members'
 import { MyProfile } from '../pages/MyProfile/MyProfile'
@@ -38,6 +37,12 @@ const built: Record<string, ReactNode> = {
   '/admin/members': <ManageAccess />,
 }
 
+// Admins edit a profile in place now (owner, 2026-12-20); old Manage profile links land on it.
+function ToProfile() {
+  const { id = '' } = useParams()
+  return <Navigate to={`/people/${encodeURIComponent(id)}`} replace />
+}
+
 // The only place routes are wired.
 export const routes: RouteObject[] = [
   {
@@ -58,7 +63,7 @@ export const routes: RouteObject[] = [
     children: [
       ...[...menuPages, ...adminPages].map(({ path }) => ({ path, element: built[path] ?? <NotBuiltYet /> })),
       { path: '/people/:id', element: <PersonProfile /> },
-      { path: '/people/:id/manage', element: <ManageProfile /> },
+      { path: '/people/:id/manage', element: <ToProfile /> },
       { path: '/events/:id', element: <EventPage /> },
       { path: '/stories/new', element: <AddStory /> },
       { path: '/stories/:id', element: <StoryPage /> },

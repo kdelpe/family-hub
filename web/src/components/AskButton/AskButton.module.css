@@ -19,13 +19,6 @@
   font-size: 14px;
 }
 
-.shared {
-  padding: 6px 14px;
-  border-radius: 16px;
-  background: var(--chip);
-  font-size: 15px;
-  overflow-wrap: anywhere;
-}
 
 /* The same sizes as the pill that replaces it, so the row doesn't jump. */
 .large {

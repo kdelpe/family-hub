@@ -1,0 +1,531 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { domMax, LazyMotion, MotionGlobalConfig } from 'motion/react'
+import { createMemoryRouter } from 'react-router'
+import { RouterProvider } from 'react-router/dom'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import type { Person } from '../../api/persons'
+import type { Tree, TreePerson } from '../../api/tree'
+import { AddRelativeButton } from './AddRelativeButton'
+
+const slim = (id: string, first_name: string, gender: TreePerson['gender'], is_deceased = false): TreePerson => ({
+  id,
+  nickname: null,
+  first_name,
+  last_name: id === 'lucien' ? 'Monestime' : 'Pluviose',
+  side: 'first',
+  gender,
+  is_deceased,
+  bio_excerpt: null,
+})
+
+const tree: Tree = {
+  persons: [
+    slim('lucien', 'Lucien', 'male', true),
+    slim('nadege', 'Nadège', 'female'),
+    slim('jeanrobert', 'Jean-Robert', 'male'),
+    slim('maya', 'Maya', 'female'),
+    slim('sabine', 'Sabine', 'female'),
+  ],
+  relationships: [
+    { id: 'r1', type: 'parent_child', subtype: 'biological', parent_id: 'lucien', child_id: 'nadege' },
+    { id: 'r2', type: 'couple', subtype: 'married', ended: false, person_ids: ['jeanrobert', 'nadege'] },
+    { id: 'r3', type: 'parent_child', subtype: 'biological', parent_id: 'nadege', child_id: 'maya' },
+    { id: 'r4', type: 'parent_child', subtype: 'biological', parent_id: 'jeanrobert', child_id: 'maya' },
+    { id: 'r5', type: 'parent_child', subtype: 'biological', parent_id: 'jeanrobert', child_id: 'sabine' },
+  ],
+}
+
+const full = (id: string, over: Partial<Person> = {}): Person => ({
+  ...slim(id, tree.persons.find((p) => p.id === id)!.first_name, null),
+  middle_name: null,
+  nickname: null,
+  maiden_name: null,
+  birth_place: null,
+  birth_date: null,
+  birth_date_precision: null,
+  death_date: null,
+  death_date_precision: null,
+  is_deceased: false,
+  bio: null,
+  avatar_media_id: null,
+  ...over,
+})
+
+const nadege = full('nadege', { maiden_name: 'Monestime' })
+
+type Answer = { status: number; body?: unknown }
+
+function renderButton({
+  answers = {},
+  motion = false,
+}: {
+  answers?: Record<string, Answer | Answer[]>
+  // Motion's features loaded and animating, as in the app; otherwise m.* elements render plainly.
+  motion?: boolean
+} = {}) {
+  const all: Record<string, Answer | Answer[]> = {
+    'GET /api/tree': { status: 200, body: tree },
+    ...answers,
+  }
+  const fetch = vi.fn((url: string, init?: RequestInit) => {
+    const queued = all[`${init?.method ?? 'GET'} ${url}`]
+    // A list answers in turn, then keeps giving its last answer.
+    const answer = Array.isArray(queued) ? (queued.length > 1 ? queued.shift() : queued[0]) : queued
+    return answer
+      ? Promise.resolve(new Response(answer.body === undefined ? null : JSON.stringify(answer.body), { status: answer.status }))
+      : Promise.reject(new TypeError('Failed to fetch'))
+  })
+  vi.stubGlobal('fetch', fetch)
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const router = createMemoryRouter([{ path: '/', element: <AddRelativeButton person={nadege} /> }])
+  const page = (
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
+  )
+  if (motion) {
+    MotionGlobalConfig.skipAnimations = false
+  }
+  render(motion ? <LazyMotion features={domMax}>{page}</LazyMotion> : page)
+  return fetch
+}
+
+afterEach(() => {
+  MotionGlobalConfig.skipAnimations = true
+  vi.unstubAllGlobals()
+})
+
+describe('AddRelativeButton', () => {
+  const pick = (name: string | RegExp) => fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name }))
+  const type = (text: string) => fireEvent.change(within(screen.getByRole('dialog')).getByRole('searchbox', { name: 'Name' }), { target: { value: text } })
+  const open = async (choice: string) => {
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a relative' }))
+    fireEvent.click(screen.getByRole('button', { name: choice }))
+  }
+  const addNew = (names: Partial<Record<'First Name' | 'Maiden or Middle Name' | 'Last Name' | 'Nickname', string>>) => {
+    pick(/^Add someone new/)
+    const sheet = within(screen.getByRole('dialog'))
+    for (const [label, value] of Object.entries(names)) {
+      fireEvent.change(sheet.getByRole('textbox', { name: new RegExp(`^${label}`) }), { target: { value } })
+    }
+    pick('Next')
+  }
+  const paolo = { ...full('nadege'), id: 'paolo', first_name: 'Paolo', last_name: 'Pluviose' }
+  const added = (person: Person, ids: string[]) => ({ status: 201, body: { person, relationships: ids.map((id) => ({ id })) } })
+
+  it('offers four choices, opens the sheet for one, and gives focus back once it closes', async () => {
+    renderButton()
+    const button = await screen.findByRole('button', { name: 'Add a relative' })
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+
+    fireEvent.click(button)
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    const choices = within(screen.getByRole('list', { name: 'Add to Nadège’s family' })).getAllByRole('button')
+    expect(choices.map((b) => b.textContent)).toEqual(['A parent', 'A partner', 'A child', 'A brother or sister'])
+    fireEvent.click(button)
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('list', { name: 'Add to Nadège’s family' })).not.toBeInTheDocument()
+
+    await open('A partner')
+    expect(screen.queryByRole('list', { name: 'Add to Nadège’s family' })).not.toBeInTheDocument()
+    pick('Cancel')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(button).toHaveFocus())
+  })
+
+  it('says when the tree can’t load', async () => {
+    renderButton({ answers: { 'GET /api/tree': { status: 500, body: { error: { code: 'internal', message: 'x' } } } } })
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add a relative' })).not.toBeInTheDocument()
+  })
+
+  it('asks for each part of a new name, keeps it from a stray Escape, and moves on only with a first name', async () => {
+    renderButton()
+    await open('A child')
+    type('Ti Paolo')
+    pick(/^Add someone new/)
+
+    const sheet = within(screen.getByRole('dialog'))
+    expect(sheet.getByRole('heading', { name: 'What’s their name?' })).toBeInTheDocument()
+    const first = sheet.getByRole('textbox', { name: 'First Name' })
+    expect(first).toHaveFocus()
+    expect(first).toHaveValue('')
+    expect(sheet.getByRole('textbox', { name: /^Maiden or Middle Name\s*\(optional\)$/ })).toBeInTheDocument()
+    expect(sheet.getByRole('textbox', { name: 'Last Name' })).toBeInTheDocument()
+    expect(sheet.getByRole('textbox', { name: /^Nickname\s*\(optional\)$/ })).toBeInTheDocument()
+    fireEvent.change(first, { target: { value: '   ' } })
+    expect(sheet.getByRole('button', { name: 'Next' })).toBeDisabled()
+
+    fireEvent.change(first, { target: { value: 'Jean Robert' } })
+    fireEvent.keyDown(first, { key: 'Escape' })
+    await new Promise((done) => setTimeout(done, 600))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(first).toHaveValue('Jean Robert')
+    pick('Next')
+    expect(sheet.getByRole('heading', { name: 'How is Jean Robert Nadège’s child?' })).toBeInTheDocument()
+  })
+
+  it.each([
+    {
+      name: 'a new child, with their other parent',
+      open: 'A child',
+      steps: () => {
+        type('Paolo')
+        addNew({ 'First Name': ' Paolo ', 'Maiden or Middle Name': 'Jean', 'Last Name': 'Pluviose', Nickname: 'Ti Paolo' })
+        pick('Born to Nadège')
+        pick(/^Jean-Robert Pluviose/)
+      },
+      sentence: 'Paolo Pluviose “Ti Paolo” will be Nadège’s child. Jean-Robert is the other parent.',
+      body: {
+        relation: 'child',
+        person: { first_name: 'Paolo', middle_name: 'Jean', last_name: 'Pluviose', nickname: 'Ti Paolo' },
+        subtype: 'biological',
+        other_parent_id: 'jeanrobert',
+      },
+    },
+    {
+      name: 'a former partner already in the tree',
+      open: 'A partner',
+      steps: () => {
+        type('sab')
+        pick(/^Sabine Pluviose/)
+        pick('No, partners')
+        pick(/^No, it ended/)
+      },
+      sentence: 'Sabine Pluviose will be Nadège’s former partner.',
+      body: { relation: 'partner', person_id: 'sabine', subtype: 'partner', ended: true },
+    },
+    {
+      name: 'an adoptive mother',
+      open: 'A parent',
+      steps: () => {
+        type('Sabine')
+        pick(/^Sabine Pluviose/)
+        pick('Adopted Nadège')
+      },
+      sentence: 'Sabine Pluviose will be Nadège’s adoptive mother.',
+      body: { relation: 'parent', person_id: 'sabine', subtype: 'adoptive' },
+    },
+    {
+      name: 'a new sister, through the one parent recorded',
+      open: 'A brother or sister',
+      steps: () => {
+        type('Odette')
+        addNew({ 'First Name': 'Odette', 'Maiden or Middle Name': '  ' })
+      },
+      sentence: 'Odette will be Nadège’s sibling. They’ll be linked as a child of Lucien.',
+      body: { relation: 'sibling', person: { first_name: 'Odette', middle_name: null, last_name: null, nickname: null } },
+    },
+  ])('adds $name', async ({ open: label, steps, sentence, body }) => {
+    const fetch = renderButton({ answers: { 'POST /api/persons/nadege/relatives': added(paolo, ['n1']) } })
+    await open(label)
+
+    steps()
+
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByText(sentence)).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Add / }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(fetch).toHaveBeenCalledWith('/api/persons/nadege/relatives', expect.objectContaining({ method: 'POST', body: JSON.stringify(body) }))
+  })
+
+  it('says who was added, and Undo takes off the links and the person added', async () => {
+    const fetch = renderButton({
+      answers: {
+        'POST /api/persons/nadege/relatives': added(paolo, ['n1']),
+        'DELETE /api/relationships/n1': { status: 204 },
+        'DELETE /api/persons/paolo': { status: 204 },
+      },
+    })
+    await open('A child')
+    type('Paolo Pluviose')
+    addNew({ 'First Name': 'Paolo', 'Last Name': 'Pluviose' })
+    pick('Born to Nadège')
+    pick(/^Someone else/)
+    pick('Add Paolo')
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Paolo added as Nadège’s child.')
+    const body = { relation: 'child', person: { first_name: 'Paolo', middle_name: null, last_name: 'Pluviose', nickname: null }, subtype: 'biological' }
+    expect(fetch).toHaveBeenCalledWith('/api/persons/nadege/relatives', expect.objectContaining({ method: 'POST', body: JSON.stringify(body) }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Add a relative' })).toHaveFocus())
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+
+    await waitFor(() => expect(screen.queryByText('Paolo added as Nadège’s child.')).not.toBeInTheDocument())
+    const deletes = fetch.mock.calls.filter(([, init]) => init?.method === 'DELETE').map(([url]) => url)
+    expect(deletes).toEqual(['/api/relationships/n1', '/api/persons/paolo'])
+  })
+
+  it('puts the toast away on Done, keeping the add', async () => {
+    const fetch = renderButton({ answers: { 'POST /api/persons/nadege/relatives': added(full('sabine'), ['n1']) } })
+    await open('A parent')
+    type('Sabine')
+    pick(/^Sabine Pluviose/)
+    pick('Adopted Nadège')
+    pick('Add Sabine')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Done' }))
+
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(fetch.mock.calls.filter(([, init]) => init?.method === 'DELETE')).toEqual([])
+  })
+
+  it('keeps someone already in the tree when undone', async () => {
+    const fetch = renderButton({
+      answers: { 'POST /api/persons/nadege/relatives': added(full('sabine'), ['n1']), 'DELETE /api/relationships/n1': { status: 204 } },
+    })
+    await open('A parent')
+    type('Sabine')
+    pick(/^Sabine Pluviose/)
+    pick('Adopted Nadège')
+    pick('Add Sabine')
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument())
+    expect(fetch.mock.calls.filter(([, init]) => init?.method === 'DELETE').map(([url]) => url)).toEqual(['/api/relationships/n1'])
+  })
+
+  it('carries on from where a failed Undo stopped', async () => {
+    const fetch = renderButton({
+      answers: {
+        'POST /api/persons/nadege/relatives': added(paolo, ['n1', 'n2']),
+        'DELETE /api/relationships/n1': [{ status: 204 }, { status: 404, body: { error: { code: 'not_found', message: 'not found' } } }],
+        'DELETE /api/relationships/n2': [{ status: 503, body: { error: { code: 'busy', message: 'busy' } } }, { status: 204 }],
+        'DELETE /api/persons/paolo': { status: 204 },
+      },
+    })
+    await open('A child')
+    type('Paolo Pluviose')
+    addNew({ 'First Name': 'Paolo', 'Last Name': 'Pluviose' })
+    pick('Born to Nadège')
+    pick(/^Jean-Robert Pluviose/)
+    pick('Add Paolo')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+    expect(await screen.findByText('The family hub is busy right now. Try again in a moment.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument())
+    expect(fetch.mock.calls.filter(([, init]) => init?.method === 'DELETE').map(([url]) => url)).toEqual([
+      '/api/relationships/n1',
+      '/api/relationships/n2',
+      '/api/relationships/n1',
+      '/api/relationships/n2',
+      '/api/persons/paolo',
+    ])
+  })
+
+  it('offers “Both” only to someone with two parents', async () => {
+    const threeParents: Tree = {
+      persons: [...tree.persons, slim('rose', 'Rose', 'female'), slim('marc', 'Marc', 'male')],
+      relationships: [
+        ...tree.relationships,
+        { id: 'p2', type: 'parent_child', subtype: 'biological', parent_id: 'rose', child_id: 'nadege' },
+        { id: 'p3', type: 'parent_child', subtype: 'adoptive', parent_id: 'marc', child_id: 'nadege' },
+      ],
+    }
+    renderButton({ answers: { 'GET /api/tree': { status: 200, body: threeParents } } })
+    await open('A brother or sister')
+    type('Odette')
+    addNew({ 'First Name': 'Odette' })
+
+    const options = within(screen.getByRole('dialog')).getAllByRole('button', { name: /^(Both|Only)/ })
+    expect(options.map((b) => b.textContent)).toEqual([
+      'LMOnly Lucien Monestime',
+      'RPOnly Rose Pluviose',
+      'MPOnly Marc Pluviose',
+    ])
+  })
+
+  it('links an existing half sibling only through the parent they lack', async () => {
+    const twoParents: Tree = {
+      persons: [...tree.persons, slim('rose', 'Rose', 'female'), slim('ti', 'Ti', 'female')],
+      relationships: [
+        ...tree.relationships,
+        { id: 'p2', type: 'parent_child', subtype: 'biological', parent_id: 'rose', child_id: 'nadege' },
+        { id: 'p3', type: 'parent_child', subtype: 'biological', parent_id: 'rose', child_id: 'ti' },
+      ],
+    }
+    renderButton({ answers: { 'GET /api/tree': { status: 200, body: twoParents } } })
+    await open('A brother or sister')
+    type('Ti')
+    pick(/^Ti Pluviose/)
+
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: /^Only Rose Pluviose/ })).toBeDisabled()
+    pick(/^Both: Lucien and Rose/)
+
+    expect(screen.getByText('Ti Pluviose will be Nadège’s sister. They’ll be linked as a child of Lucien.')).toBeInTheDocument()
+  })
+
+  it.each([
+    { name: 'a half-sister, each with a parent the other lacks', who: 'Ti', only: /^Only Rose Pluviose/, sentence: 'Ti Pluviose will be Nadège’s half-sister. They’ll be linked as a child of Rose.' },
+    {
+      name: 'the neutral word, when the parents recorded prove neither',
+      who: 'Jean-Robert',
+      only: /^Only Lucien Monestime/,
+      sentence: 'Jean-Robert Pluviose will be Nadège’s sibling. They’ll be linked as a child of Lucien.',
+    },
+  ])('calls an existing sibling $name', async ({ who, only, sentence }) => {
+    const twoParents: Tree = {
+      persons: [...tree.persons, slim('rose', 'Rose', 'female'), slim('zoe', 'Zoé', 'female'), slim('ti', 'Ti', 'female')],
+      relationships: [
+        ...tree.relationships,
+        { id: 'p2', type: 'parent_child', subtype: 'biological', parent_id: 'rose', child_id: 'nadege' },
+        { id: 'p3', type: 'parent_child', subtype: 'biological', parent_id: 'zoe', child_id: 'ti' },
+      ],
+    }
+    renderButton({ answers: { 'GET /api/tree': { status: 200, body: twoParents } } })
+    await open('A brother or sister')
+    type(who)
+    pick(new RegExp(`^${who} Pluviose`))
+    pick(only)
+
+    expect(screen.getByText(sentence)).toBeInTheDocument()
+  })
+
+  it('leaves out an other parent the child already has', async () => {
+    // Sabine is Jean-Robert's daughter; Nadège adopts her, with Jean-Robert as the other parent.
+    const fetch = renderButton({ answers: { 'POST /api/persons/nadege/relatives': added(full('sabine'), ['n1']) } })
+    await open('A child')
+    type('Sabine')
+    pick(/^Sabine Pluviose/)
+    pick('Adopted by Nadège')
+    pick(/^Jean-Robert Pluviose/)
+    pick('Add Sabine')
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    const body = { relation: 'child', person_id: 'sabine', subtype: 'adoptive' }
+    expect(fetch).toHaveBeenCalledWith('/api/persons/nadege/relatives', expect.objectContaining({ body: JSON.stringify(body) }))
+  })
+
+  it('keeps Tab inside the sheet', async () => {
+    renderButton()
+    await open('A parent')
+    const dialog = screen.getByRole('dialog')
+    const cancel = within(dialog).getByRole('button', { name: 'Cancel' })
+    const search = within(dialog).getByRole('searchbox', { name: 'Name' })
+
+    // Cancel is the first stop on this screen (Back is hidden), and the search box the last.
+    search.focus()
+    fireEvent.keyDown(search, { key: 'Tab' })
+    expect(cancel).toHaveFocus()
+    fireEvent.keyDown(cancel, { key: 'Tab', shiftKey: true })
+    expect(search).toHaveFocus()
+  })
+
+  it.each([
+    // Steps of 10px every 30ms are slow, about 330px/s; 30px every 16ms is a flick, about 1,900px/s.
+    { name: 'a long slow drag closes it, giving focus back to Add a relative', by: 200, step: 10, every: 30, closes: true },
+    { name: 'a short downward flick closes it', by: 60, step: 30, every: 16, closes: true },
+    { name: 'a short slow drag leaves it open', by: 60, step: 10, every: 30, closes: false },
+  ])('drags the sheet by its handle: $name', async ({ by, step, every, closes }) => {
+    renderButton({ motion: true })
+    await open('A parent')
+    const grab = document.querySelector<HTMLElement>('[class*="grab"]')!
+    const at = (y: number) => ({ pointerId: 1, isPrimary: true, button: 0, buttons: 1, clientX: 100, clientY: y, pageX: 100, pageY: y })
+
+    fireEvent.pointerDown(grab, at(600))
+    for (let y = 600 + step; y <= 600 + by; y += step) {
+      fireEvent.pointerMove(window, at(y))
+      await act(() => new Promise((r) => setTimeout(r, every)))
+    }
+    fireEvent.pointerUp(window, at(600 + by))
+
+    if (closes) {
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), { timeout: 3000 })
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Add a relative' })).toHaveFocus())
+    } else {
+      await act(() => new Promise((r) => setTimeout(r, 700)))
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+    }
+  })
+
+  it('stays open when dragged down while it saves, the answer still to show', async () => {
+    const fetch = renderButton({ motion: true })
+    const answered = fetch.getMockImplementation()!
+    fetch.mockImplementation((url: string, init?: RequestInit) =>
+      init?.method === 'POST' ? new Promise<Response>(() => {}) : answered(url, init),
+    )
+    await open('A child')
+    type('Sabine')
+    pick(/^Sabine Pluviose/)
+    pick('Adopted by Nadège')
+    pick(/^Jean-Robert Pluviose/)
+    pick('Add Sabine')
+    expect(await within(screen.getByRole('dialog')).findByRole('button', { name: 'Adding…' })).toBeDisabled()
+    const grab = document.querySelector<HTMLElement>('[class*="grab"]')!
+    const at = (y: number) => ({ pointerId: 1, isPrimary: true, button: 0, buttons: 1, clientX: 100, clientY: y, pageX: 100, pageY: y })
+
+    fireEvent.pointerDown(grab, at(600))
+    for (let y = 610; y <= 800; y += 10) {
+      fireEvent.pointerMove(window, at(y))
+      await act(() => new Promise((r) => setTimeout(r, 30)))
+    }
+    fireEvent.pointerUp(window, at(800))
+    await act(() => new Promise((r) => setTimeout(r, 700)))
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('clears a filled search box on Escape before closing', async () => {
+    renderButton()
+    await open('A parent')
+    type('Sab')
+    const search = within(screen.getByRole('dialog')).getByRole('searchbox', { name: 'Name' })
+
+    fireEvent.keyDown(search, { key: 'Escape' })
+    expect(search).toHaveValue('')
+    fireEvent.keyDown(search, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('says why the server refused, and stays open to go back', async () => {
+    renderButton({
+      answers: {
+        'POST /api/persons/nadege/relatives': {
+          status: 409,
+          body: { error: { code: 'conflict', message: 'relationship conflict: the child already has two biological parents' } },
+        },
+      },
+    })
+    await open('A parent')
+    type('Sabine')
+    pick(/^Sabine Pluviose/)
+    pick('Birth mother')
+    pick('Add Sabine')
+
+    expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent('The child already has two biological parents.')
+    pick('← Back')
+    expect(screen.getByRole('heading', { name: 'How is Sabine Nadège’s parent?' })).toHaveFocus()
+  })
+
+  it('can’t pick someone already related that way', async () => {
+    renderButton()
+    await open('A child')
+
+    type('Maya')
+
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: /^Maya Pluviose/ })).toBeDisabled()
+    expect(screen.getByText('Already Nadège’s child')).toBeInTheDocument()
+  })
+
+  it('asks for a parent before a sibling, and Cancel or Escape closes', async () => {
+    const noParents: Tree = { ...tree, relationships: tree.relationships.filter((r) => r.id !== 'r1') }
+    renderButton({ answers: { 'GET /api/tree': { status: 200, body: noParents } } })
+    await open('A brother or sister')
+
+    expect(screen.getByRole('heading', { name: 'Who are Nadège’s parents?' })).toBeInTheDocument()
+    pick(/^Add a parent for Nadège/)
+    expect(screen.getByRole('heading', { name: 'Who is Nadège’s parent?' })).toBeInTheDocument()
+
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await open('A parent')
+    pick('Cancel')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Add a relative' })).toHaveFocus())
+  })
+})
