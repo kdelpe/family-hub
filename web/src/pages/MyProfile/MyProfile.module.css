@@ -604,3 +604,32 @@ div.who > .whoWords {
   width: min(560px, calc(100vw - 32px));
   align-items: stretch;
 }
+
+/* Three columns fit one screen (owner, 2026-12-19): the page doesn't scroll, a long column scrolls on its own. Its
+   padding, taken back by the margin, keeps the cards' shadows from being clipped. The photo shrinks on short screens
+   so the first card still fits. */
+@media (min-width: 1181px) {
+  .page {
+    box-sizing: border-box;
+    height: calc(100dvh - var(--account-bar, 0px));
+  }
+
+  .columns {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  div.who > .avatar,
+  div.who > .avatarButton > .avatar {
+    width: clamp(96px, calc(100dvh - 660px), 128px);
+    height: clamp(96px, calc(100dvh - 660px), 128px);
+  }
+
+  .columns > .column {
+    box-sizing: border-box;
+    max-height: 100%;
+    overflow-y: auto;
+    margin: -28px -24px;
+    padding: 28px 24px;
+  }
+}

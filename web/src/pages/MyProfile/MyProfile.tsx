@@ -113,7 +113,7 @@ export function StoryCard({ person, mine, label, details }: { person: Person; mi
         </label>
         <textarea
           id="mp-bio"
-          rows={4}
+          rows={3}
           // Held still while it saves, so nothing typed meanwhile is lost when the saved text comes back.
           readOnly={save.isPending}
           value={text}

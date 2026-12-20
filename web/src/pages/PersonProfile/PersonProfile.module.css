@@ -265,3 +265,11 @@ div.centered {
 div.centered > div {
   align-items: center;
 }
+
+/* Fits one screen with My profile's columns (their rule scrolls each column on its own). */
+@media (min-width: 1181px) {
+  .page {
+    box-sizing: border-box;
+    height: calc(100dvh - var(--account-bar, 0px));
+  }
+}
