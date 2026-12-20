@@ -847,9 +847,12 @@
   }
 
   /* As tall as its contacts, like the mockup, up to the room that's left; then the list scrolls (owner, 2026-12-20). */
+  /* The contacts give way first; if the header alone can't fit (a tall Headline on a short window), the card itself
+     scrolls rather than clipping it. */
   .profileCard {
     flex: 0 1 auto;
     min-height: 0;
+    overflow-y: auto;
   }
 
   .header {
