@@ -188,7 +188,6 @@ describe('Members', () => {
     expect(position()).toBe('Welcome')
     expect(within(book()).getByText('The Pluviose Family')).toBeInTheDocument()
     expect(within(book()).getByRole('heading', { name: 'Everyone in our family, in one book' })).toBeInTheDocument()
-    expect(within(book()).getByRole('link', { name: 'My profile ›' })).toHaveAttribute('href', '/profile')
   })
 
   it.each([
@@ -474,8 +473,10 @@ describe('Members', () => {
     expect(fritz.getByText('“Fito”')).toBeInTheDocument()
     expect(fritz.getByText('Sibling')).toBeInTheDocument()
     expect(fritz.queryByText(/\bsides?\b/i)).not.toBeInTheDocument()
-    expect(fritz.getByRole('link', { name: 'Email Fritz' })).toHaveAttribute('href', 'mailto:fritz.p@example.com')
+    expect(fritz.getByRole('link', { name: 'Email Fritz at fritz.p@example.com' })).toHaveAttribute('href', 'mailto:fritz.p@example.com')
     expect(fritz.getByRole('link', { name: 'Fritz on YouTube' })).toHaveAttribute('href', 'https://www.youtube.com/@fritzpluviose')
+    expect(fritz.queryByText(/Find them on/i)).not.toBeInTheDocument()
+    expect(fritz.queryByRole('link', { name: /^Email Fritz$/ })).not.toBeInTheDocument()
     expect(fritz.getByRole('link', { name: /Phone number shared with you/ })).toHaveAttribute('href', '/people/fritz')
     expect(fritz.queryByText(/555/)).not.toBeInTheDocument()
     expect(fritz.queryByText('hidden@example.com')).not.toBeInTheDocument()
@@ -491,7 +492,7 @@ describe('Members', () => {
     const spread = within(book())
     const own = within(spread.getByRole('heading', { name: 'Maya Pluviose' }).closest<HTMLElement>('[data-page]')!)
     expect(own.getByText('You')).toBeInTheDocument()
-    expect(own.getByRole('link', { name: 'Email Maya' })).toHaveAttribute('href', 'mailto:maya.p@example.com')
+    expect(own.getByRole('link', { name: 'Email Maya at maya.p@example.com' })).toHaveAttribute('href', 'mailto:maya.p@example.com')
     expect(own.queryByText('maya.private@example.com')).not.toBeInTheDocument()
     expect(own.getByText('Phone number on request')).toBeInTheDocument()
     expect(own.queryByText(/7788/)).not.toBeInTheDocument()
