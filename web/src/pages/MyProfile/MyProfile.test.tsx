@@ -310,6 +310,26 @@ describe('MyProfile', () => {
     expect(contactSwitches()).toHaveLength(2)
   })
 
+  it.each([
+    { name: 'one typed before the parts is edited as its text', value: '88 Linden St, Boston, MA', textBox: true },
+    { name: 'one in parts opens in its boxes', value: '88 Linden St\nBoston, MA 02118\nUnited States', textBox: false },
+  ])('edits an address: $name', async ({ value, textBox }) => {
+    const home = method({ id: 'c4', kind: 'address', label: 'Home', value })
+    renderPage({ 'GET /api/me/contacts': { status: 200, body: { person_id: 'maya', contacts: [...contacts, home] } } })
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Home' }))
+    const form = within(screen.getByRole('form', { name: 'Edit Address' }))
+
+    if (textBox) {
+      expect(form.getByLabelText('Address')).toHaveValue(value)
+      expect(form.queryByLabelText('City')).not.toBeInTheDocument()
+    } else {
+      expect(form.getByLabelText('City')).toHaveValue('Boston')
+      expect(form.getByLabelText(/ZIP or Postal Code/)).toHaveValue('02118')
+      expect(form.getByLabelText('Country')).toHaveValue('United States')
+    }
+  })
+
   it('changes the password, checks the confirmation, then sends you to sign in again', async () => {
     const answers: Record<string, Answer> = {
       'POST /api/auth/password/change': {

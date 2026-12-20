@@ -16,17 +16,18 @@ describe('joinAddress and splitAddress', () => {
     { name: 'a postal code ending in letters', parts: address({ street: 'Damrak 1', city: 'Amsterdam', region: 'Noord-Holland', postal: '1012 AB', country: 'Netherlands' }), text: 'Damrak 1\nAmsterdam, Noord-Holland 1012 AB\nNetherlands' },
     { name: 'a postal code without a region', parts: address({ street: '1 Rue Main', city: 'Paris', postal: '75001', country: 'France' }), text: '1 Rue Main\nParis, 75001\nFrance' },
     { name: 'a region of two words', parts: address({ street: 'Rue 3', city: 'Les Cayes', region: 'Sud Est', country: 'Haiti' }), text: 'Rue 3\nLes Cayes, Sud Est\nHaiti' },
-    { name: 'no country', parts: address({ street: '88 Linden St', city: 'Boston' }), text: '88 Linden St\nBoston' },
   ])('round trips $name', ({ parts, text }) => {
     expect(joinAddress(parts)).toBe(text)
     expect(splitAddress(text)).toEqual(parts)
   })
 
   it.each([
-    { name: 'one line typed before the parts', text: '88 Linden St, Boston, MA', want: address({ street: '88 Linden St, Boston, MA' }) },
-    { name: 'more lines than the parts', text: 'Care of Rosa\n88 Linden St\nApt 2\nBoston', want: address({ street: 'Care of Rosa, 88 Linden St, Apt 2, Boston' }) },
-    { name: 'blank', text: '', want: address({}) },
-  ])('puts an address it can’t read into the street: $name', ({ text, want }) => {
-    expect(splitAddress(text)).toEqual(want)
+    { name: 'one line typed before the parts', text: '88 Linden St, Boston, MA' },
+    { name: 'a country it doesn’t list', text: '88 Linden St\nBoston, MA 02118\nUSA' },
+    { name: 'no country', text: '88 Linden St\nBoston' },
+    { name: 'more lines than the parts', text: 'Care of Rosa\n88 Linden St\nApt 2\nBoston, MA\nUnited States' },
+    { name: 'blank', text: '' },
+  ])('leaves an address it can’t read safely as text: $name', ({ text }) => {
+    expect(splitAddress(text)).toBeNull()
   })
 })

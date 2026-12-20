@@ -134,7 +134,9 @@ function ContactForm({ owner, contact: shown, onDone }: { owner: ContactOwner; c
   const [typeId, setTypeId] = useState(contact ? (typeOf(contact)?.id ?? 'other-kind') : 'phone')
   const [label, setLabel] = useState(contact?.label ?? '')
   const [value, setValue] = useState(contact?.value ?? '')
-  const [address, setAddress] = useState(() => (contact?.kind === 'address' ? splitAddress(contact.value) : emptyAddress))
+  const [address, setAddress] = useState(() => (contact?.kind === 'address' && splitAddress(contact.value)) || emptyAddress)
+  // One saved before the parts, or not in their shape, is edited as the text it is, never guessed into the boxes.
+  const [asText] = useState(() => contact?.kind === 'address' && splitAddress(contact.value) === null)
   // The street and city, checked here: the server only sees the joined text.
   const [incomplete, setIncomplete] = useState(false)
   // A second step, since a removed row and who it was shared with can't be brought back.
@@ -147,7 +149,8 @@ function ContactForm({ owner, contact: shown, onDone }: { owner: ContactOwner; c
   const addable = types.filter((t) => t.addable !== false)
   const isPhone = type.kind === 'phone' || type.platform === 'whatsapp'
   const isAddress = type.kind === 'address'
-  const text = isAddress ? joinAddress(address) : value
+  const inParts = isAddress && !asText
+  const text = inParts ? joinAddress(address) : value
   // Only a phone's box shows, so one typed before switching type, or saved before, is never sent unseen.
   const labelText = type.kind === 'phone' ? label.trim() || null : (contact?.label ?? null)
   const setPart = (part: keyof Address, to: string) => {
@@ -205,7 +208,7 @@ function ContactForm({ owner, contact: shown, onDone }: { owner: ContactOwner; c
     if (busy) {
       return
     }
-    if (isAddress && (!address.street.trim() || !address.city.trim())) {
+    if (inParts && (!address.street.trim() || !address.city.trim())) {
       setIncomplete(true)
       return
     }
@@ -265,8 +268,23 @@ function ContactForm({ owner, contact: shown, onDone }: { owner: ContactOwner; c
           ))}
         </div>
       )}
-      {isAddress ? (
+      {inParts ? (
         <AddressFields id={id} address={address} busy={busy} onChange={setPart} />
+      ) : isAddress ? (
+        <div className={styles.field}>
+          <label htmlFor={`${id}-value`} className={styles.label}>
+            Address
+          </label>
+          <textarea
+            id={`${id}-value`}
+            rows={3}
+            required
+            readOnly={busy}
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            className={`${styles.input} ${styles.textarea}`}
+          />
+        </div>
       ) : (
         <div className={styles.field}>
           <label htmlFor={`${id}-value`} className={styles.label}>
@@ -403,8 +421,6 @@ function AddressFields({
       />
     </div>
   )
-  // One saved with a name this browser doesn't list stays choosable, so editing never changes it unasked.
-  const choices = address.country && !countries.includes(address.country) ? [address.country, ...countries] : countries
   return (
     <>
       {box('street', 'Street Address', 'address-line1', 'yes', `${id}-value`)}
@@ -427,8 +443,7 @@ function AddressFields({
             onChange={(e) => onChange('country', e.target.value)}
             className={styles.input}
           >
-            {!address.country && <option value="">Choose a country</option>}
-            {choices.map((c) => (
+            {countries.map((c) => (
               <option key={c} value={c}>
                 {c}
               </option>

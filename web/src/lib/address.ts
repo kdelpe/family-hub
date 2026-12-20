@@ -40,13 +40,14 @@ export function joinAddress(a: Address): string {
     .join('\n')
 }
 
-// Reads back what joinAddress wrote. Anything else, like an address typed before the parts, goes whole into street.
-export function splitAddress(value: string): Address {
+// Reads back what joinAddress wrote: three or four lines ending in a country it lists. Anything else (typed before
+// the parts, or a country named differently) is null, and is edited as the text it is rather than guessed at.
+export function splitAddress(value: string): Address | null {
   const lines = value.split('\n').map((s) => s.trim()).filter(Boolean)
-  const country = lines.length >= 2 && countries.includes(lines.at(-1)!) ? lines.pop()! : ''
-  if (lines.length < 2 || lines.length > 3) {
-    return { ...emptyAddress, street: lines.join(', '), country }
+  if (lines.length < 3 || lines.length > 4 || !countries.includes(lines.at(-1)!)) {
+    return null
   }
+  const country = lines.pop()!
   const locality = lines.at(-1)!
   const comma = locality.indexOf(', ')
   const city = comma < 0 ? locality : locality.slice(0, comma)
