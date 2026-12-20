@@ -73,8 +73,13 @@ function ContactRow({ owner, contact, onEdit }: { owner: ContactOwner; contact: 
   const switching = useIsMutating({ mutationKey: contactSwitchKey(contact.id) }) > 0
 
   return (
+    // An icon, the value, then its type with a pencil to edit (owner's pick, 2026-12-19).
     <div className={styles.contact}>
+      <span aria-hidden="true" className={styles.contactIcon}>
+        <ContactIcon contact={contact} />
+      </span>
       <div className={styles.contactText}>
+        <span className={styles.contactValue}>{contact.value}</span>
         <span className={styles.labelLine}>
           <span id={`${id}-label`} className={styles.contactLabel}>
             {contact.label ?? typeName(contact)}
@@ -84,12 +89,13 @@ function ContactRow({ owner, contact, onEdit }: { owner: ContactOwner; contact: 
             onClick={() => !switching && onEdit()}
             aria-disabled={switching || undefined}
             aria-label={`Edit ${contact.label ?? typeName(contact)}`}
-            className={styles.edit}
+            className={styles.pencil}
           >
-            Edit
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24">
+              <path d="M4 20h4L19 9l-4-4L4 16z M13.5 6.5l4 4" />
+            </svg>
           </button>
         </span>
-        <span className={styles.contactValue}>{contact.value}</span>
       </div>
       <ContactSwitch owner={owner} contact={contact} labelledBy={`${id}-label`} />
     </div>
@@ -282,5 +288,34 @@ function ContactForm({ owner, contact: shown, onDone }: { owner: ContactOwner; c
       </div>
       )}
     </form>
+  )
+}
+
+// Plain line icons for now; the platforms' own logos may come later (owner, 2026-11-21).
+function ContactIcon({ contact }: { contact: ContactMethod }) {
+  const shape =
+    contact.kind === 'phone' ? (
+      <path d="M6 3h4l2 5-2.5 1.5a11 11 0 0 0 5 5L16 12l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 4 5a2 2 0 0 1 2-2z" />
+    ) : contact.kind === 'email' ? (
+      <>
+        <rect x="3" y="5" width="18" height="14" rx="2" />
+        <path d="M3 7l9 6 9-6" />
+      </>
+    ) : contact.kind === 'address' ? (
+      <path d="M3 11l9-7 9 7 M5 10v10h14V10 M10 20v-6h4v6" />
+    ) : contact.platform === 'whatsapp' ? (
+      <path d="M4 20l1.5-4A8 8 0 1 1 9 19.5z" />
+    ) : contact.kind === 'social' ? (
+      <>
+        <circle cx="12" cy="12" r="4" />
+        <path d="M16 12v1.5a2.5 2.5 0 0 0 5 0V12a9 9 0 1 0-3.5 7.1" />
+      </>
+    ) : (
+      <circle cx="12" cy="12" r="3" />
+    )
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24">
+      {shape}
+    </svg>
   )
 }
