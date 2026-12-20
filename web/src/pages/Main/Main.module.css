@@ -262,16 +262,17 @@
   transition: transform 0.3s ease;
 }
 
+/* Rows run past the stage's width, so the lines do too; the panel does the clipping. */
 .lines {
   position: absolute;
   inset: 0;
-  overflow: hidden;
-  border-radius: 22px;
+  overflow: visible;
   pointer-events: none;
 }
 
 .lines svg {
   display: block;
+  overflow: visible;
 }
 
 /* With pathLength="100", each line draws in with the sign-in tree's trick (design-notes §6.1); its delay is
@@ -318,7 +319,8 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 40px;
+  /* Roomy, not fitted to the panel: the tree is dragged and zoomed (owner, 2026-12-19). */
+  gap: 72px;
 }
 
 /* Opening the page, the generations arrive in turn (centering, the cards fly instead). Delays are set inline; the
@@ -348,21 +350,26 @@
 }
 
 .row {
-  max-width: 100%;
+  position: relative;
   display: flex;
-  flex-wrap: wrap;
   justify-content: center;
   align-items: flex-start;
-  gap: 20px;
+  gap: 56px;
+}
+
+/* The grandchildren's families, well apart and on one line, past the view if need be (owner, 2026-12-19): room for
+   each side's line to step out before it drops. */
+.spread > .row {
+  gap: 160px;
 }
 
 .group {
+  position: relative;
   box-sizing: border-box;
-  max-width: 100%;
   padding: 10px;
   border-radius: 30px;
-  background: rgba(255, 253, 248, 0.45);
-  box-shadow: inset 0 0 0 1.5px var(--land-gold);
+  /* A soft fill, no outline: lines run into the cards without crossing or running along a border (owner, 2026-12-19). */
+  background: rgba(255, 253, 248, 0.55);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -375,9 +382,7 @@
 }
 
 .groupRow {
-  max-width: 100%;
   display: flex;
-  flex-wrap: wrap;
   justify-content: center;
   align-items: flex-start;
   gap: 40px;
@@ -426,6 +431,100 @@
     inset 0 0 0 1px var(--line);
   outline: 1px dashed var(--line);
   outline-offset: -4px;
+}
+
+/* A sibling's children, faded under the lifted card, in the space their own row gives up: full cards, like a real
+   children's group. Out of the layout and the pointer's way. */
+.peek {
+  position: absolute;
+  top: calc(100% + 72px);
+  z-index: 3;
+  translate: -50% 0;
+  width: max-content;
+  padding: 10px;
+  border-radius: 30px;
+  background: rgba(255, 253, 248, 0.55);
+  display: flex;
+  gap: 40px;
+  pointer-events: none;
+  animation: peek-in 0.25s ease-out both;
+}
+
+.peek,
+.peekLine {
+  --peek-step: 80px;
+}
+
+/* Half the 56px gap to the next card. */
+.peekTight {
+  --peek-step: 28px;
+}
+
+.peek.peekLeft {
+  left: calc(-1 * var(--peek-step));
+}
+
+.peek.peekRight {
+  left: calc(100% + var(--peek-step));
+}
+
+.peekLine {
+  position: absolute;
+  top: 50%;
+  z-index: 3;
+  box-sizing: border-box;
+  width: var(--peek-step);
+  height: calc(50% + 72px);
+  border-top: 2.5px solid var(--land-gold);
+  pointer-events: none;
+  animation: peek-line-in 0.25s ease-out both;
+}
+
+.peekLine.peekLeft {
+  right: 100%;
+  border-left: 2.5px solid var(--land-gold);
+  border-top-left-radius: 10px;
+}
+
+.peekLine.peekRight {
+  left: 100%;
+  border-right: 2.5px solid var(--land-gold);
+  border-top-right-radius: 10px;
+}
+
+@keyframes peek-line-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.peekCard {
+  opacity: 0.6;
+}
+
+/* On the inner row and by visibility: the rows' and lines' own animations hold their opacity. */
+.givenWay > .row {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.2s ease;
+}
+
+path.givenWay {
+  visibility: hidden;
+}
+
+@keyframes peek-in {
+  from {
+    opacity: 0;
+    translate: -50% -6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .peek,
+  .peekLine {
+    animation: none;
+  }
 }
 
 .lifted {

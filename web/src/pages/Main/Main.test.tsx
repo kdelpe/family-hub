@@ -313,7 +313,6 @@ describe('Main', () => {
     // The grandparents are just above the panel's top, so the arrow shows though their own line ends with them.
     { name: 'up to a parent whose parents have none above them', viewer: 'fritz', next: 'Jean-Robert Pluviose', words: '▲ Jean-Robert’s parents' },
     { name: 'down to the child whose children have children', viewer: 'joseph', next: 'Jean-Robert Pluviose', words: '▼ Jean-Robert’s grandchildren' },
-    { name: 'down to a brother’s children, with none of your own', viewer: 'maya', next: 'Fritz Pluviose', words: '▼ Fritz’s children' },
   ])('has an arrow at the panel’s edge naming the family it goes $name', ({ viewer, next, words }) => {
     renderTree(viewer)
 
@@ -325,19 +324,31 @@ describe('Main', () => {
     expect(screen.getByRole('region', { name: `Family tree centered on ${next}` })).toBeInTheDocument()
   })
 
-  it('doesn’t offer a brother’s children to someone with a child of their own', () => {
-    const kid = person('kid', 'Kid', 'male')
-    renderTree('maya', { data: { ...tree, persons: [...tree.persons, kid], relationships: [...tree.relationships, parent('maya', 'kid')] } })
+  it('shows a brother’s children faded under his card while it’s lifted, and drops them after', () => {
+    renderTree('maya')
+    const fritz = document.querySelector<HTMLElement>('[data-person="fritz"]')!
 
-    expect(screen.queryByRole('button', { name: arrowTo('Fritz Pluviose') })).not.toBeInTheDocument()
+    fireEvent.focus(within(fritz).getByRole('button'))
+    const peek = fritz.querySelector<HTMLElement>('[data-peek]')!
+    expect(peek).toHaveAttribute('aria-hidden', 'true')
+    expect(peek.textContent).toContain('Jonas')
+    expect(screen.queryByRole('button', { name: /Jonas/ })).not.toBeInTheDocument()
+
+    fireEvent.blur(within(fritz).getByRole('button'))
+    expect(fritz.querySelector('[data-peek]')).toBeNull()
   })
 
-  it('starts afresh from a brother reached by the down arrow, so ▲ goes to his parent, not back', () => {
-    renderTree('maya')
+  it('hides your own children while a sibling’s children peek, and brings them back after', () => {
+    const kid = person('kid', 'Kid', 'male')
+    renderTree('maya', { data: { ...tree, persons: [...tree.persons, kid], relationships: [...tree.relationships, parent('maya', 'kid')] } })
+    const yours = () => document.querySelector('[data-person="kid"]')!.closest('[data-row]')
+    const fritz = within(document.querySelector<HTMLElement>('[data-person="fritz"]')!).getByRole('button')
 
-    fireEvent.click(screen.getByRole('button', { name: arrowTo('Fritz Pluviose') }))
+    fireEvent.focus(fritz)
+    expect(yours()).toHaveClass(styles.givenWay!)
 
-    expect(screen.getByRole('button', { name: arrowTo('Jean-Robert Pluviose') }).textContent).toMatch(/^▲ Jean-Robert’s parents/)
+    fireEvent.blur(fritz)
+    expect(yours()).not.toHaveClass(styles.givenWay!)
   })
 
   it('walks back down the line the up arrow came by, even with nobody further below', () => {
