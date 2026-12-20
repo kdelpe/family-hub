@@ -34,6 +34,7 @@ const built: Record<string, ReactNode> = {
   '/members': <Members />,
   '/events': <Events />,
   '/stories': <Stories />,
+  '/profile': <MyProfile />,
   '/admin/members': <ManageAccess />,
 }
 
@@ -62,7 +63,6 @@ export const routes: RouteObject[] = [
       { path: '/stories/new', element: <AddStory /> },
       { path: '/stories/:id', element: <StoryPage /> },
       { path: '/stories/:id/edit', element: <AddStory /> },
-      { path: '/profile', element: <MyProfile /> },
       { path: '/requests', element: <Requests /> },
       { path: '/account', element: <Account /> },
       { path: '/suggest', element: <SuggestRelative /> },

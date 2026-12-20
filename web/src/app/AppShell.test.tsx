@@ -51,7 +51,7 @@ describe('AppShell', () => {
     renderShell()
 
     const menu = await screen.findByRole('navigation', { name: 'Main' })
-    expect(within(menu).getAllByRole('link').map((link) => link.textContent)).toEqual(['Home', 'Family tree', 'Members', 'Events', 'Stories'])
+    expect(within(menu).getAllByRole('link').map((link) => link.textContent)).toEqual(['Home', 'Family tree', 'Members', 'Events', 'Stories', 'Profile'])
     expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Pluviose Family Hub, home' })).toHaveAttribute('href', '/')
     expect(within(menu).getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByText('Home page')).toBeInTheDocument()

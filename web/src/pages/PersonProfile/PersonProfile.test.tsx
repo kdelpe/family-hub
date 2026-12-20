@@ -78,6 +78,7 @@ function renderPage({
   answers = {},
   cached = {},
   motion = false,
+  at = '/people/nadege',
 }: {
   role?: 'member' | 'admin'
   contacts?: Contact[]
@@ -85,6 +86,7 @@ function renderPage({
   cached?: Record<string, { person: Person; contacts: Contact[] }>
   // Motion's features loaded and animating, as in the app; otherwise m.* elements render plainly.
   motion?: boolean
+  at?: string
 } = {}) {
   const all: Record<string, Answer | Answer[]> = {
     'GET /api/persons/nadege': { status: 200, body: nadege },
@@ -112,9 +114,13 @@ function renderPage({
     client.setQueryData(personKeys.one(id), seen.person)
     client.setQueryData(contactKeys.of(id), seen.contacts)
   }
-  const router = createMemoryRouter([{ path: '/people/:id', element: <PersonProfile /> }], {
-    initialEntries: ['/people/nadege'],
-  })
+  const router = createMemoryRouter(
+    [
+      { path: '/people/:id', element: <PersonProfile /> },
+      { path: '/profile', element: <p>My profile page</p> },
+    ],
+    { initialEntries: [at] },
+  )
   const page = (
     <QueryClientProvider client={client}>
       <RouterProvider router={router} />
@@ -134,6 +140,19 @@ afterEach(() => {
 })
 
 describe('PersonProfile', () => {
+  it.each([
+    { role: 'member' as const, myProfile: true },
+    { role: 'admin' as const, myProfile: false },
+  ])('sends a $role opening their own page to My profile: $myProfile', async ({ role, myProfile }) => {
+    renderPage({ role, at: '/people/maya', answers: { 'GET /api/persons/maya': { status: 200, body: full('maya') } } })
+
+    if (myProfile) {
+      expect(await screen.findByText('My profile page')).toBeInTheDocument()
+    } else {
+      expect(await screen.findByRole('heading', { level: 1, name: /Maya/ })).toBeInTheDocument()
+    }
+  })
+
   it('asks only for the relatives it shows, never everyone', async () => {
     const fetch = renderPage()
 

@@ -258,7 +258,7 @@ describe('MyProfile', () => {
 
   it.each([
     { opener: '+ Add a phone, email, address or social account', form: 'Add a contact' },
-    { opener: 'Edit your name and birthday', form: 'Your details' },
+    { opener: 'Edit info', form: 'Your details' },
   ])('hands focus back to $opener when its dialog closes', async ({ opener, form }) => {
     renderPage()
 
@@ -510,7 +510,7 @@ describe('MyProfile', () => {
       'PATCH /api/persons/maya': { status: 200, body: { ...maya, last_name: 'Pluviose-Jean', birth_date: '1978-07-06' } },
     })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit your name and birthday' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Edit info' }))
     const form = within(screen.getByRole('form', { name: 'Your details' }))
     expect(form.queryByRole('button', { name: 'Add a photo' })).not.toBeInTheDocument()
     expect(form.getByLabelText('First Name')).toHaveValue('Maya')
@@ -531,7 +531,7 @@ describe('MyProfile', () => {
       'PATCH /api/persons/maya': { status: 200, body: { ...maya, middle_name: 'Rose', nickname: 'Mimi' } },
     })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit your name and birthday' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Edit info' }))
     const form = within(screen.getByRole('form', { name: 'Your details' }))
     fireEvent.change(form.getByLabelText(/Maiden or Middle Name/), { target: { value: ' Rose' } })
     fireEvent.change(form.getByLabelText(/Nickname/), { target: { value: 'Mimi' } })
@@ -546,7 +546,7 @@ describe('MyProfile', () => {
     const typo = { ...maya, maiden_name: 'Monestim' }
     const { fetch } = renderPage({ 'PATCH /api/persons/maya': { status: 200, body: { ...maya, middle_name: 'Monestime' } } }, {}, typo)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit your name and birthday' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Edit info' }))
     const form = within(screen.getByRole('form', { name: 'Your details' }))
     expect(form.getAllByRole('textbox').map((box) => box.id)).toEqual(['mp-first', 'mp-middle', 'mp-last', 'mp-nickname'])
     expect(form.getByLabelText(/Maiden or Middle Name/)).toHaveValue('Monestim')
@@ -560,7 +560,7 @@ describe('MyProfile', () => {
   it('leaves a maiden name on its own alone when only other details are saved', async () => {
     const { fetch } = renderPage({ 'PATCH /api/persons/maya': { status: 200, body: maya } }, {}, { ...maya, maiden_name: 'Monestime' })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit your name and birthday' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Edit info' }))
     const form = within(screen.getByRole('form', { name: 'Your details' }))
     fireEvent.change(form.getByLabelText(/Nickname/), { target: { value: 'Mimi' } })
     fireEvent.click(form.getByRole('button', { name: 'Save' }))
@@ -572,7 +572,7 @@ describe('MyProfile', () => {
   it('keeps a lone maiden name as it is when the last name changes to it', async () => {
     const { fetch } = renderPage({ 'PATCH /api/persons/maya': { status: 200, body: maya } }, {}, { ...maya, maiden_name: 'Monestime' })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit your name and birthday' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Edit info' }))
     const form = within(screen.getByRole('form', { name: 'Your details' }))
     fireEvent.change(form.getByLabelText(/Last Name/), { target: { value: 'Monestime' } })
     fireEvent.click(form.getByRole('button', { name: 'Save' }))
@@ -584,7 +584,7 @@ describe('MyProfile', () => {
   it('clears a maiden name on its own when its box is emptied', async () => {
     const { fetch } = renderPage({ 'PATCH /api/persons/maya': { status: 200, body: maya } }, {}, { ...maya, maiden_name: 'Monestime' })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit your name and birthday' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Edit info' }))
     const form = within(screen.getByRole('form', { name: 'Your details' }))
     fireEvent.change(form.getByLabelText(/Maiden or Middle Name/), { target: { value: ' ' } })
     fireEvent.click(form.getByRole('button', { name: 'Save' }))
@@ -596,7 +596,7 @@ describe('MyProfile', () => {
   it('leaves out a maiden name that’s also the last name, so a save doesn’t say it twice', async () => {
     const { fetch } = renderPage({ 'PATCH /api/persons/maya': { status: 200, body: { ...maya, nickname: 'Mimi' } } }, {}, { ...maya, maiden_name: 'Pluviose' })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit your name and birthday' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Edit info' }))
     const form = within(screen.getByRole('form', { name: 'Your details' }))
     expect(form.getByLabelText(/Maiden or Middle Name/)).toHaveValue('')
     fireEvent.change(form.getByLabelText(/Nickname/), { target: { value: 'Mimi' } })
@@ -610,7 +610,7 @@ describe('MyProfile', () => {
     const mimi = { ...maya, nickname: 'Mimi' }
     const { fetch } = renderPage({ 'PATCH /api/persons/maya': { status: 200, body: maya } }, {}, mimi)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit your name and birthday' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Edit info' }))
     const form = within(screen.getByRole('form', { name: 'Your details' }))
     expect(form.getByLabelText(/Nickname/)).toHaveValue('Mimi')
     fireEvent.change(form.getByLabelText(/Nickname/), { target: { value: '  ' } })
@@ -625,7 +625,7 @@ describe('MyProfile', () => {
   it('keeps a change made elsewhere while the form was open', async () => {
     const { fetch, client } = renderPage({ 'PATCH /api/persons/maya': { status: 200, body: { ...maya, last_name: 'Jean', nickname: 'Mimi' } } })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit your name and birthday' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Edit info' }))
     const form = within(screen.getByRole('form', { name: 'Your details' }))
     act(() => client.setQueryData(personKeys.one('maya'), { ...maya, nickname: 'Mimi' }))
     fireEvent.change(form.getByLabelText('Last Name'), { target: { value: 'Jean' } })
@@ -654,7 +654,7 @@ describe('MyProfile', () => {
     const yearOnly = { ...maya, birth_date: '1978', birth_date_precision: 'year' as const }
     const { fetch } = renderPage({ 'PATCH /api/persons/maya': { status: 200, body: { ...yearOnly, first_name: 'May' } } }, {}, yearOnly)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit your name and birthday' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Edit info' }))
     const form = within(screen.getByRole('form', { name: 'Your details' }))
     expect(form.getByText('On file: 1978. Pick the full date to change it.')).toBeInTheDocument()
     fireEvent.change(form.getByLabelText('First Name'), { target: { value: '  ' } })
@@ -675,7 +675,7 @@ describe('MyProfile', () => {
       'PATCH /api/persons/maya': { status: 200, body: { ...maya, birth_date: null, birth_date_precision: null } },
     })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit your name and birthday' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Edit info' }))
     const form = within(screen.getByRole('form', { name: 'Your details' }))
     fireEvent.change(form.getByLabelText('Birthday'), { target: { value: date } })
     fireEvent.click(form.getByRole('button', { name: 'Save' }))
@@ -693,7 +693,7 @@ describe('MyProfile', () => {
     const masked = { ...maya, birth_date: '--06-06' }
     const { fetch } = renderPage({ 'PATCH /api/persons/maya': { status: 200, body: { ...masked, first_name: 'May' } } }, {}, masked)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit your name and birthday' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Edit info' }))
     const form = within(screen.getByRole('form', { name: 'Your details' }))
     fireEvent.change(form.getByLabelText('First Name'), { target: { value: 'May' } })
     fireEvent.click(form.getByRole('button', { name: 'Save' }))
@@ -877,7 +877,7 @@ describe('MyProfile', () => {
   })
 
   // Each dialog in turn: both are modal, so only one is ever open.
-  it.each(['Edit your name and birthday', '+ Add a phone, email, address or social account'])(
+  it.each(['Edit info', '+ Add a phone, email, address or social account'])(
     'drops what was typed for you when an admin relinks your login to someone else (%s open)',
     async (opener) => {
       const { client } = renderPage()
@@ -991,7 +991,7 @@ describe('MyProfile', () => {
       name: 'name',
       saved: { ...maya, last_name: 'Pluviose-Jean' },
       save: async () => {
-        fireEvent.click(screen.getByRole('button', { name: 'Edit your name and birthday' }))
+        fireEvent.click(screen.getByRole('button', { name: 'Edit info' }))
         const form = within(screen.getByRole('form', { name: 'Your details' }))
         fireEvent.change(form.getByLabelText('Last Name'), { target: { value: 'Pluviose-Jean' } })
         fireEvent.click(form.getByRole('button', { name: 'Save' }))
