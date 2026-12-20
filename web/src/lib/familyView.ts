@@ -81,11 +81,21 @@ function familyOrder(links: FamilyLinks) {
   return {
     brood,
     sort,
-    // A parent's children, one group per other parent, the groups and the children in the family's order.
-    groups: (parent: string, ids: string[]) =>
-      storedGroups(links, parent, ids)
-        .map((g) => ({ ...g, ids: sort(g.ids) }))
-        .sort((x, y) => brood(x.ids[0]!).indexOf(x.ids[0]!) - brood(y.ids[0]!).indexOf(y.ids[0]!)),
+    // A parent's children in the family's order, never regrouped: a new household starts wherever the other parent
+    // changes, so cards keep their places though a household mixing foster links shows as two.
+    groups: (parent: string, ids: string[]) => {
+      const out: { with: string[]; ids: string[] }[] = []
+      for (const child of sort(ids)) {
+        const others = otherParents(links, parent, child)
+        const last = out.at(-1)
+        if (last && last.with.join(' ') === others.join(' ')) {
+          last.ids.push(child)
+        } else {
+          out.push({ with: others, ids: [child] })
+        }
+      }
+      return out
+    },
     // Parents as the family's first child with the same parents lists them, so brothers and sisters agree.
     parentsOf: (child: string) => {
       const mine = [...new Set(treeParentsOf(links, child))]
@@ -101,8 +111,7 @@ function familyOrder(links: FamilyLinks) {
 
 // A parent's children in the order their view shows them.
 export function childrenInOrder(links: FamilyLinks, parent: string) {
-  const order = familyOrder(links)
-  return order.groups(parent, allChildren(links, parent)).flatMap((g) => g.ids)
+  return familyOrder(links).sort(allChildren(links, parent))
 }
 
 // The parent with the most children lays out the family first, each next parent (sharing a child with those placed)
@@ -160,15 +169,15 @@ function childGroups(links: FamilyLinks, parent: string, ids: string[]) {
     return { ...g, ids: [...placed, ...g.ids.filter((id) => !placed.includes(id))] }
   })
 }
+// The child's other family parents, none for a foster child, so a foster link doesn't split a child from their
+// household.
+const otherParents = (links: FamilyLinks, parent: string, child: string) =>
+  links.parentsOf(child).has(parent) ? [...links.parentsOf(child)].filter((p) => p !== parent).sort() : []
+
 function storedGroups(links: FamilyLinks, parent: string, ids: string[]) {
   const byOtherParent = new Map<string, string[]>()
   for (const child of ids) {
-    const key = links.parentsOf(child).has(parent)
-      ? [...links.parentsOf(child)]
-          .filter((p) => p !== parent)
-          .sort()
-          .join(' ')
-      : ''
+    const key = otherParents(links, parent, child).join(' ')
     const group = byOtherParent.get(key)
     if (group) {
       group.push(child)

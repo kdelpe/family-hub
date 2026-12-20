@@ -429,7 +429,7 @@ function FocusTree({
       ids: view.children.flatMap((g) => g.ids),
       body: view.children.map((g, i) => (
         <Group
-          key={g.with.join(' ') || 'none'}
+          key={g.ids[0]}
           unit={`children-${i}`}
           label={g.with.length > 0 && (view.children.length > 1 || view.partners.length + view.formerPartners.length > 1) ? `With ${g.with.map(first).join(' & ')}` : undefined}
         >

@@ -311,4 +311,31 @@ describe('focusView order', () => {
       }
     }
   })
+
+  it('never regroups a household against the family’s order, in any row', () => {
+    // Pat has a and b with Quinn and c with Sam; Ray fosters a, c, b and d in that order; Gus is Pat's father.
+    const family = familyLinks({
+      persons: [],
+      relationships: [
+        ...parents('a', 'pat', 'quinn'),
+        ...parents('b', 'pat', 'quinn'),
+        ...parents('c', 'pat', 'sam'),
+        ...['a', 'c', 'b', 'd'].map((kid) => parent('ray', kid, 'foster')),
+        ...parents('pat', 'gus'),
+      ],
+    })
+    const rows = [
+      focusView(family, 'pat').children.flatMap((g) => g.ids),
+      focusView(family, 'ray').children.flatMap((g) => g.ids),
+      focusView(family, 'gus').grandchildren.flatMap((g) => g.ids),
+      ...['a', 'b', 'c', 'd'].map((focus) => row(family, focus)),
+    ]
+
+    for (const r of rows) {
+      for (const other of rows) {
+        const shared = r.filter((id) => other.includes(id))
+        expect(other.filter((id) => shared.includes(id))).toEqual(shared)
+      }
+    }
+  })
 })
