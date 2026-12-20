@@ -116,9 +116,13 @@ export function AccountMenu({
             </button>
             <div className={styles.who}>
               <Picture mediaID={pictureID} initials={initials} className={`${styles.picture} ${styles.large}`} />
-              <span>
+              <span className={styles.words}>
                 <span className={styles.name}>{name}</span>
-                {email !== name && <span className={styles.email}>{email}</span>}
+                {email !== name && (
+                  <span title={email} className={styles.email}>
+                    {email}
+                  </span>
+                )}
                 <Link to="/profile" onClick={() => setOpen(false)} className={styles.profile}>
                   View my profile ›
                 </Link>

@@ -139,8 +139,8 @@ div.who > .whoWords {
 }
 
 .avatar {
-  width: 96px;
-  height: 96px;
+  width: 128px;
+  height: 128px;
   flex: none;
   border-radius: 50%;
   background: var(--accent);
@@ -149,7 +149,7 @@ div.who > .whoWords {
   align-items: center;
   justify-content: center;
   font-family: var(--font-serif);
-  font-size: 32px;
+  font-size: 44px;
 }
 
 .whoWords {
