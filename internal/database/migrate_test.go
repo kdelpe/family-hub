@@ -428,8 +428,9 @@ func TestMigration23AddsSignedUpLoginsEmails(t *testing.T) {
 	db.exec(t, `
 		INSERT INTO persons (first_name) VALUES ('Signed'), ('Listed'), ('Invited'), ('Deleted');
 		UPDATE persons SET deleted_at = now() WHERE first_name = 'Deleted';
-		INSERT INTO users (email, password_hash, person_id) SELECT lower(first_name) || '@example.com', CASE WHEN first_name <> 'Invited' THEN 'hash' END, id FROM persons;
-		INSERT INTO users (email, password_hash) VALUES ('unlinked@example.com', 'hash');
+		INSERT INTO users (email, password_hash, password_changed_at, person_id)
+		SELECT lower(first_name) || '@example.com', CASE WHEN first_name <> 'Invited' THEN 'hash' END, CASE WHEN first_name <> 'Invited' THEN now() END, id FROM persons;
+		INSERT INTO users (email, password_hash, password_changed_at) VALUES ('unlinked@example.com', 'hash', now());
 		INSERT INTO contact_methods (person_id, kind, value, visibility) SELECT id, 'email', 'LISTED@example.com', 'family' FROM persons WHERE first_name = 'Listed'`)
 
 	require.NoError(t, m.Migrate(23))
