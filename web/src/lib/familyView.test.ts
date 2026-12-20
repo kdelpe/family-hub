@@ -222,4 +222,54 @@ describe('focusView order', () => {
       expect(row(family, focus), focus).toEqual(want)
     }
   })
+
+  const only = (ids: string[], keep: string[]) => ids.filter((id) => keep.includes(id))
+
+  it('shows grandchildren in their parent’s order, so centering on the parent moves nobody', () => {
+    const family = familyLinks({
+      persons: [],
+      relationships: [...parents('p', 'g'), ...['a', 'b', 'c'].flatMap((kid) => parents(kid, 'p')), ...parents('b1', 'b')],
+    })
+
+    expect(focusView(family, 'g').grandchildren).toEqual([{ of: 'p', ids: ['b', 'a', 'c'] }])
+    expect(focusView(family, 'p').children.flatMap((g) => g.ids)).toEqual(['b', 'a', 'c'])
+  })
+
+  it('keeps half-siblings in place whichever of them is centered', () => {
+    // Pat has a and b with Ann and c with Bea; Ann and Bea have more children elsewhere, Bea the most.
+    const family = familyLinks({
+      persons: [],
+      relationships: [
+        ...['a', 'b'].flatMap((kid) => parents(kid, 'pat', 'ann')),
+        ...parents('c', 'pat', 'bea'),
+        ...['x1', 'x2'].flatMap((kid) => parents(kid, 'ann', 'xavier')),
+        ...['y1', 'y2', 'y3', 'y4'].flatMap((kid) => parents(kid, 'bea', 'yves')),
+      ],
+    })
+    const pats = focusView(family, 'pat').children.flatMap((g) => g.ids)
+
+    for (const focus of ['a', 'b', 'c']) {
+      expect(only(row(family, focus), pats), focus).toEqual(pats)
+    }
+  })
+
+  it('orders a group the two parents share the same from both and from the children', () => {
+    // Quinn has q1 and q2 first, so the A group sits right in Quinn's row but left in Pat's; A2 has a child.
+    const family = familyLinks({
+      persons: [],
+      relationships: [
+        ...['q1', 'q2'].flatMap((kid) => parents(kid, 'quinn', 'wes')),
+        ...['a1', 'a2', 'a3'].flatMap((kid) => parents(kid, 'pat', 'quinn')),
+        ...parents('p4', 'pat', 'zoe'),
+        ...parents('a2kid', 'a2'),
+      ],
+    })
+    const shared = ['a1', 'a2', 'a3']
+    const pats = only(focusView(family, 'pat').children.flatMap((g) => g.ids), shared)
+
+    expect(only(focusView(family, 'quinn').children.flatMap((g) => g.ids), shared)).toEqual(pats)
+    for (const focus of shared) {
+      expect(only(row(family, focus), shared), focus).toEqual(pats)
+    }
+  })
 })
