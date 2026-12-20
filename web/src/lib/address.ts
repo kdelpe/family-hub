@@ -40,8 +40,9 @@ export function joinAddress(a: Address): string {
     .join('\n')
 }
 
-// Reads back what joinAddress wrote: three or four lines ending in a country it lists. Anything else (typed before
-// the parts, or a country named differently) is null, and is edited as the text it is rather than guessed at.
+// Reads back what joinAddress wrote: three or four lines ending in a country it lists, split so that joining the
+// parts gives the same text again. Anything else (typed before the parts, a country named differently, a line the
+// parts can't hold) is null, and is edited as the text it is rather than guessed at.
 export function splitAddress(value: string): Address | null {
   const lines = value.split('\n').map((s) => s.trim()).filter(Boolean)
   if (lines.length < 3 || lines.length > 4 || !countries.includes(lines.at(-1)!)) {
@@ -49,13 +50,14 @@ export function splitAddress(value: string): Address | null {
   }
   const country = lines.pop()!
   const locality = lines.at(-1)!
-  const comma = locality.indexOf(', ')
+  // The last comma, since a city may hold one ("Washington, D.C."); a region rarely does.
+  const comma = locality.lastIndexOf(', ')
   const city = comma < 0 ? locality : locality.slice(0, comma)
   const rest = comma < 0 ? [] : locality.slice(comma + 2).split(' ')
   // The postal code runs from the first word with a digit to the end: "02118", "H2X 1Y4", "1012 AB", "SW1A 1AA".
   const digit = rest.findIndex((word) => /\d/.test(word))
   const cut = digit < 0 ? rest.length : digit
-  return {
+  const parts: Address = {
     street: lines[0]!,
     apt: lines.length === 3 ? lines[1]! : '',
     city,
@@ -63,4 +65,5 @@ export function splitAddress(value: string): Address | null {
     postal: rest.slice(cut).join(' '),
     country,
   }
+  return joinAddress(parts) === [...lines, country].join('\n') ? parts : null
 }
