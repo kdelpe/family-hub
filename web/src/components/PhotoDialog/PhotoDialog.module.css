@@ -48,6 +48,7 @@
 }
 
 .movable {
+  background: #fff;
   cursor: grab;
 }
 

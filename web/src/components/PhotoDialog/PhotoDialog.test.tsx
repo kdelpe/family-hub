@@ -109,7 +109,7 @@ describe('PhotoDialog', () => {
     await vi.waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/media/m1/url?variant=display', expect.anything()))
   })
 
-  it('keeps the photo covering the circle, however far it’s dragged', async () => {
+  it('moves the photo any way at the smallest zoom, until its centre reaches the circle’s edge', async () => {
     renderButton(maya, saving)
     pick()
     const stage = (await dialog().findByRole('img', { name: 'Your new photo' })).parentElement!
@@ -119,8 +119,8 @@ describe('PhotoDialog', () => {
     fireEvent.pointerUp(stage, { pointerId: 1 })
     fireEvent.click(dialog().getByRole('button', { name: 'Use this photo' }))
 
-    // 1000 × 500 at zoom 1: half a circle's width of room each way across, none up and down.
-    await vi.waitFor(() => expect(squarePhoto).toHaveBeenCalledWith(expect.any(File), { zoom: 1, x: 0.5, y: 0 }))
+    // 1000 × 500 at zoom 1: two circles wide and one high, so a circle's width of room across, half of one up and down.
+    await vi.waitFor(() => expect(squarePhoto).toHaveBeenCalledWith(expect.any(File), { zoom: 1, x: 1, y: 0.5 }))
   })
 
   it('keeps the dialog open with the reason when the bucket refuses the upload', async () => {

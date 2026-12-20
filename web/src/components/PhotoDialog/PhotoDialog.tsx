@@ -129,14 +129,15 @@ export function PhotoDialog({
     )
   }
 
-  // The photo always covers the circle: it can move only as far as its edges allow at this zoom.
+  // Moves any way at any zoom (owner, 2026-12-19), until its centre reaches the circle's edge; what it leaves
+  // uncovered is saved white.
   const placed = (next: Placement): Placement => {
     if (!picked) {
       return next
     }
     const zoom = Math.min(maxZoom, Math.max(1, next.zoom))
     const short = Math.min(picked.width, picked.height)
-    const room = (side: number) => ((side * zoom) / short - 1) / 2
+    const room = (side: number) => (side * zoom) / short / 2
     const limit = (v: number, r: number) => Math.min(r, Math.max(-r, v))
     return { zoom, x: limit(next.x, room(picked.width)), y: limit(next.y, room(picked.height)) }
   }
