@@ -106,9 +106,10 @@ export function SuggestRelative() {
       <title>Suggest a relative — Pluviose Family Hub</title>
       <h1 className={styles.title}>Suggest a relative</h1>
       {person && !other.isLoading ? (
-        // A relink starts over, so nothing typed for the old person is sent as the new one. Someone who didn't load
+        // A relink, or a suggestion for someone else, starts over, so nothing typed for one is sent as another. Someone
+        // who didn't load
         // leaves "of" as you.
-        <SuggestSteps key={person.id} personId={person.id} relativeName={fullName(other.data ?? person)} />
+        <SuggestSteps key={`${person.id}:${of ?? ''}`} personId={person.id} relativeName={fullName(other.data ?? person)} />
       ) : !personSettled || other.isLoading ? (
         <p className={styles.card}>Loading…</p>
       ) : (

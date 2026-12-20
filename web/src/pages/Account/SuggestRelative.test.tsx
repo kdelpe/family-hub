@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { Link, MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { authKeys } from '../../api/auth'
@@ -27,6 +27,7 @@ function renderPage(answers: Record<string, Answer> = {}, profile: typeof maya |
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[at]}>
+        <Link to="/suggest">Plain suggest</Link>
         <SuggestRelative />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -42,6 +43,21 @@ const body = (fetch: ReturnType<typeof renderPage>['fetch']) =>
 afterEach(() => vi.unstubAllGlobals())
 
 describe('SuggestRelative', () => {
+  it('starts afresh, “of” you, when opened again without a profile', async () => {
+    renderPage({ 'GET /api/persons/fritz': { status: 200, body: { ...maya, id: 'fritz', first_name: 'Fritz' } } }, maya, '/suggest?of=fritz')
+    await screen.findByLabelText('First Name')
+    type('First Name', 'Darline')
+
+    fireEvent.click(screen.getByRole('link', { name: 'Plain suggest' }))
+
+    expect(await screen.findByLabelText('First Name')).toHaveValue('')
+    type('First Name', 'Darline')
+    type('Last Name', 'Monestime')
+    next()
+    next()
+    expect(screen.getByLabelText('of (their relative’s name)')).toHaveValue('Maya Pluviose')
+  })
+
   it.each([
     { name: 'their name, from their profile', answer: { status: 200, body: { ...maya, id: 'fritz', first_name: 'Fritz' } }, want: 'Fritz Pluviose' },
     { name: 'yours, when they didn’t load', answer: { status: 503 }, want: 'Maya Pluviose' },
