@@ -267,7 +267,7 @@ function ContactForm({ owner, contact: shown, onDone }: { owner: ContactOwner; c
       ) : (
         <div className={styles.field}>
           <label htmlFor={`${id}-value`} className={styles.label}>
-            {contact ? typeName(contact) : type.platform === 'other' ? 'Handle or link' : type.kind === 'social' ? `${type.name} handle or link` : type.name}
+            {contact ? typeName(contact) : type.platform === 'other' ? 'Handle or Link' : type.kind === 'social' ? `${type.name} Handle or Link` : type.name}
           </label>
           <input
             id={`${id}-value`}

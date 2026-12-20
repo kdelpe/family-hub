@@ -263,11 +263,11 @@ describe('MyProfile', () => {
     fireEvent.click(await screen.findByRole('button', { name: '+ Add a phone, email, address or social account' }))
     const form = within(screen.getByRole('form', { name: 'Add a contact' }))
     fireEvent.click(form.getByRole('button', { name: 'Facebook' }))
-    fireEvent.change(form.getByLabelText('Facebook handle or link'), { target: { value: 'maya.p' } })
+    fireEvent.change(form.getByLabelText('Facebook Handle or Link'), { target: { value: 'maya.p' } })
     fireEvent.click(form.getByRole('button', { name: 'Save and add another' }))
 
     expect(await form.findByRole('status')).toHaveTextContent('Added Facebook.')
-    expect(form.getByLabelText('Facebook handle or link')).toHaveValue('')
+    expect(form.getByLabelText('Facebook Handle or Link')).toHaveValue('')
     expect(form.getByRole('button', { name: 'Facebook' })).toHaveAttribute('aria-pressed', 'true')
     fireEvent.click(form.getByRole('button', { name: 'Done' }))
     expect(screen.queryByRole('form', { name: 'Add a contact' })).not.toBeInTheDocument()
