@@ -9,7 +9,7 @@ import { type Person, personKeys } from '../../api/persons'
 import { errorMessage } from '../../lib/errorMessage'
 import { initials } from '../../lib/names'
 import { refreshPersonViews } from '../../lib/personViews'
-import { type Placement, squarePhoto } from '../../lib/squarePhoto'
+import { photoSize, type Placement, squarePhoto } from '../../lib/squarePhoto'
 import { Picture } from '../Picture/Picture'
 import { useToast } from '../Toaster/Toaster'
 import styles from './PhotoDialog.module.css'
@@ -20,8 +20,21 @@ const maxZoom = 3
 type Picked = { file: File; url: string; width: number; height: number }
 
 // The photo's own flow in a dialog (owner, 2026-12-19): choose, drag and zoom it in the circle, then Use this photo;
-// Remove photo lives here too. The page behind never changes. mine words it for the person's own profile.
-export function PhotoDialog({ person, mine, open, onClose }: { person: Person; mine: boolean; open: boolean; onClose: () => void }) {
+// Remove photo lives here too. The page behind never changes. mine words it for the person's own profile; onSaved
+// hears the new picture, for a page holding a person that won't be read again (an open sheet).
+export function PhotoDialog({
+  person,
+  mine,
+  open,
+  onClose,
+  onSaved,
+}: {
+  person: Person
+  mine: boolean
+  open: boolean
+  onClose: () => void
+  onSaved?: (avatar: string | null) => void
+}) {
   const queryClient = useQueryClient()
   const toast = useToast()
   const input = useRef<HTMLInputElement>(null)
@@ -30,9 +43,17 @@ export function PhotoDialog({ person, mine, open, onClose }: { person: Person; m
   const [problem, setProblem] = useState('')
   const [asking, setAsking] = useState(false)
   const drag = useRef<{ id: number; x: number; y: number; from: Placement } | null>(null)
+  // Only the latest pick counts: an older photo that takes longer to open mustn't replace it.
+  const picks = useRef(0)
+  // A save can outlive the dialog (the page may be left meanwhile), so its failure then goes to a toast.
+  const shown = useRef(open)
+  useEffect(() => {
+    shown.current = open
+  }, [open])
   useEffect(() => () => void (picked && URL.revokeObjectURL(picked.url)), [picked])
 
   const show = (avatar: string | null) => {
+    onSaved?.(avatar)
     queryClient.setQueryData<Person>(personKeys.one(person.id), (old) => old && { ...old, avatar_media_id: avatar })
     refreshPersonViews(queryClient)
   }
@@ -59,7 +80,12 @@ export function PhotoDialog({ person, mine, open, onClose }: { person: Person; m
     onError: (error, vars, since) => {
       if (sameSession(since)) {
         onSessionEnded(queryClient)(error, vars, since)
-        setProblem(`The photo wasn’t saved. ${errorMessage(error)}`)
+        const text = `The photo wasn’t saved. ${errorMessage(error)}`
+        if (shown.current) {
+          setProblem(text)
+        } else {
+          toast({ text })
+        }
       }
     },
   })
@@ -91,17 +117,16 @@ export function PhotoDialog({ person, mine, open, onClose }: { person: Person; m
     }
     setProblem('')
     setAsking(false)
-    const url = URL.createObjectURL(file)
-    const img = new Image()
-    img.onload = () => {
-      setPlace({ zoom: 1, x: 0, y: 0 })
-      setPicked({ file, url, width: img.naturalWidth, height: img.naturalHeight })
-    }
-    img.onerror = () => {
-      URL.revokeObjectURL(url)
-      setProblem('That photo couldn’t be opened. Try a JPEG or PNG.')
-    }
-    img.src = url
+    const pick = ++picks.current
+    photoSize(file).then(
+      (size) => {
+        if (pick === picks.current) {
+          setPlace({ zoom: 1, x: 0, y: 0 })
+          setPicked({ file, url: URL.createObjectURL(file), ...size })
+        }
+      },
+      () => pick === picks.current && setProblem('That photo couldn’t be opened. Try a JPEG or PNG.'),
+    )
   }
 
   // The photo always covers the circle: it can move only as far as its edges allow at this zoom.

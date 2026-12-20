@@ -22,3 +22,11 @@ export async function squarePhoto(file: Blob, place: Placement = { zoom: 1, x: 0
     bitmap.close()
   }
 }
+
+// A photo's size as it'll be drawn: turned upright, so the crop circle and the saved square agree.
+export async function photoSize(file: Blob): Promise<{ width: number; height: number }> {
+  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
+  const size = { width: bitmap.width, height: bitmap.height }
+  bitmap.close()
+  return size
+}

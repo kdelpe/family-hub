@@ -7,7 +7,7 @@ import { onSessionEnded, sameSession, sessionGeneration } from '../../api/auth'
 import type { DatePrecision } from '../../api/events'
 import { type Person, type PersonChanges, personKeys, updatePerson } from '../../api/persons'
 import { type DateDraft, dateDraft, dateHint, dateOf, precisions } from '../../components/DateWithPrecision/dateDraft'
-import { PhotoPicker } from '../../components/PhotoPicker/PhotoPicker'
+import { PhotoButton } from '../../components/PhotoDialog/PhotoButton'
 import { months } from '../../lib/dates'
 import { refusedMessage } from '../../lib/errorMessage'
 import { useMotionPaused, useReducedMotion } from '../../lib/motion'
@@ -207,7 +207,7 @@ export function EditDetails({ person: shown, onClose }: { person: Person; onClos
               </div>
 
               <Part title="Photo">
-                <PhotoPicker person={person} mine={false} circle={styles.photo} />
+                <PhotoButton person={person} mine={false} circle={styles.photo} />
               </Part>
 
               {/* Held still while saving: the sheet closes on success, so anything typed meanwhile would be lost. */}
