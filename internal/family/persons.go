@@ -20,7 +20,8 @@ import (
 const (
 	maxNameLength  = 100
 	maxPlaceLength = 200
-	maxBioLength   = 5000
+	// A headline under the name (owner, 2026-12-20), not a life story.
+	maxBioLength   = 150
 	maxQueryLength = 100
 
 	searchResults = 20
@@ -239,9 +240,18 @@ func (s *Service) UpdatePerson(ctx context.Context, viewer Viewer, id uuid.UUID,
 		if err != nil {
 			return fmt.Errorf("lock person: %w", err)
 		}
-		f, err := normalize(patch.apply(fromRow(row)))
+		in := patch.apply(fromRow(row))
+		// A bio saved before the 150-character cap stays as it is, and mustn't block changing anything else.
+		kept := in.Bio
+		if !patch.Bio.Set {
+			in.Bio = nil
+		}
+		f, err := normalize(in)
 		if err != nil {
 			return err
+		}
+		if !patch.Bio.Set {
+			f.Bio = kept
 		}
 		err = q.UpdatePerson(ctx, gen.UpdatePersonParams{
 			ID: id, FirstName: f.FirstName, MiddleName: f.MiddleName, LastName: f.LastName, Nickname: f.Nickname,
