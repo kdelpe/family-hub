@@ -558,14 +558,16 @@ describe('MyProfile', () => {
     await waitFor(() => expect(sent(fetch, 'PATCH', '/api/persons/maya')?.body).toBe(JSON.stringify({ last_name: 'Jean' })))
   })
 
-  it('opens the photo dialog and the file chooser from the camera, leaving the card as it is', () => {
+  it('opens the photo dialog from the camera, and the file chooser only from Choose a photo', () => {
     const pick = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {})
     renderPage()
 
     fireEvent.click(screen.getByRole('button', { name: 'Change your photo' }))
 
-    expect(pick).toHaveBeenCalledOnce()
     expect(screen.getByRole('dialog', { name: 'Your photo' })).toBeInTheDocument()
+    expect(pick).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Choose a photo' }))
+    expect(pick).toHaveBeenCalledOnce()
     expect(screen.queryByRole('form', { name: 'Your details' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()

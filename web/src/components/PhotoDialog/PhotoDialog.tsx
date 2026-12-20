@@ -32,13 +32,6 @@ export function PhotoDialog({ person, mine, open, onClose }: { person: Person; m
   const drag = useRef<{ id: number; x: number; y: number; from: Placement } | null>(null)
   useEffect(() => () => void (picked && URL.revokeObjectURL(picked.url)), [picked])
 
-  // Straight to the file chooser, still inside the click that opened the dialog.
-  useEffect(() => {
-    if (open) {
-      input.current?.click()
-    }
-  }, [open])
-
   const show = (avatar: string | null) => {
     queryClient.setQueryData<Person>(personKeys.one(person.id), (old) => old && { ...old, avatar_media_id: avatar })
     refreshPersonViews(queryClient)
@@ -158,8 +151,6 @@ export function PhotoDialog({ person, mine, open, onClose }: { person: Person; m
               asChild
               forceMount
               aria-describedby={undefined}
-              // The file chooser takes focus first; the dialog keeps it after.
-              onOpenAutoFocus={(e) => e.preventDefault()}
             >
               <m.div
                 className={styles.dialog}
