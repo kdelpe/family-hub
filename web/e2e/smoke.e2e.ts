@@ -11,7 +11,8 @@ test('an admin signs in, adds a relative, and finds them on the tree', async ({ 
   await expect(page.getByRole('heading', { level: 1, name: /Maya$/ })).toBeVisible()
 
   await page.goto(`/people/${nadege}`)
-  await page.getByRole('button', { name: 'Add a child' }).click()
+  await page.getByRole('button', { name: 'Add a relative' }).click()
+  await page.getByRole('button', { name: 'A child' }).click()
   const sheet = page.getByRole('dialog')
   await sheet.getByRole('searchbox', { name: 'Name' }).fill('Paolo Smoketest')
   await sheet.getByRole('button', { name: /^Add someone new/ }).click()
@@ -23,6 +24,7 @@ test('an admin signs in, adds a relative, and finds them on the tree', async ({ 
   await sheet.getByRole('button', { name: 'Add Paolo' }).click()
   await expect(page.getByText('Paolo added as Nadège’s child.')).toBeVisible()
 
-  await page.getByRole('link', { name: 'Center the tree on Nadège' }).click()
+  // Back to the tree, centred on the person whose profile this was.
+  await page.getByRole('link', { name: '← Back to the family tree' }).click()
   await expect(page.getByRole('button', { name: /^Paolo Smoketest/ })).toBeVisible()
 })
