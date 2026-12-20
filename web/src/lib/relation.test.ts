@@ -151,6 +151,16 @@ describe('relationsTo, from the other side', () => {
   })
 
   it.each([
+    { name: 'husband', viewer: 'maya', id: 'pierre', want: 'Husband' },
+    { name: 'stepmother', viewer: 'maya', id: 'guerline', want: 'Stepmother' },
+    { name: 'mother-in-law', viewer: 'maya', id: 'yvette', want: 'Mother-in-law' },
+  ])('says $name, not former, for a couple parted by a death', ({ viewer, id, want }) => {
+    const widowed: Tree = { ...tree, persons: tree.persons.map((p) => (p.id === 'pierre' || p.id === 'jeanrobert' ? { ...p, is_deceased: true } : p)) }
+
+    expect(relationsTo(widowed, viewer).get(id)).toBe(want)
+  })
+
+  it.each([
     { name: 'a great-aunt or great-uncle', viewer: 'v', id: 'x', want: 'Great-aunt or great-uncle' },
     { name: 'an in-law', viewer: 'p', id: 'y', want: 'Aunt-in-law or uncle-in-law' },
   ])('words $name of unknown gender in full', ({ viewer, id, want }) => {

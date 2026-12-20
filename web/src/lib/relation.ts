@@ -22,7 +22,6 @@ const cousinWord = (up: number, down: number) => {
   const gap = Math.abs(up - down)
   return `${ordinals[degree - 1] ?? ordinal(degree)}cousin${removals[gap] ?? ` ${gap} times removed`}`
 }
-const former = (ended: boolean, word: string) => (ended ? `former ${word}` : word)
 // "Cousin-in-law once removed": the suffix goes on the relation, before any removal.
 const inLaw = (word: string) =>
   word
@@ -34,6 +33,9 @@ const inLaw = (word: string) =>
 // someone the tree doesn't connect to the viewer has no entry.
 export function relationsTo(tree: Tree, viewerId: string, links: FamilyLinks = familyLinks(tree)): Map<string, string> {
   const gender = new Map(tree.persons.map((p) => [p.id, p.gender]))
+  const deceased = new Set(tree.persons.filter((p) => p.is_deceased).map((p) => p.id))
+  // "Former" only for a couple who split up: one parted by a death keeps its word (owner, 2026-12-19).
+  const former = (ended: boolean, a: string, b: string, word: string) => (ended && !deceased.has(a) && !deceased.has(b) ? `former ${word}` : word)
   const { parentsOf, fosterParentsOf, partnersOf } = links
 
   const ancestorCache = new Map<string, Map<string, number>>()
@@ -116,7 +118,7 @@ export function relationsTo(tree: Tree, viewerId: string, links: FamilyLinks = f
     parentsOf(child).has(person) || fosterParentsOf(child).has(person)
       ? undefined
       : [...parentsOf(child)]
-          .flatMap((p) => partnersOf(p))
+          .flatMap((p) => partnersOf(p).map((c) => ({ ...c, parent: p })))
           .filter((c) => c.id === person)
           .sort((x, y) => Number(x.ended) - Number(y.ended))[0]
 
@@ -149,7 +151,7 @@ export function relationsTo(tree: Tree, viewerId: string, links: FamilyLinks = f
 
     const couple = partnersOf(viewerId).find((c) => c.id === id)
     if (couple) {
-      return former(couple.ended, couple.married ? gendered(g, 'husband', 'wife', 'spouse') : 'partner')
+      return former(couple.ended, viewerId, id, couple.married ? gendered(g, 'husband', 'wife', 'spouse') : 'partner')
     }
 
     // A close blood tie wins; growing up together as foster family says more than distant cousinhood.
@@ -167,11 +169,11 @@ export function relationsTo(tree: Tree, viewerId: string, links: FamilyLinks = f
 
     const asStepParent = stepCouple(viewerId, id)
     if (asStepParent) {
-      return former(asStepParent.ended, gendered(g, 'stepfather', 'stepmother', 'step-parent'))
+      return former(asStepParent.ended, asStepParent.parent, id, gendered(g, 'stepfather', 'stepmother', 'step-parent'))
     }
     const asStepChild = stepCouple(id, viewerId)
     if (asStepChild) {
-      return former(asStepChild.ended, gendered(g, 'stepson', 'stepdaughter', 'stepchild'))
+      return former(asStepChild.ended, asStepChild.parent, viewerId, gendered(g, 'stepson', 'stepdaughter', 'stepchild'))
     }
     // A step-parent's child; sharing a parent would have made them a sibling above.
     const viaStepParent = viewerStepParents.find((c) => parentsOf(id).has(c.id))
@@ -187,9 +189,9 @@ export function relationsTo(tree: Tree, viewerId: string, links: FamilyLinks = f
         const w = k && kinWord(partner, id, k, g, true)
         if (k && w) {
           if (k.up === 1 && k.down >= 2) {
-            return former(ended, w)
+            return former(ended, viewerId, partner, w)
           }
-          return former(ended, k.up === 0 ? `step-${w}` : inLaw(w))
+          return former(ended, viewerId, partner, k.up === 0 ? `step-${w}` : inLaw(w))
         }
       }
       // Your relatives' partners: your aunt's husband is your uncle; your grandmother's, a step-grandfather.
@@ -198,9 +200,9 @@ export function relationsTo(tree: Tree, viewerId: string, links: FamilyLinks = f
         const w = k && kinWord(viewerId, partner, k, g, true)
         if (k && w) {
           if (k.down === 1 && k.up >= 2) {
-            return former(ended, w)
+            return former(ended, id, partner, w)
           }
-          return former(ended, k.down === 0 ? `step-${w}` : inLaw(w))
+          return former(ended, id, partner, k.down === 0 ? `step-${w}` : inLaw(w))
         }
       }
     }
