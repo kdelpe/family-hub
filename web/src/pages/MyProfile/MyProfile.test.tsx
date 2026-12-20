@@ -239,13 +239,13 @@ describe('MyProfile', () => {
     fireEvent.click(await screen.findByRole('button', { name: '+ Add a phone, email, address or social account' }))
     const form = within(screen.getByRole('form', { name: 'Add a contact' }))
     fireEvent.click(form.getByRole('button', { name: 'Address' }))
-    fireEvent.change(form.getByLabelText('Street address'), { target: { value: '88 Linden St' } })
+    fireEvent.change(form.getByLabelText('Street Address'), { target: { value: '88 Linden St' } })
     fireEvent.click(form.getByRole('button', { name: 'Save' }))
     expect(form.getByRole('alert')).toHaveTextContent('Enter the street and the city.')
 
     fireEvent.change(form.getByLabelText('City'), { target: { value: 'Montreal' } })
-    fireEvent.change(form.getByLabelText(/State, province or region/), { target: { value: 'Quebec' } })
-    fireEvent.change(form.getByLabelText(/ZIP or postal code/), { target: { value: 'H2X 1Y4' } })
+    fireEvent.change(form.getByLabelText(/State, Province or Region/), { target: { value: 'Quebec' } })
+    fireEvent.change(form.getByLabelText(/ZIP or Postal Code/), { target: { value: 'H2X 1Y4' } })
     fireEvent.change(form.getByLabelText('Country'), { target: { value: 'Canada' } })
     fireEvent.click(form.getByRole('button', { name: 'Save' }))
 

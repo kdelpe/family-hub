@@ -404,14 +404,14 @@ function AddressFields({
   const choices = address.country && !countries.includes(address.country) ? [address.country, ...countries] : countries
   return (
     <>
-      {box('street', 'Street address', 'address-line1', 'yes', `${id}-value`)}
-      {box('apt', 'Apt, suite, unit', 'address-line2', 'marked')}
+      {box('street', 'Street Address', 'address-line1', 'yes', `${id}-value`)}
+      {box('apt', 'Apt, Suite, Unit', 'address-line2', 'marked')}
       <div className={styles.nameFields}>
         {box('city', 'City', 'address-level2')}
-        {box('region', 'State, province or region', 'address-level1', 'quiet')}
+        {box('region', 'State, Province or Region', 'address-level1', 'quiet')}
       </div>
       <div className={styles.nameFields}>
-        {box('postal', 'ZIP or postal code', 'postal-code', 'quiet')}
+        {box('postal', 'ZIP or Postal Code', 'postal-code', 'quiet')}
         <div className={styles.field}>
           <label htmlFor={`${id}-country`} className={styles.label}>
             Country
