@@ -1281,8 +1281,29 @@ function Person({
 }) {
   const classes = [styles.card, isFocus && styles.focusCard, former && styles.former, lifted && styles.lifted, dim && styles.dim].filter(Boolean).join(' ')
   const peekSide = [peekLeft ? styles.peekLeft : styles.peekRight, peekStep === 'tight' && styles.peekTight, peekStep === 'inner' && styles.peekInner, peekStep === 'gap' && styles.peekGap].filter(Boolean).join(' ')
+  const wrapper = useRef<HTMLDivElement>(null)
+  // Out of a box, its label can make it wider than its padding, so the step is measured: to the box's edge, then
+  // half the gap to the next card or box.
+  useLayoutEffect(() => {
+    const el = wrapper.current
+    const peeks = el ? [...el.querySelectorAll<HTMLElement>(':scope > [data-peek], :scope > [data-peek-line]')] : []
+    const frame = el?.parentElement?.closest<HTMLElement>('[data-unit]')
+    const next = (peekLeft ? frame?.previousElementSibling : frame?.nextElementSibling) as HTMLElement | null | undefined
+    if (!el || !frame || !next || peekStep !== 'gap' || !el.offsetWidth) {
+      peeks.forEach((p) => p.style.removeProperty('--peek-step'))
+      return
+    }
+    const me = el.getBoundingClientRect()
+    const box = frame.getBoundingClientRect()
+    const them = next.getBoundingClientRect()
+    const scale = me.width / el.offsetWidth
+    const toBox = peekLeft ? me.left - box.left : box.right - me.right
+    const gap = peekLeft ? box.left - them.right : them.left - box.right
+    peeks.forEach((p) => p.style.setProperty('--peek-step', `${Math.round((toBox + gap / 2) / scale)}px`))
+  }, [peek, peekStep, peekLeft])
   return (
     <div
+      ref={wrapper}
       data-person={person.id}
       className={styles.person}
       onPointerEnter={(event) => event.pointerType === 'mouse' && onHover(true)}
@@ -1313,7 +1334,7 @@ function Person({
         )}
       </div>
       {/* Out by the card's outer side, like a line from a shared frame, then down to the children. */}
-      {peek && <span aria-hidden="true" className={`${styles.peekLine} ${peekSide}`} />}
+      {peek && <span aria-hidden="true" data-peek-line className={`${styles.peekLine} ${peekSide}`} />}
       {peek && (
         <div aria-hidden="true" data-peek className={`${styles.peek} ${peekSide}`}>
           {peek.map(({ person: kid, sub: kidSub }) => (

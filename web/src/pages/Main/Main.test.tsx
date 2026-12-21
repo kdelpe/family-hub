@@ -396,6 +396,29 @@ describe('Main', () => {
     expect(soft).toEqual(['kids:0', 'kids:1', 'sib:fritz', 'sib:maya', 'sib:sabine'])
   })
 
+  it('steps a boxed sister’s peek past her box’s edge, however wide its label makes it', () => {
+    // Sabine's box is 50px wider than her card on the right; Tess's box starts 40px further on.
+    const data = {
+      persons: [...tree.persons, person('olga', 'Olga', 'female'), person('tess', 'Tess', 'female'), person('sam', 'Sam', 'male')],
+      relationships: [...tree.relationships, parent('jr', 'tess'), parent('olga', 'tess'), parent('sabine', 'sam')],
+    }
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.matches('[data-person]') ? 150 : 0
+    })
+    const holds = (el: Element, id: string) => el.matches('[data-unit]') && !!el.querySelector(`[data-person="${id}"]`)
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const [left, right] = this.matches('[data-person="sabine"]') ? [0, 150] : holds(this, 'sabine') ? [-10, 200] : holds(this, 'tess') ? [240, 400] : [0, 0]
+      return { left, right, width: right - left, top: 0, bottom: 0, height: 0, x: left, y: 0, toJSON: () => ({}) } as DOMRect
+    })
+    renderTree('maya', { data })
+    const sabine = document.querySelector<HTMLElement>('[data-person="sabine"]')!
+
+    fireEvent.focus(within(sabine).getByRole('button'))
+
+    expect(sabine.querySelector<HTMLElement>('[data-peek]')!.style.getPropertyValue('--peek-step')).toBe('70px')
+    expect(sabine.querySelector<HTMLElement>('[data-peek-line]')!.style.getPropertyValue('--peek-step')).toBe('70px')
+  })
+
   it('peeks a brother’s children in the order his own view shows them', () => {
     // Ana has a child, so in Fritz's view she sits at the outer end, before Jonas though stored after him.
     const data = {
