@@ -29,7 +29,7 @@ export function Requests() {
     <main className={styles.page}>
       <title>Requests — Pluviose Family Hub</title>
       <h1 className={styles.title}>Requests</h1>
-      <p className={styles.sub}>Family asking for your phone number, WhatsApp or address. They only see it if you say yes.</p>
+      <p className={styles.sub}>Family asking for your phone number or WhatsApp. They only see it if you say yes.</p>
       {personId ? (
         // Keyed by person: answers given for one person never stay for another after a relink.
         <RequestTabs key={personId} personId={personId} />

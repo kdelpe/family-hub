@@ -345,13 +345,13 @@ describe('PersonProfile', () => {
         row('c1', 'social', '@nadege.p', 'instagram'),
         row('c2', 'email', 'nadege.p@example.com'),
         row('c3', 'phone', '(555) 010-4121'),
-        { kind: 'address', requestable: true, my_request_status: 'none' },
+        { kind: 'whatsapp', requestable: true, my_request_status: 'none' },
       ],
     })
 
     const card = await contactDetails()
     await card.findByText('(555) 010-4121')
-    const values = ['(555) 010-4121', 'nadege.p@example.com', '@nadege.p', 'Address'].map((text) => card.getByText(text))
+    const values = ['(555) 010-4121', 'nadege.p@example.com', '@nadege.p', 'WhatsApp'].map((text) => card.getByText(text))
     values.slice(1).forEach((value, i) => expect(values[i]!.compareDocumentPosition(value) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy())
   })
 

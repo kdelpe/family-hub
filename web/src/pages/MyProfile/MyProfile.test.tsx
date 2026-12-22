@@ -153,7 +153,7 @@ describe('MyProfile', () => {
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
     const contacts = within(await screen.findByRole('region', { name: 'Contact info' }))
     expect(await contacts.findByRole('button', { name: 'Add a contact' })).toHaveTextContent('+ Add')
-    expect(contacts.getByText('Nothing is shared until you turn it on.')).toBeInTheDocument()
+    expect(contacts.getByText('Nothing is shared until you turn it on, and your address never is.')).toBeInTheDocument()
     const switches = contacts.getAllByRole('switch')
     expect(switches.map((s) => s.textContent)).toEqual([
       'Only me',
@@ -234,6 +234,19 @@ describe('MyProfile', () => {
     expect(sent(fetch, 'PATCH', `/api/me/contacts/${id}`)?.body).toBe(JSON.stringify({ visibility: want }))
   })
 
+  it('keeps an address “Only me”: its switch can’t be turned on', async () => {
+    const home = method({ id: 'c4', kind: 'address', label: 'Home', value: '88 Linden St' })
+    const { fetch } = renderPage({ 'GET /api/me/contacts': { status: 200, body: { person_id: 'maya', contacts: [...contacts, home] } } })
+
+    const toggle = await screen.findByRole('switch', { name: 'Home' })
+    fireEvent.click(toggle)
+
+    expect(toggle).toHaveAttribute('aria-disabled', 'true')
+    expect(toggle).toHaveAttribute('aria-checked', 'false')
+    expect(toggle).toHaveTextContent('Only me')
+    expect(sent(fetch, 'PATCH', '/api/me/contacts/c4')).toBeUndefined()
+  })
+
   it('adds a contact as “Only me”, without a label typed for another type, and says what the server refused', async () => {
     const { fetch } = renderPage({
       'POST /api/me/contacts': {
@@ -272,6 +285,7 @@ describe('MyProfile', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Add a contact' }))
     const form = within(screen.getByRole('form', { name: 'Add a contact' }))
     fireEvent.click(form.getByRole('button', { name: 'Address' }))
+    expect(form.getByRole('group', { name: 'Address (optional)' })).toBeInTheDocument()
     fireEvent.change(form.getByLabelText('Street Address'), { target: { value: '88 Linden St' } })
     fireEvent.click(form.getByRole('button', { name: 'Save' }))
     expect(form.getByRole('alert')).toHaveTextContent('Enter the street and the city.')

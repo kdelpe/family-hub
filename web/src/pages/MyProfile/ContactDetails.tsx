@@ -274,7 +274,7 @@ function ContactForm({ owner, contact: shown, onDone }: { owner: ContactOwner; c
         </div>
       )}
       {inParts ? (
-        <AddressFields id={id} address={address} busy={busy} onChange={setPart} />
+        <AddressFields id={id} address={address} adding={!contact} busy={busy} onChange={setPart} />
       ) : isAddress ? (
         <div className={styles.field}>
           <label htmlFor={`${id}-value`} className={styles.label}>
@@ -401,11 +401,13 @@ function ContactForm({ owner, contact: shown, onDone }: { owner: ContactOwner; c
 function AddressFields({
   id,
   address,
+  adding,
   busy,
   onChange,
 }: {
   id: string
   address: Address
+  adding: boolean
   busy: boolean
   onChange: (part: keyof Address, to: string) => void
 }) {
@@ -426,8 +428,14 @@ function AddressFields({
       />
     </div>
   )
+  // Optional as a whole, being private (owner, 2026-12-21); one started still needs its street and city.
   return (
-    <>
+    <fieldset className={styles.addressFields}>
+      {adding && (
+        <legend className={styles.label}>
+          Address <span className={styles.optional}>(optional)</span>
+        </legend>
+      )}
       {box('street', 'Street Address', 'address-line1', 'yes', `${id}-value`)}
       {box('apt', 'Apt, Suite, Unit', 'address-line2', 'marked')}
       <div className={styles.nameFields}>
@@ -456,7 +464,7 @@ function AddressFields({
           </select>
         </div>
       </div>
-    </>
+    </fieldset>
   )
 }
 

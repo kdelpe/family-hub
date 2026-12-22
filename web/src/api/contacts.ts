@@ -4,7 +4,8 @@ import { authKeys } from './auth'
 import { api, ApiError } from './client'
 import type { TreePerson } from './tree'
 
-export type RequestKind = 'phone' | 'whatsapp' | 'address'
+// What family can ask for; never an address, which stays its owner's (owner, 2026-12-21).
+export type RequestKind = 'phone' | 'whatsapp'
 
 export type ContactMethod = {
   id: string
@@ -25,13 +26,13 @@ export type Contact = ContactMethod | Requestable
 
 export const isRequestable = (c: Contact): c is Requestable => 'requestable' in c
 
-export const requestKinds: RequestKind[] = ['phone', 'whatsapp', 'address']
+export const requestKinds: RequestKind[] = ['phone', 'whatsapp']
 
-export const kindWords: Record<RequestKind, string> = { phone: 'Phone number', whatsapp: 'WhatsApp', address: 'Address' }
+export const kindWords: Record<RequestKind, string> = { phone: 'Phone number', whatsapp: 'WhatsApp' }
 
-// Which kind of request a phone, WhatsApp or address row answers; null for anything else.
+// Which kind of request a phone or WhatsApp row answers; null for anything else.
 export const kindOf = (c: ContactMethod): RequestKind | null =>
-  c.platform === 'whatsapp' ? 'whatsapp' : c.kind === 'phone' || c.kind === 'address' ? c.kind : null
+  c.platform === 'whatsapp' ? 'whatsapp' : c.kind === 'phone' ? c.kind : null
 
 export const contactKeys = {
   of: (personId: string) => ['contacts', personId] as const,
@@ -85,7 +86,8 @@ export const askFor = (personId: string, kind: RequestKind) =>
 // Someone asking for one of my details: waiting for my answer, or answered.
 export type ContactRequest = {
   id: string
-  kind: RequestKind
+  // 'address' only on answered ones, from before addresses stopped being asked for.
+  kind: RequestKind | 'address'
   status: 'pending' | 'shared' | 'declined' | 'revoked'
   created_at: string
   decided_at: string | null
