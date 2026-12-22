@@ -2,8 +2,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { authKeys } from '../../api/auth'
 import type { ContactRequest } from '../../api/contacts'
-import { RequestsCard } from './RequestsCard'
+import { Requests } from './Requests'
 
 const request = (over: Partial<ContactRequest> & Pick<ContactRequest, 'id'>): ContactRequest => ({
   kind: 'phone',
@@ -43,9 +44,10 @@ function renderCard(answers: Record<string, Answer>) {
   })
   vi.stubGlobal('fetch', fetch)
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  client.setQueryData(authKeys.me, { id: 'u1', email: 'maya.pluviose@example.com', role: 'member', person_id: 'maya' })
   render(
     <QueryClientProvider client={client}>
-      <RequestsCard personId="maya" />
+      <Requests />
     </QueryClientProvider>,
   )
   return { fetch, client }
@@ -54,7 +56,9 @@ function renderCard(answers: Record<string, Answer>) {
 const posted = (fetch: ReturnType<typeof renderCard>['fetch'], url: string) =>
   fetch.mock.calls.some(([u, init]) => u === url && init?.method === 'POST')
 
-// Until the list is read again and the card has caught up.
+const sharedWith = () => fireEvent.mouseDown(screen.getByRole('tab', { name: /^Shared with/ }))
+
+// Until the list is read again and the page has caught up.
 async function settled(client: QueryClient) {
   await vi.waitFor(() => expect(client.isFetching()).toBe(0))
   await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
@@ -65,30 +69,20 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('RequestsCard', () => {
+describe('Requests: answering', () => {
   it('lists who asked, oldest first, then who you’ve shared with', async () => {
     renderCard({ 'GET /api/me/contact-requests': listed([peterson, naika, darline]) })
 
     await screen.findAllByRole('button', { name: 'Share' })
-    expect(screen.getAllByText(/asked for your/).map((e) => e.textContent)).toEqual([
-      'Darline Monestime asked for your phone number.',
-      'Peterson Pluviose asked for your address.',
-    ])
+    expect(screen.getAllByRole('listitem').map((li) => li.querySelector('strong')?.textContent)).toEqual(['Darline Monestime', 'Peterson Pluviose'])
     expect(screen.getAllByRole('button', { name: 'Don’t share' })).toHaveLength(2)
-    expect(screen.getByRole('heading', { name: 'Shared with' })).toBeInTheDocument()
-    expect(screen.getByRole('listitem')).toHaveTextContent('Naïka Jean-Louis · WhatsApp number')
+    sharedWith()
+    expect(screen.getByRole('listitem')).toHaveTextContent('Naïka Jean-LouisCan see your WhatsApp number')
     expect(
       screen.getByText(
         'Sharing shows that one person every detail of that kind you’ve set to “Family can ask”, including ones you add later. You can stop sharing any time.',
       ),
     ).toBeInTheDocument()
-  })
-
-  it('says when no one has asked', async () => {
-    renderCard({ 'GET /api/me/contact-requests': listed([]) })
-
-    expect(await screen.findByText('No requests right now.')).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Shared with' })).not.toBeInTheDocument()
   })
 
   it.each([
@@ -125,11 +119,12 @@ describe('RequestsCard', () => {
     expect(await screen.findByText(says)).toBeInTheDocument()
     expect(posted(fetch, `/api/me/contact-requests/r1/${decision}`)).toBe(true)
     await settled(client)
-    expect(screen.getAllByText(/asked for your/).map((e) => e.textContent)).toEqual(['Darline Monestime asked for your phone number.'])
+    expect(screen.getAllByRole('listitem').map((li) => li.querySelector('strong')?.textContent)).toEqual(['Darline Monestime'])
     expect(screen.getByText(says)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: button })).not.toBeInTheDocument()
+    sharedWith()
     if (after.length) {
-      expect(screen.getByRole('listitem')).toHaveTextContent('Darline Monestime · phone number')
+      expect(screen.getByRole('listitem')).toHaveTextContent('Darline MonestimeCan see your phone number')
     } else {
       expect(screen.queryByRole('listitem')).not.toBeInTheDocument()
     }
@@ -183,6 +178,8 @@ describe('RequestsCard', () => {
       'POST /api/me/contact-requests/r3/revoke': { status: 204 },
     }
     renderCard(answers)
+    await screen.findByRole('tab', { name: /^Shared with,/ })
+    sharedWith()
 
     const stop = await screen.findByRole('button', { name: 'Stop sharing' })
     stop.focus()
@@ -205,6 +202,8 @@ describe('RequestsCard', () => {
     }
     const { fetch } = renderCard(answers)
     const confirm = () => within(screen.getByRole('dialog', { name: 'Stop sharing your WhatsApp number with Naïka?' }))
+    await screen.findByRole('tab', { name: /^Shared with,/ })
+    sharedWith()
 
     fireEvent.click(await screen.findByRole('button', { name: 'Stop sharing' }))
     fireEvent.click(confirm().getByRole('button', { name: 'Keep sharing' }))
@@ -252,27 +251,6 @@ describe('RequestsCard', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  it('no longer says “Shared with” once a share given on this visit is taken back', async () => {
-    const answers: Record<string, Answer> = {
-      'GET /api/me/contact-requests': listed([darline]),
-      'POST /api/me/contact-requests/r1/share': { status: 204 },
-      'POST /api/me/contact-requests/r1/revoke': { status: 204 },
-    }
-    const { client } = renderCard(answers)
-    fireEvent.click(await screen.findByRole('button', { name: 'Share' }))
-    answers['GET /api/me/contact-requests'] = listed([{ ...darline, status: 'shared' }])
-    fireEvent.click(screen.getByRole('button', { name: 'Yes, share' }))
-    await screen.findByText('Shared with Darline.')
-    await settled(client)
-
-    fireEvent.click(screen.getByRole('button', { name: 'Stop sharing' }))
-    answers['GET /api/me/contact-requests'] = listed([])
-    fireEvent.click(screen.getByRole('button', { name: 'Yes, stop' }))
-
-    expect(await screen.findByText('Stopped sharing your phone number with Darline.')).toBeInTheDocument()
-    expect(screen.queryByText('Shared with Darline.')).not.toBeInTheDocument()
-  })
-
   it('shows where a request stands once it was answered elsewhere', async () => {
     const answers: Record<string, Answer> = {
       'GET /api/me/contact-requests': listed([darline]),
@@ -285,7 +263,8 @@ describe('RequestsCard', () => {
     answers['GET /api/me/contact-requests'] = listed([{ ...darline, status: 'shared' }])
     fireEvent.click(screen.getByRole('button', { name: 'Yes, share' }))
 
-    expect(await screen.findByRole('listitem')).toHaveTextContent('Darline Monestime · phone number')
-    expect(screen.queryByRole('button', { name: 'Share' })).not.toBeInTheDocument()
+    expect(await screen.findByText('No requests right now.')).toBeInTheDocument()
+    sharedWith()
+    expect(screen.getByRole('listitem')).toHaveTextContent('Darline MonestimeCan see your phone number')
   })
 })

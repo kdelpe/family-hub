@@ -7,59 +7,49 @@ import { type ContactRequest, myRequestsQuery, NotYoursError, RelinkedError } fr
 import { treeQuery } from '../../api/tree'
 import { addedOn } from '../../lib/dates'
 import { errorMessage } from '../../lib/errorMessage'
-import { initials } from '../../lib/names'
 import { relationsTo } from '../../lib/relation'
 import { useSignedIn } from '../../lib/useSignedIn'
-import { type Answer, firstName, RequestRow, SharedLine, yourDetail } from '../MyProfile/RequestsCard'
+import { type Answer, AnsweredRow, type Asker, firstName, RequestRow, SharedRow, yourDetail } from './RequestRows'
 import styles from './Requests.module.css'
 
 type Tab = 'waiting' | 'answered' | 'shared'
 
-const answeredAs: Partial<Record<ContactRequest['status'], string>> = {
-  shared: '✓ Shared',
-  declined: 'Not shared',
-  revoked: 'Stopped sharing',
-}
-
-// design-notes §4.10: requests for your details, on their own page (owner's pick R1, 2026-11-21).
+// design-notes §4.8a: requests for your details, on their own page, in the Open house look (owner's pick B, 2026-12-21).
 export function Requests() {
   const { user } = useSignedIn()
   const personId = user?.person_id ?? null
   return (
     <main className={styles.page}>
       <title>Requests — Pluviose Family Hub</title>
-      <h1 className={styles.title}>Requests</h1>
-      <p className={styles.sub}>Family asking for your phone number or WhatsApp. They only see it if you say yes.</p>
+      <span aria-hidden="true" className={styles.watermark}>
+        Requests
+      </span>
+      <div className={styles.heading}>
+        <span className={styles.eyebrow}>Your details</span>
+        <h1 className={styles.title}>Requests</h1>
+      </div>
       {personId ? (
         // Keyed by person: answers given for one person never stay for another after a relink.
         <RequestTabs key={personId} personId={personId} />
       ) : (
-        <p className={styles.muted}>Your login isn’t linked to you in the tree yet, so nobody can ask for your details.</p>
+        <p className={styles.unlinked}>Your login isn’t linked to you in the tree yet, so nobody can ask for your details.</p>
       )}
     </main>
   )
-}
-
-// Their initials, from the name the request carries.
-const face = (name: string) => {
-  const [first = '', ...rest] = name.split(' ')
-  return initials({ first_name: first, last_name: rest.at(-1) ?? null })
 }
 
 function RequestTabs({ personId, now = new Date() }: { personId: string; now?: Date }) {
   const requests = useQuery(myRequestsQuery(personId))
   const tree = useQuery(treeQuery)
   const relations = useMemo(() => (tree.data ? relationsTo(tree.data, personId) : null), [tree.data, personId])
-  const meta = (r: ContactRequest) => {
-    const asked = `asked ${addedOn(r.created_at, now)}`
-    const relation = relations?.get(r.from.person_id)
-    return relation ? `${relation} · ${asked}` : asked[0]!.toUpperCase() + asked.slice(1)
-  }
+  const photos = useMemo(() => new Map(tree.data?.persons.map((p) => [p.id, p.avatar_media_id])), [tree.data])
+  const asker = (r: ContactRequest): Asker => ({ relation: relations?.get(r.from.person_id), mediaID: photos.get(r.from.person_id) })
+  const when = (r: ContactRequest) => addedOn(r.created_at, now)
   const [tab, setTab] = useState<Tab>('waiting')
   // Answered on this visit: each stays in Waiting, saying what happened, until the page is left.
   const [answered, setAnswered] = useState<{ request: ContactRequest; answer: Answer }[]>([])
   const [stopped, setStopped] = useState<ContactRequest | null>(null)
-  // The shared line it was on is gone, so keyboard focus lands on what happened.
+  // The shared row it was on is gone, so keyboard focus lands on what happened.
   const stoppedRef = useRef<HTMLSpanElement>(null)
   useEffect(() => {
     if (stopped) {
@@ -78,66 +68,67 @@ function RequestTabs({ personId, now = new Date() }: { personId: string; now?: D
   const shared = rows.filter((r) => r.status === 'shared')
   const count = rows.filter((r) => r.status === 'pending').length
 
-  const tabs: { id: Tab; label: string }[] = [
-    { id: 'waiting', label: 'Waiting' },
-    { id: 'answered', label: 'Answered' },
-    { id: 'shared', label: 'Shared with' },
+  const tabs: { id: Tab; label: string; count: number; aria?: string }[] = [
+    { id: 'waiting', label: 'Waiting', count, aria: `Waiting, ${count} ${count === 1 ? 'request' : 'requests'}` },
+    { id: 'answered', label: 'Answered', count: 0 },
+    { id: 'shared', label: 'Shared with', count: shared.length, aria: `Shared with, ${shared.length}` },
   ]
 
   let body
   // Rows kept from before a relink are someone else's: nothing shows, this visit's answers included, until it's settled.
   const notYours = requests.error instanceof NotYoursError || requests.error instanceof RelinkedError
   if (requests.isPending || requests.error instanceof RelinkedError) {
-    body = <p className={styles.muted}>Loading…</p>
+    body = <p className={styles.empty}>Loading…</p>
   } else if (requests.error instanceof NotYoursError) {
-    body = <p role="alert">{errorMessage(requests.error)}</p>
+    body = (
+      <p role="alert" className={styles.empty}>
+        {errorMessage(requests.error)}
+      </p>
+    )
   } else if (requests.isError && !requests.data) {
     // A failed reread keeps the list it had.
-    body = <p role="alert">{errorMessage(requests.error)}</p>
+    body = (
+      <p role="alert" className={styles.empty}>
+        {errorMessage(requests.error)}
+      </p>
+    )
   } else if (tab === 'waiting') {
     body = waiting.length ? (
-      <div className={styles.list}>
+      <ul className={styles.list}>
         {waiting.map((request) => (
-          <div key={request.id} className={styles.withFace}>
-            <span aria-hidden="true" className={styles.face}>
-              {face(request.from.name)}
-            </span>
-            <RequestRow
-              personId={personId}
-              request={request}
-              answer={justAnswered(request)?.answer}
-              onAnswered={(a) => setAnswered((list) => [...list, { request, answer: a }])}
-              meta={meta(request)}
-            />
-          </div>
+          <RequestRow
+            key={request.id}
+            personId={personId}
+            request={request}
+            asker={asker(request)}
+            when={when(request)}
+            answer={justAnswered(request)?.answer}
+            onAnswered={(a) => setAnswered((list) => [...list, { request, answer: a }])}
+          />
         ))}
-      </div>
+      </ul>
     ) : (
-      <p className={styles.muted}>No requests right now.</p>
+      <p className={styles.empty}>No requests right now.</p>
     )
   } else if (tab === 'answered') {
     body = past.length ? (
       <ul className={styles.list}>
-        {past.map((r) => (
-          <li key={r.id} className={styles.row}>
-            <span>
-              <strong>{r.from.name}</strong> asked for your {yourDetail[r.kind]}.
-            </span>
-            <span className={styles.status}>{answeredAs[r.status]}</span>
-          </li>
+        {past.map((request) => (
+          <AnsweredRow key={request.id} request={request} asker={asker(request)} when={when(request)} />
         ))}
       </ul>
     ) : (
-      <p className={styles.muted}>Nothing answered yet.</p>
+      <p className={styles.empty}>Nothing answered yet.</p>
     )
   } else {
     body = shared.length ? (
       <ul className={styles.list}>
         {shared.map((request) => (
-          <SharedLine
+          <SharedRow
             key={request.id}
             personId={personId}
             request={request}
+            asker={asker(request)}
             onStopped={() => {
               setStopped(request)
               // A share given on this visit and then taken back no longer says "Shared with".
@@ -147,7 +138,7 @@ function RequestTabs({ personId, now = new Date() }: { personId: string; now?: D
         ))}
       </ul>
     ) : (
-      <p className={styles.muted}>You haven’t shared your details with anyone.</p>
+      <p className={styles.empty}>You haven’t shared your details with anyone.</p>
     )
   }
 
@@ -161,28 +152,30 @@ function RequestTabs({ personId, now = new Date() }: { personId: string; now?: D
               value={t.id}
               // One panel serves all three tabs, so each points at it rather than at a panel per tab.
               aria-controls="requests-panel"
-              aria-label={t.id === 'waiting' && count > 0 ? `Waiting, ${count} ${count === 1 ? 'request' : 'requests'}` : undefined}
+              aria-label={t.count > 0 ? t.aria : undefined}
               className={styles.tab}
             >
+              {tab === t.id && <m.span layoutId="requests-tab-pill" className={styles.tabPill} transition={{ type: 'spring', stiffness: 380, damping: 32 }} />}
               {t.label}
-              {t.id === 'waiting' && count > 0 && (
-                <span aria-hidden="true" className={styles.count}>
-                  {count}
+              {t.count > 0 && (
+                <span aria-hidden="true" className={t.id === 'waiting' ? `${styles.count} ${styles.countWaiting}` : styles.count}>
+                  {t.count}
                 </span>
               )}
-              {tab === t.id && <m.span layoutId="requests-tab-line" className={styles.tabLine} transition={{ type: 'spring', stiffness: 380, damping: 32 }} />}
             </Tabs.Trigger>
           ))}
         </Tabs.List>
-        <Tabs.Content value={tab} id="requests-panel" className={styles.panel}>
-        {/* A failed reread keeps the rows it had, saying so. */}
-        {requests.isError && requests.data && !(requests.error instanceof NotYoursError) && !(requests.error instanceof RelinkedError) && (
-          <p role="alert">{errorMessage(requests.error)}</p>
-        )}
-        {body}
-        <span ref={stoppedRef} tabIndex={-1} role="status" className={styles.stopped}>
-          {stopped && !notYours && `Stopped sharing your ${yourDetail[stopped.kind]} with ${firstName(stopped.from.name)}.`}
-        </span>
+        <Tabs.Content value={tab} id="requests-panel">
+          {/* A failed reread keeps the rows it had, saying so. */}
+          {requests.isError && requests.data && !notYours && (
+            <p role="alert" className={styles.reread}>
+              {errorMessage(requests.error)}
+            </p>
+          )}
+          <div className={styles.card}>{body}</div>
+          <span ref={stoppedRef} tabIndex={-1} role="status" className={styles.stopped}>
+            {stopped && !notYours && `Stopped sharing your ${yourDetail[stopped.kind]} with ${firstName(stopped.from.name)}.`}
+          </span>
         </Tabs.Content>
       </Tabs.Root>
       <p className={styles.note}>
