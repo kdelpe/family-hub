@@ -419,6 +419,24 @@ describe('Main', () => {
     expect(sabine.querySelector<HTMLElement>('[data-peek-line]')!.style.getPropertyValue('--peek-step')).toBe('70px')
   })
 
+  it('steps a boxed sister’s peek at the row’s end past her box’s real edge', () => {
+    // Sabine's box is 100px wider than her card on the right, and nobody comes after her.
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.matches('[data-person]') ? 150 : 0
+    })
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const sabines = this.matches('[data-unit]') && !!this.querySelector('[data-person="sabine"]')
+      const [left, right] = this.matches('[data-person="sabine"]') ? [0, 150] : sabines ? [-10, 250] : [0, 0]
+      return { left, right, width: right - left, top: 0, bottom: 0, height: 0, x: left, y: 0, toJSON: () => ({}) } as DOMRect
+    })
+    renderTree('maya', { data: { ...tree, persons: [...tree.persons, person('sam', 'Sam', 'male')], relationships: [...tree.relationships, parent('sabine', 'sam')] } })
+    const sabine = document.querySelector<HTMLElement>('[data-person="sabine"]')!
+
+    fireEvent.focus(within(sabine).getByRole('button'))
+
+    expect(sabine.querySelector<HTMLElement>('[data-peek-line]')!.style.getPropertyValue('--peek-step')).toBe('128px')
+  })
+
   it('peeks a brother’s children in the order his own view shows them', () => {
     // Ana has a child, so in Fritz's view she sits at the outer end, before Jonas though stored after him.
     const data = {

@@ -1282,24 +1282,28 @@ function Person({
   const classes = [styles.card, isFocus && styles.focusCard, former && styles.former, lifted && styles.lifted, dim && styles.dim].filter(Boolean).join(' ')
   const peekSide = [peekLeft ? styles.peekLeft : styles.peekRight, peekStep === 'tight' && styles.peekTight, peekStep === 'inner' && styles.peekInner, peekStep === 'gap' && styles.peekGap].filter(Boolean).join(' ')
   const wrapper = useRef<HTMLDivElement>(null)
-  // Out of a box, its label can make it wider than its padding, so the step is measured: to the box's edge, then
-  // half the gap to the next card or box.
+  // Out of a sibling box, its label can make it wider than its padding, so the step is measured from the box's edge:
+  // to half the gap to the next card or box, or past the row's end.
   useLayoutEffect(() => {
     const el = wrapper.current
     const peeks = el ? [...el.querySelectorAll<HTMLElement>(':scope > [data-peek], :scope > [data-peek-line]')] : []
-    const frame = el?.parentElement?.closest<HTMLElement>('[data-unit]')
+    const frame = el?.parentElement?.closest<HTMLElement>('[data-unit^="siblings-"]')
     const next = (peekLeft ? frame?.previousElementSibling : frame?.nextElementSibling) as HTMLElement | null | undefined
-    if (!el || !frame || !next || peekStep !== 'gap' || !el.offsetWidth) {
+    const measured = peekStep === 'out' || (peekStep === 'gap' && next)
+    if (!el || !frame || !measured || !el.offsetWidth) {
       peeks.forEach((p) => p.style.removeProperty('--peek-step'))
       return
     }
     const me = el.getBoundingClientRect()
     const box = frame.getBoundingClientRect()
-    const them = next.getBoundingClientRect()
     const scale = me.width / el.offsetWidth
-    const toBox = peekLeft ? me.left - box.left : box.right - me.right
-    const gap = peekLeft ? box.left - them.right : them.left - box.right
-    peeks.forEach((p) => p.style.setProperty('--peek-step', `${Math.round((toBox + gap / 2) / scale)}px`))
+    const toBox = (peekLeft ? me.left - box.left : box.right - me.right) / scale
+    let step = Math.max(sideStep, toBox + peekClear)
+    if (peekStep === 'gap' && next) {
+      const them = next.getBoundingClientRect()
+      step = toBox + (peekLeft ? box.left - them.right : them.left - box.right) / scale / 2
+    }
+    peeks.forEach((p) => p.style.setProperty('--peek-step', `${Math.round(step)}px`))
   }, [peek, peekStep, peekLeft])
   return (
     <div
@@ -1388,6 +1392,8 @@ function offsetBox(el: HTMLElement, panel: HTMLElement) {
 // sits at (focusView): from one between, the side would be a sibling's, so it drops from the card. Null then, and
 // when they're alone in the frame.
 const sideStep = 80
+// How far past a sibling box's edge a peek at the row's end steps out, as `.peekGap` does past its padding.
+const peekClear = 28
 function sideExit(card: HTMLElement, stage: HTMLElement) {
   const frame = card.closest<HTMLElement>('[data-unit]')
   const cards = frame ? [...frame.querySelectorAll('[data-card]')] : []
