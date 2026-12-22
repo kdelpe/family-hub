@@ -541,6 +541,18 @@ describe('AddRelativeButton', () => {
     expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Next' })).toBeEnabled()
   })
 
+  it('keeps someone new from a stray Escape on the steps after their details', async () => {
+    await toDetails()
+    pick('Next')
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByRole('heading', { name: 'How is Paolo Nadège’s child?' })).toBeInTheDocument()
+
+    fireEvent.keyDown(within(dialog).getByRole('heading', { name: 'How is Paolo Nadège’s child?' }), { key: 'Escape' })
+    await new Promise((done) => setTimeout(done, 600))
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
   it('closes at once with motion paused or reduced', async () => {
     renderButton({ motion: true })
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce'), media: query, addEventListener() {}, removeEventListener() {} }))

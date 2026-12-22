@@ -22,6 +22,7 @@ export type Person = {
 
 // The server's limit for the Headline (internal/family): a line under the name, not a life story.
 export const maxBioLength = 150
+export const maxPlaceLength = 200
 
 export const personKeys = {
   one: (id: string) => ['persons', id] as const,

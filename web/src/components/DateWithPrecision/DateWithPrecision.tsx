@@ -27,7 +27,7 @@ export function DateWithPrecision({ id, legend, draft, onChange }: { id: string;
               onClick={() =>
                 onChange((d) => ({
                   ...d,
-                  ...(d.precision === 'day' && p.id !== 'day' && d.day && { year: d.day.slice(0, 4), month: d.day.slice(5, 7) }),
+                  ...(d.precision === 'day' && p.id !== 'day' && /^\d{4}-\d{2}-\d{2}$/.test(d.day) && { year: d.day.slice(0, 4), month: d.day.slice(5, 7) }),
                   precision: p.id,
                   dayUnfinished: d.precision === p.id ? d.dayUnfinished : p.id === 'day' && d.day === '' && d.year !== '',
                 }))

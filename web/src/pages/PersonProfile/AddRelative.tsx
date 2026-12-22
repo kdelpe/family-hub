@@ -5,7 +5,7 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 
 import { Picture } from '../../components/Picture/Picture'
 import { ApiError } from '../../api/client'
-import { type Person, sexes } from '../../api/persons'
+import { maxPlaceLength, type Person, sexes } from '../../api/persons'
 import { type AddedRelative, addRelative, type NewRelative, type ParentKind, type Relation } from '../../api/relatives'
 import { emptyDate, dateOf } from '../../components/DateWithPrecision/dateDraft'
 import { DateWithPrecision } from '../../components/DateWithPrecision/DateWithPrecision'
@@ -57,13 +57,8 @@ function refusal(error: Error) {
 
 const optional = (v: string) => v.trim() || null
 
-// As the server checks them: the place by character, and a birthday whose start is past tomorrow is in the future.
-const maxPlaceLength = 200
-const tomorrow = () => {
-  const d = new Date()
-  d.setDate(d.getDate() + 1)
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
+// As the server checks it: a birthday whose start, in UTC, is past this time tomorrow is in the future.
+const tomorrow = () => new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
 const inTheFuture = (date: string) => date > tomorrow().slice(0, date.length)
 
 type Props = {
@@ -547,8 +542,8 @@ export function AddRelative({ tree, byId, links, person, relation, onRelation, o
             if (e.target === search.current && query) {
               e.preventDefault()
               setQuery('')
-            } else if ((step === 'name' || step === 'details') && Object.values(names).some((v) => v.trim())) {
-              // Typed names aren't lost to a stray Escape; Cancel still closes.
+            } else if (step !== 'who' && who === 'new' && Object.values(names).some((v) => v.trim())) {
+              // Someone new's typed details aren't lost to a stray Escape, on any step after; Cancel still closes.
               e.preventDefault()
             }
           }}

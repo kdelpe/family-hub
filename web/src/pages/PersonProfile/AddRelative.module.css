@@ -49,8 +49,6 @@
   }
 }
 
-
-
 .bar {
   min-height: 44px;
   display: flex;
@@ -303,7 +301,6 @@
   cursor: default;
 }
 
-
 @keyframes slide {
   from {
     opacity: 0;
@@ -315,7 +312,6 @@
   }
 }
 
-/* A sheet up from the bottom on phones. */
 @media (max-width: 600px) {
   .sheet {
     max-height: calc(100% - 32px);
