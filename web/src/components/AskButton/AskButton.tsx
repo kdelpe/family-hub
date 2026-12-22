@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useId, useRef, useState } from 'react'
+import { type RefObject, useId, useRef, useState } from 'react'
 
 import { sameSession, sessionGeneration } from '../../api/auth'
 import { ApiError } from '../../api/client'
@@ -25,20 +25,27 @@ const askLabels: Record<RequestKind, string> = {
 
 const askedFor: Record<RequestKind, string> = { phone: 'phone number', whatsapp: 'WhatsApp number' }
 
+// The note as the server keeps it: Windows line ends made plain, then Unicode White_Space trimmed from both ends, as
+// Go's TrimSpace does (unlike JavaScript's trim, it takes U+0085 and leaves U+FEFF).
+export const cleanNote = (note: string) => note.replace(/\r\n/g, '\n').replace(/^\p{White_Space}+|\p{White_Space}+$/gu, '')
+
 // The dashed "Request phone number" button (design-notes §4.3), which turns into "✓ … requested" once asked. It asks
-// first, with room for an optional reason only they see (owner, 2026-12-21).
+// first, with room for an optional reason only they see (owner, 2026-12-21). returnFocus: a control of the page's that
+// stays put, for focus when the number turns out to be shared already and this button's row goes away.
 export function AskButton({
   personId,
   firstName,
   kind,
   asked: wasAsked,
   size,
+  returnFocus,
 }: {
   personId: string
   firstName: string
   kind: RequestKind
   asked: boolean
   size: 'large' | 'small'
+  returnFocus?: RefObject<HTMLElement | null>
 }) {
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
@@ -48,7 +55,7 @@ export function AskButton({
   const pillRef = useRef<HTMLSpanElement>(null)
   const statusRef = useRef<HTMLSpanElement>(null)
   const ask = useMutation({
-    mutationFn: (reason: string) => askFor(personId, kind, reason.trim()),
+    mutationFn: (reason: string) => askFor(personId, kind, reason),
     onMutate: sessionGeneration,
     // Not awaited: the ask is done, and a failed reload mustn't hold or undo it.
     onSuccess: ({ my_request_status }, _, since) => {
@@ -57,9 +64,17 @@ export function AskButton({
       if (!sameSession(since)) {
         return
       }
-      void queryClient.invalidateQueries({ queryKey: contactKeys.of(personId) })
+      const refreshed = queryClient.invalidateQueries({ queryKey: contactKeys.of(personId) })
       if (my_request_status === 'shared') {
-        void queryClient.invalidateQueries({ queryKey: directoryKeys.all })
+        // The refresh takes this button's row away, and focus with it, unless it's handed to the page.
+        // Checked once the page has drawn the refresh, which is when the row goes.
+        void Promise.all([refreshed, queryClient.invalidateQueries({ queryKey: directoryKeys.all })]).then(() =>
+          setTimeout(() => {
+            if (!document.activeElement || document.activeElement === document.body) {
+              returnFocus?.current?.focus()
+            }
+          }),
+        )
         return
       }
       // The directory holds the whole family, so only this one entry changes rather than all of it being fetched again.
@@ -81,7 +96,7 @@ export function AskButton({
   const shared = asked && ask.data.my_request_status === 'shared'
   const done = `${kindWords[kind]} requested`
   // Counted as the server counts, by character rather than the browser's UTF-16 units, so an emoji counts once.
-  const tooLong = [...note.trim()].length > maxAskNoteLength
+  const tooLong = [...cleanNote(note)].length > maxAskNoteLength
   return (
     <>
       {/* Mounted before the ask, so screen readers announce the change; focus lands here when the button is gone. */}
@@ -122,10 +137,10 @@ export function AskButton({
                 : refusedMessage(ask.error)
               : undefined
         }
-        onYes={() => !tooLong && ask.mutate(note)}
+        onYes={() => !tooLong && ask.mutate(cleanNote(note))}
         onCancel={() => setOpen(false)}
         firstFocus={noteBox}
-        focusAfterClose={() => pillRef.current ?? (asked ? statusRef.current : null)}
+        focusAfterClose={() => pillRef.current ?? (shared ? (returnFocus?.current ?? statusRef.current) : asked ? statusRef.current : null)}
       >
         <div className={styles.reason}>
           <label htmlFor={noteId} className={styles.reasonLabel}>

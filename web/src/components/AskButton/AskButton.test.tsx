@@ -1,10 +1,12 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { endSession } from '../../api/auth'
-import { type DirectoryEntry, directoryKeys } from '../../api/contacts'
-import { AskButton } from './AskButton'
+import { contactKeys, type DirectoryEntry, directoryKeys } from '../../api/contacts'
+import { useRef } from 'react'
+
+import { AskButton, cleanNote } from './AskButton'
 
 const entry: DirectoryEntry = {
   id: 'nadege',
@@ -126,6 +128,57 @@ describe('AskButton', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Request phone number' }))
     return within(await screen.findByRole('dialog')).getByLabelText('Why are you asking? (optional)')
   }
+
+  it.each([
+    { name: 'Windows line ends made plain', note: 'For the\r\nreunion', want: 'For the\nreunion' },
+    { name: 'spaces and line ends at the edges', note: '  \n For the reunion \t\n', want: 'For the reunion' },
+    { name: 'a next-line character, as Go trims it', note: '\u0085For the reunion\u00a0', want: 'For the reunion' },
+    { name: 'a byte-order mark kept, as Go keeps it', note: '\ufeffFor the reunion', want: '\ufeffFor the reunion' },
+    { name: 'blank', note: ' \n ', want: '' },
+  ])('cleans the reason as the server does: $name', ({ note, want }) => {
+    expect(cleanNote(note)).toBe(want)
+  })
+
+  it('lets a 150-character reason with a next-line character at its start through, and sends it cleaned', async () => {
+    const box = await openAsk(async () => new Response(JSON.stringify({ kind: 'phone', my_request_status: 'requested' }), { status: 200 }))
+
+    fireEvent.change(box, { target: { value: `\u0085${'a'.repeat(150)}` } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send request' }))
+
+    await waitFor(() => expect(fetch).toHaveBeenCalled())
+    expect(JSON.parse(vi.mocked(fetch).mock.calls[0]![1]!.body as string)).toEqual({ kind: 'phone', note: 'a'.repeat(150) })
+  })
+
+  it('hands focus to the page when the number was already shared and the button’s row goes away', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ kind: 'phone', my_request_status: 'shared' }), { status: 200 })))
+    let reads = 0
+    // Like the profile: once a refresh shows the number shared, the ask's row is gone.
+    function Page() {
+      const title = useRef<HTMLHeadingElement>(null)
+      const contacts = useQuery({ queryKey: contactKeys.of('nadege'), queryFn: async () => (reads++ === 0 ? 'ask' : 'shared') })
+      return (
+        <>
+          <h2 ref={title} tabIndex={-1}>
+            Contact info
+          </h2>
+          {contacts.data === 'ask' && (
+            <AskButton personId="nadege" firstName="Nadège" kind="phone" asked={false} size="small" returnFocus={title} />
+          )}
+        </>
+      )
+    }
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <Page />
+      </QueryClientProvider>,
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Request phone number' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Send request' }))
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Request phone number' })).toBeNull())
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Contact info' })).toHaveFocus())
+  })
 
   it.each([
     { name: '150 emoji, counted once each', typed: '🌴'.repeat(150), sends: true },
