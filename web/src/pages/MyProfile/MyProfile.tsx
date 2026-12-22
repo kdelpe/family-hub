@@ -37,7 +37,7 @@ export function MyProfile() {
           <div className={styles.withEmails}>
             <div className={styles.profileCard}>
               <MyHeader person={person} isAdmin={user.role === 'admin'} />
-              <ContactDetails owner={{ personId: person.id, mine: true }} hint="Nothing is shared until you turn it on." />
+              <ContactDetails owner={{ personId: person.id, mine: true }} hint="Nothing is shared until you turn it on, and your address never is." />
             </div>
             {/* Requests, sign-in and Suggest a relative live in the account menu (owner's call, 2026-11-21; kept 2026-12-18). */}
             <EmailsCard />

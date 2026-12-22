@@ -18,7 +18,6 @@ import styles from './AskButton.module.css'
 const askLabels: Record<RequestKind, string> = {
   phone: 'Request phone number',
   whatsapp: 'Request WhatsApp',
-  address: 'Request address',
 }
 
 // The dashed "Request phone number" button (design-notes §4.3), which turns into "✓ … requested" once asked.

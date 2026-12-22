@@ -11,8 +11,9 @@ export const contactSwitchKey = (contactId?: string) => (contactId ? (['contact-
 
 const statuses = { on_request: 'Family can ask', family: 'Visible to family' }
 
-// A contact row off ("Only me", or "Hidden" when an admin edits someone else's) or on for the family. A phone,
-// WhatsApp or address is then only asked for, never shown (§5.2). Saves as soon as it's flipped.
+// A contact row off ("Only me", or "Hidden" when an admin edits someone else's) or on for the family. A phone or
+// WhatsApp is then only asked for, never shown (§5.2); an address is always off (owner, 2026-12-21). Saves as soon as
+// it's flipped.
 export function ContactSwitch({
   owner,
   contact,
@@ -27,7 +28,8 @@ export function ContactSwitch({
 }) {
   const { saved, onError } = useContactSaved(owner)
   const on = contact.visibility !== 'hidden'
-  // Turning off always works; only turning a phone, WhatsApp or address on needs someone to answer requests.
+  const fixed = contact.kind === 'address' && !on
+  // Turning off always works; only turning a phone or WhatsApp on needs someone to answer requests.
   const cantAsk = !on && owner.askable === false && kindOf(contact) !== null
   const toggle = useMutation({
     mutationKey: contactSwitchKey(contact.id),
@@ -46,9 +48,10 @@ export function ContactSwitch({
         aria-checked={on}
         aria-labelledby={labelledBy}
         aria-describedby={statusId}
-        aria-disabled={toggle.isPending || cantAsk || undefined}
-        onClick={() => !toggle.isPending && !cantAsk && toggle.mutate()}
-        className={size === 'small' ? `${styles.switch} ${styles.small}` : styles.switch}
+        aria-disabled={toggle.isPending || cantAsk || fixed || undefined}
+        title={fixed ? (owner.mine ? 'Only you see your address' : 'An address is never shared') : undefined}
+        onClick={() => !toggle.isPending && !cantAsk && !fixed && toggle.mutate()}
+        className={[styles.switch, size === 'small' && styles.small, fixed && styles.fixed].filter(Boolean).join(' ')}
       >
         <span aria-hidden="true" className={styles.track}>
           <span className={styles.knob} />

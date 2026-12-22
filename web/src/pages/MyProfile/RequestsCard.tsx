@@ -10,13 +10,12 @@ import {
   myRequestsQuery,
   NotYoursError,
   RelinkedError,
-  type RequestKind,
 } from '../../api/contacts'
 import { ConfirmDialog } from '../../components/ConfirmDialog/ConfirmDialog'
 import { errorMessage } from '../../lib/errorMessage'
 import styles from './MyProfile.module.css'
 
-export const yourDetail: Record<RequestKind, string> = { phone: 'phone number', whatsapp: 'WhatsApp number', address: 'address' }
+export const yourDetail: Record<ContactRequest['kind'], string> = { phone: 'phone number', whatsapp: 'WhatsApp number', address: 'address' }
 
 // As in the mockup: a request names them in full, its answer by first name.
 export const firstName = (name: string) => name.split(' ')[0] ?? name

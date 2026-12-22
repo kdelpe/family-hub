@@ -13,14 +13,14 @@ const entry: DirectoryEntry = {
   nickname: null,
   side: 'both',
   has_account: true,
-  contacts: [{ kind: 'address', requestable: true, my_request_status: 'none' }],
+  contacts: [{ kind: 'whatsapp', requestable: true, my_request_status: 'none' }],
 }
 
 afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-// Asks for Nadège's address with the answer held back; returns the client and a function that lets the answer through.
+// Asks for Nadège's WhatsApp with the answer held back; returns the client and a function that lets the answer through.
 async function askAndHold() {
   let answer!: () => void
   vi.stubGlobal(
@@ -28,7 +28,7 @@ async function askAndHold() {
     vi.fn(
       () =>
         new Promise<Response>((resolve) => {
-          answer = () => resolve(new Response(JSON.stringify({ kind: 'address', my_request_status: 'requested' }), { status: 200 }))
+          answer = () => resolve(new Response(JSON.stringify({ kind: 'whatsapp', my_request_status: 'requested' }), { status: 200 }))
         }),
     ),
   )
@@ -36,10 +36,10 @@ async function askAndHold() {
   client.setQueryData(directoryKeys.all, [entry])
   render(
     <QueryClientProvider client={client}>
-      <AskButton personId="nadege" kind="address" asked={false} size="small" />
+      <AskButton personId="nadege" kind="whatsapp" asked={false} size="small" />
     </QueryClientProvider>,
   )
-  fireEvent.click(screen.getByRole('button', { name: 'Request address' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Request WhatsApp' }))
   await waitFor(() => expect(fetch).toHaveBeenCalled())
   const settle = async () => {
     await act(async () => answer())
@@ -60,8 +60,8 @@ describe('AskButton', () => {
     await answer()
 
     expect(client.getQueryData<DirectoryEntry[]>(directoryKeys.all)![0]!.contacts).toEqual(entry.contacts)
-    expect(screen.getByRole('button', { name: 'Request address' })).toBeInTheDocument()
-    expect(screen.queryByText('Address requested')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Request WhatsApp' })).toBeInTheDocument()
+    expect(screen.queryByText('WhatsApp requested')).toBeNull()
   })
 
   it('leaves a directory whose refresh failed hidden, rather than marking it fetched', async () => {
@@ -72,6 +72,6 @@ describe('AskButton', () => {
     await answer()
 
     expect(client.getQueryState(directoryKeys.all)?.status).toBe('error')
-    expect(screen.getAllByText('Address requested')).not.toEqual([])
+    expect(screen.getAllByText('WhatsApp requested')).not.toEqual([])
   })
 })

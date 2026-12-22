@@ -84,7 +84,7 @@ const people: DirectoryEntry[] = [
     side: 'second',
     has_account: true,
     contacts: [
-      { kind: 'address', requestable: true, my_request_status: 'none' },
+      { kind: 'whatsapp', requestable: true, my_request_status: 'none' },
       { kind: 'phone', requestable: true, my_request_status: 'requested' },
     ],
   },
@@ -119,7 +119,7 @@ async function renderPage(directory: () => DirectoryEntry[] = () => people) {
           : url === '/api/tree'
             ? tree
             : init?.method === 'POST' && url === '/api/persons/nadege/contact-requests'
-              ? { kind: 'address', my_request_status: 'requested' }
+              ? { kind: 'whatsapp', my_request_status: 'requested' }
               : null
       return body ? Promise.resolve(new Response(JSON.stringify(body), { status: 200 })) : Promise.reject(new TypeError('Failed to fetch'))
     }),
@@ -498,7 +498,7 @@ describe('Members', () => {
     expect(own.queryByText(/7788/)).not.toBeInTheDocument()
     expect(own.queryByRole('button', { name: /^Request/ })).not.toBeInTheDocument()
     expect(own.queryByText('This is your page.')).not.toBeInTheDocument()
-    expect(spread.getByRole('button', { name: 'Request address' })).toBeInTheDocument()
+    expect(spread.getByRole('button', { name: 'Request WhatsApp' })).toBeInTheDocument()
     expect(spread.getByText('Phone number requested')).toBeInTheDocument()
 
     press('Next ▶')
@@ -948,16 +948,16 @@ describe('Members', () => {
     const client = await renderPage(() => everyone)
     openBook()
     press('Jump to N')
-    fireEvent.click(within(book()).getByRole('button', { name: 'Request address' }))
-    await waitFor(() => expect(within(book()).getAllByText('Address requested')).not.toEqual([]))
+    fireEvent.click(within(book()).getByRole('button', { name: 'Request WhatsApp' }))
+    await waitFor(() => expect(within(book()).getAllByText('WhatsApp requested')).not.toEqual([]))
 
-    const nadia: DirectoryEntry = { ...newcomer('nadia', 'Nadia'), has_account: true, contacts: [{ kind: 'address', requestable: true, my_request_status: 'none' }] }
+    const nadia: DirectoryEntry = { ...newcomer('nadia', 'Nadia'), has_account: true, contacts: [{ kind: 'whatsapp', requestable: true, my_request_status: 'none' }] }
     everyone = [...people.filter((p) => p.id !== 'nadege'), nadia]
     await act(() => client.refetchQueries({ queryKey: ['directory'] }))
 
     await waitFor(() => expect(position()).toBe('Pages 4–5 · Maya & Nadia'))
-    expect(within(book()).getByRole('button', { name: 'Request address' })).toBeInTheDocument()
-    expect(within(book()).queryAllByText('Address requested')).toEqual([])
+    expect(within(book()).getByRole('button', { name: 'Request WhatsApp' })).toBeInTheDocument()
+    expect(within(book()).queryAllByText('WhatsApp requested')).toEqual([])
   })
 
   it('drops a scrub along the tabs when a refresh takes letters away', async () => {
@@ -1009,9 +1009,9 @@ describe('Members', () => {
     await renderPage()
     openBook()
     press('Jump to M')
-    press('Request address')
+    press('Request WhatsApp')
 
-    expect(await within(book()).findAllByText('Address requested')).toHaveLength(2)
+    expect(await within(book()).findAllByText('WhatsApp requested')).toHaveLength(2)
     expect(vi.mocked(fetch).mock.calls.filter(([url]) => url === '/api/directory')).toHaveLength(1)
   })
 

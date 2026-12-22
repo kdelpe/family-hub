@@ -38,7 +38,7 @@ type Contact struct {
 }
 
 // Listing is what a viewer may see of one person's contact methods. Requestable is each kind (phone,
-// whatsapp, address) they could ask for but haven't been shown, without its values.
+// whatsapp) they could ask for but haven't been shown, without its values.
 type Listing struct {
 	Contacts    []Contact
 	Requestable []Requestable

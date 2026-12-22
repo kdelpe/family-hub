@@ -43,9 +43,9 @@ const linkIcon = (
 )
 
 
-const inSentence: Record<RequestKind, string> = { phone: 'phone number', whatsapp: 'WhatsApp', address: 'address' }
+const inSentence: Record<RequestKind, string> = { phone: 'phone number', whatsapp: 'WhatsApp' }
 
-// "Phone number, WhatsApp and address"
+// "Phone number and WhatsApp"
 const onRequestWords = (kinds: RequestKind[]) => {
   const words = kinds.map((k) => inSentence[k])
   const list = words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : (words[0] ?? '')
@@ -174,7 +174,7 @@ function Body({ page, book, viewerId, paused, goTo }: { page: BookPage } & Omit<
           <ol className={styles.steps}>
             <Step title="Turn the pages">Click or drag a page to turn it, or tap or slide along the tabs on the edge.</Step>
             <Step title="Say hello">Email and social accounts appear when someone chooses to share them.</Step>
-            <Step title="Ask for the rest">Phone numbers, WhatsApp and addresses are never printed here. Ask, and they decide.</Step>
+            <Step title="Ask for the rest">Phone numbers and WhatsApp are never printed here. Ask, and they decide.</Step>
           </ol>
         </div>
       )

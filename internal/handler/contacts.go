@@ -139,7 +139,7 @@ func (c *Contacts) CreateFor(w http.ResponseWriter, r *http.Request)  { c.create
 func (c *Contacts) UpdateFor(w http.ResponseWriter, r *http.Request)  { c.update(w, r, false) }
 func (c *Contacts) DeleteFor(w http.ResponseWriter, r *http.Request)  { c.delete(w, r, false) }
 
-// Ask is POST /api/persons/{id}/contact-requests: the viewer asks for a phone, WhatsApp or address.
+// Ask is POST /api/persons/{id}/contact-requests: the viewer asks for a phone or WhatsApp.
 func (c *Contacts) Ask(w http.ResponseWriter, r *http.Request) {
 	viewer, personID, ok := c.target(w, r, false)
 	if !ok {
