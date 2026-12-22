@@ -1,9 +1,10 @@
-/* The Open house look of Members & invites (design-notes §4.8a, owner's pick B, 2026-12-21). */
+/* The Open house look of Members & invites, centred, the title once (design-notes §4.8a, owner's pick R2, 2026-12-21). */
 .page {
-  position: relative;
-  /* So the watermark behind the heading stays above the page's own background. */
-  isolation: isolate;
-  padding: 32px 80px 48px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 940px;
+  margin: 0 auto;
+  padding: 40px 40px 48px;
   display: flex;
   flex-direction: column;
   line-height: normal;
@@ -20,33 +21,8 @@
   display: none;
 }
 
-.watermark {
-  position: absolute;
-  z-index: -1;
-  right: 60px;
-  top: -24px;
-  font-family: var(--font-serif);
-  font-weight: 300;
-  font-size: 170px;
-  line-height: 1;
-  color: color-mix(in srgb, var(--accent) 7%, transparent);
-  pointer-events: none;
-  user-select: none;
-}
 
-.heading {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
 
-.eyebrow {
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: #7a5f22;
-}
 
 .title {
   margin: 0;
@@ -60,11 +36,19 @@
   color: var(--text-2);
 }
 
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+  margin-bottom: 26px;
+}
+
 .tabs {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin: 18px 0 26px;
   padding: 4px;
   width: max-content;
   max-width: 100%;
@@ -132,7 +116,6 @@
 }
 
 .card {
-  max-width: 860px;
   border: 1px solid var(--border);
   border-radius: 20px;
   background: var(--surface);
@@ -330,11 +313,15 @@
   white-space: nowrap;
 }
 
+.heading {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 .note {
-  max-width: 640px;
-  margin: 20px 0 0;
-  font-size: 14px;
-  line-height: 1.5;
+  margin: 0;
+  font-size: 15px;
   color: var(--muted);
 }
 
@@ -343,9 +330,6 @@
     padding: 24px 20px 40px;
   }
 
-  .watermark {
-    display: none;
-  }
 }
 
 /* Phones: the tabs stay on one line (scrolling if they must), and the buttons drop under the words, a full-width pair. */

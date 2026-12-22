@@ -21,18 +21,14 @@ export function Requests() {
   return (
     <main className={styles.page}>
       <title>Requests — Pluviose Family Hub</title>
-      <span aria-hidden="true" className={styles.watermark}>
-        Requests
-      </span>
-      <div className={styles.heading}>
-        <span className={styles.eyebrow}>Your details</span>
-        <h1 className={styles.title}>Requests</h1>
-      </div>
       {personId ? (
         // Keyed by person: answers given for one person never stay for another after a relink.
         <RequestTabs key={personId} personId={personId} />
       ) : (
-        <p className={styles.unlinked}>Your login isn’t linked to you in the tree yet, so nobody can ask for your details.</p>
+        <>
+          <h1 className={styles.title}>Requests</h1>
+          <p className={styles.unlinked}>Your login isn’t linked to you in the tree yet, so nobody can ask for your details.</p>
+        </>
       )}
     </main>
   )
@@ -145,7 +141,13 @@ function RequestTabs({ personId, now = new Date() }: { personId: string; now?: D
   return (
     <>
       <Tabs.Root value={tab} onValueChange={(v) => setTab(v as Tab)}>
-        <Tabs.List aria-label="Requests" className={styles.tabs}>
+        {/* The title and the tabs on one line (owner's pick R2, 2026-12-21). */}
+        <div className={styles.top}>
+          <div className={styles.heading}>
+            <h1 className={styles.title}>Requests</h1>
+            <p className={styles.note}>You can stop sharing any time.</p>
+          </div>
+          <Tabs.List aria-label="Requests" className={styles.tabs}>
           {tabs.map((t) => (
             <Tabs.Trigger
               key={t.id}
@@ -164,7 +166,8 @@ function RequestTabs({ personId, now = new Date() }: { personId: string; now?: D
               )}
             </Tabs.Trigger>
           ))}
-        </Tabs.List>
+          </Tabs.List>
+        </div>
         <Tabs.Content value={tab} id="requests-panel">
           {/* A failed reread keeps the rows it had, saying so. */}
           {requests.isError && requests.data && !notYours && (
@@ -178,10 +181,6 @@ function RequestTabs({ personId, now = new Date() }: { personId: string; now?: D
           </span>
         </Tabs.Content>
       </Tabs.Root>
-      <p className={styles.note}>
-        Sharing shows that one person every detail of that kind you’ve set to “Family can ask”, including ones you add
-        later. You can stop sharing any time.
-      </p>
     </>
   )
 }

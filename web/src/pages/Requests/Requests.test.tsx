@@ -173,7 +173,7 @@ describe('Requests', () => {
     },
   ])('counts on the Shared with tab: $name', async ({ requests, label, badge }) => {
     renderPage(requests)
-    await screen.findByText('Sharing shows', { exact: false })
+    await screen.findByText('You can stop sharing any time.')
     await waitFor(() => expect(screen.queryByText('Loading…')).toBeNull())
 
     const tab = screen.getByRole('tab', { name: label })

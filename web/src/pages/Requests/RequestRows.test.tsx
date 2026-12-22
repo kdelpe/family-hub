@@ -78,11 +78,7 @@ describe('Requests: answering', () => {
     expect(screen.getAllByRole('button', { name: 'Don’t share' })).toHaveLength(2)
     sharedWith()
     expect(screen.getByRole('listitem')).toHaveTextContent('Naïka Jean-LouisCan see your WhatsApp number')
-    expect(
-      screen.getByText(
-        'Sharing shows that one person every detail of that kind you’ve set to “Family can ask”, including ones you add later. You can stop sharing any time.',
-      ),
-    ).toBeInTheDocument()
+    expect(screen.getByText('You can stop sharing any time.')).toBeInTheDocument()
   })
 
   it.each([
