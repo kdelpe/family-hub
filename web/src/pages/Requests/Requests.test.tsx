@@ -65,14 +65,15 @@ describe('Requests', () => {
     expect(await panel().findByText('Stanley Jean-Louis')).toBeInTheDocument()
     expect(panel().getByText('Nadège Pluviose')).toBeInTheDocument()
     expect(panel().getAllByRole('button', { name: 'Share' })).toHaveLength(2)
-    // No relation in an empty tree: just when they asked.
-    expect(panel().getAllByText(/^Asked /)).toHaveLength(2)
+    // No relation in an empty tree: just what they asked for, and when.
+    expect(panel().getAllByText(/^asked for your/).map((e) => e.textContent)).toEqual(['asked for your phone number · Nov 1', 'asked for your address · Nov 1'])
+    expect(panel().queryByText(/^ · /)).toBeNull()
     expect(screen.getByRole('tab', { name: 'Waiting, 2 requests' })).toHaveAttribute('aria-selected', 'true')
   })
 
   it.each([
     { tab: 'Answered', shows: ['✓ Shared', 'Not shared', 'Stopped sharing'], hides: 'Stanley Jean-Louis' },
-    { tab: 'Shared with', shows: ['Fritz Pluviose · WhatsApp number'], hides: 'Guerline Désir' },
+    { tab: /^Shared with/, shows: ['Fritz Pluviose', 'Can see your WhatsApp number'], hides: 'Guerline Désir' },
   ])('lists $tab on its tab', async ({ tab, shows, hides }) => {
     renderPage(all)
     await panel().findByText('Stanley Jean-Louis')
@@ -115,7 +116,7 @@ describe('Requests', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     await panel().findByText('Shared with Stanley.')
 
-    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Shared with' }))
+    fireEvent.mouseDown(screen.getByRole('tab', { name: /^Shared with/ }))
     fireEvent.click(panel().getByRole('button', { name: 'Stop sharing' }))
     fireEvent.click(screen.getByRole('button', { name: 'Yes, stop' }))
 
@@ -160,6 +161,23 @@ describe('Requests', () => {
 
     const id = screen.getByRole('tabpanel').id
     expect(screen.getAllByRole('tab').map((t) => t.getAttribute('aria-controls'))).toEqual([id, id, id])
+  })
+
+  it.each([
+    { name: 'no badge with nothing shared', requests: [request('r1', 'Stanley Jean-Louis', 'pending')], label: 'Shared with', badge: null },
+    {
+      name: 'how many shares there are',
+      requests: [request('r1', 'Fritz Pluviose', 'shared'), request('r2', 'Fritz Pluviose', 'shared', 'address'), request('r3', 'Esther Pluviose', 'declined')],
+      label: 'Shared with, 2',
+      badge: '2',
+    },
+  ])('counts on the Shared with tab: $name', async ({ requests, label, badge }) => {
+    renderPage(requests)
+    await screen.findByText('You can stop sharing any time.')
+    await waitFor(() => expect(screen.queryByText('Loading…')).toBeNull())
+
+    const tab = screen.getByRole('tab', { name: label })
+    expect(tab.querySelector('[aria-hidden="true"]:not(:empty)')?.textContent ?? null).toBe(badge)
   })
 
   it('tells a login linked to nobody that nobody can ask yet', () => {

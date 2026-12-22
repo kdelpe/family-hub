@@ -259,8 +259,7 @@
 
 /* Empty status lines stay in the accessibility tree, only out of sight, so the message that fills one is read out. */
 .small:empty,
-.sideText:empty,
-.answer:empty {
+.sideText:empty {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -590,24 +589,6 @@
   background: var(--surface);
 }
 
-.side {
-  padding: 20px;
-  border-radius: 14px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  box-shadow: var(--card-lift);
-}
-
-.sideTitle {
-  margin: 0;
-  font-family: var(--font-serif);
-  font-size: 20px;
-  font-weight: 500;
-}
-
 .signOut {
   height: 44px;
 }
@@ -616,67 +597,6 @@
   margin: 0;
   line-height: 1.5;
   color: var(--text-2);
-}
-
-.requests {
-  border: 2px solid var(--accent);
-}
-
-.request {
-  padding-top: 10px;
-  border-top: 1px solid var(--divider);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  line-height: 1.4;
-}
-
-.choices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-/* Equal widths while both fit on one line; stacked when one wouldn't. */
-.choices > .save,
-.choices > .cancel {
-  flex: 1 1 0;
-  min-width: fit-content;
-  padding: 0 16px;
-  white-space: nowrap;
-}
-
-.answer {
-  font-size: 14px;
-  color: var(--text-2);
-}
-
-.sharedWith {
-  padding-top: 10px;
-  border-top: 1px solid var(--divider);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.sharedTitle {
-  margin: 0;
-  font-size: inherit;
-  font-weight: 600;
-}
-
-.sharedList {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.sharedLine {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: 12px;
-  line-height: 1.4;
 }
 
 .suggestForm {
@@ -744,12 +664,6 @@
   .contactsSection {
     padding: 18px;
   }
-}
-
-.requestMeta {
-  display: block;
-  font-size: 13px;
-  color: var(--muted);
 }
 
 .settingRow {
