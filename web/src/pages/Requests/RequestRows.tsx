@@ -31,7 +31,19 @@ const kindIcon = (kind: ContactRequest['kind']): Pick<ContactMethod, 'kind' | 'p
   kind === 'whatsapp' ? { kind: 'social', platform: 'whatsapp' } : { kind, platform: null }
 
 // One row of the card, on every tab: their face, name and relation, then the detail's icon and what about it.
-function Row({ request, asker, what, children }: { request: ContactRequest; asker: Asker; what: ReactNode; children: ReactNode }) {
+function Row({
+  request,
+  asker,
+  what,
+  withNote,
+  children,
+}: {
+  request: ContactRequest
+  asker: Asker
+  what: ReactNode
+  withNote?: boolean
+  children: ReactNode
+}) {
   return (
     <li className={styles.row}>
       <Picture mediaID={asker.mediaID} initials={face(request.from.name)} className={styles.face} />
@@ -46,6 +58,7 @@ function Row({ request, asker, what, children }: { request: ContactRequest; aske
           </span>
           <span>{what}</span>
         </span>
+        {withNote && request.note && <q className={styles.quote}>{request.note}</q>}
       </div>
       {children}
     </li>
@@ -118,7 +131,7 @@ export function RequestRow({
   const detail = yourDetail[request.kind]
 
   return (
-    <Row request={request} asker={asker} what={asked(request, when)}>
+    <Row request={request} asker={asker} what={asked(request, when)} withNote>
       <div className={styles.actions}>
         {!answer && (
           <>
@@ -167,7 +180,7 @@ const answeredAs: Partial<Record<ContactRequest['status'], string>> = {
 
 export function AnsweredRow({ request, asker, when }: { request: ContactRequest; asker: Asker; when: string }) {
   return (
-    <Row request={request} asker={asker} what={asked(request, when)}>
+    <Row request={request} asker={asker} what={asked(request, when)} withNote>
       <span data-status={request.status} className={styles.status}>
         {answeredAs[request.status]}
       </span>

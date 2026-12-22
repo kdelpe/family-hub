@@ -389,7 +389,7 @@ func TestDirectoryShowsWhatWasShared(t *testing.T) {
 	maya, darline := member(t, pool, "Maya", "Pluviose"), member(t, pool, "Darline", "Monestime")
 	phone, err := svc.Create(t.Context(), maya, *maya.PersonID, ContactInput{Kind: "phone", Value: "+1 555 010 0000", Visibility: new("on_request")})
 	require.NoError(t, err)
-	_, err = svc.Ask(t.Context(), darline, *maya.PersonID, "phone")
+	_, err = svc.Ask(t.Context(), darline, *maya.PersonID, "phone", "")
 	require.NoError(t, err)
 	requests, err := svc.Requests(t.Context(), maya)
 	require.NoError(t, err)

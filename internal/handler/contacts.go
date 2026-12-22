@@ -19,7 +19,7 @@ type ContactsService interface {
 	Create(ctx context.Context, viewer family.Viewer, personID uuid.UUID, in contacts.ContactInput) (contacts.Contact, error)
 	Update(ctx context.Context, viewer family.Viewer, personID, id uuid.UUID, patch contacts.ContactPatch) (contacts.Contact, error)
 	Delete(ctx context.Context, viewer family.Viewer, personID, id uuid.UUID) error
-	Ask(ctx context.Context, viewer family.Viewer, personID uuid.UUID, kind string) (string, error)
+	Ask(ctx context.Context, viewer family.Viewer, personID uuid.UUID, kind, note string) (string, error)
 	Requests(ctx context.Context, viewer family.Viewer) ([]contacts.Request, error)
 	Decide(ctx context.Context, viewer family.Viewer, id uuid.UUID, d contacts.Decision) error
 	Directory(ctx context.Context, viewer family.Viewer, query string) ([]contacts.DirectoryEntry, error)
@@ -87,6 +87,7 @@ type directoryEntryResponse struct {
 
 type askRequest struct {
 	Kind string `json:"kind"`
+	Note string `json:"note"`
 }
 
 type askResponse struct {
@@ -104,6 +105,7 @@ type requestResponse struct {
 	ID        uuid.UUID         `json:"id"`
 	Kind      string            `json:"kind"`
 	Status    string            `json:"status"`
+	Note      *string           `json:"note"`
 	CreatedAt time.Time         `json:"created_at"`
 	DecidedAt *time.Time        `json:"decided_at"`
 	From      requesterResponse `json:"from"`
@@ -149,7 +151,7 @@ func (c *Contacts) Ask(w http.ResponseWriter, r *http.Request) {
 	if !httpx.DecodeJSON(w, r, &req) {
 		return
 	}
-	status, err := c.svc.Ask(r.Context(), viewer, personID, req.Kind)
+	status, err := c.svc.Ask(r.Context(), viewer, personID, req.Kind, req.Note)
 	if err != nil {
 		c.fail(w, r, err, "ask for contact")
 		return
@@ -170,7 +172,7 @@ func (c *Contacts) ListRequests(w http.ResponseWriter, r *http.Request) {
 	resp := requestsResponse{PersonID: personID, Requests: make([]requestResponse, 0, len(requests))}
 	for _, req := range requests {
 		resp.Requests = append(resp.Requests, requestResponse{
-			ID: req.ID, Kind: req.Kind, Status: req.Status, CreatedAt: req.CreatedAt, DecidedAt: req.DecidedAt,
+			ID: req.ID, Kind: req.Kind, Status: req.Status, Note: req.Note, CreatedAt: req.CreatedAt, DecidedAt: req.DecidedAt,
 			From: requesterResponse(req.From),
 		})
 	}

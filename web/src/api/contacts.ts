@@ -76,11 +76,14 @@ export const contactsQuery = (personId: string) => ({
 export const getContacts = async (personId: string, { signal }: { signal?: AbortSignal } = {}) =>
   (await api<{ contacts: Contact[] }>('GET', `/persons/${encodeURIComponent(personId)}/contacts`, { signal })).contacts
 
-export const askFor = (personId: string, kind: RequestKind) =>
+// An optional reason for asking, up to 150 characters, that only the person asked sees (owner, 2026-12-21).
+export const maxAskNoteLength = 150
+
+export const askFor = (personId: string, kind: RequestKind, note = '') =>
   api<{ kind: RequestKind; my_request_status: 'requested' | 'shared' }>(
     'POST',
     `/persons/${encodeURIComponent(personId)}/contact-requests`,
-    { body: { kind } },
+    { body: { kind, note } },
   )
 
 // Someone asking for one of my details: waiting for my answer, or answered.
@@ -89,6 +92,7 @@ export type ContactRequest = {
   // 'address' only on answered ones, from before addresses stopped being asked for.
   kind: RequestKind | 'address'
   status: 'pending' | 'shared' | 'declined' | 'revoked'
+  note: string | null
   created_at: string
   decided_at: string | null
   from: { person_id: string; name: string }

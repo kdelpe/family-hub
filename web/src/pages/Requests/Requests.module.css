@@ -170,6 +170,27 @@
   gap: 6px;
 }
 
+/* The asker's reason, in the serif italic Members & invites uses for a requester's message. */
+.quote {
+  font-family: var(--font-serif);
+  font-style: italic;
+  /* The serif has no italic of its own loaded; base.css turns synthesis off. */
+  font-synthesis-style: auto;
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.quote::before {
+  content: '“';
+}
+
+.quote::after {
+  content: '”';
+}
+
 .who {
   font-size: 18px;
   overflow-wrap: anywhere;

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -18,6 +19,9 @@ import (
 // A repeat of an existing request is free, so this counts new people and kinds asked about (§5).
 const requestsPerDay = 20
 
+// A short reason for asking (owner, 2026-12-21), not a letter.
+const maxNoteLength = 150
+
 var (
 	ErrInvalidRequest  = errors.New("invalid contact request")
 	ErrRequestNotFound = errors.New("contact request not found")
@@ -29,6 +33,7 @@ type Request struct {
 	ID        uuid.UUID
 	Kind      string
 	Status    string
+	Note      *string
 	CreatedAt time.Time
 	DecidedAt *time.Time
 	From      Requester
@@ -49,12 +54,16 @@ var (
 	Revoke  = Decision{from: "shared", to: "revoked", refused: "only a shared request can be taken back"}
 )
 
-// Ask records that the viewer wants personID's phone or WhatsApp, and answers with their status as
-// they see it: requested, or shared. Asking again changes nothing.
-func (s *Service) Ask(ctx context.Context, viewer family.Viewer, personID uuid.UUID, kind string) (string, error) {
+// Ask records that the viewer wants personID's phone or WhatsApp, with an optional note only the owner sees,
+// and answers with their status as they see it: requested, or shared. Asking again changes nothing, the note too.
+func (s *Service) Ask(ctx context.Context, viewer family.Viewer, personID uuid.UUID, kind string, note string) (string, error) {
 	// No addresses: with the phone number, the person can share theirs (owner, 2026-12-21).
 	if !slices.Contains([]string{"phone", "whatsapp"}, kind) {
 		return "", fmt.Errorf("%w: kind must be phone or whatsapp", ErrInvalidRequest)
+	}
+	cleanNote, err := normalizeNote(note)
+	if err != nil {
+		return "", err
 	}
 	if canSeeAll(viewer, personID) {
 		return "", fmt.Errorf("%w: you can already see these details", ErrInvalidRequest)
@@ -65,7 +74,7 @@ func (s *Service) Ask(ctx context.Context, viewer family.Viewer, personID uuid.U
 	}
 	var status string
 	// The person and their login are held, so a delete or disable can't land between the checks and the insert.
-	err := s.lockPerson(ctx, "ask for contact", viewer, personID, func(q *gen.Queries) error {
+	err = s.lockPerson(ctx, "ask for contact", viewer, personID, func(q *gen.Queries) error {
 		answerable, err := q.PersonHasLogin(ctx, &personID)
 		if err != nil {
 			return fmt.Errorf("check login: %w", err)
@@ -95,7 +104,7 @@ func (s *Service) Ask(ctx context.Context, viewer family.Viewer, personID uuid.U
 		if today.N >= requestsPerDay {
 			return &auth.RateLimitedError{RetryAfter: time.Duration(today.RetryAfterSeconds * float64(time.Second))}
 		}
-		if err := q.CreateContactRequest(ctx, gen.CreateContactRequestParams{RequesterID: viewer.UserID, PersonID: personID, Kind: kind}); err != nil {
+		if err := q.CreateContactRequest(ctx, gen.CreateContactRequestParams{RequesterID: viewer.UserID, PersonID: personID, Kind: kind, Note: cleanNote}); err != nil {
 			return fmt.Errorf("create request: %w", err)
 		}
 		status = "requested"
@@ -122,7 +131,7 @@ func (s *Service) Requests(ctx context.Context, viewer family.Viewer) ([]Request
 		requests = make([]Request, 0, len(rows))
 		for _, r := range rows {
 			requests = append(requests, Request{
-				ID: r.ID, Kind: r.Kind, Status: r.Status, CreatedAt: r.CreatedAt, DecidedAt: r.DecidedAt,
+				ID: r.ID, Kind: r.Kind, Status: r.Status, Note: r.Note, CreatedAt: r.CreatedAt, DecidedAt: r.DecidedAt,
 				From: Requester{PersonID: r.RequesterPersonID, Name: auth.FullName(r.FirstName, r.LastName), Nickname: r.Nickname},
 			})
 		}
@@ -158,6 +167,20 @@ func (s *Service) Decide(ctx context.Context, viewer family.Viewer, id uuid.UUID
 		}
 		return fmt.Errorf("%w: %s", ErrWrongState, d.refused)
 	})
+}
+
+// normalizeNote trims the note, a blank one being none; it may span lines, as it's typed in a text box.
+func normalizeNote(note string) (*string, error) {
+	n := cleanValue(note)
+	switch {
+	case n == "":
+		return nil, nil
+	case !utf8.ValidString(n) || hasControl(n, true):
+		return nil, fmt.Errorf("%w: the note contains a character that isn't allowed", ErrInvalidRequest)
+	case utf8.RuneCountInString(n) > maxNoteLength:
+		return nil, fmt.Errorf("%w: the note is longer than %d characters", ErrInvalidRequest, maxNoteLength)
+	}
+	return &n, nil
 }
 
 func asTheyAsked(status string) string {

@@ -949,6 +949,7 @@ describe('Members', () => {
     openBook()
     press('Jump to N')
     fireEvent.click(within(book()).getByRole('button', { name: 'Request WhatsApp' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Send request' }))
     await waitFor(() => expect(within(book()).getAllByText('WhatsApp requested')).not.toEqual([]))
 
     const nadia: DirectoryEntry = { ...newcomer('nadia', 'Nadia'), has_account: true, contacts: [{ kind: 'whatsapp', requestable: true, my_request_status: 'none' }] }
@@ -1005,11 +1006,31 @@ describe('Members', () => {
     expect(within(book()).getByText(shows)).toBeInTheDocument()
   })
 
+  it('keeps the page while the arrow keys move through a reason being typed', async () => {
+    await renderPage()
+    openBook()
+    press('Jump to M')
+    const before = position()
+    press('Request WhatsApp')
+    const box = await screen.findByLabelText('Why are you asking? (optional)')
+
+    fireEvent.keyDown(box, { key: 'ArrowRight' })
+    fireEvent.keyDown(box, { key: 'ArrowLeft' })
+    fireEvent.pointerDown(screen.getByRole('heading', { name: /^Ask / }), { button: 0, pointerId: 1, clientX: 10, clientY: 10 })
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(position()).toBe(before)
+  })
+
   it('asks for a detail without fetching the whole family again', async () => {
     await renderPage()
     openBook()
     press('Jump to M')
     press('Request WhatsApp')
+    fireEvent.click(await screen.findByRole('button', { name: 'Send request' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 
     expect(await within(book()).findAllByText('WhatsApp requested')).toHaveLength(2)
     expect(vi.mocked(fetch).mock.calls.filter(([url]) => url === '/api/directory')).toHaveLength(1)

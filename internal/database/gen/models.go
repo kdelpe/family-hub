@@ -67,6 +67,7 @@ type ContactRequest struct {
 	Status      string
 	CreatedAt   time.Time
 	DecidedAt   *time.Time
+	Note        *string
 }
 
 type Event struct {

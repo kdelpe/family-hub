@@ -243,6 +243,10 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     const target = event.target as Element
+    // A dialog opened from a page is portalled out of the book, but its events still bubble here through React.
+    if (!event.currentTarget.contains(target)) {
+      return
+    }
     if (event.button > 0 || rewinding() || target.closest('a, input, select, textarea, button:not([data-corner])')) {
       return
     }
@@ -558,6 +562,9 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
           onPointerUp={(event) => release(event, false)}
           onPointerCancel={(event) => release(event, true)}
           onKeyDown={(event) => {
+            if (!event.currentTarget.contains(event.target as Node)) {
+              return
+            }
             if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
               event.preventDefault()
               step(event.key === 'ArrowRight' ? 1 : -1)

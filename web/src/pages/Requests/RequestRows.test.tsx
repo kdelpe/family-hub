@@ -9,6 +9,7 @@ import { Requests } from './Requests'
 const request = (over: Partial<ContactRequest> & Pick<ContactRequest, 'id'>): ContactRequest => ({
   kind: 'phone',
   status: 'pending',
+  note: null,
   created_at: '2026-11-01T10:00:00Z',
   decided_at: null,
   from: { person_id: 'darline', name: 'Darline Monestime' },

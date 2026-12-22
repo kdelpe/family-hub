@@ -7,10 +7,17 @@ import type { ContactRequest } from '../../api/contacts'
 import { personKeys } from '../../api/persons'
 import { Requests } from './Requests'
 
-const request = (id: string, name: string, status: ContactRequest['status'], kind: ContactRequest['kind'] = 'phone'): ContactRequest => ({
+const request = (
+  id: string,
+  name: string,
+  status: ContactRequest['status'],
+  kind: ContactRequest['kind'] = 'phone',
+  note: string | null = null,
+): ContactRequest => ({
   id,
   kind,
   status,
+  note,
   created_at: '2026-11-01T10:00:00Z',
   decided_at: status === 'pending' ? null : '2026-11-02T10:00:00Z',
   from: { person_id: id, name },
@@ -69,6 +76,20 @@ describe('Requests', () => {
     expect(panel().getAllByText(/^asked for your/).map((e) => e.textContent)).toEqual(['asked for your phone number · Nov 1', 'asked for your address · Nov 1'])
     expect(panel().queryByText(/^ · /)).toBeNull()
     expect(screen.getByRole('tab', { name: 'Waiting, 2 requests' })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it.each([
+    { tab: /^Waiting/, status: 'pending' as const, quoted: true },
+    { tab: 'Answered', status: 'declined' as const, quoted: true },
+    { tab: /^Shared with/, status: 'shared' as const, quoted: false },
+  ])('quotes the reason they gave on $tab: $quoted', async ({ tab, status, quoted }) => {
+    renderPage([request('r1', 'Stanley Jean-Louis', status, 'phone', 'For the reunion invitations')])
+    await waitFor(() => expect(screen.queryByText('Loading…')).toBeNull())
+
+    fireEvent.mouseDown(screen.getByRole('tab', { name: tab }))
+
+    expect(await panel().findByText('Stanley Jean-Louis')).toBeInTheDocument()
+    expect(panel().queryByText('For the reunion invitations') !== null).toBe(quoted)
   })
 
   it.each([

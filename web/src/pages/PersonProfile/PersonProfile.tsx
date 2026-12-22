@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useMemo, useState } from 'react'
+import { type RefObject, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router'
 
 import { membersQuery } from '../../api/admin'
@@ -32,6 +32,7 @@ export function PersonProfile() {
   const isAdmin = user?.role === 'admin'
   const person = useQuery({ queryKey: personKeys.one(id), queryFn: ({ signal }) => getPerson(id, { signal }) })
   const tree = useQuery(treeQuery)
+  const reachTitle = useRef<HTMLHeadingElement>(null)
   // Admins edit the rows in place, through their own query; the read-only rows are for members.
   const contacts = useQuery({ ...contactsQuery(id), enabled: !isAdmin })
   // Only to know whether they can be asked: someone who has passed away needs no login.
@@ -100,7 +101,7 @@ export function PersonProfile() {
           />
         ) : (
           <section aria-labelledby="pp-reach" className={mine.contactsSection}>
-            <h2 id="pp-reach" className={`${mine.cardTitle} ${mine.contactsHead}`}>
+            <h2 id="pp-reach" ref={reachTitle} tabIndex={-1} className={`${mine.cardTitle} ${mine.contactsHead}`}>
               Contact info
             </h2>
             {/* Only after a fetch that worked: a failed refresh mustn't keep showing a share taken back since. */}
@@ -109,7 +110,9 @@ export function PersonProfile() {
                 // Fresh buttons per person, so an ask on one profile doesn't show on the next.
                 key={p.id}
                 personId={p.id}
+                firstName={p.first_name}
                 contacts={contacts.data}
+                returnFocus={reachTitle}
                 // Not while a refresh (or its retries) runs, since the share may have been taken back.
                 showShared={!contacts.isFetching}
               />
@@ -140,7 +143,19 @@ const stubIcon = (kind: RequestKind): Pick<ContactMethod, 'kind' | 'platform'> =
   kind === 'whatsapp' ? { kind: 'social', platform: 'whatsapp' } : { kind, platform: null }
 
 // My profile's rows (owner, 2026-12-20): what's shared with the family or with you, then what you can ask for.
-function ContactRows({ personId, contacts, showShared }: { personId: string; contacts: Contact[]; showShared: boolean }) {
+function ContactRows({
+  personId,
+  firstName,
+  contacts,
+  showShared,
+  returnFocus,
+}: {
+  personId: string
+  firstName: string
+  contacts: Contact[]
+  showShared: boolean
+  returnFocus: RefObject<HTMLElement | null>
+}) {
   const shown = contacts
     .filter((c): c is ContactMethod => !isRequestable(c) && (c.visibility === 'family' || (showShared && c.shared_with_you)))
     .sort(byType)
@@ -186,7 +201,14 @@ function ContactRows({ personId, contacts, showShared }: { personId: string; con
             <span className={mine.contactValue}>{kindWords[c.kind]}</span>
             <span className={mine.contactLabel}>Ask, and they decide</span>
           </div>
-          <AskButton personId={personId} kind={c.kind} asked={c.my_request_status === 'requested'} size="small" />
+          <AskButton
+            personId={personId}
+            firstName={firstName}
+            kind={c.kind}
+            asked={c.my_request_status === 'requested'}
+            size="small"
+            returnFocus={returnFocus}
+          />
         </div>
       ))}
     </div>

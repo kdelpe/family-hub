@@ -185,25 +185,29 @@ func TestContactRequests(t *testing.T) {
 	}{
 		{name: "ask", serve: func(h *handler.Contacts) http.HandlerFunc { return h.Ask }, method: http.MethodPost, body: `{"kind":"phone"}`,
 			expect: func(svc *mocks.ContactsService) {
-				svc.EXPECT().Ask(mock.Anything, memberViewer, testPersonID, "phone").Return("requested", nil)
+				svc.EXPECT().Ask(mock.Anything, memberViewer, testPersonID, "phone", "").Return("requested", nil)
+			}, wantStatus: http.StatusOK, wantBody: `{"kind":"phone","my_request_status":"requested"}`},
+		{name: "ask with a note", serve: func(h *handler.Contacts) http.HandlerFunc { return h.Ask }, method: http.MethodPost, body: `{"kind":"phone","note":"For the reunion invitations"}`,
+			expect: func(svc *mocks.ContactsService) {
+				svc.EXPECT().Ask(mock.Anything, memberViewer, testPersonID, "phone", "For the reunion invitations").Return("requested", nil)
 			}, wantStatus: http.StatusOK, wantBody: `{"kind":"phone","my_request_status":"requested"}`},
 		{name: "ask for something not offered", serve: func(h *handler.Contacts) http.HandlerFunc { return h.Ask }, method: http.MethodPost, body: `{"kind":"email"}`,
 			expect: func(svc *mocks.ContactsService) {
-				svc.EXPECT().Ask(mock.Anything, memberViewer, testPersonID, "email").Return("", contacts.ErrInvalidRequest)
+				svc.EXPECT().Ask(mock.Anything, memberViewer, testPersonID, "email", "").Return("", contacts.ErrInvalidRequest)
 			}, wantStatus: http.StatusBadRequest, wantBody: `{"error":{"code":"validation_error","message":"invalid contact request"}}`},
 		{name: "asked too often", serve: func(h *handler.Contacts) http.HandlerFunc { return h.Ask }, method: http.MethodPost, body: `{"kind":"phone"}`,
 			expect: func(svc *mocks.ContactsService) {
-				svc.EXPECT().Ask(mock.Anything, memberViewer, testPersonID, "phone").Return("", &auth.RateLimitedError{RetryAfter: time.Hour})
+				svc.EXPECT().Ask(mock.Anything, memberViewer, testPersonID, "phone", "").Return("", &auth.RateLimitedError{RetryAfter: time.Hour})
 			}, wantStatus: http.StatusTooManyRequests, wantRetry: "3600",
 			wantBody: `{"error":{"code":"rate_limited","message":"too many attempts, try again later"}}`},
 		{name: "requests for my details, saying whose they are", serve: func(h *handler.Contacts) http.HandlerFunc { return h.ListRequests }, method: http.MethodGet,
 			expect: func(svc *mocks.ContactsService) {
 				svc.EXPECT().Requests(mock.Anything, memberViewer).Return([]contacts.Request{{
-					ID: requestID, Kind: "phone", Status: "pending", CreatedAt: asked,
+					ID: requestID, Kind: "phone", Status: "pending", Note: new("For the reunion invitations"), CreatedAt: asked,
 					From: contacts.Requester{PersonID: otherPersonID, Name: "Darline Monestime"},
 				}}, nil)
 			}, wantStatus: http.StatusOK,
-			wantBody: `{"person_id":"` + testPersonID.String() + `","requests":[{"id":"01890000-0000-7000-8000-0000000000ee","kind":"phone","status":"pending",
+			wantBody: `{"person_id":"` + testPersonID.String() + `","requests":[{"id":"01890000-0000-7000-8000-0000000000ee","kind":"phone","status":"pending","note":"For the reunion invitations",
 				"created_at":"2026-11-15T09:30:00Z","decided_at":null,
 				"from":{"person_id":"01890000-0000-7000-8000-0000000000cc","name":"Darline Monestime","nickname":null}}]}`},
 		{name: "share", serve: func(h *handler.Contacts) http.HandlerFunc { return h.Share }, method: http.MethodPost, rid: requestID.String(),

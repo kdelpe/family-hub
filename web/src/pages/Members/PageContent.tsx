@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { Link } from 'react-router'
 
 import {
@@ -276,9 +277,10 @@ function Head({
   )
 }
 
-function Section({ label, children }: { label: string; children: React.ReactNode }) {
+// focusRef: a place for focus to land when a control inside goes away (a request already answered).
+function Section({ label, children, focusRef }: { label: string; children: React.ReactNode; focusRef?: React.Ref<HTMLDivElement> }) {
   return (
-    <div className={styles.section}>
+    <div ref={focusRef} tabIndex={focusRef ? -1 : undefined} className={styles.section}>
       <span className={styles.sectionLabel}>{label}</span>
       <div className={styles.sectionBody}>{children}</div>
     </div>
@@ -286,6 +288,7 @@ function Section({ label, children }: { label: string; children: React.ReactNode
 }
 
 function PersonPage({ entry, relation, paused }: { entry: DirectoryEntry; relation: string | null; paused: boolean }) {
+  const askSection = useRef<HTMLDivElement>(null)
   const rows = entry.contacts.filter((c): c is ContactMethod => !isRequestable(c))
   const family = rows.filter((c) => c.visibility === 'family')
   const emails = family.filter((c) => c.kind === 'email')
@@ -357,14 +360,22 @@ function PersonPage({ entry, relation, paused }: { entry: DirectoryEntry; relati
           </div>
         )}
         {(asks.length > 0 || sharedWithYou.length > 0 || onRequest.length > 0) && (
-          <Section label="Ask to share">
+          <Section label="Ask to share" focusRef={askSection}>
             {sharedWithYou.map((k) => (
               <CheckPill key={k} size="small" to={`/people/${entry.id}`}>
                 {kindWords[k]} shared with you
               </CheckPill>
             ))}
             {asks.map((c) => (
-              <AskButton key={c.kind} personId={entry.id} kind={c.kind} asked={c.my_request_status === 'requested'} size="small" />
+              <AskButton
+                key={c.kind}
+                personId={entry.id}
+                firstName={entry.first_name}
+                kind={c.kind}
+                asked={c.my_request_status === 'requested'}
+                size="small"
+                returnFocus={askSection}
+              />
             ))}
             {onRequest.length > 0 && <span className={styles.onRequest}>{onRequestWords(onRequest)} on request</span>}
           </Section>

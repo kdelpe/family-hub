@@ -1,6 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import { AnimatePresence, m } from 'motion/react'
-import { useEffect, useRef } from 'react'
+import { type ReactNode, type RefObject, useEffect, useRef } from 'react'
 
 import styles from './ConfirmDialog.module.css'
 
@@ -18,9 +18,13 @@ type Props = {
   onCancel: () => void
   // Called after the fade-out, so it should read refs, not props.
   focusAfterClose?: () => HTMLElement | null
+  // Fields between the question and the choices, such as a reason to give.
+  children?: ReactNode
+  // Focused on opening instead of the yes button.
+  firstFocus?: RefObject<HTMLElement | null>
 }
 
-export function ConfirmDialog({ open, question, note, yes, no, busy, danger, error, onYes, onCancel, focusAfterClose }: Props) {
+export function ConfirmDialog({ open, question, note, yes, no, busy, danger, error, onYes, onCancel, focusAfterClose, children, firstFocus }: Props) {
   const yesRef = useRef<HTMLButtonElement>(null)
   // Radix only returns focus to its own Trigger, which this doesn't use.
   const opener = useRef<Element | null>(null)
@@ -56,7 +60,8 @@ export function ConfirmDialog({ open, question, note, yes, no, busy, danger, err
                 event.preventDefault()
                 const focused = document.activeElement
                 opener.current = focused && focused !== document.body ? focused : pressed.current
-                yesRef.current?.focus()
+                const first = firstFocus?.current ?? yesRef.current
+                first?.focus()
               }}
               onCloseAutoFocus={(event) => {
                 event.preventDefault()
@@ -77,6 +82,7 @@ export function ConfirmDialog({ open, question, note, yes, no, busy, danger, err
               >
                 <Dialog.Title className={styles.question}>{question}</Dialog.Title>
                 {note ? <Dialog.Description className={styles.note}>{note}</Dialog.Description> : null}
+                {children}
                 {error && (
                   <p role="alert" className={styles.error}>
                     {error}
