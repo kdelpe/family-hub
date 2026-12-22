@@ -368,20 +368,37 @@
 }
 
 .group {
+  --group-pad: 10px;
+  --group-gap: 40px;
   position: relative;
   box-sizing: border-box;
-  padding: 10px;
+  padding: var(--group-pad);
   border-radius: 30px;
   /* A soft fill, no outline: lines run into the cards without crossing or running along a border (owner, 2026-12-19). */
   background: rgba(255, 253, 248, 0.55);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  /* Clears a lifted card (.lifted: up 5px and scaled 1.07, so its top rises ~11px, plus the 2px focus ring) under
+     the label (owner, 2026-12-20). */
+  --label-gap: 14px;
+  --label-h: 17px;
+  gap: var(--label-gap);
+}
+
+/* Grown upward by its label block, so its cards sit level with the loose cards beside it. */
+.labelAbove {
+  margin-top: calc(-1 * (var(--group-pad) + var(--label-h) + var(--label-gap)));
+}
+
+/* One line, as the rise above counts it: the box widens instead (a lone 150px card on phones). */
+.labelAbove > .groupLabel {
+  white-space: nowrap;
 }
 
 .groupLabel {
   font-size: 13px;
+  line-height: var(--label-h);
   color: var(--muted);
 }
 
@@ -389,7 +406,7 @@
   display: flex;
   justify-content: center;
   align-items: flex-start;
-  gap: 40px;
+  gap: var(--group-gap);
 }
 
 .person {
@@ -441,7 +458,8 @@
    children's group. Out of the layout and the pointer's way. */
 .peek {
   position: absolute;
-  top: calc(100% + 72px);
+  /* Level with the children's row, under the family box's padding. */
+  top: calc(100% + 72px + var(--group-pad, 0px));
   z-index: 3;
   translate: -50% 0;
   width: max-content;
@@ -459,9 +477,17 @@
   --peek-step: 80px;
 }
 
-/* Half the 56px gap to the next card. */
+/* Into the middle of the gap to the next card: the row's 56px, in the same family box, or out of a box. */
 .peekTight {
   --peek-step: 28px;
+}
+
+.peekInner {
+  --peek-step: calc(var(--group-gap) / 2);
+}
+
+.peekGap {
+  --peek-step: calc(var(--group-pad) + 28px);
 }
 
 .peek.peekLeft {
@@ -478,7 +504,7 @@
   z-index: 3;
   box-sizing: border-box;
   width: var(--peek-step);
-  height: calc(50% + 72px);
+  height: calc(50% + 72px + var(--group-pad, 0px));
   border-top: 2.5px solid var(--land-gold);
   pointer-events: none;
   animation: peek-line-in 0.25s ease-out both;
@@ -835,12 +861,16 @@ path.givenWay {
     padding: 74px 8px 26px;
   }
 
+  /* Smaller cards rise less when lifted: up to ~12px with the ring. */
   .group {
-    padding: 8px;
+    --group-pad: 8px;
+    --group-gap: 12px;
+    --label-gap: 13px;
   }
 
-  .groupRow {
-    gap: 12px;
+  /* The 28px between rows is less than a risen box's 38px: room for it and the parents' run above. */
+  .labelsAbove {
+    margin-top: 30px;
   }
 
   .avatar {

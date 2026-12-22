@@ -12,11 +12,15 @@ export type FocusView = {
   // left of the household, the rest right of it.
   siblings: { id: string; half: boolean; foster: boolean }[]
   siblingsLeft: number
+  // The siblings row (the focus person in it) in runs sharing the same parents, each run one family; none without
+  // parents.
+  families: { parents: string[]; ids: string[] }[]
   partners: string[]
   formerPartners: string[]
   // The focus person's children, one group per other parent, so each marriage shows as its own household.
   children: { with: string[]; ids: string[] }[]
-  grandchildren: { of: string; ids: string[] }[]
+  // Each child's children, one group per run with the same other parent, as for the children.
+  grandchildren: { of: string; with: string[]; ids: string[] }[]
 }
 
 // The generations around one person (architecture §7, design-notes §4.2). Each person appears once, in the
@@ -51,17 +55,29 @@ export function focusView(links: FamilyLinks, focus: string): FocusView {
       half: links.halfSiblings(focus, id),
       foster: ![...links.parentsOf(id)].some((p) => mine.has(p)),
     }))
+  const families: FocusView['families'] = []
+  if (parents.length > 0) {
+    for (const id of row) {
+      const theirs = order.parentsOf(id)
+      const last = families.at(-1)
+      if (last && sameSet(last.parents, theirs)) {
+        last.ids.push(id)
+      } else {
+        families.push({ parents: theirs, ids: [id] })
+      }
+    }
+  }
   const kids = fresh(childrenOf(focus))
   // Claimed in stored order, so who shows a grandchild met twice doesn't hang on the reordering.
-  const grandchildren = kids
-    .map((of) => ({ of, ids: order.sort(fresh(childrenOf(of))) }))
-    .filter((g) => g.ids.length > 0)
+  const grandchildren = kids.flatMap((of) => order.groups(of, fresh(childrenOf(of))).map((g) => ({ of, ...g })))
   const children = order.groups(focus, kids)
   // Left to right, the families of grandchildren in their parents' order.
   const across = children.flatMap((g) => g.ids)
   grandchildren.sort((x, y) => across.indexOf(x.of) - across.indexOf(y.of))
-  return { grandparents, parents, siblings, siblingsLeft, partners, formerPartners, children, grandchildren }
+  return { grandparents, parents, siblings, siblingsLeft, families, partners, formerPartners, children, grandchildren }
 }
+
+const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id))
 
 // One order for each set of brothers and sisters (everyone linked through a shared parent), whoever is centered
 // (owner, 2026-12-20): the siblings row, each parent's children row, grandchildren and the parents row all follow it,
