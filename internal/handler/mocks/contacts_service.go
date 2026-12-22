@@ -50,8 +50,8 @@ func (_m *ContactsService) EXPECT() *ContactsService_Expecter {
 }
 
 // Ask provides a mock function for the type ContactsService
-func (_mock *ContactsService) Ask(ctx context.Context, viewer family.Viewer, personID uuid.UUID, kind string) (string, error) {
-	ret := _mock.Called(ctx, viewer, personID, kind)
+func (_mock *ContactsService) Ask(ctx context.Context, viewer family.Viewer, personID uuid.UUID, kind string, note string) (string, error) {
+	ret := _mock.Called(ctx, viewer, personID, kind, note)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Ask")
@@ -59,16 +59,16 @@ func (_mock *ContactsService) Ask(ctx context.Context, viewer family.Viewer, per
 
 	var r0 string
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, family.Viewer, uuid.UUID, string) (string, error)); ok {
-		return returnFunc(ctx, viewer, personID, kind)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, family.Viewer, uuid.UUID, string, string) (string, error)); ok {
+		return returnFunc(ctx, viewer, personID, kind, note)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, family.Viewer, uuid.UUID, string) string); ok {
-		r0 = returnFunc(ctx, viewer, personID, kind)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, family.Viewer, uuid.UUID, string, string) string); ok {
+		r0 = returnFunc(ctx, viewer, personID, kind, note)
 	} else {
 		r0 = ret.Get(0).(string)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, family.Viewer, uuid.UUID, string) error); ok {
-		r1 = returnFunc(ctx, viewer, personID, kind)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, family.Viewer, uuid.UUID, string, string) error); ok {
+		r1 = returnFunc(ctx, viewer, personID, kind, note)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -85,11 +85,12 @@ type ContactsService_Ask_Call struct {
 //   - viewer family.Viewer
 //   - personID uuid.UUID
 //   - kind string
-func (_e *ContactsService_Expecter) Ask(ctx any, viewer any, personID any, kind any) *ContactsService_Ask_Call {
-	return &ContactsService_Ask_Call{Call: _e.mock.On("Ask", ctx, viewer, personID, kind)}
+//   - note string
+func (_e *ContactsService_Expecter) Ask(ctx any, viewer any, personID any, kind any, note any) *ContactsService_Ask_Call {
+	return &ContactsService_Ask_Call{Call: _e.mock.On("Ask", ctx, viewer, personID, kind, note)}
 }
 
-func (_c *ContactsService_Ask_Call) Run(run func(ctx context.Context, viewer family.Viewer, personID uuid.UUID, kind string)) *ContactsService_Ask_Call {
+func (_c *ContactsService_Ask_Call) Run(run func(ctx context.Context, viewer family.Viewer, personID uuid.UUID, kind string, note string)) *ContactsService_Ask_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -107,11 +108,16 @@ func (_c *ContactsService_Ask_Call) Run(run func(ctx context.Context, viewer fam
 		if args[3] != nil {
 			arg3 = args[3].(string)
 		}
+		var arg4 string
+		if args[4] != nil {
+			arg4 = args[4].(string)
+		}
 		run(
 			arg0,
 			arg1,
 			arg2,
 			arg3,
+			arg4,
 		)
 	})
 	return _c
@@ -122,7 +128,7 @@ func (_c *ContactsService_Ask_Call) Return(s string, err error) *ContactsService
 	return _c
 }
 
-func (_c *ContactsService_Ask_Call) RunAndReturn(run func(ctx context.Context, viewer family.Viewer, personID uuid.UUID, kind string) (string, error)) *ContactsService_Ask_Call {
+func (_c *ContactsService_Ask_Call) RunAndReturn(run func(ctx context.Context, viewer family.Viewer, personID uuid.UUID, kind string, note string) (string, error)) *ContactsService_Ask_Call {
 	_c.Call.Return(run)
 	return _c
 }

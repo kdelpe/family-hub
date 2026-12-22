@@ -29,17 +29,23 @@ func (q *Queries) ContactRequestExists(ctx context.Context, arg ContactRequestEx
 }
 
 const createContactRequest = `-- name: CreateContactRequest :exec
-INSERT INTO contact_requests (requester_id, person_id, kind) VALUES ($1, $2, $3)
+INSERT INTO contact_requests (requester_id, person_id, kind, note) VALUES ($1, $2, $3, $4)
 `
 
 type CreateContactRequestParams struct {
 	RequesterID uuid.UUID
 	PersonID    uuid.UUID
 	Kind        string
+	Note        *string
 }
 
 func (q *Queries) CreateContactRequest(ctx context.Context, arg CreateContactRequestParams) error {
-	_, err := q.db.Exec(ctx, createContactRequest, arg.RequesterID, arg.PersonID, arg.Kind)
+	_, err := q.db.Exec(ctx, createContactRequest,
+		arg.RequesterID,
+		arg.PersonID,
+		arg.Kind,
+		arg.Note,
+	)
 	return err
 }
 
@@ -86,7 +92,7 @@ func (q *Queries) GetMyRequestStatus(ctx context.Context, arg GetMyRequestStatus
 }
 
 const listRequestsFor = `-- name: ListRequestsFor :many
-SELECT r.id, r.kind, r.status, r.created_at, r.decided_at, p.id AS requester_person_id, p.first_name, p.last_name, p.nickname
+SELECT r.id, r.kind, r.status, r.note, r.created_at, r.decided_at, p.id AS requester_person_id, p.first_name, p.last_name, p.nickname
 FROM contact_requests r
 JOIN users u ON u.id = r.requester_id AND u.disabled_at IS NULL
 JOIN persons p ON p.id = u.person_id AND p.deleted_at IS NULL
@@ -98,6 +104,7 @@ type ListRequestsForRow struct {
 	ID                uuid.UUID
 	Kind              string
 	Status            string
+	Note              *string
 	CreatedAt         time.Time
 	DecidedAt         *time.Time
 	RequesterPersonID uuid.UUID
@@ -120,6 +127,7 @@ func (q *Queries) ListRequestsFor(ctx context.Context, personID uuid.UUID) ([]Li
 			&i.ID,
 			&i.Kind,
 			&i.Status,
+			&i.Note,
 			&i.CreatedAt,
 			&i.DecidedAt,
 			&i.RequesterPersonID,
