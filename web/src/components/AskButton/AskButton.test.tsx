@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { endSession } from '../../api/auth'
@@ -91,13 +91,13 @@ describe('AskButton', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Ask Nadège for their WhatsApp number?' })
     const box = screen.getByLabelText('Why are you asking? (optional)')
     expect(box).toHaveFocus()
-    expect(box).toHaveAttribute('maxLength', '150')
     fireEvent.change(box, { target: { value: typed } })
     fireEvent.click(screen.getByRole('button', { name: 'Send request' }))
 
     await waitFor(() => expect(dialog).not.toBeInTheDocument())
     expect(JSON.parse(String(vi.mocked(fetch).mock.calls[0]![1]!.body))).toEqual({ kind: 'whatsapp', note: sent })
-    expect(screen.getAllByText('WhatsApp requested')).not.toEqual([])
+    // The button is gone, so focus lands on what took its place.
+    await waitFor(() => expect(document.activeElement).toHaveTextContent('WhatsApp requested'))
   })
 
   it('sends nothing when the ask is cancelled', async () => {
@@ -114,5 +114,56 @@ describe('AskButton', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(fetch).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: 'Request phone number' })).toBeInTheDocument()
+  })
+
+  const openAsk = async (answer: () => Promise<Response>) => {
+    vi.stubGlobal('fetch', vi.fn(answer))
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <AskButton personId="nadege" firstName="Nadège" kind="phone" asked={false} size="small" />
+      </QueryClientProvider>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Request phone number' }))
+    return within(await screen.findByRole('dialog')).getByLabelText('Why are you asking? (optional)')
+  }
+
+  it.each([
+    { name: '150 emoji, counted once each', typed: '🌴'.repeat(150), sends: true },
+    { name: '151 characters', typed: 'a'.repeat(151), sends: false },
+  ])('holds the reason to 150 characters as the server counts them: $name', async ({ typed, sends }) => {
+    const box = await openAsk(async () => new Response(JSON.stringify({ kind: 'phone', my_request_status: 'requested' }), { status: 200 }))
+
+    fireEvent.change(box, { target: { value: typed } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send request' }))
+
+    if (sends) {
+      await waitFor(() => expect(fetch).toHaveBeenCalled())
+    } else {
+      expect(screen.getByRole('alert')).toHaveTextContent('Keep it to 150 characters.')
+      expect(fetch).not.toHaveBeenCalled()
+    }
+  })
+
+  it('says what the server refused, and locks the reason while it’s sending', async () => {
+    let refuse!: () => void
+    const box = await openAsk(
+      () =>
+        new Promise<Response>((resolve) => {
+          refuse = () =>
+            resolve(
+              new Response(JSON.stringify({ error: { code: 'validation_error', message: 'invalid contact request: the note contains a character that isn’t allowed' } }), {
+                status: 400,
+              }),
+            )
+        }),
+    )
+    fireEvent.change(box, { target: { value: 'Hi\tthere' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send request' }))
+
+    await waitFor(() => expect(box).toHaveAttribute('readonly'))
+    await act(async () => refuse())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The note contains a character that isn’t allowed.')
+    expect(box).not.toHaveAttribute('readonly')
   })
 })

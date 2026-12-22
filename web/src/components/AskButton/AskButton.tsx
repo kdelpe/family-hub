@@ -13,7 +13,7 @@ import {
   maxAskNoteLength,
   type RequestKind,
 } from '../../api/contacts'
-import { errorMessage } from '../../lib/errorMessage'
+import { refusedMessage } from '../../lib/errorMessage'
 import { CheckPill } from '../CheckPill/CheckPill'
 import { ConfirmDialog } from '../ConfirmDialog/ConfirmDialog'
 import styles from './AskButton.module.css'
@@ -45,6 +45,8 @@ export function AskButton({
   const [note, setNote] = useState('')
   const noteId = useId()
   const noteBox = useRef<HTMLTextAreaElement>(null)
+  const pillRef = useRef<HTMLSpanElement>(null)
+  const statusRef = useRef<HTMLSpanElement>(null)
   const ask = useMutation({
     mutationFn: (reason: string) => askFor(personId, kind, reason.trim()),
     onMutate: sessionGeneration,
@@ -75,19 +77,21 @@ export function AskButton({
     },
   })
   const asked = ask.isSuccess && sameSession(ask.context)
-  if (asked && ask.data.my_request_status === 'shared') {
-    // Already shared: the refetched contacts show it instead.
-    return null
-  }
+  // Already shared: the refetched contacts show it instead of the button.
+  const shared = asked && ask.data.my_request_status === 'shared'
   const done = `${kindWords[kind]} requested`
+  // Counted as the server counts, by character rather than the browser's UTF-16 units, so an emoji counts once.
+  const tooLong = [...note.trim()].length > maxAskNoteLength
   return (
     <>
-      {/* Mounted before the ask, so screen readers announce the change. */}
-      <span role="status" className="visually-hidden">
-        {asked ? done : ''}
+      {/* Mounted before the ask, so screen readers announce the change; focus lands here when the button is gone. */}
+      <span ref={statusRef} tabIndex={-1} role="status" className="visually-hidden">
+        {shared ? `${kindWords[kind]} already shared with you` : asked ? done : ''}
       </span>
-      {wasAsked || asked ? (
-        <CheckPill size={size}>{done}</CheckPill>
+      {shared ? null : wasAsked || asked ? (
+        <span ref={pillRef} tabIndex={-1} className={styles.done}>
+          <CheckPill size={size}>{done}</CheckPill>
+        </span>
       ) : (
         <span className={styles.ask}>
           <button
@@ -100,40 +104,46 @@ export function AskButton({
           >
             {askLabels[kind]}
           </button>
-          <ConfirmDialog
-            open={open}
-            question={`Ask ${firstName} for their ${askedFor[kind]}?`}
-            yes="Send request"
-            no="Cancel"
-            busy={ask.isPending}
-            error={
-              ask.error
-                ? ask.error instanceof ApiError && ask.error.status === 403
-                  ? 'Your login isn’t linked to you in the tree yet, so you can’t ask. An admin can link it.'
-                  : errorMessage(ask.error)
-                : undefined
-            }
-            onYes={() => ask.mutate(note)}
-            onCancel={() => setOpen(false)}
-            firstFocus={noteBox}
-          >
-            <div className={styles.reason}>
-              <label htmlFor={noteId} className={styles.reasonLabel}>
-                Why are you asking? <span className={styles.optional}>(optional)</span>
-              </label>
-              <textarea
-                ref={noteBox}
-                id={noteId}
-                rows={3}
-                maxLength={maxAskNoteLength}
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                className={styles.reasonBox}
-              />
-            </div>
-          </ConfirmDialog>
         </span>
       )}
+      {/* Outside the button's place, so it can fade out and hand focus on after the button has gone. */}
+      <ConfirmDialog
+        open={open}
+        question={`Ask ${firstName} for their ${askedFor[kind]}?`}
+        yes="Send request"
+        no="Cancel"
+        busy={ask.isPending}
+        error={
+          tooLong
+            ? `Keep it to ${maxAskNoteLength} characters.`
+            : ask.error
+              ? ask.error instanceof ApiError && ask.error.status === 403
+                ? 'Your login isn’t linked to you in the tree yet, so you can’t ask. An admin can link it.'
+                : refusedMessage(ask.error)
+              : undefined
+        }
+        onYes={() => !tooLong && ask.mutate(note)}
+        onCancel={() => setOpen(false)}
+        firstFocus={noteBox}
+        focusAfterClose={() => pillRef.current ?? (asked ? statusRef.current : null)}
+      >
+        <div className={styles.reason}>
+          <label htmlFor={noteId} className={styles.reasonLabel}>
+            Why are you asking? <span className={styles.optional}>(optional)</span>
+          </label>
+          <textarea
+            ref={noteBox}
+            id={noteId}
+            rows={3}
+            value={note}
+            // What's sent is what was there on Send, so nothing typed while it's on its way is lost unseen.
+            readOnly={ask.isPending}
+            aria-invalid={tooLong || undefined}
+            onChange={(e) => setNote(e.target.value)}
+            className={styles.reasonBox}
+          />
+        </div>
+      </ConfirmDialog>
     </>
   )
 }

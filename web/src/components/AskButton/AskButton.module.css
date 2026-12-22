@@ -23,6 +23,16 @@
   composes: small from '../CheckPill/CheckPill.module.css';
 }
 
+.done {
+  display: inline-flex;
+}
+
+.done:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 999px;
+}
+
 .reason {
   display: flex;
   flex-direction: column;
