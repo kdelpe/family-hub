@@ -1,5 +1,6 @@
 import { api, ApiError } from './client'
 import type { Person } from './persons'
+import type { DatePrecision } from './events'
 
 export type Relation = 'parent' | 'child' | 'partner' | 'sibling'
 export type ParentKind = 'biological' | 'adoptive' | 'foster'
@@ -7,7 +8,16 @@ export type ParentKind = 'biological' | 'adoptive' | 'foster'
 export type NewRelative = {
   relation: Relation
   person_id?: string
-  person?: { first_name: string; middle_name: string | null; last_name: string | null; nickname: string | null }
+  person?: {
+    first_name: string
+    middle_name: string | null
+    last_name: string | null
+    nickname: string | null
+    gender: Person['gender']
+    birth_date: string | null
+    birth_date_precision: DatePrecision | null
+    birth_place: string | null
+  }
   subtype?: ParentKind | 'married' | 'partner'
   ended?: boolean
   other_parent_id?: string

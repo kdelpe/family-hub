@@ -59,3 +59,10 @@ export type PersonChanges = Partial<Omit<Person, 'id' | 'avatar_media_id'>>
 // Admins may change anything about anyone; null clears a field.
 export const updatePerson = (id: string, changes: PersonChanges) =>
   api<Person>('PATCH', `/persons/${encodeURIComponent(id)}`, { body: changes })
+
+export const sexes: { id: NonNullable<Person['gender']>; label: string }[] = [
+  { id: 'female', label: 'Female' },
+  { id: 'male', label: 'Male' },
+  { id: 'other', label: 'Other' },
+  { id: 'unknown', label: 'Not known' },
+]
