@@ -33,6 +33,7 @@ func TestWhoSeesWhat(t *testing.T) {
 	phone := add(maya, ContactInput{Kind: "phone", Value: "+1 555 010 0000", Visibility: new("on_request")})
 	second := add(maya, ContactInput{Kind: "phone", Value: "+1 555 010 0001", Visibility: new("on_request")})
 	whatsapp := add(maya, ContactInput{Kind: "social", Platform: new("whatsapp"), Value: "+1 555 010 0002", Visibility: new("on_request")})
+	address := add(maya, ContactInput{Kind: "address", Value: "Jacmel"})
 	rosaEmail := add(rosa, ContactInput{Kind: "email", Value: "rosa@example.com", Visibility: new("family")})
 
 	tests := []struct {
@@ -42,9 +43,9 @@ func TestWhoSeesWhat(t *testing.T) {
 		want   Listing
 	}{
 		{name: "the owner sees every row", viewer: family.Viewer{PersonID: &maya}, person: maya,
-			want: Listing{Contacts: []Contact{email, hidden, phone, second, whatsapp}, Full: true}},
+			want: Listing{Contacts: []Contact{email, hidden, phone, second, whatsapp, address}, Full: true}},
 		{name: "an admin sees every row", viewer: admin, person: maya,
-			want: Listing{Contacts: []Contact{email, hidden, phone, second, whatsapp}, Full: true}},
+			want: Listing{Contacts: []Contact{email, hidden, phone, second, whatsapp, address}, Full: true}},
 		{name: "family sees family rows and what they could ask for, once per kind", viewer: family.Viewer{PersonID: &rosa}, person: maya,
 			want: Listing{Contacts: []Contact{email}, Requestable: []Requestable{{"phone", "none"}, {"whatsapp", "none"}}}},
 		{name: "an unlinked member too", viewer: family.Viewer{}, person: maya,
@@ -77,7 +78,7 @@ func TestAPersonWhoCantAnswerOffersNothingOnRequest(t *testing.T) {
 			svc, pool := newService(t)
 			maya := insertPerson(t, pool, "Maya")
 			login := linkLogin(t, pool, maya, "maya@example.com")
-			address, err := svc.Create(t.Context(), admin, maya, ContactInput{Kind: "address", Value: "Jacmel", Visibility: new("on_request")})
+			whatsapp, err := svc.Create(t.Context(), admin, maya, ContactInput{Kind: "social", Platform: new("whatsapp"), Value: "+1 555 010 0001", Visibility: new("on_request")})
 			require.NoError(t, err)
 			_, err = pool.Exec(t.Context(), tt.takeAway, login)
 			require.NoError(t, err)
@@ -88,9 +89,9 @@ func TestAPersonWhoCantAnswerOffersNothingOnRequest(t *testing.T) {
 			assert.Equal(t, Listing{Contacts: []Contact{}}, got, "their rows stay with admins")
 			_, err = svc.Create(t.Context(), admin, maya, ContactInput{Kind: "phone", Value: "+1 555 010 0000", Visibility: new("on_request")})
 			require.ErrorIs(t, err, ErrInvalidContact, "and none can be added")
-			edited, err := svc.Update(t.Context(), admin, maya, address.ID, ContactPatch{Value: family.Opt[string]{Set: true, Value: "Jacmel, Haiti"}})
+			edited, err := svc.Update(t.Context(), admin, maya, whatsapp.ID, ContactPatch{Value: family.Opt[string]{Set: true, Value: "+1 555 010 0002"}})
 			require.NoError(t, err, "an existing one can still be fixed")
-			assert.Equal(t, "Jacmel, Haiti", edited.Value)
+			assert.Equal(t, "+1 555 010 0002", edited.Value)
 		})
 	}
 }
@@ -121,7 +122,7 @@ func TestOnRequestWaitsForALoginBeingTakenAway(t *testing.T) {
 				svc, pool := newService(t)
 				maya := insertPerson(t, pool, "Maya")
 				login := linkLogin(t, pool, maya, "maya@example.com")
-				_, err := svc.Create(t.Context(), admin, maya, ContactInput{Kind: "address", Value: "Jacmel"})
+				_, err := svc.Create(t.Context(), admin, maya, ContactInput{Kind: "phone", Value: "+1 555 010 0001"})
 				require.NoError(t, err)
 				change, err := pool.Begin(t.Context())
 				require.NoError(t, err)

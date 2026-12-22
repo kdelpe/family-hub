@@ -49,11 +49,12 @@ var (
 	Revoke  = Decision{from: "shared", to: "revoked", refused: "only a shared request can be taken back"}
 )
 
-// Ask records that the viewer wants personID's phone, WhatsApp or address, and answers with their status as
+// Ask records that the viewer wants personID's phone or WhatsApp, and answers with their status as
 // they see it: requested, or shared. Asking again changes nothing.
 func (s *Service) Ask(ctx context.Context, viewer family.Viewer, personID uuid.UUID, kind string) (string, error) {
-	if !slices.Contains([]string{"phone", "whatsapp", "address"}, kind) {
-		return "", fmt.Errorf("%w: kind must be phone, whatsapp or address", ErrInvalidRequest)
+	// No addresses: with the phone number, the person can share theirs (owner, 2026-12-21).
+	if !slices.Contains([]string{"phone", "whatsapp"}, kind) {
+		return "", fmt.Errorf("%w: kind must be phone or whatsapp", ErrInvalidRequest)
 	}
 	if canSeeAll(viewer, personID) {
 		return "", fmt.Errorf("%w: you can already see these details", ErrInvalidRequest)

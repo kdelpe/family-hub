@@ -28,7 +28,7 @@ func TestAskShareRevoke(t *testing.T) {
 	require.NoError(t, err)
 	home, err := svc.Create(t.Context(), maya, *maya.PersonID, ContactInput{Kind: "phone", Value: "+1 555 010 0001", Visibility: new("on_request")})
 	require.NoError(t, err)
-	_, err = svc.Create(t.Context(), maya, *maya.PersonID, ContactInput{Kind: "address", Value: "Jacmel", Visibility: new("on_request")})
+	_, err = svc.Create(t.Context(), maya, *maya.PersonID, ContactInput{Kind: "social", Platform: new("whatsapp"), Value: "+1 555 010 0002", Visibility: new("on_request")})
 	require.NoError(t, err)
 	seen := func() Listing {
 		t.Helper()
@@ -47,7 +47,7 @@ func TestAskShareRevoke(t *testing.T) {
 	status, err := svc.Ask(t.Context(), darline, *maya.PersonID, "phone")
 	require.NoError(t, err)
 	assert.Equal(t, "requested", status)
-	assert.Equal(t, Listing{Contacts: []Contact{}, Requestable: []Requestable{{"address", "none"}, {"phone", "requested"}}}, seen())
+	assert.Equal(t, Listing{Contacts: []Contact{}, Requestable: []Requestable{{"phone", "requested"}, {"whatsapp", "none"}}}, seen())
 	requests, err := svc.Requests(t.Context(), maya)
 	require.NoError(t, err)
 	require.Len(t, requests, 1)
@@ -55,13 +55,13 @@ func TestAskShareRevoke(t *testing.T) {
 	assert.Equal(t, "pending", requests[0].Status)
 
 	decide(Share)
-	assert.Equal(t, Listing{Contacts: []Contact{mobile, home}, Requestable: []Requestable{{"address", "none"}}}, seen(), "every phone, and only phones")
+	assert.Equal(t, Listing{Contacts: []Contact{mobile, home}, Requestable: []Requestable{{"whatsapp", "none"}}}, seen(), "every phone, and only phones")
 	status, err = svc.Ask(t.Context(), darline, *maya.PersonID, "phone")
 	require.NoError(t, err)
 	assert.Equal(t, "shared", status, "asking again changes nothing")
 
 	decide(Revoke)
-	assert.Equal(t, Listing{Contacts: []Contact{}, Requestable: []Requestable{{"address", "none"}, {"phone", "requested"}}}, seen(), "a revoke reads as requested")
+	assert.Equal(t, Listing{Contacts: []Contact{}, Requestable: []Requestable{{"phone", "requested"}, {"whatsapp", "none"}}}, seen(), "a revoke reads as requested")
 	requests, err = svc.Requests(t.Context(), maya)
 	require.NoError(t, err)
 	require.Len(t, requests, 1, "a revoked request stays listed, as answered")
@@ -74,9 +74,9 @@ func TestAskShareRevoke(t *testing.T) {
 func TestDecideRules(t *testing.T) {
 	svc, pool := newService(t)
 	maya, darline, rosa := member(t, pool, "Maya", "Pluviose"), member(t, pool, "Darline", "Monestime"), member(t, pool, "Rosa", "Pierre")
-	_, err := svc.Create(t.Context(), maya, *maya.PersonID, ContactInput{Kind: "address", Value: "Jacmel", Visibility: new("on_request")})
+	_, err := svc.Create(t.Context(), maya, *maya.PersonID, ContactInput{Kind: "social", Platform: new("whatsapp"), Value: "+1 555 010 0002", Visibility: new("on_request")})
 	require.NoError(t, err)
-	_, err = svc.Ask(t.Context(), darline, *maya.PersonID, "address")
+	_, err = svc.Ask(t.Context(), darline, *maya.PersonID, "whatsapp")
 	require.NoError(t, err)
 	requests, err := svc.Requests(t.Context(), maya)
 	require.NoError(t, err)
@@ -111,7 +111,7 @@ func TestDecideRules(t *testing.T) {
 
 	listing, err := svc.List(t.Context(), darline, *maya.PersonID)
 	require.NoError(t, err)
-	assert.Equal(t, []Requestable{{"address", "requested"}}, listing.Requestable, "a decline stays silent")
+	assert.Equal(t, []Requestable{{"whatsapp", "requested"}}, listing.Requestable, "a decline stays silent")
 }
 
 func TestAskRules(t *testing.T) {
@@ -120,6 +120,9 @@ func TestAskRules(t *testing.T) {
 	_, err := svc.Create(t.Context(), maya, *maya.PersonID, ContactInput{Kind: "phone", Value: "+1 555 010 0000", Visibility: new("on_request")})
 	require.NoError(t, err)
 	_, err = svc.Create(t.Context(), maya, *maya.PersonID, ContactInput{Kind: "address", Value: "Jacmel"})
+	require.NoError(t, err)
+	rosa := member(t, pool, "Rosa", "Pierre")
+	_, err = svc.Create(t.Context(), rosa, *rosa.PersonID, ContactInput{Kind: "social", Platform: new("whatsapp"), Value: "+1 555 010 0002"})
 	require.NoError(t, err)
 	gone := insertPerson(t, pool, "Gone")
 	_, err = pool.Exec(t.Context(), `UPDATE persons SET deleted_at = now() WHERE id = $1`, gone)
@@ -133,7 +136,8 @@ func TestAskRules(t *testing.T) {
 		wantErr error
 	}{
 		{name: "an email", viewer: darline, person: *maya.PersonID, kind: "email", wantErr: ErrInvalidRequest},
-		{name: "a hidden kind", viewer: darline, person: *maya.PersonID, kind: "address", wantErr: ErrInvalidRequest},
+		{name: "an address, never asked for", viewer: darline, person: *maya.PersonID, kind: "address", wantErr: ErrInvalidRequest},
+		{name: "a hidden kind", viewer: darline, person: *rosa.PersonID, kind: "whatsapp", wantErr: ErrInvalidRequest},
 		{name: "a kind they don't have", viewer: darline, person: *maya.PersonID, kind: "whatsapp", wantErr: ErrInvalidRequest},
 		{name: "their own", viewer: maya, person: *maya.PersonID, kind: "phone", wantErr: ErrInvalidRequest},
 		{name: "an admin, who sees everything", viewer: family.Viewer{UserID: darline.UserID, IsAdmin: true}, person: *maya.PersonID, kind: "phone", wantErr: ErrInvalidRequest},
@@ -255,13 +259,13 @@ func TestRequestsFromSomeoneWhoCantSignInLeaveTheList(t *testing.T) {
 func TestRequestsListsWaitingFirstThenAnswered(t *testing.T) {
 	svc, pool := newService(t)
 	maya, darline, rosa := member(t, pool, "Maya", "Pluviose"), member(t, pool, "Darline", "Monestime"), member(t, pool, "Rosa", "Pierre")
-	for kind, value := range map[string]string{"phone": "+1 555 010 0000", "address": "Jacmel"} {
-		_, err := svc.Create(t.Context(), maya, *maya.PersonID, ContactInput{Kind: kind, Value: value, Visibility: new("on_request")})
-		require.NoError(t, err)
-	}
-	_, err := svc.Ask(t.Context(), darline, *maya.PersonID, "phone")
+	_, err := svc.Create(t.Context(), maya, *maya.PersonID, ContactInput{Kind: "phone", Value: "+1 555 010 0000", Visibility: new("on_request")})
 	require.NoError(t, err)
-	_, err = svc.Ask(t.Context(), rosa, *maya.PersonID, "address")
+	_, err = svc.Create(t.Context(), maya, *maya.PersonID, ContactInput{Kind: "social", Platform: new("whatsapp"), Value: "+1 555 010 0002", Visibility: new("on_request")})
+	require.NoError(t, err)
+	_, err = svc.Ask(t.Context(), darline, *maya.PersonID, "phone")
+	require.NoError(t, err)
+	_, err = svc.Ask(t.Context(), rosa, *maya.PersonID, "whatsapp")
 	require.NoError(t, err)
 	requests, err := svc.Requests(t.Context(), maya)
 	require.NoError(t, err)

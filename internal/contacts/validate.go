@@ -34,7 +34,7 @@ func (c *Contact) normalize(checkLink bool) error {
 		return invalid("platform must be whatsapp, instagram, facebook, tiktok, linkedin, x, youtube or other")
 	}
 	if want := visibilities(c); !slices.Contains(want, c.Visibility) {
-		return invalid(fmt.Sprintf("visibility must be %s or %s for this kind", want[0], want[1]))
+		return invalid(fmt.Sprintf("visibility must be %s for this kind", strings.Join(want, " or ")))
 	}
 	if c.Label != nil {
 		if t := strings.TrimSpace(*c.Label); t == "" {
@@ -50,9 +50,13 @@ func (c *Contact) normalize(checkLink bool) error {
 	return c.checkValue(checkLink)
 }
 
-// visibilities are the two a kind allows: phones, WhatsApp and addresses are asked for, never listed (§5.2).
+// visibilities are those a kind allows: phones and WhatsApp are asked for, never listed, and an address is only
+// ever its owner's: family share it by phone instead (owner, 2026-12-21; §5.2).
 func visibilities(c *Contact) []string {
-	if c.Kind == "phone" || c.Kind == "address" || (c.Platform != nil && *c.Platform == "whatsapp") {
+	if c.Kind == "address" {
+		return []string{"hidden"}
+	}
+	if c.Kind == "phone" || (c.Platform != nil && *c.Platform == "whatsapp") {
 		return []string{"hidden", "on_request"}
 	}
 	return []string{"hidden", "family"}

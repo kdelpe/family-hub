@@ -45,6 +45,8 @@ func TestNormalize(t *testing.T) {
 			wantErr: "visibility must be hidden or on_request"},
 		{name: "WhatsApp listed for the family", in: Contact{Kind: "social", Platform: new("whatsapp"), Value: "+1 555 010 0000", Visibility: "family"},
 			wantErr: "visibility must be hidden or on_request"},
+		{name: "an address on request", in: Contact{Kind: "address", Value: "Jacmel", Visibility: "on_request"}, wantErr: "visibility must be hidden for this kind"},
+		{name: "an address listed for the family", in: Contact{Kind: "address", Value: "Jacmel", Visibility: "family"}, wantErr: "visibility must be hidden for this kind"},
 		{name: "an email on request", in: Contact{Kind: "email", Value: "maya@example.com", Visibility: "on_request"}, wantErr: "visibility must be hidden or family"},
 		{name: "a blank value", in: Contact{Kind: "other", Value: "  ", Visibility: "hidden"}, wantErr: "can't be blank"},
 		{name: "a line break outside an address", in: Contact{Kind: "other", Value: "a\nb", Visibility: "hidden"}, wantErr: "isn't allowed"},

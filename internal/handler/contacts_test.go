@@ -37,7 +37,7 @@ const (
 
 func TestListContacts(t *testing.T) {
 	listing := contacts.Listing{
-		Contacts: []contacts.Contact{testContact}, Requestable: []contacts.Requestable{{Kind: "address", MyRequestStatus: "requested"}}, Full: true,
+		Contacts: []contacts.Contact{testContact}, Requestable: []contacts.Requestable{{Kind: "whatsapp", MyRequestStatus: "requested"}}, Full: true,
 	}
 	tests := []struct {
 		name       string
@@ -49,9 +49,9 @@ func TestListContacts(t *testing.T) {
 		wantBody   string
 	}{
 		{name: "rows, then the kinds the viewer could ask for", session: memberSession, wantPerson: &testPersonID, wantStatus: http.StatusOK,
-			wantBody: `{"contacts":[` + testContactBody + `,{"kind":"address","requestable":true,"my_request_status":"requested"}]}`},
+			wantBody: `{"contacts":[` + testContactBody + `,{"kind":"whatsapp","requestable":true,"my_request_status":"requested"}]}`},
 		{name: "mine, saying whose they are", mine: true, session: memberSession, wantPerson: &testPersonID, wantStatus: http.StatusOK,
-			wantBody: `{"person_id":"` + testPersonID.String() + `","contacts":[` + testContactBody + `,{"kind":"address","requestable":true,"my_request_status":"requested"}]}`},
+			wantBody: `{"person_id":"` + testPersonID.String() + `","contacts":[` + testContactBody + `,{"kind":"whatsapp","requestable":true,"my_request_status":"requested"}]}`},
 		{name: "mine, linked to nobody", mine: true, session: auth.Session{UserID: testUser.ID, Role: auth.RoleMember}, wantStatus: http.StatusForbidden,
 			wantBody: `{"error":{"code":"forbidden","message":"your login isn't linked to anyone in the tree yet"}}`},
 		{name: "unknown person", session: memberSession, wantPerson: &testPersonID, listErr: family.ErrPersonNotFound,

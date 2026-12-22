@@ -441,3 +441,41 @@ func TestMigration23AddsSignedUpLoginsEmails(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []string{"LISTED@example.com|family", "signed@example.com|hidden"}, got)
 }
+
+func TestMigration24ClosesAddressRequests(t *testing.T) {
+	db := newTestSchema(t)
+	m, _, err := newMigrate(t.Context(), embedded, db.url)
+	require.NoError(t, err)
+	defer func() { _, _ = m.Close() }()
+	require.NoError(t, m.Migrate(23))
+	db.exec(t, `
+		INSERT INTO persons (first_name) VALUES ('Maya');
+		INSERT INTO users (email, person_id) SELECT 'maya@example.com', id FROM persons;
+		INSERT INTO users (email) VALUES ('a@example.com'), ('b@example.com'), ('c@example.com'), ('d@example.com');
+		INSERT INTO contact_methods (person_id, kind, value, visibility)
+		SELECT id, k, v, vis FROM persons, (VALUES ('address', 'Jacmel', 'on_request'), ('address', 'Boston', 'hidden'),
+		  ('phone', '+1 555 010 0000', 'on_request')) x(k, v, vis);
+		INSERT INTO contact_requests (requester_id, person_id, kind, status)
+		SELECT u.id, p.id, x.k, x.s FROM persons p, (VALUES ('a@example.com', 'address', 'pending'), ('b@example.com', 'address', 'shared'),
+		  ('c@example.com', 'address', 'declined'), ('d@example.com', 'phone', 'pending'), ('a@example.com', 'phone', 'shared')) x(e, k, s)
+		JOIN users u ON u.email = x.e`)
+
+	require.NoError(t, m.Migrate(24))
+
+	rows, err := db.conn.Query(t.Context(), fmt.Sprintf(`SELECT u.email || ' ' || r.kind || ' ' || r.status || ' ' || (r.decided_at IS NOT NULL)
+		FROM %s r JOIN %s u ON u.id = r.requester_id ORDER BY 1`,
+		pgx.Identifier{db.name, "contact_requests"}.Sanitize(), pgx.Identifier{db.name, "users"}.Sanitize()))
+	require.NoError(t, err)
+	requests, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	require.NoError(t, err)
+	assert.Equal(t, []string{"a@example.com phone shared false", "b@example.com address revoked true", "c@example.com address declined false",
+		"d@example.com phone pending false"}, requests, "address asks closed, the rest as they were")
+	rows, err = db.conn.Query(t.Context(), fmt.Sprintf(`SELECT kind || ' ' || visibility FROM %s ORDER BY 1`, pgx.Identifier{db.name, "contact_methods"}.Sanitize()))
+	require.NoError(t, err)
+	methods, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	require.NoError(t, err)
+	assert.Equal(t, []string{"address hidden", "address hidden", "phone on_request"}, methods)
+
+	_, err = db.conn.Exec(t.Context(), fmt.Sprintf(`UPDATE %s SET visibility = 'family' WHERE kind = 'address'`, pgx.Identifier{db.name, "contact_methods"}.Sanitize()))
+	require.Error(t, err, "an address can't be shown to anyone after")
+}

@@ -28,9 +28,9 @@ func TestCloseAccount(t *testing.T) {
 		otherAdmin = `INSERT INTO users (email, role, password_hash, password_changed_at)
 			VALUES ('admin@example.com', 'admin', 'x', now()), ('invited-admin@example.com', 'admin', NULL, NULL)`
 		makeAdmin = `UPDATE users SET role = 'admin' WHERE email = 'test@example.com'`
-		// The admin was shown Odile's phone, and still waits on her address.
+		// The admin was shown Odile's phone, and still waits on her WhatsApp.
 		asked = `INSERT INTO contact_requests (requester_id, person_id, kind, status)
-			SELECT a.id, u.person_id, k, s FROM users a, users u, (VALUES ('phone', 'shared'), ('address', 'pending')) v(k, s)
+			SELECT a.id, u.person_id, k, s FROM users a, users u, (VALUES ('phone', 'shared'), ('whatsapp', 'pending')) v(k, s)
 			WHERE a.email = 'admin@example.com' AND u.email = 'test@example.com'`
 		personDeleted = `UPDATE persons SET deleted_at = now()`
 	)
