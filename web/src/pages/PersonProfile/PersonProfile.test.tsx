@@ -180,11 +180,12 @@ describe('PersonProfile', () => {
     expect(card.getByText('Phone number')).toBeInTheDocument()
     expect(card.getByText('Ask, and they decide')).toBeInTheDocument()
     fireEvent.click(await card.findByRole('button', { name: 'Request phone number' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Send request' }))
 
     expect(await screen.findByText('Phone number requested', { selector: '[role=status]' })).toBeInTheDocument()
     expect(fetch).toHaveBeenCalledWith(
       '/api/persons/nadege/contact-requests',
-      expect.objectContaining({ method: 'POST', body: JSON.stringify({ kind: 'phone' }) }),
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ kind: 'phone', note: '' }) }),
     )
   })
 
@@ -201,6 +202,7 @@ describe('PersonProfile', () => {
     })
 
     fireEvent.click(await screen.findByRole('button', { name: 'Request phone number' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Send request' }))
     await screen.findByText('Phone number requested', { selector: '[role=status]' })
     await act(() => router.navigate('/people/jeanrobert'))
 
@@ -249,6 +251,7 @@ describe('PersonProfile', () => {
     })
 
     fireEvent.click(await screen.findByRole('button', { name: 'Request phone number' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Send request' }))
 
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Request phone number' })).not.toBeInTheDocument())
     expect(screen.queryByText('Phone number requested')).not.toBeInTheDocument()
@@ -269,6 +272,7 @@ describe('PersonProfile', () => {
     })
 
     fireEvent.click(await screen.findByRole('button', { name: 'Request phone number' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Send request' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Your login isn’t linked to you in the tree yet')
   })

@@ -36,10 +36,11 @@ async function askAndHold() {
   client.setQueryData(directoryKeys.all, [entry])
   render(
     <QueryClientProvider client={client}>
-      <AskButton personId="nadege" kind="whatsapp" asked={false} size="small" />
+      <AskButton personId="nadege" firstName="Nadège" kind="whatsapp" asked={false} size="small" />
     </QueryClientProvider>,
   )
   fireEvent.click(screen.getByRole('button', { name: 'Request WhatsApp' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Send request' }))
   await waitFor(() => expect(fetch).toHaveBeenCalled())
   const settle = async () => {
     await act(async () => answer())
@@ -73,5 +74,45 @@ describe('AskButton', () => {
 
     expect(client.getQueryState(directoryKeys.all)?.status).toBe('error')
     expect(screen.getAllByText('WhatsApp requested')).not.toEqual([])
+  })
+
+  it.each([
+    { name: 'with a reason, trimmed', typed: '  For the reunion invitations \n', sent: 'For the reunion invitations' },
+    { name: 'without one', typed: '', sent: '' },
+  ])('asks Nadège first, then sends the request $name', async ({ typed, sent }) => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ kind: 'whatsapp', my_request_status: 'requested' }), { status: 200 })))
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <AskButton personId="nadege" firstName="Nadège" kind="whatsapp" asked={false} size="small" />
+      </QueryClientProvider>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Request WhatsApp' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Ask Nadège for their WhatsApp number?' })
+    const box = screen.getByLabelText('Why are you asking? (optional)')
+    expect(box).toHaveFocus()
+    expect(box).toHaveAttribute('maxLength', '150')
+    fireEvent.change(box, { target: { value: typed } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send request' }))
+
+    await waitFor(() => expect(dialog).not.toBeInTheDocument())
+    expect(JSON.parse(String(vi.mocked(fetch).mock.calls[0]![1]!.body))).toEqual({ kind: 'whatsapp', note: sent })
+    expect(screen.getAllByText('WhatsApp requested')).not.toEqual([])
+  })
+
+  it('sends nothing when the ask is cancelled', async () => {
+    vi.stubGlobal('fetch', vi.fn())
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <AskButton personId="nadege" firstName="Nadège" kind="phone" asked={false} size="small" />
+      </QueryClientProvider>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Request phone number' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(fetch).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Request phone number' })).toBeInTheDocument()
   })
 })

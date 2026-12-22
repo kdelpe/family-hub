@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useId, useRef, useState } from 'react'
 
 import { sameSession, sessionGeneration } from '../../api/auth'
 import { ApiError } from '../../api/client'
@@ -9,10 +10,12 @@ import {
   directoryKeys,
   isRequestable,
   kindWords,
+  maxAskNoteLength,
   type RequestKind,
 } from '../../api/contacts'
 import { errorMessage } from '../../lib/errorMessage'
 import { CheckPill } from '../CheckPill/CheckPill'
+import { ConfirmDialog } from '../ConfirmDialog/ConfirmDialog'
 import styles from './AskButton.module.css'
 
 const askLabels: Record<RequestKind, string> = {
@@ -20,24 +23,34 @@ const askLabels: Record<RequestKind, string> = {
   whatsapp: 'Request WhatsApp',
 }
 
-// The dashed "Request phone number" button (design-notes §4.3), which turns into "✓ … requested" once asked.
+const askedFor: Record<RequestKind, string> = { phone: 'phone number', whatsapp: 'WhatsApp number' }
+
+// The dashed "Request phone number" button (design-notes §4.3), which turns into "✓ … requested" once asked. It asks
+// first, with room for an optional reason only they see (owner, 2026-12-21).
 export function AskButton({
   personId,
+  firstName,
   kind,
   asked: wasAsked,
   size,
 }: {
   personId: string
+  firstName: string
   kind: RequestKind
   asked: boolean
   size: 'large' | 'small'
 }) {
   const queryClient = useQueryClient()
+  const [open, setOpen] = useState(false)
+  const [note, setNote] = useState('')
+  const noteId = useId()
+  const noteBox = useRef<HTMLTextAreaElement>(null)
   const ask = useMutation({
-    mutationFn: () => askFor(personId, kind),
+    mutationFn: (reason: string) => askFor(personId, kind, reason.trim()),
     onMutate: sessionGeneration,
     // Not awaited: the ask is done, and a failed reload mustn't hold or undo it.
     onSuccess: ({ my_request_status }, _, since) => {
+      setOpen(false)
       // Asked as whoever was signed in before: the person signed in now hasn't asked.
       if (!sameSession(since)) {
         return
@@ -80,22 +93,45 @@ export function AskButton({
           <button
             type="button"
             className={`pill ${styles.button} ${size === 'large' ? styles.large : `tap ${styles.small}`}`}
-            aria-disabled={ask.isPending}
             onClick={() => {
-              if (!ask.isPending) {
-                ask.mutate()
-              }
+              ask.reset()
+              setOpen(true)
             }}
           >
             {askLabels[kind]}
           </button>
-          {ask.error && (
-            <span role="alert" className={styles.error}>
-              {ask.error instanceof ApiError && ask.error.status === 403
-                ? 'Your login isn’t linked to you in the tree yet, so you can’t ask. An admin can link it.'
-                : errorMessage(ask.error)}
-            </span>
-          )}
+          <ConfirmDialog
+            open={open}
+            question={`Ask ${firstName} for their ${askedFor[kind]}?`}
+            yes="Send request"
+            no="Cancel"
+            busy={ask.isPending}
+            error={
+              ask.error
+                ? ask.error instanceof ApiError && ask.error.status === 403
+                  ? 'Your login isn’t linked to you in the tree yet, so you can’t ask. An admin can link it.'
+                  : errorMessage(ask.error)
+                : undefined
+            }
+            onYes={() => ask.mutate(note)}
+            onCancel={() => setOpen(false)}
+            firstFocus={noteBox}
+          >
+            <div className={styles.reason}>
+              <label htmlFor={noteId} className={styles.reasonLabel}>
+                Why are you asking? <span className={styles.optional}>(optional)</span>
+              </label>
+              <textarea
+                ref={noteBox}
+                id={noteId}
+                rows={3}
+                maxLength={maxAskNoteLength}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                className={styles.reasonBox}
+              />
+            </div>
+          </ConfirmDialog>
         </span>
       )}
     </>

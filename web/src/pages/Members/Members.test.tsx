@@ -949,6 +949,7 @@ describe('Members', () => {
     openBook()
     press('Jump to N')
     fireEvent.click(within(book()).getByRole('button', { name: 'Request WhatsApp' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Send request' }))
     await waitFor(() => expect(within(book()).getAllByText('WhatsApp requested')).not.toEqual([]))
 
     const nadia: DirectoryEntry = { ...newcomer('nadia', 'Nadia'), has_account: true, contacts: [{ kind: 'whatsapp', requestable: true, my_request_status: 'none' }] }
@@ -1010,6 +1011,8 @@ describe('Members', () => {
     openBook()
     press('Jump to M')
     press('Request WhatsApp')
+    fireEvent.click(await screen.findByRole('button', { name: 'Send request' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 
     expect(await within(book()).findAllByText('WhatsApp requested')).toHaveLength(2)
     expect(vi.mocked(fetch).mock.calls.filter(([url]) => url === '/api/directory')).toHaveLength(1)

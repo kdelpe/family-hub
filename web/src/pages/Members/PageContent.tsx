@@ -364,7 +364,7 @@ function PersonPage({ entry, relation, paused }: { entry: DirectoryEntry; relati
               </CheckPill>
             ))}
             {asks.map((c) => (
-              <AskButton key={c.kind} personId={entry.id} kind={c.kind} asked={c.my_request_status === 'requested'} size="small" />
+              <AskButton key={c.kind} personId={entry.id} firstName={entry.first_name} kind={c.kind} asked={c.my_request_status === 'requested'} size="small" />
             ))}
             {onRequest.length > 0 && <span className={styles.onRequest}>{onRequestWords(onRequest)} on request</span>}
           </Section>

@@ -109,6 +109,7 @@ export function PersonProfile() {
                 // Fresh buttons per person, so an ask on one profile doesn't show on the next.
                 key={p.id}
                 personId={p.id}
+                firstName={p.first_name}
                 contacts={contacts.data}
                 // Not while a refresh (or its retries) runs, since the share may have been taken back.
                 showShared={!contacts.isFetching}
@@ -140,7 +141,17 @@ const stubIcon = (kind: RequestKind): Pick<ContactMethod, 'kind' | 'platform'> =
   kind === 'whatsapp' ? { kind: 'social', platform: 'whatsapp' } : { kind, platform: null }
 
 // My profile's rows (owner, 2026-12-20): what's shared with the family or with you, then what you can ask for.
-function ContactRows({ personId, contacts, showShared }: { personId: string; contacts: Contact[]; showShared: boolean }) {
+function ContactRows({
+  personId,
+  firstName,
+  contacts,
+  showShared,
+}: {
+  personId: string
+  firstName: string
+  contacts: Contact[]
+  showShared: boolean
+}) {
   const shown = contacts
     .filter((c): c is ContactMethod => !isRequestable(c) && (c.visibility === 'family' || (showShared && c.shared_with_you)))
     .sort(byType)
@@ -186,7 +197,7 @@ function ContactRows({ personId, contacts, showShared }: { personId: string; con
             <span className={mine.contactValue}>{kindWords[c.kind]}</span>
             <span className={mine.contactLabel}>Ask, and they decide</span>
           </div>
-          <AskButton personId={personId} kind={c.kind} asked={c.my_request_status === 'requested'} size="small" />
+          <AskButton personId={personId} firstName={firstName} kind={c.kind} asked={c.my_request_status === 'requested'} size="small" />
         </div>
       ))}
     </div>
