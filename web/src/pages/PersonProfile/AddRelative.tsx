@@ -57,6 +57,15 @@ function refusal(error: Error) {
 
 const optional = (v: string) => v.trim() || null
 
+// As the server checks them: the place by character, and a birthday whose start is past tomorrow is in the future.
+const maxPlaceLength = 200
+const tomorrow = () => {
+  const d = new Date()
+  d.setDate(d.getDate() + 1)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+const inTheFuture = (date: string) => date > tomorrow().slice(0, date.length)
+
 type Props = {
   tree: Tree
   byId: Map<string, TreePerson>
@@ -168,6 +177,10 @@ export function AddRelative({ tree, byId, links, person, relation, onRelation, o
 
   const go = (by: number) => {
     save.reset()
+    // The date box forgets a half-typed day when it goes, so the flag holding Next mustn't outlive it.
+    if (step === 'details' && by < 0) {
+      setBorn((b) => (b.dayUnfinished && b.year === '' ? { ...b, dayUnfinished: false } : b))
+    }
     setAt((n) => n + by)
   }
   const answer = (set: () => void) => () => {
@@ -227,6 +240,10 @@ export function AddRelative({ tree, byId, links, person, relation, onRelation, o
   }
   const dismiss = () => {
     if (!save.isPending && !leaving) {
+      if (still) {
+        finish()
+        return
+      }
       setLeaving(true)
       // Motion's features load after the page, so the fade may never run; it closes regardless.
       fallback.current = setTimeout(finish, 500)
@@ -348,7 +365,9 @@ export function AddRelative({ tree, byId, links, person, relation, onRelation, o
     )
   } else if (step === 'details') {
     heading = `What else do you know about ${names.first.trim()}?`
-    const dateBad = birthDate === 'invalid'
+    const future = birthDate !== null && birthDate !== 'invalid' && inTheFuture(birthDate)
+    const placeLong = [...place.trim()].length > maxPlaceLength
+    const dateBad = birthDate === 'invalid' || future
     screen = (
       <form
         className={styles.nameForm}
@@ -379,12 +398,31 @@ export function AddRelative({ tree, byId, links, person, relation, onRelation, o
             ))}
           </div>
         </div>
-        <DateWithPrecision id="add-born" legend="Birthday" draft={born} onChange={setBorn} />
+        <div className={styles.field}>
+          <DateWithPrecision id="add-born" legend="Birthday" draft={born} onChange={setBorn} />
+          {future && (
+            <p role="alert" className={styles.problem}>
+              Pick a date that isn’t in the future.
+            </p>
+          )}
+        </div>
         <label className={styles.field}>
           <span className={styles.label}>Birthplace</span>
-          <input className={`${styles.search} ${styles.nameBox}`} value={place} onChange={(e) => setPlace(e.target.value)} autoComplete="off" />
+          <input
+            className={`${styles.search} ${styles.nameBox}`}
+            value={place}
+            onChange={(e) => setPlace(e.target.value)}
+            autoComplete="off"
+            aria-invalid={placeLong || undefined}
+            aria-describedby={placeLong ? 'add-place-problem' : undefined}
+          />
         </label>
-        <button type="submit" className={`${styles.primary} ${styles.next}`} disabled={dateBad}>
+        {placeLong && (
+          <p id="add-place-problem" role="alert" className={styles.problem}>
+            Keep the birthplace to {maxPlaceLength} characters.
+          </p>
+        )}
+        <button type="submit" className={`${styles.primary} ${styles.next}`} disabled={dateBad || placeLong}>
           Next
         </button>
       </form>

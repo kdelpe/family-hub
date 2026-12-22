@@ -23,9 +23,11 @@ export function DateWithPrecision({ id, legend, draft, onChange }: { id: string;
               aria-pressed={draft.precision === p.id}
               // Switching away drops a half-typed day the picker never reported, so its flag goes too. Switching to an exact
               // day from a year already given waits for the day, rather than clearing the date unasked.
+              // Leaving an exact day keeps its year and month for the coarser boxes.
               onClick={() =>
                 onChange((d) => ({
                   ...d,
+                  ...(d.precision === 'day' && p.id !== 'day' && d.day && { year: d.day.slice(0, 4), month: d.day.slice(5, 7) }),
                   precision: p.id,
                   dayUnfinished: d.precision === p.id ? d.dayUnfinished : p.id === 'day' && d.day === '' && d.year !== '',
                 }))

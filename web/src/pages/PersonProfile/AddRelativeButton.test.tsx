@@ -485,6 +485,72 @@ describe('AddRelativeButton', () => {
     )
   })
 
+  const toDetails = async () => {
+    renderButton()
+    await open('A child')
+    type('Paolo')
+    pick(/^Add someone new/)
+    const sheet = within(screen.getByRole('dialog'))
+    fireEvent.change(sheet.getByRole('textbox', { name: 'First Name' }), { target: { value: 'Paolo' } })
+    pick('Next')
+    return sheet
+  }
+
+  it.each([
+    { name: 'a birthday in the future', year: '2999', place: '', alert: 'Pick a date that isn’t in the future.' },
+    { name: 'a birthplace past 200 characters', year: '', place: ` ${'é'.repeat(201)} `, alert: 'Keep the birthplace to 200 characters.' },
+  ])('says what to fix before going on: $name', async ({ year, place, alert }) => {
+    const sheet = await toDetails()
+    if (year) {
+      pick('Year')
+      fireEvent.change(sheet.getByRole('textbox', { name: 'Year' }), { target: { value: year } })
+    }
+    fireEvent.change(sheet.getByRole('textbox', { name: 'Birthplace' }), { target: { value: place } })
+
+    expect(sheet.getByRole('alert')).toHaveTextContent(alert)
+    expect(sheet.getByRole('button', { name: 'Next' })).toBeDisabled()
+  })
+
+  it('lets 200 characters of birthplace through, counted by character', async () => {
+    const sheet = await toDetails()
+    fireEvent.change(sheet.getByRole('textbox', { name: 'Birthplace' }), { target: { value: '🌴'.repeat(200) } })
+
+    expect(sheet.queryByRole('alert')).toBeNull()
+    expect(sheet.getByRole('button', { name: 'Next' })).toBeEnabled()
+  })
+
+  it('keeps an exact birthday’s year when it’s made less exact', async () => {
+    const sheet = await toDetails()
+    fireEvent.change(sheet.getByLabelText('Date'), { target: { value: '1998-04-12' } })
+
+    pick('Year')
+
+    expect(sheet.getByRole('textbox', { name: 'Year' })).toHaveValue('1998')
+  })
+
+  it('lets Next go again after Back drops a half-typed birthday', async () => {
+    const sheet = await toDetails()
+    const date = sheet.getByLabelText('Date')
+    Object.defineProperty(date, 'validity', { value: { badInput: true } })
+    fireEvent.input(date, { target: { value: '' } })
+    expect(sheet.getByRole('button', { name: 'Next' })).toBeDisabled()
+
+    pick('← Back')
+    pick('Next')
+
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Next' })).toBeEnabled()
+  })
+
+  it('closes at once with motion paused or reduced', async () => {
+    renderButton({ motion: true })
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce'), media: query, addEventListener() {}, removeEventListener() {} }))
+    await open('A parent')
+
+    pick('Cancel')
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
   it('holds the details back until the birthday is a real date', async () => {
     renderButton()
     await open('A child')
