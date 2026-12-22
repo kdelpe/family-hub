@@ -374,6 +374,15 @@
     font-size: 16px;
   }
 
+  /* The words take the width beside the face, so a status pill wraps under them instead of squeezing them. */
+  .words {
+    flex-basis: calc(100% - 44px - 14px);
+  }
+
+  .status {
+    margin-left: calc(44px + 14px);
+  }
+
   .actions {
     flex-basis: 100%;
   }
