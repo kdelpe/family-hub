@@ -1583,8 +1583,9 @@
   }
 
   .main {
-    /* Room for the letter row above the book and the line under the arrows. */
-    --page-h: clamp(440px, calc(100dvh - var(--account-bar, 0px) - 166px), 700px);
+    /* Room for the letter row above the book and the line under the arrows; a short phone gets a shorter book, its
+       pages scrolling inside, so the page box stays clear of the bottom menu. */
+    --page-h: clamp(340px, calc(100dvh - var(--account-bar, 0px) - 166px), 700px);
     padding: 16px 16px 24px;
   }
 
