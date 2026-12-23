@@ -5,7 +5,7 @@ import { flushSync } from 'react-dom'
 
 import { onSessionEnded, sameSession, sessionGeneration } from '../../api/auth'
 import type { DatePrecision } from '../../api/events'
-import { maxBioLength, type Person, type PersonChanges, personKeys, sexes, updatePerson } from '../../api/persons'
+import { maxBioLength, maxPlaceLength, type Person, type PersonChanges, personKeys, sexes, updatePerson } from '../../api/persons'
 import { type DateDraft, dateDraft, dateHint, dateOf, precisions } from '../../components/DateWithPrecision/dateDraft'
 import dialog from '../../components/PhotoDialog/PhotoDialog.module.css'
 import { months } from '../../lib/dates'
@@ -62,6 +62,8 @@ export function EditDetails({ person: shown, mine: own = false, onClose }: { per
     death_date: deathDate === 'invalid' ? null : deathDate,
     death_date_precision: deathDate && deathDate !== 'invalid' ? died.precision : null,
   }
+  // Counted as the server counts it: characters, not UTF-16 units.
+  const placeLong = [...place.trim()].length > maxPlaceLength
   const diedTooEarly = after.birth_date !== null && after.death_date !== null && endsBefore(after.death_date, after.birth_date)
   const changes = Object.fromEntries(
     Object.entries(after).filter(([key, value]) => value !== person[key as keyof Person]),
@@ -131,6 +133,10 @@ export function EditDetails({ person: shown, mine: own = false, onClose }: { per
       fix('born', fieldToFix('ed-born', born))
       return
     }
+    if (placeLong) {
+      fix('born', 'ed-place')
+      return
+    }
     if (deathDate === 'invalid' || diedTooEarly) {
       fix('life', fieldToFix('ed-died', died))
       return
@@ -142,13 +148,26 @@ export function EditDetails({ person: shown, mine: own = false, onClose }: { per
     save.mutate()
   }
 
-  const text = (id: string, label: string, value: string, onChange: (v: string) => void, optional = false) => (
+  const text = (id: string, label: string, value: string, onChange: (v: string) => void, optional = false, problem?: string) => (
     <div className={styles.field}>
       <label htmlFor={id} className={styles.label}>
         {label}
         {optional && <span className={styles.optional}> (optional)</span>}
       </label>
-      <input id={id} type="text" value={value} onChange={(e) => onChange(e.target.value)} className={styles.input} />
+      <input
+        id={id}
+        type="text"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        aria-invalid={problem ? true : undefined}
+        aria-describedby={problem ? `${id}-error` : undefined}
+        className={styles.input}
+      />
+      {problem && (
+        <span id={`${id}-error`} role="alert" className={styles.error}>
+          {problem}
+        </span>
+      )}
     </div>
   )
 
@@ -237,7 +256,7 @@ export function EditDetails({ person: shown, mine: own = false, onClose }: { per
 
             <Part id="born" shown={tab}>
               <DateRow id="ed-born" label="Birthday" draft={born} onChange={setBorn} />
-              {text('ed-place', 'Birthplace', place, setPlace, true)}
+              {text('ed-place', 'Birthplace', place, setPlace, true, placeLong ? `Keep the birthplace to ${maxPlaceLength} characters.` : undefined)}
               <Choices
                 label="Sex"
                 centered
