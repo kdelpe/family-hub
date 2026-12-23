@@ -533,10 +533,33 @@ describe('AddRelativeButton', () => {
     expect(sheet.getByRole('textbox', { name: 'Year' })).toHaveValue('')
   })
 
-  it('lets Next go after Back from an exact day being replaced', async () => {
+  it('keeps an exact birthday when only how exact it is changes', async () => {
     const sheet = await toDetails()
     fireEvent.change(sheet.getByLabelText('Date'), { target: { value: '1998-04-12' } })
+
     pick('Year')
+    pick('Exact day')
+
+    expect(sheet.getByLabelText('Date')).toHaveValue('1998-04-12')
+    expect(sheet.getByRole('button', { name: 'Next' })).toBeEnabled()
+  })
+
+  it('keeps a month picked without a year through a trip to Exact day', async () => {
+    const sheet = await toDetails()
+    pick('Month')
+    fireEvent.change(sheet.getByRole('combobox', { name: 'Month' }), { target: { value: '04' } })
+
+    pick('Exact day')
+    expect(sheet.getByRole('button', { name: 'Next' })).toBeDisabled()
+    pick('Month')
+
+    expect(sheet.getByRole('combobox', { name: 'Month' })).toHaveValue('04')
+  })
+
+  it('lets Next go after Back from an exact day waiting to be picked', async () => {
+    const sheet = await toDetails()
+    pick('Year')
+    fireEvent.change(sheet.getByRole('textbox', { name: 'Year' }), { target: { value: '1998' } })
     pick('Exact day')
     expect(sheet.getByRole('button', { name: 'Next' })).toBeDisabled()
 

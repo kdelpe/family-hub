@@ -36,8 +36,8 @@ export function DateWithPrecision({
               key={p.id}
               type="button"
               aria-pressed={draft.precision === p.id}
-              // As Edit details does: leaving an exact day keeps its year and month, a cleared one keeps nothing, and one still
-              // being picked keeps what was there before. Switching to an exact day from a year waits for the day.
+              // Changing only how exact the date is loses nothing: an exact day is kept for coming back to (until the year or
+              // month is edited), and a cleared one keeps nothing. Switching to an exact day from a year or month waits for it.
               onClick={() =>
                 onChange((d) => {
                   if (d.precision === p.id) {
@@ -47,7 +47,8 @@ export function DateWithPrecision({
                   const keep = (from: string, kept: string) => (d.precision !== 'day' ? kept : whole ? from : d.dayUnfinished ? kept : '')
                   const year = keep(d.day.slice(0, 4), d.year)
                   const month = keep(d.day.slice(5, 7), d.month)
-                  return { precision: p.id, day: '', dayUnfinished: p.id === 'day' && year !== '', month, year }
+                  const day = d.precision === 'day' && !whole ? '' : d.day
+                  return { precision: p.id, day, dayUnfinished: p.id === 'day' && day === '' && (year !== '' || month !== ''), month, year }
                 })
               }
               className={styles.switchOption}
@@ -80,7 +81,7 @@ export function DateWithPrecision({
               <select
                 aria-label="Month"
                 value={draft.month}
-                onChange={(e) => onChange((d) => ({ ...d, month: e.target.value }))}
+                onChange={(e) => onChange((d) => ({ ...d, month: e.target.value, day: '' }))}
                 className={`${styles.input} ${styles.monthInput}`}
               >
                 <option value="">Month</option>
@@ -98,7 +99,7 @@ export function DateWithPrecision({
               placeholder={draft.precision === 'circa' ? 'e.g. 1965' : 'Year'}
               maxLength={4}
               value={draft.year}
-              onChange={(e) => onChange((d) => ({ ...d, year: e.target.value.replace(/\D/g, '') }))}
+              onChange={(e) => onChange((d) => ({ ...d, year: e.target.value.replace(/\D/g, ''), day: '' }))}
               aria-invalid={invalid}
               aria-describedby={invalid ? hint : undefined}
               className={`${styles.input} ${styles.yearInput}`}
