@@ -10,6 +10,7 @@ import { initials } from '../lib/names'
 import { errorMessage } from '../lib/errorMessage'
 import { useMotionPaused } from '../lib/motion'
 import { useNarrow } from '../lib/useNarrow'
+import { useReportTimeZone } from '../lib/useReportTimeZone'
 import { useSignedIn } from '../lib/useSignedIn'
 import { AccountMenu } from './AccountMenu'
 import styles from './AppShell.module.css'
@@ -64,6 +65,7 @@ export function AppShell() {
   const personId = user?.person_id ?? null
   const requests = useQuery({ ...myRequestsQuery(personId ?? ''), enabled: personId !== null, refetchInterval: 60_000 })
   const waiting = requests.data?.filter((r) => r.status === 'pending').length ?? 0
+  useReportTimeZone(user?.id ?? null)
   const narrow = useNarrow()
   const [paused] = useMotionPaused()
   // Not while loading or failed, which show no menu.

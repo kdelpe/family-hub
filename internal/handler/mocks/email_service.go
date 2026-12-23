@@ -186,6 +186,69 @@ func (_c *EmailService_Set_Call) RunAndReturn(run func(ctx context.Context, user
 	return _c
 }
 
+// SetTimeZone provides a mock function for the type EmailService
+func (_mock *EmailService) SetTimeZone(ctx context.Context, userID uuid.UUID, name string) error {
+	ret := _mock.Called(ctx, userID, name)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetTimeZone")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string) error); ok {
+		r0 = returnFunc(ctx, userID, name)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// EmailService_SetTimeZone_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetTimeZone'
+type EmailService_SetTimeZone_Call struct {
+	*mock.Call
+}
+
+// SetTimeZone is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - name string
+func (_e *EmailService_Expecter) SetTimeZone(ctx any, userID any, name any) *EmailService_SetTimeZone_Call {
+	return &EmailService_SetTimeZone_Call{Call: _e.mock.On("SetTimeZone", ctx, userID, name)}
+}
+
+func (_c *EmailService_SetTimeZone_Call) Run(run func(ctx context.Context, userID uuid.UUID, name string)) *EmailService_SetTimeZone_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *EmailService_SetTimeZone_Call) Return(err error) *EmailService_SetTimeZone_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *EmailService_SetTimeZone_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, name string) error) *EmailService_SetTimeZone_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Stop provides a mock function for the type EmailService
 func (_mock *EmailService) Stop(ctx context.Context, token uuid.UUID) error {
 	ret := _mock.Called(ctx, token)

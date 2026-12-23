@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -15,7 +17,10 @@ import (
 var (
 	ErrNoUser       = errors.New("no such login")
 	ErrUnknownToken = errors.New("unknown stop link")
+	ErrBadTimeZone  = errors.New("time_zone must be an IANA time zone, like America/New_York")
 )
+
+const maxTimeZoneLength = 64
 
 // Setting is a login's reminder email choice, and the address it goes to.
 type Setting struct {
@@ -61,6 +66,26 @@ func (s *Settings) Stop(ctx context.Context, token uuid.UUID) error {
 	}
 	if n == 0 {
 		return ErrUnknownToken
+	}
+	return nil
+}
+
+// SetTimeZone keeps the zone a login's device reports, which sets when their reminder email goes out. A name this
+// server can't load is refused, so the job never falls back for a zone it was given.
+func (s *Settings) SetTimeZone(ctx context.Context, userID uuid.UUID, name string) error {
+	// LoadLocation also takes "Local", which would follow the server's own setting, as config.LoadTimezone refuses.
+	if name == "" || strings.EqualFold(name, "Local") || len(name) > maxTimeZoneLength {
+		return ErrBadTimeZone
+	}
+	if _, err := time.LoadLocation(name); err != nil {
+		return ErrBadTimeZone
+	}
+	logins, err := s.q.SetTimeZone(ctx, gen.SetTimeZoneParams{UserID: userID, TimeZone: &name})
+	if err != nil {
+		return fmt.Errorf("set time zone: %w", err)
+	}
+	if logins == 0 {
+		return ErrNoUser
 	}
 	return nil
 }

@@ -104,3 +104,35 @@ func TestEmailsStop(t *testing.T) {
 		})
 	}
 }
+
+func TestEmailsSetTimeZone(t *testing.T) {
+	tests := []struct {
+		name       string
+		body       string
+		wantZone   *string
+		setErr     error
+		wantStatus int
+		wantBody   string
+	}{
+		{name: "saved", body: `{"time_zone":"America/Los_Angeles"}`, wantZone: new("America/Los_Angeles"), wantStatus: http.StatusNoContent},
+		{name: "not a zone", body: `{"time_zone":"Mars/Base"}`, wantZone: new("Mars/Base"), setErr: reminder.ErrBadTimeZone, wantStatus: http.StatusBadRequest,
+			wantBody: `{"error":{"code":"validation_error","message":"time_zone must be an IANA time zone, like America/New_York"}}`},
+		{name: "a login disabled since signing in", body: `{"time_zone":"UTC"}`, wantZone: new("UTC"), setErr: reminder.ErrNoUser, wantStatus: http.StatusUnauthorized,
+			wantBody: `{"error":{"code":"unauthorized","message":"sign in required"}}`},
+		{name: "database error", body: `{"time_zone":"UTC"}`, wantZone: new("UTC"), setErr: errors.New("db down"), wantStatus: http.StatusInternalServerError, wantBody: internalBody},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc := mocks.NewEmailService(t)
+			if tt.wantZone != nil {
+				svc.EXPECT().SetTimeZone(mock.Anything, testUser.ID, *tt.wantZone).Return(tt.setErr)
+			}
+			req := httptest.NewRequest(http.MethodPut, "/api/me/time-zone", strings.NewReader(tt.body))
+			req.Header.Set("Content-Type", "application/json")
+
+			rec := serveAs(t, auth.RoleMember, handler.NewEmails(svc).SetTimeZone, req)
+
+			assertBody(t, rec, tt.wantStatus, tt.wantBody)
+		})
+	}
+}
