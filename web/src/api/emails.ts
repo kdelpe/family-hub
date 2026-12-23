@@ -16,3 +16,6 @@ export const setReminderEmails = (on: boolean) => api<EmailSetting>('PATCH', '/m
 
 // POST, so a mail scanner opening the link turns nothing off; the page asks first.
 export const stopReminderEmails = (token: string) => api<void>('POST', '/emails/stop', { body: { token } })
+
+// The device's time zone, so the reminder email comes at 8 am there (§5.3).
+export const reportTimeZone = (timeZone: string) => api<void>('PUT', '/me/time-zone', { body: { time_zone: timeZone } })
