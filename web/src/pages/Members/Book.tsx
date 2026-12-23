@@ -26,6 +26,8 @@ type TabDrag = { nav: HTMLElement; id: number; start: number; cur: number; y0: n
 
 // A turn takes 0.9 s (Members.module.css), plus a frame.
 const turnMs = 920
+// On a phone a page only lifts and folds round the spine, out of sight behind: a shorter move, so quicker.
+const foldMs = 620
 // Turns queued by quick clicks run at twice the speed, so the book keeps up with them.
 const fastMs = 470
 // On arrival the closed book turns on a table, rises off it as the table sinks away (Members.module.css, 2.2 s), then
@@ -105,7 +107,7 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
     }, ms)
   }
   // Lands on the page asked for, not just its spread, so a refetch that moves the spreads keeps that person in view.
-  const flipTo = (to: number, page?: number, ms = turnMs) => {
+  const flipTo = (to: number, page?: number, ms = single ? foldMs : turnMs) => {
     if (turn || to < 0 || to > last) {
       return
     }
@@ -178,15 +180,16 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
 
   // Arriving, the closed book turns on a table and rises off it before it opens (owner's call, 2026-12-18); the table
   // is gone for good after. Not with motion paused.
-  const [pickUp, setPickUp] = useState(!reduced && !paused && stop === 0)
+  // Not on a phone, where the book waits closed for a tap (owner, 2026-12-23).
+  const [pickUp, setPickUp] = useState(!single && !reduced && !paused && stop === 0)
   // Reduced motion or Pause motion coming on cancels it for good, so turning it off later can't replay it on another
   // page; so does a turn (a key pressed meanwhile), which then plays on the book standing up.
-  if (pickUp && (reduced || paused || turn)) {
+  if (pickUp && (reduced || paused || turn || single)) {
     setPickUp(false)
   }
   // Until it opens itself, the line saying how to open it is kept out of sight (owner's call); it's there for a cover
   // turned back to, and with reduced motion, when the book stays closed.
-  const [arriving, setArriving] = useState(!reduced && stop === 0)
+  const [arriving, setArriving] = useState(!single && !reduced && stop === 0)
   // Any turn, the reader's own included, ends the arrival.
   if (arriving && turn) {
     setArriving(false)
@@ -197,7 +200,7 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
   useLayoutEffect(() => {
     openOnArrival.current = () => {
       // A press on the cover still down is the reader opening it themselves; reduced motion may have come on since.
-      if (arriving && stop === 0 && !turn && !drag.current && !reduced) {
+      if (arriving && stop === 0 && !turn && !drag.current && !reduced && !single) {
         flipTo(1)
       }
       setArriving(false)
@@ -415,6 +418,17 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
     ...book.letterStarts.map(({ letter }) => ({ label: letter, aria: `Jump to ${letter}`, on: shown.some((p) => p.kind === 'person' && p.letter === letter) })),
     { label: '♡', aria: 'Jump to In Memory', on: shown.some((p) => p.kind === 'memorial' || p.kind === 'divider') },
   ]
+  // A phone's row of letters may scroll: keep the current one in sight.
+  const tabsRef = useRef<HTMLElement>(null)
+  const currentTab = tabs.findIndex((t) => t.on)
+  useEffect(() => {
+    const nav = tabsRef.current
+    const tab = nav?.querySelector<HTMLElement>(`[data-tab="${currentTab}"]`)
+    // The row only, never the page: scrollIntoView would also move the window.
+    if (single && nav && tab && nav.scrollWidth > nav.clientWidth) {
+      nav.scrollLeft = tab.offsetLeft - (nav.clientWidth - tab.offsetWidth) / 2
+    }
+  }, [single, currentTab])
 
 
   const names = shown.flatMap((p) => {
@@ -430,7 +444,9 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
   const closed = heading === 0 || heading === last
   // The box shows the page asked for (a typed page, a person jumped to), from the moment the turn starts; turned to
   // by Previous or Next, the spread's first numbered page.
-  const boxAt = turn?.land ?? at
+  // Two to a spread, the bookplate shares its spread with Welcome, so the box shows Welcome's 1 there (owner, 2026-12-23).
+  const landed = turn?.land ?? at
+  const boxAt = !single && book.pages[landed]!.kind === 'endpaperFront' ? book.welcome : landed
   const boxSpread = stops[stopOf(stops, boxAt)]!
   const boxNumber =
     (boxSpread.includes(boxAt) ? pageNumber(book, boxAt) : null) ?? boxSpread.flatMap((i) => pageNumber(book, i) ?? [])[0] ?? ''
@@ -438,7 +454,7 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
   const goToPage = () => {
     const n = Number(draft)
     setDraft(null)
-    if (draft && Number.isInteger(n) && n >= 1 && n <= total) {
+    if (draft && Number.isInteger(n) && n >= 0 && n <= total) {
       goTo(book.welcome + n - 1)
     }
   }
@@ -446,10 +462,10 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
     ? `Page${numbers.length > 1 ? `s ${numbers[0]}–${numbers[1]}` : ` ${numbers[0]}`}${names.length ? ` · ${names.join(' & ')}` : ''}`
     : ''
   if (heading === 0) {
-    position = 'Click the cover, or drag it, to open the book'
+    position = single ? 'Tap the cover to open the book' : 'Click the cover, or drag it, to open the book'
   } else if (heading === last) {
-    position = 'The end · click the back cover to go back'
-  } else if (shown.some((p) => p.kind === 'endpaperFront')) {
+    position = `The end · ${single ? 'tap' : 'click'} the back cover to go back`
+  } else if (!single && shown.some((p) => p.kind === 'endpaperFront')) {
     position = 'Welcome'
   }
 
@@ -556,7 +572,7 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
           tabIndex={0}
           role="group"
           aria-roledescription="book"
-          aria-label="Members book. Click or drag a page, or use the left and right arrow keys, to turn."
+          aria-label={`Members book. ${single ? 'Swipe' : 'Click or drag'} a page, or use the left and right arrow keys, to turn.`}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={(event) => release(event, false)}
@@ -648,12 +664,15 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
             </>
           )}
         </div>
-        {tgtStop !== 0 && tgtStop !== last && (
+        {/* On a phone the letters stay along the top, closed too: a tap opens the book at that letter. */}
+        {(single || (tgtStop !== 0 && tgtStop !== last)) && (
           <nav
+            ref={tabsRef}
             aria-label="Jump to a letter"
             className={styles.tabs}
             onPointerDown={(event) => {
-              if (turn || rewinding()) {
+              // A row of tabs is tapped, not slid along: the tap arrives as each tab's click.
+              if (single || turn || rewinding()) {
                 return
               }
               const t = tabAt(event.currentTarget, event.clientY)
@@ -727,7 +746,7 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
         {/* Closed, the line under the cover says how to open it; the buttons and page box come with the open book. */}
         {!closed && (
           <>
-            <button type="button" className={`pill ${styles.prevButton}`} onClick={() => step(-1)}>
+            <button type="button" className={single ? styles.roundButton : `pill ${styles.prevButton}`} onClick={() => step(-1)}>
               ◀ <span className={styles.word}>Previous</span>
             </button>
             <form
@@ -737,7 +756,7 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
                 goToPage()
               }}
             >
-              <label htmlFor={pageField} className={styles.word}>
+              <label htmlFor={pageField} className={single ? undefined : styles.word}>
                 Page
               </label>
               <input
@@ -780,7 +799,7 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
           {position}
         </span>
         {!closed && (
-          <button type="button" className={`pill ${styles.nextButton}`} onClick={() => step(1)}>
+          <button type="button" className={single ? styles.roundButton : `pill ${styles.nextButton}`} onClick={() => step(1)}>
             <span className={styles.word}>Next</span> ▶
           </button>
         )}
@@ -790,6 +809,7 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
           </button>
         )}
       </div>
+      {single && !closed && <p className={styles.howTo}>Swipe the page, or tap a letter</p>}
     </div>
   )
 }

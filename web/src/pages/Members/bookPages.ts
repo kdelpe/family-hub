@@ -69,9 +69,9 @@ export function makeBook(living: Living[], remembered: Remembered[]): Book {
   }
 }
 
-const numbered = new Set<BookPage['kind']>(['welcome', 'contents', 'person', 'divider', 'memorial', 'notes'])
+const numbered = new Set<BookPage['kind']>(['endpaperFront', 'welcome', 'contents', 'person', 'divider', 'memorial', 'notes'])
 
-// "1" for the Welcome page; covers and endpapers have none.
+// "1" for the Welcome page and "0" for the bookplate before it (owner, 2026-12-23); the covers and back endpaper have none.
 export const pageNumber = (book: Book, index: number) =>
   numbered.has(book.pages[index]!.kind) ? String(index - book.welcome + 1) : null
 

@@ -884,6 +884,8 @@
 
 .pageNumber {
   position: absolute;
+  /* Above the bookplate's dotted endpaper, which fills its page. */
+  z-index: 1;
   bottom: 18px;
   left: 0;
   right: 0;
@@ -1392,7 +1394,10 @@
   gap: 14px;
 }
 
+/* The steps share out the room left under the title, so the page isn't empty at the bottom (owner, 2026-12-23). */
 .welcomePage .steps {
+  flex: 1;
+  justify-content: space-evenly;
   margin-top: 4px;
   gap: 12px;
 }
@@ -1578,7 +1583,9 @@
   }
 
   .main {
-    --page-h: clamp(440px, calc(100dvh - var(--account-bar, 0px) - 110px), 700px);
+    /* Room for the letter row above the book and the line under the arrows; a short phone gets a shorter book, its
+       pages scrolling inside, so the page box stays clear of the bottom menu. */
+    --page-h: clamp(340px, calc(100dvh - var(--account-bar, 0px) - 166px), 700px);
     padding: 16px 16px 24px;
   }
 
@@ -1630,6 +1637,96 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
+}
+
+/* ---- A phone: one page, the letters in a row along the top, and a page that folds back round the spine, as a
+   paperback held folded back (owner, 2026-12-23) ---- */
+
+.single {
+  padding-right: 0;
+}
+
+.single .book {
+  margin-top: 34px;
+}
+
+.single .tabs {
+  top: -34px;
+  left: 0;
+  right: 0;
+  bottom: auto;
+  width: auto;
+  height: 34px;
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 3px;
+  /* A family with many first letters scrolls the row rather than squeezing the tabs past reading or tapping. */
+  overflow-x: auto;
+  scrollbar-width: none;
+  touch-action: pan-x;
+  cursor: default;
+}
+
+.single .tab {
+  flex: 1 0 auto;
+  min-width: 24px;
+  width: auto;
+  height: 28px;
+  border-radius: 8px 8px 0 0;
+  font-size: 13px;
+  font-weight: 700;
+  transition:
+    height 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.single .tabOn {
+  height: 34px;
+}
+
+/* Half the swing: the page lifts toward you and goes edge-on at the spine, clipped there, so its back never shows. */
+.single .turning {
+  overflow: hidden;
+  border-radius: 4px 10px 10px 4px;
+  perspective: 900px;
+  perspective-origin: 20% 50%;
+}
+
+.single .sa {
+  transform: rotateY(calc(var(--fa) * 0.5deg));
+}
+
+.single .sb {
+  transform: none;
+}
+
+/* One even shade over both pieces, so no seam shows where they join. */
+.single .leaf .face .shade {
+  background: var(--ink-26);
+  opacity: sin(calc(var(--fa) * -0.5deg));
+}
+
+.single .gloss {
+  display: none;
+}
+
+.roundButton {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: 50%;
+  border: 1px solid var(--input-border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.howTo {
+  margin: -8px 0 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
 }
 
 @media (prefers-reduced-motion: reduce) {

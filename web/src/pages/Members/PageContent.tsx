@@ -18,6 +18,7 @@ import { CheckPill } from '../../components/CheckPill/CheckPill'
 import { LogoMark } from '../../components/Logo/Logo'
 import { PhotoFade } from '../../components/PhotoFade/PhotoFade'
 import { mailtoLink } from '../../lib/email'
+import { useNarrow } from '../../lib/useNarrow'
 import { familyName } from '../../lib/familySides'
 import { fullName, initials } from '../../lib/names'
 import { type Book, type BookPage, letterOf, nameOf, pageNumber, pageTints } from './bookPages'
@@ -168,17 +169,7 @@ function Body({ page, book, viewerId, paused, goTo }: { page: BookPage } & Omit<
         </div>
       )
     case 'welcome':
-      return (
-        <div className={`${styles.textPage} ${styles.welcomePage}`}>
-          <span className={styles.kicker}>Welcome</span>
-          <h2 className={styles.welcomeTitle}>Everyone in our family, in one book</h2>
-          <ol className={styles.steps}>
-            <Step title="Turn the pages">Click or drag a page to turn it, or tap or slide along the tabs on the edge.</Step>
-            <Step title="Say hello">Email and social accounts appear when someone chooses to share them.</Step>
-            <Step title="Ask for the rest">Phone numbers and WhatsApp are never printed here. Ask, and they decide.</Step>
-          </ol>
-        </div>
-      )
+      return <WelcomePage />
     case 'contents': {
       return (
         <div className={styles.textPage}>
@@ -226,6 +217,24 @@ function Body({ page, book, viewerId, paused, goTo }: { page: BookPage } & Omit<
     case 'empty':
       return null
   }
+}
+
+// The same breakpoint as the book's own one-page layout (Members), so the words match how it turns.
+function WelcomePage() {
+  const phone = useNarrow()
+  return (
+    <div className={`${styles.textPage} ${styles.welcomePage}`}>
+      <span className={styles.kicker}>Welcome</span>
+      <h2 className={styles.welcomeTitle}>Everyone in our family, in one book</h2>
+      <ol className={styles.steps}>
+        <Step title="Turn the pages">
+          {phone ? 'Swipe a page, or tap a letter along the top.' : 'Click or drag a page to turn it, or tap or slide along the tabs on the edge.'}
+        </Step>
+        <Step title="Say hello">Email and social accounts appear when someone chooses to share them.</Step>
+        <Step title="Ask for the rest">Phone numbers and WhatsApp are never printed here. Ask, and they decide.</Step>
+      </ol>
+    </div>
+  )
 }
 
 function Step({ title, children }: { title: string; children: string }) {

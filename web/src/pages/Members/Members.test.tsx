@@ -209,7 +209,7 @@ describe('Members', () => {
     { name: 'goes to a page typed and entered', typed: '7', finish: 'enter', shows: 'Pages 6–7 · Naomie', box: '7' },
     { name: 'goes to a page typed when leaving the box', typed: '3', finish: 'blur', shows: 'Pages 2–3 · Fritz', box: '3' },
     { name: 'stays put for a page past the end', typed: '99', finish: 'enter', shows: 'Welcome', box: '1' },
-    { name: 'stays put for page 0', typed: '0', finish: 'enter', shows: 'Welcome', box: '1' },
+    { name: 'takes page 0, the bookplate, beside Welcome', typed: '0', finish: 'enter', shows: 'Welcome', box: '1' },
     { name: 'stays put when Escape drops what was typed', typed: '5', finish: 'escape', shows: 'Welcome', box: '1' },
   ])('the page box between the buttons $name', async ({ typed, finish, shows, box }) => {
     await renderPage()
@@ -435,18 +435,61 @@ describe('Members', () => {
   })
 
   // Three people and one memorial leave a Notes page at the end: two pages to a spread show it; a phone leaves it out.
-  it.each([
-    { name: 'counts the Notes page with two pages to a spread', narrow: false, total: 'of 8', typed8: 'Page 8' },
-    { name: 'leaves out the Notes page a phone doesn’t show', narrow: true, total: 'of 7', typed8: 'Welcome' },
-  ])('the page box $name', async ({ narrow, total, typed8 }) => {
-    stubMedia({ narrow })
+  it('the page box counts the Notes page with two pages to a spread', async () => {
     await renderPage(() => people.slice(0, 3))
     openBook()
 
-    expect(screen.getByText(total)).toBeInTheDocument()
+    expect(screen.getByText('of 8')).toBeInTheDocument()
     fireEvent.change(pageBox(), { target: { value: '8' } })
     fireEvent.submit(pageBox().closest('form')!)
-    expect(position()).toBe(typed8)
+    expect(position()).toBe('Page 8')
+  })
+
+  it('on a phone, keeps the page box, with its label, leaving out the Notes page', async () => {
+    stubMedia({ narrow: true })
+    await renderPage(() => people.slice(0, 3))
+    openBook()
+
+    expect(pageBox()).toHaveValue('0')
+    expect(screen.getByText('of 7')).toBeInTheDocument()
+    expect(screen.getByText('Page')).toBeVisible()
+    fireEvent.change(pageBox(), { target: { value: '8' } })
+    fireEvent.submit(pageBox().closest('form')!)
+    expect(position()).toBe('Page 0')
+    fireEvent.change(pageBox(), { target: { value: '3' } })
+    fireEvent.submit(pageBox().closest('form')!)
+    expect(position()).toBe('Page 3 · Fritz')
+  })
+
+  it('on a phone, waits closed for a tap rather than opening itself', async () => {
+    stubMedia({ narrow: true, reduced: false })
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      await renderPage()
+      await act(() => vi.advanceTimersByTimeAsync(arrivalMs + 920))
+
+      expect(position()).toBe('Tap the cover to open the book')
+      expect(screen.getByText('Tap the cover to open the book')).toBeVisible()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('on a phone, opens the closed book at a letter tapped along the top', async () => {
+    stubMedia({ narrow: true })
+    await renderPage()
+
+    press('Jump to F')
+
+    expect(position()).toBe('Page 3 · Fritz')
+  })
+
+  it('numbers the bookplate page 0', async () => {
+    stubMedia({ narrow: true })
+    await renderPage()
+    openBook()
+
+    expect(within(book()).getByText('0')).toBeInTheDocument()
   })
 
   it('lists what’s inside, with page numbers, and no letters or counts of the living or who married in', async () => {
@@ -996,7 +1039,7 @@ describe('Members', () => {
       for (const step of ['Jump to In Memory', 'Next ▶', 'Next ▶', 'Next ▶']) {
         press(step)
       }
-      expect(position()).toBe('The end · click the back cover to go back')
+      expect(position()).toBe('The end · tap the back cover to go back')
     }
     sizeBook()
 
@@ -1039,10 +1082,10 @@ describe('Members', () => {
   it('shows one page at a time on a phone', async () => {
     stubMedia({ narrow: true })
     await renderPage()
-    expect(position()).toBe('Click the cover, or drag it, to open the book')
+    expect(position()).toBe('Tap the cover to open the book')
 
     openBook()
-    expect(position()).toBe('Welcome')
+    expect(position()).toBe('Page 0')
     press('Next ▶')
     expect(position()).toBe('Page 1')
     press('Jump to F')
