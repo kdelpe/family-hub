@@ -496,19 +496,54 @@ describe('AddRelativeButton', () => {
     return sheet
   }
 
-  it.each([
-    { name: 'a birthday in the future', year: '2999', place: '', alert: 'Pick a date that isn’t in the future.' },
-    { name: 'a birthplace past 200 characters', year: '', place: ` ${'é'.repeat(201)} `, alert: 'Keep the birthplace to 200 characters.' },
-  ])('says what to fix before going on: $name', async ({ year, place, alert }) => {
+  it('marks a birthday in the future on the field itself, and holds Next', async () => {
     const sheet = await toDetails()
-    if (year) {
-      pick('Year')
-      fireEvent.change(sheet.getByRole('textbox', { name: 'Year' }), { target: { value: year } })
-    }
-    fireEvent.change(sheet.getByRole('textbox', { name: 'Birthplace' }), { target: { value: place } })
+    pick('Year')
+    const year = sheet.getByRole('textbox', { name: 'Year' })
+    fireEvent.change(year, { target: { value: '2999' } })
 
-    expect(sheet.getByRole('alert')).toHaveTextContent(alert)
+    expect(year).toHaveAttribute('aria-invalid', 'true')
+    expect(year).toHaveAccessibleDescription('Pick a date that isn’t in the future.')
     expect(sheet.getByRole('button', { name: 'Next' })).toBeDisabled()
+  })
+
+  it('says when the birthplace is past 200 characters, and holds Next', async () => {
+    const sheet = await toDetails()
+    fireEvent.change(sheet.getByRole('textbox', { name: 'Birthplace' }), { target: { value: ` ${'é'.repeat(201)} ` } })
+
+    expect(sheet.getByRole('alert')).toHaveTextContent('Keep the birthplace to 200 characters.')
+    expect(sheet.getByRole('button', { name: 'Next' })).toBeDisabled()
+  })
+
+  it('never brings back an exact birthday or its year once they’ve changed', async () => {
+    const sheet = await toDetails()
+    fireEvent.change(sheet.getByLabelText('Date'), { target: { value: '1998-04-12' } })
+    pick('Year')
+    fireEvent.change(sheet.getByRole('textbox', { name: 'Year' }), { target: { value: '1997' } })
+
+    pick('Exact day')
+    expect(sheet.getByLabelText('Date')).toHaveValue('')
+    pick('Year')
+    expect(sheet.getByRole('textbox', { name: 'Year' })).toHaveValue('1997')
+
+    pick('Exact day')
+    fireEvent.change(sheet.getByLabelText('Date'), { target: { value: '1996-01-02' } })
+    fireEvent.change(sheet.getByLabelText('Date'), { target: { value: '' } })
+    pick('Year')
+    expect(sheet.getByRole('textbox', { name: 'Year' })).toHaveValue('')
+  })
+
+  it('lets Next go after Back from an exact day being replaced', async () => {
+    const sheet = await toDetails()
+    fireEvent.change(sheet.getByLabelText('Date'), { target: { value: '1998-04-12' } })
+    pick('Year')
+    pick('Exact day')
+    expect(sheet.getByRole('button', { name: 'Next' })).toBeDisabled()
+
+    pick('← Back')
+    pick('Next')
+
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Next' })).toBeEnabled()
   })
 
   it('lets 200 characters of birthplace through, counted by character', async () => {

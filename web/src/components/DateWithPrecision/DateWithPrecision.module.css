@@ -26,6 +26,8 @@
 .switch {
   display: flex;
   flex-wrap: wrap;
+  /* Room for each pill's 4px of extra tap area above and below, so wrapped rows' targets don't overlap. */
+  row-gap: 8px;
   padding: 4px;
   border-radius: 22px;
   background: var(--nav-active);

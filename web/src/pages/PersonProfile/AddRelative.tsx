@@ -172,9 +172,9 @@ export function AddRelative({ tree, byId, links, person, relation, onRelation, o
 
   const go = (by: number) => {
     save.reset()
-    // The date box forgets a half-typed day when it goes, so the flag holding Next mustn't outlive it.
+    // The date box comes back blank, forgetting a half-typed day, so the birthday is blank too, Next no longer held.
     if (step === 'details' && by < 0) {
-      setBorn((b) => (b.dayUnfinished && b.year === '' ? { ...b, dayUnfinished: false } : b))
+      setBorn((b) => (b.precision === 'day' && b.day === '' ? emptyDate() : b))
     }
     setAt((n) => n + by)
   }
@@ -393,14 +393,13 @@ export function AddRelative({ tree, byId, links, person, relation, onRelation, o
             ))}
           </div>
         </div>
-        <div className={styles.field}>
-          <DateWithPrecision id="add-born" legend="Birthday" draft={born} onChange={setBorn} />
-          {future && (
-            <p role="alert" className={styles.problem}>
-              Pick a date that isn’t in the future.
-            </p>
-          )}
-        </div>
+        <DateWithPrecision
+          id="add-born"
+          legend="Birthday"
+          draft={born}
+          onChange={setBorn}
+          problem={future ? 'Pick a date that isn’t in the future.' : null}
+        />
         <label className={styles.field}>
           <span className={styles.label}>Birthplace</span>
           <input

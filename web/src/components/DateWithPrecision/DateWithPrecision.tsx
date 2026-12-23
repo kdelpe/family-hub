@@ -8,9 +8,24 @@ const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 
 // A date as exact as it's known (Exact day · Month · Year · About), as New event and Add a story ask for it.
 // id names the hint, and the sliding pill's layout, so two on a page don't meet.
-export function DateWithPrecision({ id, legend, draft, onChange }: { id: string; legend: ReactNode; draft: DateDraft; onChange: (update: (d: DateDraft) => DateDraft) => void }) {
+// problem: what's wrong with a real date (one in the future, say), shown and announced like the date's own hint.
+export function DateWithPrecision({
+  id,
+  legend,
+  draft,
+  onChange,
+  problem = null,
+}: {
+  id: string
+  legend: ReactNode
+  draft: DateDraft
+  onChange: (update: (d: DateDraft) => DateDraft) => void
+  problem?: string | null
+}) {
   const date = dateOf(draft)
   const hint = `${id}-hint`
+  const message = date === 'invalid' ? dateHint(draft) : problem
+  const invalid = message !== null
   return (
     <fieldset className={styles.when}>
       <legend className={styles.label}>{legend}</legend>
@@ -21,16 +36,19 @@ export function DateWithPrecision({ id, legend, draft, onChange }: { id: string;
               key={p.id}
               type="button"
               aria-pressed={draft.precision === p.id}
-              // Switching away drops a half-typed day the picker never reported, so its flag goes too. Switching to an exact
-              // day from a year already given waits for the day, rather than clearing the date unasked.
-              // Leaving an exact day keeps its year and month for the coarser boxes.
+              // As Edit details does: leaving an exact day keeps its year and month, a cleared one keeps nothing, and one still
+              // being picked keeps what was there before. Switching to an exact day from a year waits for the day.
               onClick={() =>
-                onChange((d) => ({
-                  ...d,
-                  ...(d.precision === 'day' && p.id !== 'day' && /^\d{4}-\d{2}-\d{2}$/.test(d.day) && { year: d.day.slice(0, 4), month: d.day.slice(5, 7) }),
-                  precision: p.id,
-                  dayUnfinished: d.precision === p.id ? d.dayUnfinished : p.id === 'day' && d.day === '' && d.year !== '',
-                }))
+                onChange((d) => {
+                  if (d.precision === p.id) {
+                    return d
+                  }
+                  const whole = /^\d{4}-\d{2}-\d{2}$/.test(d.day)
+                  const keep = (from: string, kept: string) => (d.precision !== 'day' ? kept : whole ? from : d.dayUnfinished ? kept : '')
+                  const year = keep(d.day.slice(0, 4), d.year)
+                  const month = keep(d.day.slice(5, 7), d.month)
+                  return { precision: p.id, day: '', dayUnfinished: p.id === 'day' && year !== '', month, year }
+                })
               }
               className={styles.switchOption}
             >
@@ -52,8 +70,8 @@ export function DateWithPrecision({ id, legend, draft, onChange }: { id: string;
               const { value, validity } = e.currentTarget
               onChange((d) => ({ ...d, day: value, dayUnfinished: validity.badInput }))
             }}
-            aria-invalid={date === 'invalid'}
-            aria-describedby={date === 'invalid' ? hint : undefined}
+            aria-invalid={invalid}
+            aria-describedby={invalid ? hint : undefined}
             className={`${styles.input} ${styles.dateInput}`}
           />
         ) : (
@@ -81,16 +99,16 @@ export function DateWithPrecision({ id, legend, draft, onChange }: { id: string;
               maxLength={4}
               value={draft.year}
               onChange={(e) => onChange((d) => ({ ...d, year: e.target.value.replace(/\D/g, '') }))}
-              aria-invalid={date === 'invalid'}
-              aria-describedby={date === 'invalid' ? hint : undefined}
+              aria-invalid={invalid}
+              aria-describedby={invalid ? hint : undefined}
               className={`${styles.input} ${styles.yearInput}`}
             />
           </>
         )}
       </div>
-      {date === 'invalid' && (
+      {invalid && (
         <span id={hint} className={styles.hint}>
-          {dateHint(draft)}
+          {message}
         </span>
       )}
     </fieldset>
