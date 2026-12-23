@@ -5,22 +5,21 @@
   background: var(--scrim);
 }
 
-/* Fixed to the bottom with margins, not a transform, so Motion's slide and drag own the transform. */
+/* Centred by inset and auto margins, not a transform, so Motion's fade owns the transform. */
 .sheet {
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  inset: 0;
   z-index: 41;
   box-sizing: border-box;
-  width: min(560px, 100%);
-  max-height: calc(100% - 24px);
-  margin: 0 auto;
+  width: min(560px, calc(100% - 32px));
+  height: fit-content;
+  max-height: calc(100% - 48px);
+  margin: auto;
   overflow: auto;
-  padding: 0 24px 28px;
-  border-radius: 24px 24px 0 0;
+  padding: 20px 24px 28px;
+  border-radius: 24px;
   background: var(--surface);
-  box-shadow: 0 -12px 40px var(--shadow-lift);
+  box-shadow: 0 24px 60px var(--shadow-lift);
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -39,33 +38,15 @@
 }
 
 .rise {
-  animation: rise 0.34s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: rise 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
-/* translate, not transform: Motion's drag and slide-away own the transform. */
+/* opacity and scale, not transform: Motion's fade-out owns the transform. */
 @keyframes rise {
   from {
-    translate: 0 100%;
+    opacity: 0;
+    scale: 0.96;
   }
-}
-
-.grab {
-  flex: none;
-  height: 28px;
-  margin-bottom: -12px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  cursor: grab;
-  touch-action: none;
-}
-
-.grab::before {
-  content: '';
-  width: 44px;
-  height: 5px;
-  border-radius: 3px;
-  background: var(--divider);
 }
 
 .bar {
@@ -320,7 +301,6 @@
   cursor: default;
 }
 
-
 @keyframes slide {
   from {
     opacity: 0;
@@ -332,18 +312,11 @@
   }
 }
 
-/* A sheet up from the bottom on phones. */
 @media (max-width: 600px) {
-  .scrim {
-    padding: 0;
-    align-items: flex-end;
-  }
-
   .sheet {
-    width: 100%;
-    max-height: 92%;
-    padding: 12px 16px calc(20px + env(safe-area-inset-bottom, 0px));
-    border-radius: 20px 20px 0 0;
+    max-height: calc(100% - 32px);
+    padding: 16px 16px 20px;
+    border-radius: 20px;
   }
 }
 
@@ -398,4 +371,33 @@
   min-height: 48px;
   padding: 0 24px;
   border-radius: 24px;
+}
+
+.sexes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sex {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--input-border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.sex[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.sex:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }

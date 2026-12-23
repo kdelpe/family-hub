@@ -1,11 +1,14 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import * as Dialog from '@radix-ui/react-dialog'
-import { m, useDragControls } from 'motion/react'
+import { m } from 'motion/react'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 
 import { Picture } from '../../components/Picture/Picture'
 import { ApiError } from '../../api/client'
+import { maxPlaceLength, type Person, sexes } from '../../api/persons'
 import { type AddedRelative, addRelative, type NewRelative, type ParentKind, type Relation } from '../../api/relatives'
+import { emptyDate, dateOf } from '../../components/DateWithPrecision/dateDraft'
+import { DateWithPrecision } from '../../components/DateWithPrecision/DateWithPrecision'
 import { type Tree, treeKeys, type TreePerson } from '../../api/tree'
 import { errorMessage } from '../../lib/errorMessage'
 import type { FamilyLinks } from '../../lib/familyLinks'
@@ -14,7 +17,7 @@ import { fullName, fullNameAndNickname, initials, maxNameLength, personMatches }
 import { gendered } from '../../lib/relation'
 import styles from './AddRelative.module.css'
 
-type Step = 'who' | 'name' | 'kind' | 'other' | 'married' | 'ended' | 'shared' | 'check'
+type Step = 'who' | 'name' | 'details' | 'kind' | 'other' | 'married' | 'ended' | 'shared' | 'check'
 // The whole record, so a tree refetch that drops them can't turn the pick into a nameless new person.
 type Who = { person: TreePerson } | 'new'
 type Named = { first_name: string; last_name: string | null; nickname?: string | null; avatar_media_id?: string | null }
@@ -54,6 +57,10 @@ function refusal(error: Error) {
 
 const optional = (v: string) => v.trim() || null
 
+// As the server checks it: a birthday whose start, in UTC, is past this time tomorrow is in the future.
+const tomorrow = () => new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+const inTheFuture = (date: string) => date > tomorrow().slice(0, date.length)
+
 type Props = {
   tree: Tree
   byId: Map<string, TreePerson>
@@ -81,6 +88,9 @@ export function AddRelative({ tree, byId, links, person, relation, onRelation, o
   const [query, setQuery] = useState('')
   const [who, setWho] = useState<Who | null>(null)
   const [names, setNames] = useState<Names>({ first: '', middle: '', last: '', nickname: '' })
+  const [sex, setSex] = useState<Person['gender']>(null)
+  const [born, setBorn] = useState(() => emptyDate())
+  const [place, setPlace] = useState('')
   const [kind, setKind] = useState<ParentKind>('biological')
   const [other, setOther] = useState<string | null>(null)
   const [married, setMarried] = useState(true)
@@ -93,7 +103,7 @@ export function AddRelative({ tree, byId, links, person, relation, onRelation, o
 
   const steps: Step[] = [
     'who',
-    ...(who === 'new' ? (['name'] as const) : []),
+    ...(who === 'new' ? (['name', 'details'] as const) : []),
     ...(relation === 'parent' || relation === 'child' ? (['kind'] as const) : []),
     ...(relation === 'child' && partners.length > 0 ? (['other'] as const) : []),
     ...(relation === 'partner' ? (['married', 'ended'] as const) : []),
@@ -102,11 +112,22 @@ export function AddRelative({ tree, byId, links, person, relation, onRelation, o
   ]
   const step = steps[at]
   const relative = who && who !== 'new' ? who.person : undefined
-  const newPerson = { first_name: names.first.trim(), middle_name: optional(names.middle), last_name: optional(names.last), nickname: optional(names.nickname) }
+  const birthDate = dateOf(born)
+  const newPerson = {
+    first_name: names.first.trim(),
+    middle_name: optional(names.middle),
+    last_name: optional(names.last),
+    nickname: optional(names.nickname),
+    gender: sex,
+    birth_date: birthDate === 'invalid' ? null : birthDate,
+    birth_date_precision: birthDate && birthDate !== 'invalid' ? born.precision : null,
+    birth_place: optional(place),
+  }
   const theirs: Named = relative ?? newPerson
   // Someone new shows the nickname just typed; someone in the tree reads like the pill beside them.
   const theirName = relative ? fullName(relative) : fullNameAndNickname(newPerson)
-  const gender = relative?.gender ?? null
+  // Someone new reads as son or daughter once their sex is given.
+  const gender = relative ? relative.gender : sex
   // A sibling's parents once linked: the ones they already have, plus the ones linked now.
   const theirParents = relative ? links.parentsOf(relative.id) : new Set<string>()
   const via = shared ? [shared] : parents
@@ -151,6 +172,10 @@ export function AddRelative({ tree, byId, links, person, relation, onRelation, o
 
   const go = (by: number) => {
     save.reset()
+    // The date box comes back blank, forgetting a half-typed day, so the birthday is blank too, Next no longer held.
+    if (step === 'details' && by < 0) {
+      setBorn((b) => (b.precision === 'day' && b.day === '' ? emptyDate() : b))
+    }
     setAt((n) => n + by)
   }
   const answer = (set: () => void) => () => {
@@ -196,7 +221,7 @@ export function AddRelative({ tree, byId, links, person, relation, onRelation, o
     save.mutate(body)
   }
 
-  // It slides away before it closes. Not while saving: the answer, a refusal included, needs the sheet to show on.
+  // It fades away before it closes. Not while saving: the answer, a refusal included, needs the sheet to show on.
   const [leaving, setLeaving] = useState(false)
   const closed = useRef(false)
   const fallback = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -210,12 +235,15 @@ export function AddRelative({ tree, byId, links, person, relation, onRelation, o
   }
   const dismiss = () => {
     if (!save.isPending && !leaving) {
+      if (still) {
+        finish()
+        return
+      }
       setLeaving(true)
-      // Motion's features load after the page, so the slide may never run; it closes regardless.
+      // Motion's features load after the page, so the fade may never run; it closes regardless.
       fallback.current = setTimeout(finish, 500)
     }
   }
-  const drag = useDragControls()
   const [motionPaused] = useMotionPaused()
   const still = useReducedMotion() || motionPaused
   const firstOf = (id: string) => (opened.people.get(id) ?? byId.get(id))?.first_name ?? ''
@@ -326,6 +354,69 @@ export function AddRelative({ tree, byId, links, person, relation, onRelation, o
           {box('nickname', 'Nickname', true)}
         </div>
         <button type="submit" className={`${styles.primary} ${styles.next}`} disabled={!names.first.trim()}>
+          Next
+        </button>
+      </form>
+    )
+  } else if (step === 'details') {
+    heading = `What else do you know about ${names.first.trim()}?`
+    const future = birthDate !== null && birthDate !== 'invalid' && inTheFuture(birthDate)
+    const placeLong = [...place.trim()].length > maxPlaceLength
+    const dateBad = birthDate === 'invalid' || future
+    screen = (
+      <form
+        className={styles.nameForm}
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (!dateBad) {
+            go(1)
+          }
+        }}
+      >
+        <p className={styles.hint}>All optional: leave out what you don’t know.</p>
+        <div role="group" aria-label="Sex" className={styles.field}>
+          <span aria-hidden="true" className={styles.label}>
+            Sex
+          </span>
+          <div className={styles.sexes}>
+            {sexes.map((o) => (
+              <button
+                key={o.id}
+                type="button"
+                aria-pressed={sex === o.id}
+                onClick={() => setSex((was) => (was === o.id ? null : o.id))}
+                className={styles.sex}
+              >
+                {sex === o.id && <span aria-hidden="true">✓ </span>}
+                {o.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <DateWithPrecision
+          id="add-born"
+          legend="Birthday"
+          draft={born}
+          onChange={setBorn}
+          problem={future ? 'Pick a date that isn’t in the future.' : null}
+        />
+        <label className={styles.field}>
+          <span className={styles.label}>Birthplace</span>
+          <input
+            className={`${styles.search} ${styles.nameBox}`}
+            value={place}
+            onChange={(e) => setPlace(e.target.value)}
+            autoComplete="off"
+            aria-invalid={placeLong || undefined}
+            aria-describedby={placeLong ? 'add-place-problem' : undefined}
+          />
+        </label>
+        {placeLong && (
+          <p id="add-place-problem" role="alert" className={styles.problem}>
+            Keep the birthplace to {maxPlaceLength} characters.
+          </p>
+        )}
+        <button type="submit" className={`${styles.primary} ${styles.next}`} disabled={dateBad || placeLong}>
           Next
         </button>
       </form>
@@ -450,34 +541,23 @@ export function AddRelative({ tree, byId, links, person, relation, onRelation, o
             if (e.target === search.current && query) {
               e.preventDefault()
               setQuery('')
-            } else if (step === 'name' && Object.values(names).some((v) => v.trim())) {
-              // Typed names aren't lost to a stray Escape; Cancel still closes.
+            } else if (step !== 'who' && who === 'new' && Object.values(names).some((v) => v.trim())) {
+              // Someone new's typed details aren't lost to a stray Escape, on any step after; Cancel still closes.
               e.preventDefault()
             }
           }}
         >
           <m.div
-            // The rise is CSS, so the sheet is on screen even if Motion's features never load.
+            // The pop is CSS, so the dialog is on screen even if Motion's features never load.
             className={still ? styles.sheet : `${styles.sheet} ${styles.rise}`}
-            // Sliding away, its controls can't start anything, like a save no one would see the answer to.
+            // Fading away, its controls can't start anything, like a save no one would see the answer to.
             inert={leaving}
             aria-labelledby="add-relative-question"
             initial={false}
-            animate={{ y: leaving ? '100%' : 0 }}
-            transition={{ type: 'spring', stiffness: 340, damping: 34 }}
+            animate={leaving ? { opacity: 0, scale: 0.96 } : { opacity: 1, scale: 1 }}
+            transition={{ duration: 0.18, ease: 'easeOut' }}
             onAnimationComplete={() => leaving && finish()}
-            drag="y"
-            dragListener={false}
-            dragControls={drag}
-            dragConstraints={{ top: 0, bottom: 0 }}
-            dragElastic={{ top: 0, bottom: 0.6 }}
-            onDragEnd={(_, info) => {
-              if (info.offset.y > 110 || info.velocity.y > 600) {
-                dismiss()
-              }
-            }}
           >
-            <div aria-hidden="true" className={styles.grab} onPointerDown={(e) => drag.start(e)} />
             <div className={styles.bar}>
               <button type="button" className={styles.nav} onClick={() => go(-1)} hidden={at === 0} disabled={save.isPending}>
                 ← Back

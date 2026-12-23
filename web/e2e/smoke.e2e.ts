@@ -19,10 +19,12 @@ test('an admin signs in, adds a relative, and finds them on the tree', async ({ 
   await sheet.getByRole('textbox', { name: 'First Name' }).fill('Paolo')
   await sheet.getByRole('textbox', { name: 'Last Name' }).fill('Smoketest')
   await sheet.getByRole('button', { name: 'Next' }).click()
+  await sheet.getByRole('button', { name: 'Male', exact: true }).click()
+  await sheet.getByRole('button', { name: 'Next' }).click()
   await sheet.getByRole('button', { name: 'Born to Nadège' }).click()
   await sheet.getByRole('button', { name: /^Someone else/ }).click()
   await sheet.getByRole('button', { name: 'Add Paolo' }).click()
-  await expect(page.getByText('Paolo added as Nadège’s child.')).toBeVisible()
+  await expect(page.getByText('Paolo added as Nadège’s son.')).toBeVisible()
 
   // Back to the tree, centred on the person whose profile this was.
   await page.getByRole('link', { name: '← Back to the family tree' }).click()

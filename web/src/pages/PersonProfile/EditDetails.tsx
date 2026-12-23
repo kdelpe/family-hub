@@ -5,7 +5,7 @@ import { flushSync } from 'react-dom'
 
 import { onSessionEnded, sameSession, sessionGeneration } from '../../api/auth'
 import type { DatePrecision } from '../../api/events'
-import { maxBioLength, type Person, type PersonChanges, personKeys, updatePerson } from '../../api/persons'
+import { maxBioLength, type Person, type PersonChanges, personKeys, sexes, updatePerson } from '../../api/persons'
 import { type DateDraft, dateDraft, dateHint, dateOf, precisions } from '../../components/DateWithPrecision/dateDraft'
 import dialog from '../../components/PhotoDialog/PhotoDialog.module.css'
 import { months } from '../../lib/dates'
@@ -21,13 +21,6 @@ const tabs: { id: Tab; label: string }[] = [
   { id: 'name', label: 'Name' },
   { id: 'born', label: 'Birthday' },
   { id: 'life', label: 'Life' },
-]
-
-const sexes: { id: NonNullable<Person['gender']>; label: string }[] = [
-  { id: 'female', label: 'Female' },
-  { id: 'male', label: 'Male' },
-  { id: 'other', label: 'Other' },
-  { id: 'unknown', label: 'Not known' },
 ]
 
 // Everything the tree keeps about someone, for admins, whether or not they have a login (design-notes §4.9). The photo

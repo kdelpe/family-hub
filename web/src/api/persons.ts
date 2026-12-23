@@ -22,6 +22,7 @@ export type Person = {
 
 // The server's limit for the Headline (internal/family): a line under the name, not a life story.
 export const maxBioLength = 150
+export const maxPlaceLength = 200
 
 export const personKeys = {
   one: (id: string) => ['persons', id] as const,
@@ -59,3 +60,10 @@ export type PersonChanges = Partial<Omit<Person, 'id' | 'avatar_media_id'>>
 // Admins may change anything about anyone; null clears a field.
 export const updatePerson = (id: string, changes: PersonChanges) =>
   api<Person>('PATCH', `/persons/${encodeURIComponent(id)}`, { body: changes })
+
+export const sexes: { id: NonNullable<Person['gender']>; label: string }[] = [
+  { id: 'female', label: 'Female' },
+  { id: 'male', label: 'Male' },
+  { id: 'other', label: 'Other' },
+  { id: 'unknown', label: 'Not known' },
+]

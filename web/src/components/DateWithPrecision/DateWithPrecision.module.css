@@ -1,4 +1,6 @@
 .when {
+  /* A fieldset won't shrink below its content otherwise, pushing a narrow dialog sideways. */
+  min-inline-size: 0;
   margin: 0;
   padding: 0;
   border: 0;
@@ -23,6 +25,9 @@
 
 .switch {
   display: flex;
+  flex-wrap: wrap;
+  /* Room for each pill's 4px of extra tap area above and below, so wrapped rows' targets don't overlap. */
+  row-gap: 8px;
   padding: 4px;
   border-radius: 22px;
   background: var(--nav-active);

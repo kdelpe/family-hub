@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { domMax, LazyMotion, MotionGlobalConfig } from 'motion/react'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
@@ -111,6 +111,8 @@ describe('AddRelativeButton', () => {
       fireEvent.change(sheet.getByRole('textbox', { name: new RegExp(`^${label}`) }), { target: { value } })
     }
     pick('Next')
+    // The details are all optional.
+    pick('Next')
   }
   const paolo = { ...full('nadege'), id: 'paolo', first_name: 'Paolo', last_name: 'Pluviose' }
   const added = (person: Person, ids: string[]) => ({ status: 201, body: { person, relationships: ids.map((id) => ({ id })) } })
@@ -165,6 +167,8 @@ describe('AddRelativeButton', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     expect(first).toHaveValue('Jean Robert')
     pick('Next')
+    expect(sheet.getByRole('heading', { name: 'What else do you know about Jean Robert?' })).toBeInTheDocument()
+    pick('Next')
     expect(sheet.getByRole('heading', { name: 'How is Jean Robert Nadège’s child?' })).toBeInTheDocument()
   })
 
@@ -181,7 +185,7 @@ describe('AddRelativeButton', () => {
       sentence: 'Paolo Pluviose “Ti Paolo” will be Nadège’s child. Jean-Robert is the other parent.',
       body: {
         relation: 'child',
-        person: { first_name: 'Paolo', middle_name: 'Jean', last_name: 'Pluviose', nickname: 'Ti Paolo' },
+        person: { first_name: 'Paolo', middle_name: 'Jean', last_name: 'Pluviose', nickname: 'Ti Paolo', gender: null, birth_date: null, birth_date_precision: null, birth_place: null },
         subtype: 'biological',
         other_parent_id: 'jeanrobert',
       },
@@ -217,7 +221,7 @@ describe('AddRelativeButton', () => {
         addNew({ 'First Name': 'Odette', 'Maiden or Middle Name': '  ' })
       },
       sentence: 'Odette will be Nadège’s sibling. They’ll be linked as a child of Lucien.',
-      body: { relation: 'sibling', person: { first_name: 'Odette', middle_name: null, last_name: null, nickname: null } },
+      body: { relation: 'sibling', person: { first_name: 'Odette', middle_name: null, last_name: null, nickname: null, gender: null, birth_date: null, birth_date_precision: null, birth_place: null } },
     },
   ])('adds $name', async ({ open: label, steps, sentence, body }) => {
     const fetch = renderButton({ answers: { 'POST /api/persons/nadege/relatives': added(paolo, ['n1']) } })
@@ -248,7 +252,7 @@ describe('AddRelativeButton', () => {
     pick('Add Paolo')
 
     expect(await screen.findByRole('status')).toHaveTextContent('Paolo added as Nadège’s child.')
-    const body = { relation: 'child', person: { first_name: 'Paolo', middle_name: null, last_name: 'Pluviose', nickname: null }, subtype: 'biological' }
+    const body = { relation: 'child', person: { first_name: 'Paolo', middle_name: null, last_name: 'Pluviose', nickname: null, gender: null, birth_date: null, birth_date_precision: null, birth_place: null }, subtype: 'biological' }
     expect(fetch).toHaveBeenCalledWith('/api/persons/nadege/relatives', expect.objectContaining({ method: 'POST', body: JSON.stringify(body) }))
     await waitFor(() => expect(screen.getByRole('button', { name: 'Add a relative' })).toHaveFocus())
 
@@ -434,58 +438,224 @@ describe('AddRelativeButton', () => {
     expect(search).toHaveFocus()
   })
 
-  it.each([
-    // Steps of 10px every 30ms are slow, about 330px/s; 30px every 16ms is a flick, about 1,900px/s.
-    { name: 'a long slow drag closes it, giving focus back to Add a relative', by: 200, step: 10, every: 30, closes: true },
-    { name: 'a short downward flick closes it', by: 60, step: 30, every: 16, closes: true },
-    { name: 'a short slow drag leaves it open', by: 60, step: 10, every: 30, closes: false },
-  ])('drags the sheet by its handle: $name', async ({ by, step, every, closes }) => {
-    renderButton({ motion: true })
-    await open('A parent')
-    const grab = document.querySelector<HTMLElement>('[class*="grab"]')!
-    const at = (y: number) => ({ pointerId: 1, isPrimary: true, button: 0, buttons: 1, clientX: 100, clientY: y, pageX: 100, pageY: y })
+  it('sends a new son’s sex, birthday and birthplace, and keeps them from a stray Escape', async () => {
+    const fetch = renderButton({ answers: { 'POST /api/persons/nadege/relatives': added(paolo, ['n1']) } })
+    await open('A child')
+    type('Paolo')
+    pick(/^Add someone new/)
+    const sheet = within(screen.getByRole('dialog'))
+    fireEvent.change(sheet.getByRole('textbox', { name: 'First Name' }), { target: { value: 'Paolo' } })
+    pick('Next')
 
-    fireEvent.pointerDown(grab, at(600))
-    for (let y = 600 + step; y <= 600 + by; y += step) {
-      fireEvent.pointerMove(window, at(y))
-      await act(() => new Promise((r) => setTimeout(r, every)))
-    }
-    fireEvent.pointerUp(window, at(600 + by))
+    pick('Female')
+    pick('Female')
+    expect(sheet.getByRole('button', { name: 'Female' })).toHaveAttribute('aria-pressed', 'false')
+    pick('Male')
+    pick('Year')
+    fireEvent.change(sheet.getByRole('textbox', { name: 'Year' }), { target: { value: '1998' } })
+    const place = sheet.getByRole('textbox', { name: 'Birthplace' })
+    fireEvent.change(place, { target: { value: ' Riverside ' } })
+    fireEvent.keyDown(place, { key: 'Escape' })
+    await new Promise((done) => setTimeout(done, 600))
+    pick('Next')
+    pick('Born to Nadège')
+    pick(/^Someone else/)
 
-    if (closes) {
-      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), { timeout: 3000 })
-      await waitFor(() => expect(screen.getByRole('button', { name: 'Add a relative' })).toHaveFocus())
-    } else {
-      await act(() => new Promise((r) => setTimeout(r, 700)))
-      expect(screen.getByRole('dialog')).toBeInTheDocument()
-    }
+    expect(sheet.getByText('Paolo will be Nadège’s son.')).toBeInTheDocument()
+    pick('Add Paolo')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/persons/nadege/relatives',
+      expect.objectContaining({
+        body: JSON.stringify({
+          relation: 'child',
+          person: {
+            first_name: 'Paolo',
+            middle_name: null,
+            last_name: null,
+            nickname: null,
+            gender: 'male',
+            birth_date: '1998',
+            birth_date_precision: 'year',
+            birth_place: 'Riverside',
+          },
+          subtype: 'biological',
+        }),
+      }),
+    )
   })
 
-  it('stays open when dragged down while it saves, the answer still to show', async () => {
-    const fetch = renderButton({ motion: true })
-    const answered = fetch.getMockImplementation()!
-    fetch.mockImplementation((url: string, init?: RequestInit) =>
-      init?.method === 'POST' ? new Promise<Response>(() => {}) : answered(url, init),
-    )
+  const toDetails = async () => {
+    renderButton()
     await open('A child')
-    type('Sabine')
-    pick(/^Sabine Pluviose/)
-    pick('Adopted by Nadège')
-    pick(/^Jean-Robert Pluviose/)
-    pick('Add Sabine')
-    expect(await within(screen.getByRole('dialog')).findByRole('button', { name: 'Adding…' })).toBeDisabled()
-    const grab = document.querySelector<HTMLElement>('[class*="grab"]')!
-    const at = (y: number) => ({ pointerId: 1, isPrimary: true, button: 0, buttons: 1, clientX: 100, clientY: y, pageX: 100, pageY: y })
+    type('Paolo')
+    pick(/^Add someone new/)
+    const sheet = within(screen.getByRole('dialog'))
+    fireEvent.change(sheet.getByRole('textbox', { name: 'First Name' }), { target: { value: 'Paolo' } })
+    pick('Next')
+    return sheet
+  }
 
-    fireEvent.pointerDown(grab, at(600))
-    for (let y = 610; y <= 800; y += 10) {
-      fireEvent.pointerMove(window, at(y))
-      await act(() => new Promise((r) => setTimeout(r, 30)))
-    }
-    fireEvent.pointerUp(window, at(800))
-    await act(() => new Promise((r) => setTimeout(r, 700)))
+  it('marks a birthday in the future on the field itself, and holds Next', async () => {
+    const sheet = await toDetails()
+    pick('Year')
+    const year = sheet.getByRole('textbox', { name: 'Year' })
+    fireEvent.change(year, { target: { value: '2999' } })
+
+    expect(year).toHaveAttribute('aria-invalid', 'true')
+    expect(year).toHaveAccessibleDescription('Pick a date that isn’t in the future.')
+    expect(sheet.getByRole('button', { name: 'Next' })).toBeDisabled()
+  })
+
+  it('says when the birthplace is past 200 characters, and holds Next', async () => {
+    const sheet = await toDetails()
+    fireEvent.change(sheet.getByRole('textbox', { name: 'Birthplace' }), { target: { value: ` ${'é'.repeat(201)} ` } })
+
+    expect(sheet.getByRole('alert')).toHaveTextContent('Keep the birthplace to 200 characters.')
+    expect(sheet.getByRole('button', { name: 'Next' })).toBeDisabled()
+  })
+
+  it('never brings back an exact birthday or its year once they’ve changed', async () => {
+    const sheet = await toDetails()
+    fireEvent.change(sheet.getByLabelText('Date'), { target: { value: '1998-04-12' } })
+    pick('Year')
+    fireEvent.change(sheet.getByRole('textbox', { name: 'Year' }), { target: { value: '1997' } })
+
+    pick('Exact day')
+    expect(sheet.getByLabelText('Date')).toHaveValue('')
+    pick('Year')
+    expect(sheet.getByRole('textbox', { name: 'Year' })).toHaveValue('1997')
+
+    pick('Exact day')
+    fireEvent.change(sheet.getByLabelText('Date'), { target: { value: '1996-01-02' } })
+    fireEvent.change(sheet.getByLabelText('Date'), { target: { value: '' } })
+    pick('Year')
+    expect(sheet.getByRole('textbox', { name: 'Year' })).toHaveValue('')
+  })
+
+  it('keeps an exact birthday when only how exact it is changes', async () => {
+    const sheet = await toDetails()
+    fireEvent.change(sheet.getByLabelText('Date'), { target: { value: '1998-04-12' } })
+
+    pick('Year')
+    pick('Exact day')
+
+    expect(sheet.getByLabelText('Date')).toHaveValue('1998-04-12')
+    expect(sheet.getByRole('button', { name: 'Next' })).toBeEnabled()
+  })
+
+  it('lets an emptied year take a carried-over month with it', async () => {
+    const sheet = await toDetails()
+    fireEvent.change(sheet.getByLabelText('Date'), { target: { value: '1998-04-12' } })
+    pick('Year')
+    fireEvent.change(sheet.getByRole('textbox', { name: 'Year' }), { target: { value: '' } })
+
+    pick('Exact day')
+
+    expect(sheet.getByLabelText('Date')).toHaveValue('')
+    expect(sheet.getByRole('button', { name: 'Next' })).toBeEnabled()
+  })
+
+  it('keeps a month picked without a year through a trip to Exact day', async () => {
+    const sheet = await toDetails()
+    pick('Month')
+    fireEvent.change(sheet.getByRole('combobox', { name: 'Month' }), { target: { value: '04' } })
+
+    pick('Exact day')
+    expect(sheet.getByRole('button', { name: 'Next' })).toBeDisabled()
+    pick('Month')
+
+    expect(sheet.getByRole('combobox', { name: 'Month' })).toHaveValue('04')
+  })
+
+  it('lets Next go after Back from an exact day waiting to be picked', async () => {
+    const sheet = await toDetails()
+    pick('Year')
+    fireEvent.change(sheet.getByRole('textbox', { name: 'Year' }), { target: { value: '1998' } })
+    pick('Exact day')
+    expect(sheet.getByRole('button', { name: 'Next' })).toBeDisabled()
+
+    pick('← Back')
+    pick('Next')
+
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Next' })).toBeEnabled()
+  })
+
+  it('lets 200 characters of birthplace through, counted by character', async () => {
+    const sheet = await toDetails()
+    fireEvent.change(sheet.getByRole('textbox', { name: 'Birthplace' }), { target: { value: '🌴'.repeat(200) } })
+
+    expect(sheet.queryByRole('alert')).toBeNull()
+    expect(sheet.getByRole('button', { name: 'Next' })).toBeEnabled()
+  })
+
+  it('keeps an exact birthday’s year when it’s made less exact', async () => {
+    const sheet = await toDetails()
+    fireEvent.change(sheet.getByLabelText('Date'), { target: { value: '1998-04-12' } })
+
+    pick('Year')
+
+    expect(sheet.getByRole('textbox', { name: 'Year' })).toHaveValue('1998')
+  })
+
+  it('lets Next go again after Back drops a half-typed birthday', async () => {
+    const sheet = await toDetails()
+    const date = sheet.getByLabelText('Date')
+    Object.defineProperty(date, 'validity', { value: { badInput: true } })
+    fireEvent.input(date, { target: { value: '' } })
+    expect(sheet.getByRole('button', { name: 'Next' })).toBeDisabled()
+
+    pick('← Back')
+    pick('Next')
+
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Next' })).toBeEnabled()
+  })
+
+  it('keeps someone new from a stray Escape on the steps after their details', async () => {
+    await toDetails()
+    pick('Next')
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByRole('heading', { name: 'How is Paolo Nadège’s child?' })).toBeInTheDocument()
+
+    fireEvent.keyDown(within(dialog).getByRole('heading', { name: 'How is Paolo Nadège’s child?' }), { key: 'Escape' })
+    await new Promise((done) => setTimeout(done, 600))
 
     expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('closes at once with motion paused or reduced', async () => {
+    renderButton({ motion: true })
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce'), media: query, addEventListener() {}, removeEventListener() {} }))
+    await open('A parent')
+
+    pick('Cancel')
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('holds the details back until the birthday is a real date', async () => {
+    renderButton()
+    await open('A child')
+    type('Paolo')
+    pick(/^Add someone new/)
+    const sheet = within(screen.getByRole('dialog'))
+    fireEvent.change(sheet.getByRole('textbox', { name: 'First Name' }), { target: { value: 'Paolo' } })
+    pick('Next')
+
+    pick('Year')
+    fireEvent.change(sheet.getByRole('textbox', { name: 'Year' }), { target: { value: '98' } })
+
+    expect(sheet.getByRole('button', { name: 'Next' })).toBeDisabled()
+  })
+
+  it('fades away on Cancel with Motion running, giving focus back to Add a relative', async () => {
+    renderButton({ motion: true })
+    await open('A parent')
+
+    pick('Cancel')
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), { timeout: 3000 })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Add a relative' })).toHaveFocus())
   })
 
   it('clears a filled search box on Escape before closing', async () => {
