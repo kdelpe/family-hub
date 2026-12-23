@@ -24,7 +24,14 @@ export function useReportTimeZone(userId: string | null) {
     if (!userId) {
       return
     }
+    // One report at a time: one asked for meanwhile runs after it, so the device's latest zone is what's left saved.
+    let sending = false
+    let askedAgain = false
     const report = () => {
+      if (sending) {
+        askedAgain = true
+        return
+      }
       let zone: string | undefined
       try {
         zone = Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -51,10 +58,19 @@ export function useReportTimeZone(userId: string | null) {
       }
       // A zone the server refused is refused for good, whoever reports it, so it isn't sent again this session.
       const reported = zone
-      reportTimeZone(zone).then(
-        () => remember(sentKey, sent),
-        (error: unknown) => error instanceof ApiError && error.status === 400 && remember(refusedKey, JSON.stringify([...refusedList(), reported])),
-      )
+      sending = true
+      reportTimeZone(zone)
+        .then(
+          () => remember(sentKey, sent),
+          (error: unknown) => error instanceof ApiError && error.status === 400 && remember(refusedKey, JSON.stringify([...refusedList(), reported])),
+        )
+        .finally(() => {
+          sending = false
+          if (askedAgain) {
+            askedAgain = false
+            report()
+          }
+        })
     }
     report()
     const onShown = () => document.visibilityState === 'visible' && report()

@@ -99,4 +99,34 @@ describe('useReportTimeZone', () => {
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
     vi.restoreAllMocks()
   })
+  it('leaves the latest zone saved when the device moves back while a report is on its way', async () => {
+    const [a, b] = zone === 'Asia/Tokyo' ? ['Asia/Tokyo', 'Europe/Paris'] : [zone, 'Asia/Tokyo']
+    const answers: (() => void)[] = []
+    const fetch = vi.fn(
+      () => new Promise<Response>((resolve) => answers.push(() => resolve(new Response(null, { status: 204 })))),
+    )
+    vi.stubGlobal('fetch', fetch)
+    const real = Intl.DateTimeFormat
+    const on = (z: string) =>
+      vi.spyOn(Intl, 'DateTimeFormat').mockImplementation(() => ({ resolvedOptions: () => ({ ...new real().resolvedOptions(), timeZone: z }) }) as Intl.DateTimeFormat)
+    const bodies = () => fetch.mock.calls.map((c) => JSON.parse(String((c as unknown as [string, RequestInit])[1].body)).time_zone)
+
+    renderHook(() => useReportTimeZone('u1'))
+    await waitFor(() => expect(answers).toHaveLength(1))
+    answers[0]!()
+    await waitFor(() => expect(sessionStorage.getItem('fh-time-zone-sent')).toBe(`u1 ${a}`))
+    // Off to B; its report is held back, and the device is back in A before it lands.
+    on(b)
+    document.dispatchEvent(new Event('visibilitychange'))
+    await waitFor(() => expect(answers).toHaveLength(2))
+    on(a)
+    document.dispatchEvent(new Event('visibilitychange'))
+    answers[1]!()
+
+    await waitFor(() => expect(answers).toHaveLength(3))
+    answers[2]!()
+    await waitFor(() => expect(sessionStorage.getItem('fh-time-zone-sent')).toBe(`u1 ${a}`))
+    expect(bodies()).toEqual([a, b, a])
+    vi.restoreAllMocks()
+  })
 })
