@@ -444,7 +444,9 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
   const closed = heading === 0 || heading === last
   // The box shows the page asked for (a typed page, a person jumped to), from the moment the turn starts; turned to
   // by Previous or Next, the spread's first numbered page.
-  const boxAt = turn?.land ?? at
+  // Two to a spread, the bookplate shares its spread with Welcome, so the box shows Welcome's 1 there (owner, 2026-12-23).
+  const landed = turn?.land ?? at
+  const boxAt = !single && book.pages[landed]!.kind === 'endpaperFront' ? book.welcome : landed
   const boxSpread = stops[stopOf(stops, boxAt)]!
   const boxNumber =
     (boxSpread.includes(boxAt) ? pageNumber(book, boxAt) : null) ?? boxSpread.flatMap((i) => pageNumber(book, i) ?? [])[0] ?? ''

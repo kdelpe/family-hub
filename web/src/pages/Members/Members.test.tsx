@@ -208,13 +208,13 @@ describe('Members', () => {
   it.each([
     { name: 'goes to a page typed and entered', typed: '7', finish: 'enter', shows: 'Pages 6–7 · Naomie', box: '7' },
     { name: 'goes to a page typed when leaving the box', typed: '3', finish: 'blur', shows: 'Pages 2–3 · Fritz', box: '3' },
-    { name: 'stays put for a page past the end', typed: '99', finish: 'enter', shows: 'Welcome', box: '0' },
-    { name: 'takes page 0, the bookplate', typed: '0', finish: 'enter', shows: 'Welcome', box: '0' },
-    { name: 'stays put when Escape drops what was typed', typed: '5', finish: 'escape', shows: 'Welcome', box: '0' },
+    { name: 'stays put for a page past the end', typed: '99', finish: 'enter', shows: 'Welcome', box: '1' },
+    { name: 'takes page 0, the bookplate, beside Welcome', typed: '0', finish: 'enter', shows: 'Welcome', box: '1' },
+    { name: 'stays put when Escape drops what was typed', typed: '5', finish: 'escape', shows: 'Welcome', box: '1' },
   ])('the page box between the buttons $name', async ({ typed, finish, shows, box }) => {
     await renderPage()
     openBook()
-    expect(pageBox()).toHaveValue('0')
+    expect(pageBox()).toHaveValue('1')
     expect(screen.getByText('of 8')).toBeInTheDocument()
 
     fireEvent.change(pageBox(), { target: { value: typed } })
