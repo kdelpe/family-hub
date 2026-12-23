@@ -129,9 +129,7 @@ function Request({
         ) : (
           <div className={styles.setAside}>
             <span className={styles.strong}>Set aside</span>
-            <span className={styles.small}>
-              They won’t be told. You can undo this for 90 days.
-            </span>
+            <span className={styles.small}>They won’t be told. You can undo this for 90 days.</span>
             <button type="button" className={styles.undo} aria-disabled={change.isPending} onClick={act}>
               Undo
             </button>

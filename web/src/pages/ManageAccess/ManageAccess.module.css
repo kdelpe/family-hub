@@ -221,7 +221,7 @@
 }
 
 .notFound {
-  background: #f8e6de;
+  background: var(--notice-tint);
   color: #a2482a;
 }
 
@@ -747,12 +747,12 @@
 }
 
 .badgeInvited {
-  background: #f4ecd9;
+  background: var(--gold-tint);
   color: var(--gold-ink);
 }
 
 .badgeExpired {
-  background: #f8e6de;
+  background: var(--notice-tint);
   color: #a2482a;
 }
 

@@ -417,6 +417,8 @@ function UnusedInvites({ members, now }: { members: UseQueryResult<Member[]>; no
       <h2 id="ma-unused" className={styles.unusedTitle}>
         Invitations not yet used
       </h2>
+      {members.error && <p role="alert">{errorMessage(members.error)}</p>}
+      {members.isPending && <p className={styles.small}>Loading…</p>}
       {members.data && invited.length === 0 && <p className={styles.small}>None right now.</p>}
       {invited.length > 0 && (
         <ul className={styles.unusedList}>

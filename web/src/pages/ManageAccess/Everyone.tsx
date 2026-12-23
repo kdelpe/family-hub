@@ -16,18 +16,20 @@ export function memberStatus(member: Member, now: Date): string {
     case 'disabled':
       return 'Disabled'
     case 'invited': {
-      if (inviteExpired(member, now)) {
+      const left = invitedTimeLeft(member, now)
+      if (left <= 0) {
         return 'Invited · expired'
       }
-      const days = Math.ceil((new Date(member.invite_expires_at ?? 0).getTime() - now.getTime()) / dayMs)
+      const days = Math.ceil(left / dayMs)
       return `Invited · expires in ${days} ${days === 1 ? 'day' : 'days'}`
     }
   }
 }
 
-export const inviteExpired = (member: Member, now: Date) =>
-  member.status === 'invited' &&
-  (member.invite_expires_at === null || new Date(member.invite_expires_at).getTime() <= now.getTime())
+const invitedTimeLeft = (member: Member, now: Date) =>
+  member.invite_expires_at === null ? 0 : new Date(member.invite_expires_at).getTime() - now.getTime()
+
+export const inviteExpired = (member: Member, now: Date) => member.status === 'invited' && invitedTimeLeft(member, now) <= 0
 
 export function Everyone({ members, now = new Date() }: { members: UseQueryResult<Member[]>; now?: Date }) {
   if (members.error) {
@@ -91,9 +93,13 @@ export function LinkButton({ member, label }: { member: Member; label?: string }
     mutationFn: () => sendLink(member.id),
     onSettled: () => void queryClient.invalidateQueries({ queryKey: adminKeys.members }),
   })
-  // Only sends made since this page opened: an older one from a visit before shouldn't hide the button.
+  // A finished send from an earlier visit shouldn't hide the button; one still going should still block it.
   const recent = useMutationState({
-    filters: { mutationKey: key, exact: true, predicate: (m) => m.state.submittedAt >= shownSince },
+    filters: {
+      mutationKey: key,
+      exact: true,
+      predicate: (m) => m.state.status === 'pending' || m.state.submittedAt >= shownSince,
+    },
     select: (m) => ({ status: m.state.status, error: m.state.error }),
   })
   const sending = recent.some((m) => m.status === 'pending')
