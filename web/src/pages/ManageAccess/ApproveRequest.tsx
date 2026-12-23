@@ -461,6 +461,8 @@ function Placing({
                   setAnchorId(p.id)
                   setSearched(true)
                   setQuery('')
+                  // The button pressed goes with the list; carry on from the panel's question.
+                  setTimeout(() => titleRef.current?.focus())
                 }}
               >
                 <span className={styles.strong}>{fullName(p)}</span>

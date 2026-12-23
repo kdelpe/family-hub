@@ -127,6 +127,7 @@ export function InviteForm({
       }
       setQuery('')
       setPersonId(null)
+      setPickId(null)
       setEmail('')
       setRole('member')
       setPickedFrom(null)
@@ -194,6 +195,8 @@ export function InviteForm({
               onChange={(event) => {
                 setQuery(event.target.value)
                 setPersonId(null)
+                // A choice made here outranks any pick still waiting for the tree.
+                setPickId(null)
                 setPickName(null)
                 if (!send.isPending) {
                   send.reset()
@@ -227,6 +230,7 @@ export function InviteForm({
                             return
                           }
                           setPersonId(p.id)
+                          setPickId(null)
                           setMissingPerson(false)
                         }}
                       >

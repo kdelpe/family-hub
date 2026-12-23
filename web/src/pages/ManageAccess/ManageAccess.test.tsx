@@ -824,6 +824,7 @@ describe('ManageAccess', () => {
     fireEvent.change(within(card).getByRole('searchbox', { name: 'Or someone else in the tree' }), { target: { value: 'kervens' } })
     fireEvent.click(within(card).getByRole('button', { name: /Kervens Pluviose/ }))
     expect(card).toHaveTextContent('Lou is Kervens’s…')
+    await waitFor(() => expect(within(card).getByRole('heading', { name: 'Add Lou to the tree' })).toHaveFocus())
     expect(within(card).getByRole('button', { name: /brother or sister/ })).toBeEnabled()
   })
 
