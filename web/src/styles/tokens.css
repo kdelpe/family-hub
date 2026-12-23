@@ -30,6 +30,10 @@
   --danger-border: #e3b5ad;
   /* The account picture's request count, like an unread count. */
   --notice: #b5532f;
+  --notice-tint: #f7e2d8;
+  /* Members & invites' gold: the invite card, the letter's stamp and unused invites. */
+  --gold-ink: #7a5f22;
+  --gold-tint: #f3ead1;
   /* The date on each Events print, as written in ink on an album page. */
   --print-date: #a5553a;
   --shadow-lift: rgba(43, 38, 32, 0.16);
