@@ -182,6 +182,8 @@
 .requestWords {
   flex: 1;
   min-width: 0;
+  /* Long emails break rather than run out of the card on small phones. */
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -454,6 +456,8 @@
   display: flex;
   flex-direction: column;
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .selected {
