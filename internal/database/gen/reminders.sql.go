@@ -233,23 +233,27 @@ func (q *Queries) SetReminderEmails(ctx context.Context, arg SetReminderEmailsPa
 	return i, err
 }
 
-const setTimeZone = `-- name: SetTimeZone :execrows
-UPDATE users SET time_zone = $1
-WHERE id = $2 AND disabled_at IS NULL AND time_zone IS DISTINCT FROM $1
+const setTimeZone = `-- name: SetTimeZone :one
+WITH login AS (SELECT u.id FROM users u WHERE u.id = $1 AND u.disabled_at IS NULL),
+changed AS (
+  UPDATE users SET time_zone = $2 FROM login
+  WHERE users.id = login.id AND users.time_zone IS DISTINCT FROM $2
+  RETURNING users.id
+)
+SELECT count(*) FROM login
 `
 
 type SetTimeZoneParams struct {
+	UserID   uuid.UUID
 	TimeZone *string
-	ID       uuid.UUID
 }
 
-// Written only when it changed, as the web app reports it on every visit.
+// Written only when it changed; the count is of active logins with that id, so a disabled one reads as gone.
 func (q *Queries) SetTimeZone(ctx context.Context, arg SetTimeZoneParams) (int64, error) {
-	result, err := q.db.Exec(ctx, setTimeZone, arg.TimeZone, arg.ID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+	row := q.db.QueryRow(ctx, setTimeZone, arg.UserID, arg.TimeZone)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
 }
 
 const stopReminderEmails = `-- name: StopReminderEmails :execrows

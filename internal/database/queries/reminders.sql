@@ -49,7 +49,12 @@ RETURNING email, reminder_emails;
 -- name: StopReminderEmails :execrows
 UPDATE users SET reminder_emails = false WHERE email_stop_token = @email_stop_token AND disabled_at IS NULL;
 
--- Written only when it changed, as the web app reports it on every visit.
--- name: SetTimeZone :execrows
-UPDATE users SET time_zone = @time_zone
-WHERE id = @id AND disabled_at IS NULL AND time_zone IS DISTINCT FROM @time_zone;
+-- Written only when it changed; the count is of active logins with that id, so a disabled one reads as gone.
+-- name: SetTimeZone :one
+WITH login AS (SELECT u.id FROM users u WHERE u.id = @user_id AND u.disabled_at IS NULL),
+changed AS (
+  UPDATE users SET time_zone = @time_zone FROM login
+  WHERE users.id = login.id AND users.time_zone IS DISTINCT FROM @time_zone
+  RETURNING users.id
+)
+SELECT count(*) FROM login;

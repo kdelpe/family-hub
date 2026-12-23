@@ -98,6 +98,8 @@ func (r *Reminders) SendDue(ctx context.Context, now time.Time) error {
 	}
 	zones := map[string]*time.Location{}
 	days := map[time.Time]news{}
+	// A day whose news couldn't be read is skipped for the rest of the run, rather than read again per login.
+	failed := map[time.Time]bool{}
 	var errs []error
 	for _, rc := range recipients {
 		// Stop between sends on shutdown: those not yet claimed go out after the restart.
@@ -110,9 +112,13 @@ func (r *Reminders) SendDue(ctx context.Context, now time.Time) error {
 		if !inSendWindow(now.In(loc)) || !inSendWindow(r.now().In(loc)) || !rc.LastSent.Before(day) {
 			continue
 		}
+		if failed[day] {
+			continue
+		}
 		n, ok := days[day]
 		if !ok {
 			if n, err = r.gather(ctx, day); err != nil {
+				failed[day] = true
 				errs = append(errs, fmt.Errorf("%w: %w", errTryAgain, err))
 				continue
 			}

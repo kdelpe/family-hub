@@ -112,6 +112,7 @@ func TestSettingsSetTimeZone(t *testing.T) {
 		{name: "UTC", zone: "UTC", want: new("UTC")},
 		{name: "blank", zone: "", wantErr: ErrBadTimeZone},
 		{name: "the server's own", zone: "Local", wantErr: ErrBadTimeZone},
+		{name: "the server's own, any case", zone: "local", wantErr: ErrBadTimeZone},
 		{name: "not a zone", zone: "Mars/Olympus_Mons", wantErr: ErrBadTimeZone},
 		{name: "a path", zone: "../../etc/passwd", wantErr: ErrBadTimeZone},
 		{name: "too long", zone: strings.Repeat("A", 65), wantErr: ErrBadTimeZone},
@@ -129,4 +130,20 @@ func TestSettingsSetTimeZone(t *testing.T) {
 			assert.Equal(t, tt.want, got)
 		})
 	}
+}
+
+func TestSettingsSetTimeZoneForADisabledLogin(t *testing.T) {
+	pool := testdb.MigratedPool(t, database.MigrateUp)
+	id, _ := addLogin(t, pool, true)
+
+	require.ErrorIs(t, NewSettings(pool).SetTimeZone(t.Context(), id, "UTC"), ErrNoUser)
+}
+
+func TestSettingsSetTimeZoneAgainIsFine(t *testing.T) {
+	pool := testdb.MigratedPool(t, database.MigrateUp)
+	id, _ := addLogin(t, pool, false)
+	s := NewSettings(pool)
+
+	require.NoError(t, s.SetTimeZone(t.Context(), id, "UTC"))
+	require.NoError(t, s.SetTimeZone(t.Context(), id, "UTC"))
 }

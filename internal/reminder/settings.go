@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -72,14 +73,19 @@ func (s *Settings) Stop(ctx context.Context, token uuid.UUID) error {
 // SetTimeZone keeps the zone a login's device reports, which sets when their reminder email goes out. A name this
 // server can't load is refused, so the job never falls back for a zone it was given.
 func (s *Settings) SetTimeZone(ctx context.Context, userID uuid.UUID, name string) error {
-	if name == "" || name == "Local" || len(name) > maxTimeZoneLength {
+	// LoadLocation also takes "Local", which would follow the server's own setting, as config.LoadTimezone refuses.
+	if name == "" || strings.EqualFold(name, "Local") || len(name) > maxTimeZoneLength {
 		return ErrBadTimeZone
 	}
 	if _, err := time.LoadLocation(name); err != nil {
 		return ErrBadTimeZone
 	}
-	if _, err := s.q.SetTimeZone(ctx, gen.SetTimeZoneParams{ID: userID, TimeZone: &name}); err != nil {
+	logins, err := s.q.SetTimeZone(ctx, gen.SetTimeZoneParams{UserID: userID, TimeZone: &name})
+	if err != nil {
 		return fmt.Errorf("set time zone: %w", err)
+	}
+	if logins == 0 {
+		return ErrNoUser
 	}
 	return nil
 }

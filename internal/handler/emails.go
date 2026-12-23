@@ -86,6 +86,8 @@ func (e *Emails) SetTimeZone(w http.ResponseWriter, r *http.Request) {
 	case clientGone(r):
 	case errors.Is(err, reminder.ErrBadTimeZone):
 		httpx.Error(w, http.StatusBadRequest, "validation_error", err.Error())
+	case errors.Is(err, reminder.ErrNoUser):
+		unauthorized(w)
 	case err != nil:
 		internalError(w, r, err, "set time zone")
 	default:

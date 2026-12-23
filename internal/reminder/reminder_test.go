@@ -3,6 +3,7 @@ package reminder
 import (
 	"context"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -245,6 +246,20 @@ func TestSendDueMailsEachLoginAt8InTheirOwnZone(t *testing.T) {
 			assert.Equal(t, []string{tt.subject}, subjects)
 		})
 	}
+}
+
+func TestSendDueReadsAFailingDayOnce(t *testing.T) {
+	pool := testdb.MigratedPool(t, database.MigrateUp)
+	addUser(t, pool, "a@example.com", "member", nil, `true, NULL`)
+	addUser(t, pool, "b@example.com", "member", nil, `true, NULL`)
+	now := utc(2026, 12, 15, 13, 0)
+	r := at8(pool, mocks.NewMailer(t), now)
+	exec(t, pool, `ALTER TABLE events RENAME TO events_away`)
+
+	err := r.SendDue(t.Context(), now)
+
+	require.ErrorIs(t, err, errTryAgain)
+	assert.Equal(t, 1, strings.Count(err.Error(), "events on"))
 }
 
 func TestSendDueMailsOnceADayWhenTheZoneChangesMidMorning(t *testing.T) {

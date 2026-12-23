@@ -117,6 +117,8 @@ func TestEmailsSetTimeZone(t *testing.T) {
 		{name: "saved", body: `{"time_zone":"America/Los_Angeles"}`, wantZone: new("America/Los_Angeles"), wantStatus: http.StatusNoContent},
 		{name: "not a zone", body: `{"time_zone":"Mars/Base"}`, wantZone: new("Mars/Base"), setErr: reminder.ErrBadTimeZone, wantStatus: http.StatusBadRequest,
 			wantBody: `{"error":{"code":"validation_error","message":"time_zone must be an IANA time zone, like America/New_York"}}`},
+		{name: "a login disabled since signing in", body: `{"time_zone":"UTC"}`, wantZone: new("UTC"), setErr: reminder.ErrNoUser, wantStatus: http.StatusUnauthorized,
+			wantBody: `{"error":{"code":"unauthorized","message":"sign in required"}}`},
 		{name: "database error", body: `{"time_zone":"UTC"}`, wantZone: new("UTC"), setErr: errors.New("db down"), wantStatus: http.StatusInternalServerError, wantBody: internalBody},
 	}
 	for _, tt := range tests {
