@@ -27,7 +27,12 @@ export function useReportTimeZone(userId: string | null) {
     // One report at a time: one asked for meanwhile runs after it, so the device's latest zone is what's left saved.
     let sending = false
     let askedAgain = false
+    // Signed out or another login: a follow-up still queued mustn't report for the one before.
+    let stopped = false
     const report = () => {
+      if (stopped) {
+        return
+      }
       if (sending) {
         askedAgain = true
         return
@@ -75,6 +80,9 @@ export function useReportTimeZone(userId: string | null) {
     report()
     const onShown = () => document.visibilityState === 'visible' && report()
     document.addEventListener('visibilitychange', onShown)
-    return () => document.removeEventListener('visibilitychange', onShown)
+    return () => {
+      stopped = true
+      document.removeEventListener('visibilitychange', onShown)
+    }
   }, [userId])
 }

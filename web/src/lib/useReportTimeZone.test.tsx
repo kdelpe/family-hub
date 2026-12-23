@@ -129,4 +129,23 @@ describe('useReportTimeZone', () => {
     expect(bodies()).toEqual([a, b, a])
     vi.restoreAllMocks()
   })
+  it('sends no queued report after signing out', async () => {
+    const answers: (() => void)[] = []
+    const fetch = vi.fn(() => new Promise<Response>((resolve) => answers.push(() => resolve(new Response(null, { status: 204 })))))
+    vi.stubGlobal('fetch', fetch)
+    const hook = renderHook(() => useReportTimeZone('u1'))
+    await waitFor(() => expect(answers).toHaveLength(1))
+    const real = Intl.DateTimeFormat
+    vi.spyOn(Intl, 'DateTimeFormat').mockImplementation(
+      () => ({ resolvedOptions: () => ({ ...new real().resolvedOptions(), timeZone: zone === 'Asia/Tokyo' ? 'Europe/Paris' : 'Asia/Tokyo' }) }) as Intl.DateTimeFormat,
+    )
+    document.dispatchEvent(new Event('visibilitychange'))
+
+    hook.unmount()
+    answers[0]!()
+    await new Promise((done) => setTimeout(done, 50))
+
+    expect(fetch).toHaveBeenCalledTimes(1)
+    vi.restoreAllMocks()
+  })
 })
