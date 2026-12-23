@@ -81,7 +81,8 @@ function prefillOf(request: AccessRequestItem, sex: Person['gender'] | undefined
   return {
     names: {
       first: request.first_name ?? words[0] ?? '',
-      middle: request.first_name ? '' : words.slice(1, -1).join(' '),
+      // The sheet has one box for either; only requests from before the split fields are guessed at.
+      middle: request.first_name ? (request.middle_name ?? request.maiden_name ?? '') : words.slice(1, -1).join(' '),
       last: request.first_name ? (request.last_name ?? '') : words.length > 1 ? words.at(-1)! : '',
       nickname: request.nickname ?? '',
     },
@@ -118,6 +119,8 @@ export function ApproveRequest({
   const links = useMemo(() => (placing && tree.data ? familyLinks(tree.data) : undefined), [placing, tree.data])
   const open = mode.at !== 'idle'
   const byId = useMemo(() => new Map(open ? tree.data?.persons.map((p) => [p.id, p]) : []), [open, tree.data])
+  // Kept apart from the confirm, so after Cancel or a trip to the letter they're not offered as new again.
+  const [added, setAdded] = useState<{ personId: string; line: string } | null>(null)
   const [adding, setAdding] = useState<{ anchor: TreePerson; relation: Relation; sex?: Person['gender'] } | null>(null)
   const approveButton = useRef<HTMLButtonElement>(null)
   const sendButton = useRef<HTMLButtonElement>(null)
@@ -163,7 +166,9 @@ export function ApproveRequest({
   }
 
   const approve = () => {
-    if (found?.onlyOne) {
+    if (added) {
+      moveTo({ at: 'confirm', ...added }, 'send')
+    } else if (found?.onlyOne) {
       const id = found.invitable[0]!.id
       moveTo({ at: 'confirm', personId: id, line: placeInTree(tree.data!, id) }, 'send')
     } else if (found?.named === false) {
@@ -174,8 +179,6 @@ export function ApproveRequest({
   }
 
   if (mode.at === 'confirm') {
-    // Not if that read fails: the buttons mustn't be held for good.
-    const rereading = !byId.has(mode.personId) && tree.isFetching
     const fromWho = sender ? (sender.personId === me?.id ? 'you' : sender.first) : null
     return (
       <>
@@ -204,8 +207,7 @@ export function ApproveRequest({
           <button
             type="button"
             className={`pill ${styles.notNow}`}
-            // Until the tree is read again, the letter couldn't show someone just added.
-            disabled={send.isPending || rereading}
+            disabled={send.isPending}
             onClick={() => {
               // The letter's card takes focus, so none goes back to this one.
               setMode({ at: 'idle' })
@@ -217,8 +219,7 @@ export function ApproveRequest({
           <button
             type="button"
             className={styles.textButton}
-            // Back too early, the card would still read as not in the tree and offer to add them again.
-            disabled={send.isPending || rereading}
+            disabled={send.isPending}
             onClick={() => moveTo({ at: 'idle' }, 'approve')}
           >
             Cancel
@@ -262,18 +263,17 @@ export function ApproveRequest({
               focusNext.current = 'panel'
               setAdding(null)
             }}
-            onAdded={(added, isNew, word) => {
+            onAdded={(relative, isNew, word) => {
               setAdding(null)
               // Linked to someone already in the tree: they may have a login or be the wrong person, so the letter checks.
               if (!isNew) {
                 setMode({ at: 'idle' })
-                onLetter(added.person.id)
+                onLetter(relative.person.id)
                 return
               }
-              moveTo(
-                { at: 'confirm', personId: added.person.id, line: `added as ${adding.anchor.first_name}’s ${word}` },
-                'send',
-              )
+              const known = { personId: relative.person.id, line: `added as ${adding.anchor.first_name}’s ${word}` }
+              setAdded(known)
+              moveTo({ at: 'confirm', ...known }, 'send')
             }}
           />
         )}
@@ -281,7 +281,7 @@ export function ApproveRequest({
     )
   }
 
-  const notInTree = found?.named === false
+  const notInTree = !added && found?.named === false
   return (
     <>
       {notInTree && (

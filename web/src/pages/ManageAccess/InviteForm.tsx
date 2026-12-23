@@ -61,6 +61,7 @@ export function InviteForm({
   const [previewing, setPreviewing] = useState(false)
   const [request, setRequest] = useState<AccessRequestItem | null>(null)
   const [seenApproval, setSeenApproval] = useState(approval)
+  const [pickId, setPickId] = useState<string | null>(null)
   const [pickName, setPickName] = useState<string | null>(null)
   // Each approval starts a new form; a send from an earlier one doesn't clear it or show its outcome here.
   const [generation, setGeneration] = useState(0)
@@ -78,8 +79,8 @@ export function InviteForm({
       setRequest(r)
       const name = requestName(r)
       setQuery(name)
-      // Someone just added to the tree is known by id, as the tree may not have been read again yet.
-      setPersonId(approval.personId ?? null)
+      setPersonId(null)
+      setPickId(approval.personId ?? null)
       setPickName(approval.personId ? null : name)
       setEmail(r.email)
       setRole('member')
@@ -87,6 +88,15 @@ export function InviteForm({
       setMissingPerson(false)
       setChoosingSender(false)
       setPreviewing(false)
+    }
+  }
+  // A person handed over by id is picked only once the tree has them (someone just added may not be read yet),
+  // and only when an invite could be for them.
+  const handed = pickId !== null && tree.data?.persons.find((p) => p.id === pickId)
+  if (handed && members.data) {
+    setPickId(null)
+    if (!handed.is_deceased && !withLogin.has(handed.id)) {
+      setPersonId(handed.id)
     }
   }
   // Picked once the tree and logins are known: when exactly one living person without a login has that name.

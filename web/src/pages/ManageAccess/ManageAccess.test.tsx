@@ -40,6 +40,8 @@ const accessRequest = (over: Partial<AccessRequestItem>): AccessRequestItem => (
   id: 'ar-kervens',
   full_name: 'Kervens Pluviose',
   first_name: null,
+  middle_name: null,
+  maiden_name: null,
   last_name: null,
   nickname: null,
   birth_date: null,
@@ -665,6 +667,7 @@ describe('ManageAccess', () => {
               id: 'ar-darline',
               full_name: 'Darline Pluviose',
               first_name: 'Darline',
+              middle_name: 'Rose',
               last_name: 'Pluviose',
               email: 'darline.p@example.com',
               relationship: 'daughter',
@@ -694,6 +697,7 @@ describe('ManageAccess', () => {
     const sheet = within(await screen.findByRole('dialog'))
     expect(sheet.getByRole('textbox', { name: /^First Name/ })).toHaveValue('Darline')
     expect(sheet.getByRole('textbox', { name: /^Last Name/ })).toHaveValue('Pluviose')
+    expect(sheet.getByRole('textbox', { name: /^Maiden or Middle Name/ })).toHaveValue('Rose')
     fireEvent.click(sheet.getByRole('button', { name: 'Next' }))
     expect(sheet.getByRole('button', { name: /Female/ })).toHaveAttribute('aria-pressed', 'true')
     fireEvent.click(sheet.getByRole('button', { name: 'Next' }))
@@ -702,7 +706,13 @@ describe('ManageAccess', () => {
 
     const confirm = await within(card).findByRole('group', { name: 'Send Darline’s invite from you?' })
     expect(confirm).toHaveTextContent('added as Fritz’s daughter')
-    fireEvent.click(within(confirm).getByRole('button', { name: 'Send invitation' }))
+
+    // Cancelled, they're not offered as new again: Approve goes back to the same confirm.
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Cancel' }))
+    expect(card).not.toHaveTextContent('Not in the tree yet')
+    fireEvent.click(within(card).getByRole('button', { name: 'Approve & invite' }))
+    expect(within(card).getByRole('group', { name: 'Send Darline’s invite from you?' })).toHaveTextContent('added as Fritz’s daughter')
+    fireEvent.click(within(card).getByRole('button', { name: 'Send invitation' }))
 
     expect(await screen.findByRole('status')).toHaveTextContent('Invitation sent to Darline.')
     expect(fetch).toHaveBeenCalledWith(
@@ -837,6 +847,41 @@ describe('ManageAccess', () => {
     fireEvent.click(within(screen.getByRole('article', { name: 'Kervens Pluviose' })).getByRole('button', { name: 'Approve & invite' }))
 
     expect(screen.getByRole('tab', { name: /invite/i })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('doesn’t pick someone the sheet linked who can’t be invited', async () => {
+    const joseph = { id: 'p-joseph', first_name: 'Joseph', last_name: 'Pluviose', is_deceased: true }
+    stubApi({
+      ...listAnswers,
+      'GET /api/admin/access-requests': {
+        status: 200,
+        body: {
+          requests: [
+            accessRequest({
+              full_name: 'Lou Pluviose',
+              relationship: 'son',
+              related_names: [{ name: 'Fritz Pluviose', match: { person_id: 'p-fritz', name: 'Fritz Pluviose', nickname: null } }],
+            }),
+          ],
+        },
+      },
+      'POST /api/persons/p-fritz/relatives': { status: 201, body: { person: joseph, relationships: [{ id: 'r9' }] } },
+    })
+    renderPage()
+    await screen.findByRole('tab', { name: '3 on the hub' })
+    const card = screen.getByRole('article', { name: 'Lou Pluviose' })
+    fireEvent.click(within(card).getByRole('button', { name: 'Add to tree & invite' }))
+    fireEvent.click(within(card).getByRole('button', { name: /child.*From the request/ }))
+
+    const sheet = within(await screen.findByRole('dialog'))
+    fireEvent.click(sheet.getByRole('button', { name: '← Back' }))
+    fireEvent.change(sheet.getByRole('searchbox', { name: 'Name' }), { target: { value: 'joseph' } })
+    fireEvent.click(sheet.getByRole('button', { name: /Joseph Pluviose/ }))
+    fireEvent.click(sheet.getByRole('button', { name: /Born to Fritz/ }))
+    fireEvent.click(sheet.getByRole('button', { name: 'Add Joseph' }))
+
+    await waitFor(() => expect(screen.getByRole('tab', { name: /invite/i })).toHaveAttribute('aria-selected', 'true'))
+    expect(screen.queryByText('Selected')).not.toBeInTheDocument()
   })
 
 })
