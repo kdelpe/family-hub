@@ -1,10 +1,10 @@
 -- Only the first caller for a login and day gets the row, so a restart or a second server never mails it twice.
--- It re-checks the login as it stands, so one disabled, turned off, readdressed or demoted since the list was
--- read isn't mailed.
+-- It re-checks the login as it stands, so one disabled, turned off, readdressed, demoted or moved to another time
+-- zone since the list was read isn't mailed (a new zone waits for its own 8 am).
 -- name: ClaimReminder :execrows
 INSERT INTO reminder_sends (day, user_id)
 SELECT @day, u.id FROM users u
-WHERE u.id = @user_id AND u.email = @email AND u.role = @role
+WHERE u.id = @user_id AND u.email = @email AND u.role = @role AND u.time_zone IS NOT DISTINCT FROM sqlc.narg(time_zone)::text
   AND u.disabled_at IS NULL AND u.password_hash IS NOT NULL AND u.reminder_emails
 ON CONFLICT DO NOTHING;
 

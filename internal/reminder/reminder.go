@@ -108,8 +108,7 @@ func (r *Reminders) SendDue(ctx context.Context, now time.Time) error {
 		}
 		loc := r.zone(zones, rc.TimeZone)
 		day := dayOf(now.In(loc))
-		// The clock read again, as a long run can reach noon partway.
-		if !inSendWindow(now.In(loc)) || !inSendWindow(r.now().In(loc)) || !rc.LastSent.Before(day) {
+		if !inSendWindow(now.In(loc)) || !rc.LastSent.Before(day) {
 			continue
 		}
 		if failed[day] {
@@ -128,7 +127,11 @@ func (r *Reminders) SendDue(ctx context.Context, now time.Time) error {
 		if !ok {
 			continue
 		}
-		claimed, err := r.q.ClaimReminder(ctx, gen.ClaimReminderParams{Day: day, UserID: rc.ID, Email: rc.Email, Role: rc.Role})
+		// The clock read again after the reads above and the sends before, as a long run can reach noon partway.
+		if !inSendWindow(r.now().In(loc)) {
+			continue
+		}
+		claimed, err := r.q.ClaimReminder(ctx, gen.ClaimReminderParams{Day: day, UserID: rc.ID, Email: rc.Email, Role: rc.Role, TimeZone: rc.TimeZone})
 		if err != nil {
 			errs = append(errs, fmt.Errorf("%w: claim reminder for user %s: %w", errTryAgain, rc.ID, err))
 			continue

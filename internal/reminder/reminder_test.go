@@ -248,6 +248,46 @@ func TestSendDueMailsEachLoginAt8InTheirOwnZone(t *testing.T) {
 	}
 }
 
+func TestSendDueStopsWhenTheClockReachesNoonMidRun(t *testing.T) {
+	pool := testdb.MigratedPool(t, database.MigrateUp)
+	addPerson(t, pool, "Mackenson", "1990-12-15", false)
+	addUser(t, pool, "a@example.com", "member", nil, `true, NULL`)
+	addUser(t, pool, "b@example.com", "member", nil, `true, NULL`)
+	start := utc(2026, 12, 15, 16, 59) // 11:59 in New York
+	clock := start
+	mailer := mocks.NewMailer(t)
+	mailer.EXPECT().Send(mock.Anything, mock.Anything).RunAndReturn(func(context.Context, mail.Message) error {
+		clock = clock.Add(time.Minute)
+		return nil
+	}).Once()
+	r := New(pool, mailer, base, eastern)
+	r.now = func() time.Time { return clock }
+
+	require.NoError(t, r.SendDue(t.Context(), start))
+
+	assert.Equal(t, 1, countRows(t, pool, `SELECT count(*) FROM reminder_sends`))
+}
+
+func TestSendDueLeavesALoginThatMovedZoneSinceTheListWasRead(t *testing.T) {
+	pool := testdb.MigratedPool(t, database.MigrateUp)
+	addPerson(t, pool, "Mackenson", "1990-12-15", false)
+	addUser(t, pool, "a@example.com", "member", nil, `true, NULL`)
+	addUser(t, pool, "b@example.com", "member", nil, `true, NULL`)
+	now := utc(2026, 12, 15, 13, 0)
+	mailer := mocks.NewMailer(t)
+	var sent []string
+	mailer.EXPECT().Send(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, m mail.Message) error {
+		sent = append(sent, m.To)
+		// The other one's device reports Los Angeles, where it's 5 am.
+		exec(t, pool, `UPDATE users SET time_zone = 'America/Los_Angeles' WHERE email <> $1`, m.To)
+		return nil
+	})
+
+	require.NoError(t, at8(pool, mailer, now).SendDue(t.Context(), now))
+
+	assert.Len(t, sent, 1)
+}
+
 func TestSendDueReadsAFailingDayOnce(t *testing.T) {
 	pool := testdb.MigratedPool(t, database.MigrateUp)
 	addUser(t, pool, "a@example.com", "member", nil, `true, NULL`)

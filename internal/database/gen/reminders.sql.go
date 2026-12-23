@@ -15,27 +15,29 @@ import (
 const claimReminder = `-- name: ClaimReminder :execrows
 INSERT INTO reminder_sends (day, user_id)
 SELECT $1, u.id FROM users u
-WHERE u.id = $2 AND u.email = $3 AND u.role = $4
+WHERE u.id = $2 AND u.email = $3 AND u.role = $4 AND u.time_zone IS NOT DISTINCT FROM $5::text
   AND u.disabled_at IS NULL AND u.password_hash IS NOT NULL AND u.reminder_emails
 ON CONFLICT DO NOTHING
 `
 
 type ClaimReminderParams struct {
-	Day    time.Time
-	UserID uuid.UUID
-	Email  string
-	Role   string
+	Day      time.Time
+	UserID   uuid.UUID
+	Email    string
+	Role     string
+	TimeZone *string
 }
 
 // Only the first caller for a login and day gets the row, so a restart or a second server never mails it twice.
-// It re-checks the login as it stands, so one disabled, turned off, readdressed or demoted since the list was
-// read isn't mailed.
+// It re-checks the login as it stands, so one disabled, turned off, readdressed, demoted or moved to another time
+// zone since the list was read isn't mailed (a new zone waits for its own 8 am).
 func (q *Queries) ClaimReminder(ctx context.Context, arg ClaimReminderParams) (int64, error) {
 	result, err := q.db.Exec(ctx, claimReminder,
 		arg.Day,
 		arg.UserID,
 		arg.Email,
 		arg.Role,
+		arg.TimeZone,
 	)
 	if err != nil {
 		return 0, err
