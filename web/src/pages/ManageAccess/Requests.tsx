@@ -49,9 +49,6 @@ export function Requests({
       {requests.data.map((request) => (
         <Request key={request.id} request={request} onApprove={onApprove} now={now} />
       ))}
-      <p className={styles.note}>
-        Requests come from the “Request access” page and from members who suggest a relative from their profile.
-      </p>
     </section>
   )
 }

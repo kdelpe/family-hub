@@ -35,31 +35,26 @@ export function ManageAccess() {
     document.getElementById('ma-tab-invite')?.focus()
   }
 
-  const tabs: { id: Tab; label: string; count?: number }[] = [
+  const tabs: { id: Tab; label: string; short?: string; count?: number }[] = [
     { id: 'requests', label: 'Requests', count: waiting },
-    { id: 'invite', label: 'Invite someone' },
+    // The short label on phones, so the three tabs share one row.
+    { id: 'invite', label: 'Invite someone', short: 'Invite' },
     { id: 'everyone', label: 'Everyone', count: members.data?.length },
   ]
 
   return (
     <main className={styles.page}>
       <title>Members & invites — Pluviose Family Hub</title>
-      <span aria-hidden="true" className={styles.watermark}>
-        Admin
-      </span>
-      <div className={styles.heading}>
-        <span className={styles.eyebrow}>Admin</span>
-        <h1 className={styles.title}>Members &amp; invites</h1>
-      </div>
+      <h1 className={styles.title}>Members &amp; invites</h1>
 
       <div role="tablist" aria-label="Sections" className={styles.tabs}>
-        {tabs.map(({ id, label, count }) => (
+        {tabs.map(({ id, label, short, count }) => (
           <button
             key={id}
             type="button"
             role="tab"
             id={`ma-tab-${id}`}
-            aria-label={count === undefined ? undefined : `${label} (${count})`}
+            aria-label={count === undefined ? label : `${label} (${count})`}
             aria-selected={tab === id}
             aria-controls={`ma-panel-${id}`}
             tabIndex={tab === id ? 0 : -1}
@@ -74,7 +69,14 @@ export function ManageAccess() {
             className={tab === id ? `${styles.tab} ${styles.tabOn}` : styles.tab}
             onClick={() => setTab(id)}
           >
-            {label}
+            <span aria-hidden="true" className={short ? styles.tabLong : undefined}>
+              {label}
+            </span>
+            {short && (
+              <span aria-hidden="true" className={styles.tabShort}>
+                {short}
+              </span>
+            )}
             {count !== undefined && (
               <>
                 <span aria-hidden="true" className={id === 'requests' ? `${styles.count} ${styles.countWaiting}` : styles.count}>
