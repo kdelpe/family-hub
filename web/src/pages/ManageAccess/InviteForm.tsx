@@ -47,6 +47,8 @@ export function InviteForm({
   const [pickedFrom, setPickedFrom] = useState<string | null>(null)
   const [missingPerson, setMissingPerson] = useState(false)
   const [choosingSender, setChoosingSender] = useState(false)
+  const senderToggle = useRef<HTMLButtonElement>(null)
+  const signature = useRef<HTMLParagraphElement>(null)
   const [previewing, setPreviewing] = useState(false)
   const [request, setRequest] = useState<AccessRequestItem | null>(null)
   const [seenApproval, setSeenApproval] = useState(approval)
@@ -261,12 +263,13 @@ export function InviteForm({
           {senders.length === 0 ? (
             <span className={styles.small}>Link your login to yourself in the tree to send it in your name.</span>
           ) : (
-            <p className={styles.signature}>
+            <p ref={signature} tabIndex={-1} className={styles.signature}>
               {from ? `With love, ${from.name}` : 'Not signed yet'}
               {(senders.length > 1 || !from) && (
                 <>
                   {' · '}
                   <button
+                    ref={senderToggle}
                     type="button"
                     className={styles.textButton}
                     aria-expanded={choosingSender}
@@ -293,6 +296,8 @@ export function InviteForm({
                   onClick={() => {
                     setPickedFrom(s.personId)
                     setChoosingSender(false)
+                    // The chosen button is about to be hidden; picking the only sender removes the toggle too.
+                    setTimeout(() => (senderToggle.current ?? signature.current)?.focus())
                   }}
                 >
                   <span className={styles.senderAvatar}>{s.initials}</span>

@@ -476,6 +476,7 @@
 
 /* A link-looking button, for choices that open in place. */
 .textButton {
+  position: relative;
   min-height: 32px;
   padding: 0;
   border: 0;
@@ -486,6 +487,13 @@
   color: var(--accent);
   text-decoration: underline;
   cursor: pointer;
+}
+
+/* 44px to tap, though it sits in a line of text. */
+.textButton::after {
+  content: '';
+  position: absolute;
+  inset: -6px 0;
 }
 
 .inviteFoot {
