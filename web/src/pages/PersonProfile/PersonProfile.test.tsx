@@ -630,6 +630,26 @@ describe('PersonProfile for an admin', () => {
     expect(patches(fetch)).toEqual([])
   })
 
+  it('won’t send a birthplace longer than the server takes', async () => {
+    const { fetch } = renderAdmin()
+    const dialog = await openEdit()
+
+    fireEvent.click(dialog.getByRole('tab', { name: 'Birthday' }))
+    // Accented letters count once each, as the server counts them.
+    fireEvent.change(dialog.getByLabelText('Birthplace (optional)'), { target: { value: 'é'.repeat(200) } })
+    expect(dialog.queryByRole('alert')).not.toBeInTheDocument()
+    fireEvent.change(dialog.getByLabelText('Birthplace (optional)'), { target: { value: 'é'.repeat(201) } })
+    expect(dialog.getByRole('alert')).toHaveTextContent('Keep the birthplace to 200 characters.')
+    expect(dialog.getByLabelText('Birthplace (optional)')).toHaveAttribute('aria-invalid', 'true')
+
+    fireEvent.click(dialog.getByRole('tab', { name: 'Name' }))
+    fireEvent.click(dialog.getByRole('button', { name: 'Save' }))
+
+    expect(dialog.getByRole('tab', { name: 'Birthday' })).toHaveAttribute('aria-selected', 'true')
+    expect(dialog.getByLabelText('Birthplace (optional)')).toHaveFocus()
+    expect(patches(fetch)).toEqual([])
+  })
+
   it('won’t send a death before the birthday, and says what the server refused', async () => {
     const { fetch } = renderAdmin({
       answers: {
