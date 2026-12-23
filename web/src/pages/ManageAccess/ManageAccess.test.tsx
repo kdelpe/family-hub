@@ -81,6 +81,7 @@ const tree = {
     { id: 'p-fabienne', first_name: 'Fabienne', last_name: 'Pluviose', side: 'first', gender: 'female', is_deceased: false },
     { id: 'p-kervens', first_name: 'Kervens', last_name: 'Pluviose', side: 'first', gender: 'male', is_deceased: false },
     { id: 'p-joseph', first_name: 'Joseph', last_name: 'Pluviose', side: 'first', gender: 'male', is_deceased: true },
+    { id: 'p-wesner', first_name: 'Wesner', last_name: 'Jean-Louis', side: 'first', gender: 'male', is_deceased: false },
   ],
   relationships: [
     { id: 'r1', type: 'parent_child', subtype: 'biological', parent_id: 'p-fritz', child_id: 'p-kervens' },
@@ -131,6 +132,12 @@ function renderPage(role: 'admin' | 'member' = 'admin', { personLoaded = true, n
 async function openInvite() {
   await screen.findByRole('tab', { name: '3 on the hub' })
   fireEvent.click(screen.getByRole('tab', { name: /invite/i }))
+}
+
+// One person in the tree by that name: the card asks to confirm, and the letter is one step on.
+async function approveInLetter(card: HTMLElement) {
+  fireEvent.click(within(card).getByRole('button', { name: 'Approve & invite' }))
+  fireEvent.click(await within(card).findByRole('button', { name: 'Change something first' }))
 }
 
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
@@ -305,9 +312,7 @@ describe('ManageAccess', () => {
     renderPage()
     await screen.findByRole('tab', { name: '3 on the hub' })
 
-    fireEvent.click(
-      within(screen.getByRole('article', { name: 'Kervens Jude Pluviose' })).getByRole('button', { name: 'Approve & invite' }),
-    )
+    await approveInLetter(screen.getByRole('article', { name: 'Kervens Jude Pluviose' }))
 
     expect(screen.getByText('Selected')).toBeInTheDocument()
   })
@@ -317,9 +322,7 @@ describe('ManageAccess', () => {
     renderPage()
     await screen.findByRole('tab', { name: '3 on the hub' })
 
-    fireEvent.click(
-      within(screen.getByRole('article', { name: 'Kervens Pluviose' })).getByRole('button', { name: 'Approve & invite' }),
-    )
+    await approveInLetter(screen.getByRole('article', { name: 'Kervens Pluviose' }))
 
     expect(screen.getByRole('tab', { name: /invite/i })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('tab', { name: /invite/i })).toHaveFocus()
@@ -352,7 +355,7 @@ describe('ManageAccess', () => {
     renderPage()
     await screen.findByRole('tab', { name: '3 on the hub' })
 
-    fireEvent.click(within(screen.getAllByRole('article')[1]!).getByRole('button', { name: 'Approve & invite' }))
+    await approveInLetter(screen.getAllByRole('article')[1]!)
 
     fireEvent.click(screen.getByRole('button', { name: 'sign as someone else' }))
     const senders = within(screen.getByRole('group', { name: 'Invitation from' })).getAllByRole('button')
@@ -380,7 +383,7 @@ describe('ManageAccess', () => {
     renderPage()
     await screen.findByRole('tab', { name: '3 on the hub' })
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Approve & invite' }))
+    await approveInLetter(await screen.findByRole('article'))
 
     fireEvent.click(screen.getByRole('button', { name: 'sign as someone else' }))
     const senders = within(screen.getByRole('group', { name: 'Invitation from' })).getAllByRole('button')
@@ -403,9 +406,7 @@ describe('ManageAccess', () => {
     await vi.waitFor(() => expect(answer).toBeDefined())
 
     fireEvent.click(screen.getByRole('tab', { name: '2 waiting for you' }))
-    fireEvent.click(
-      within(screen.getByRole('article', { name: 'Kervens Pluviose' })).getByRole('button', { name: 'Approve & invite' }),
-    )
+    await approveInLetter(screen.getByRole('article', { name: 'Kervens Pluviose' }))
     answer(new Response(JSON.stringify({ id: 'u-fabienne' }), { status: 201 }))
 
     await vi.waitFor(() =>
@@ -425,9 +426,8 @@ describe('ManageAccess', () => {
     )
     renderPage()
     await screen.findByRole('tab', { name: '3 on the hub' })
-    fireEvent.click(
-      within(screen.getByRole('article', { name: 'Kervens Pluviose' })).getByRole('button', { name: 'Approve & invite' }),
-    )
+    // With the tree still loading, there's no telling who they are, so it goes straight to the letter.
+    fireEvent.click(within(screen.getByRole('article', { name: 'Kervens Pluviose' })).getByRole('button', { name: 'Approve & invite' }))
 
     type('To (find them in the tree)', 'fabi')
     answerTree(new Response(JSON.stringify(tree), { status: 200 }))
@@ -440,9 +440,7 @@ describe('ManageAccess', () => {
     const fetch = stubApi({ ...listAnswers, 'POST /api/admin/users': { status: 201, body: { id: 'u-kervens' } } })
     renderPage()
     await screen.findByRole('tab', { name: '3 on the hub' })
-    fireEvent.click(
-      within(screen.getByRole('article', { name: 'Kervens Pluviose' })).getByRole('button', { name: 'Approve & invite' }),
-    )
+    await approveInLetter(screen.getByRole('article', { name: 'Kervens Pluviose' }))
 
     type('At (their email)', 'someone.else@example.com')
     fireEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
@@ -609,4 +607,236 @@ describe('ManageAccess', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(want)
   })
+  it('sends from the card after a confirm when one person in the tree has their name', async () => {
+    const fetch = stubApi({ ...listAnswers, 'POST /api/admin/users': { status: 201, body: { id: 'u-kervens' } } })
+    renderPage()
+    await screen.findByRole('tab', { name: '3 on the hub' })
+    const card = screen.getByRole('article', { name: 'Kervens Pluviose' })
+
+    fireEvent.click(within(card).getByRole('button', { name: 'Approve & invite' }))
+
+    const confirm = within(card).getByRole('group', { name: 'Send Kervens’s invite from you?' })
+    expect(confirm).toHaveTextContent('To kervens.p@example.com · as a Member')
+    const send = within(confirm).getByRole('button', { name: 'Send invitation' })
+    await waitFor(() => expect(send).toHaveFocus())
+    expect(screen.getByRole('tab', { name: '2 waiting for you' })).toHaveAttribute('aria-selected', 'true')
+
+    fireEvent.click(send)
+
+    const note = await screen.findByRole('status')
+    expect(note).toHaveTextContent('Invitation sent to Kervens.')
+    await waitFor(() => expect(note).toHaveFocus())
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/admin/users',
+      expect.objectContaining({
+        body: JSON.stringify({
+          email: 'kervens.p@example.com',
+          role: 'member',
+          person_id: 'p-kervens',
+          from_person_id: 'p-maya',
+          access_request_id: 'ar-kervens',
+        }),
+      }),
+    )
+  })
+
+  it('puts the card back as it was when the confirm is cancelled', async () => {
+    const fetch = stubApi(listAnswers)
+    renderPage()
+    await screen.findByRole('tab', { name: '3 on the hub' })
+    const card = screen.getByRole('article', { name: 'Kervens Pluviose' })
+
+    fireEvent.click(within(card).getByRole('button', { name: 'Approve & invite' }))
+    fireEvent.click(within(card).getByRole('button', { name: 'Cancel' }))
+
+    await waitFor(() => expect(within(card).getByRole('button', { name: 'Approve & invite' })).toHaveFocus())
+    expect(fetch).not.toHaveBeenCalledWith('/api/admin/users', expect.anything())
+  })
+
+  it('adds someone not in the tree first, filled in from the request, then confirms the invite', async () => {
+    const darline = { id: 'p-darline', first_name: 'Darline', last_name: 'Pluviose' }
+    const fetch = stubApi({
+      ...listAnswers,
+      'GET /api/admin/access-requests': {
+        status: 200,
+        body: {
+          requests: [
+            accessRequest({
+              id: 'ar-darline',
+              full_name: 'Darline Pluviose',
+              first_name: 'Darline',
+              last_name: 'Pluviose',
+              email: 'darline.p@example.com',
+              relationship: 'daughter',
+              related_names: [{ name: 'Fritz Pluviose', match: { person_id: 'p-fritz', name: 'Fritz Pluviose', nickname: null } }],
+            }),
+          ],
+        },
+      },
+      'POST /api/persons/p-fritz/relatives': { status: 201, body: { person: darline, relationships: [{ id: 'r9' }] } },
+      'POST /api/admin/users': { status: 201, body: { id: 'u-darline' } },
+    })
+    renderPage()
+    await screen.findByRole('tab', { name: '3 on the hub' })
+    const card = screen.getByRole('article', { name: 'Darline Pluviose' })
+    expect(card).toHaveTextContent('Not in the tree yet. Approving adds them first.')
+
+    fireEvent.click(within(card).getByRole('button', { name: 'Add to tree & invite' }))
+
+    const place = within(card).getByRole('group', { name: 'Add Darline to the tree' })
+    expect(place).toHaveTextContent('They said: I’m the daughter of Fritz Pluviose')
+    expect(place).toHaveTextContent('Darline is Fritz’s…')
+    const child = within(place).getByRole('button', { name: /child.*From the request/ })
+    expect(within(place).getAllByRole('button').map((b) => b.textContent)[0]).toMatch(/^child/)
+
+    fireEvent.click(child)
+
+    const sheet = within(await screen.findByRole('dialog'))
+    expect(sheet.getByRole('textbox', { name: /^First Name/ })).toHaveValue('Darline')
+    expect(sheet.getByRole('textbox', { name: /^Last Name/ })).toHaveValue('Pluviose')
+    fireEvent.click(sheet.getByRole('button', { name: 'Next' }))
+    expect(sheet.getByRole('button', { name: /Female/ })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(sheet.getByRole('button', { name: 'Next' }))
+    fireEvent.click(sheet.getByRole('button', { name: /Born to Fritz/ }))
+    fireEvent.click(sheet.getByRole('button', { name: 'Add Darline' }))
+
+    const confirm = await within(card).findByRole('group', { name: 'Send Darline’s invite from you?' })
+    expect(confirm).toHaveTextContent('added as Fritz’s daughter')
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Send invitation' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Invitation sent to Darline.')
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/admin/users',
+      expect.objectContaining({ body: expect.stringContaining('"person_id":"p-darline"') }),
+    )
+  })
+
+  it('asks whose child a cousin is', async () => {
+    stubApi({
+      ...listAnswers,
+      'GET /api/tree': {
+        status: 200,
+        body: {
+          ...tree,
+          persons: [
+            ...tree.persons,
+            { id: 'p-gina', first_name: 'Gina', last_name: 'Pluviose', side: 'first', gender: 'female', is_deceased: false },
+          ],
+          relationships: [
+            ...tree.relationships,
+            { id: 'r3', type: 'parent_child', subtype: 'biological', parent_id: 'p-joseph', child_id: 'p-fritz' },
+            { id: 'r4', type: 'parent_child', subtype: 'biological', parent_id: 'p-joseph', child_id: 'p-gina' },
+          ],
+        },
+      },
+      'GET /api/admin/access-requests': {
+        status: 200,
+        body: {
+          requests: [
+            accessRequest({
+              id: 'ar-lou',
+              full_name: 'Lou Pluviose',
+              email: 'lou.p@example.com',
+              relationship: 'cousin',
+              related_names: [{ name: 'Kervens Pluviose', match: { person_id: 'p-kervens', name: 'Kervens Pluviose', nickname: null } }],
+            }),
+          ],
+        },
+      },
+    })
+    renderPage()
+    await screen.findByRole('tab', { name: '3 on the hub' })
+    const card = screen.getByRole('article', { name: 'Lou Pluviose' })
+
+    fireEvent.click(within(card).getByRole('button', { name: 'Add to tree & invite' }))
+
+    const place = within(card).getByRole('group', { name: 'Add Lou to the tree' })
+    expect(place).toHaveTextContent('Whose child is Lou?')
+    fireEvent.click(within(place).getByRole('button', { name: /Gina Pluviose/ }))
+    const sheet = within(await screen.findByRole('dialog'))
+    expect(sheet.getByRole('textbox', { name: /^First Name/ })).toHaveValue('Lou')
+  })
+
+  it('never offers someone already in the tree as new, even when they have a login', async () => {
+    stubApi({
+      ...listAnswers,
+      'GET /api/admin/access-requests': {
+        status: 200,
+        body: { requests: [accessRequest({ full_name: 'Joseph Pluviose', email: 'joseph.p@example.com' })] },
+      },
+    })
+    renderPage()
+    await screen.findByRole('tab', { name: '3 on the hub' })
+    const card = screen.getByRole('article', { name: 'Joseph Pluviose' })
+
+    expect(card).not.toHaveTextContent('Not in the tree yet')
+    fireEvent.click(within(card).getByRole('button', { name: 'Approve & invite' }))
+    expect(screen.getByRole('tab', { name: /invite/i })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('finds them by first and last name when an older request gave a middle name too', async () => {
+    stubApi({
+      ...listAnswers,
+      'GET /api/admin/access-requests': { status: 200, body: { requests: [accessRequest({ full_name: 'Kervens Jude Pluviose' })] } },
+    })
+    renderPage()
+    await screen.findByRole('tab', { name: '3 on the hub' })
+    const card = screen.getByRole('article', { name: 'Kervens Jude Pluviose' })
+
+    fireEvent.click(within(card).getByRole('button', { name: 'Approve & invite' }))
+
+    expect(within(card).getByRole('group', { name: 'Send Kervens’s invite from you?' })).toBeInTheDocument()
+  })
+
+  it('holds back brother or sister beside someone with no parents, and adds beside whoever is searched for', async () => {
+    stubApi({
+      ...listAnswers,
+      'GET /api/admin/access-requests': {
+        status: 200,
+        body: {
+          requests: [
+            accessRequest({
+              full_name: 'Lou Pluviose',
+              relationship: 'brother',
+              related_names: [{ name: 'Fritz Pluviose', match: { person_id: 'p-fritz', name: 'Fritz Pluviose', nickname: null } }],
+            }),
+          ],
+        },
+      },
+    })
+    renderPage()
+    await screen.findByRole('tab', { name: '3 on the hub' })
+    const card = screen.getByRole('article', { name: 'Lou Pluviose' })
+    fireEvent.click(within(card).getByRole('button', { name: 'Add to tree & invite' }))
+
+    expect(within(card).getByRole('button', { name: /brother or sister.*Add a parent for Fritz first/ })).toBeDisabled()
+
+    fireEvent.change(within(card).getByRole('searchbox', { name: 'Or someone else in the tree' }), { target: { value: 'kervens' } })
+    fireEvent.click(within(card).getByRole('button', { name: /Kervens Pluviose/ }))
+    expect(card).toHaveTextContent('Lou is Kervens’s…')
+    expect(within(card).getByRole('button', { name: /brother or sister/ })).toBeEnabled()
+  })
+
+  it('opens the letter when someone else in the tree shares the name, so the right one is picked', async () => {
+    stubApi({
+      ...listAnswers,
+      'GET /api/tree': {
+        status: 200,
+        body: {
+          ...tree,
+          persons: [
+            ...tree.persons,
+            { id: 'p-kervens-2', first_name: 'Kervens', last_name: 'Pluviose', side: 'first', gender: 'male', is_deceased: true },
+          ],
+        },
+      },
+    })
+    renderPage()
+    await screen.findByRole('tab', { name: '3 on the hub' })
+
+    fireEvent.click(within(screen.getByRole('article', { name: 'Kervens Pluviose' })).getByRole('button', { name: 'Approve & invite' }))
+
+    expect(screen.getByRole('tab', { name: /invite/i })).toHaveAttribute('aria-selected', 'true')
+  })
+
 })

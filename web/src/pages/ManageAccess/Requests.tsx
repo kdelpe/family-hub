@@ -1,11 +1,13 @@
 import { useMutation, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
+import { useEffect, useRef, useState } from 'react'
 
-import { type AccessRequestItem, adminKeys, declineRequest, reopenRequest } from '../../api/admin'
+import { type AccessRequestItem, adminKeys, declineRequest, type Member, reopenRequest } from '../../api/admin'
 import { ApiError } from '../../api/client'
 import { bornOn } from '../../lib/dates'
 import { errorMessage } from '../../lib/errorMessage'
 import { sideLabel } from '../../lib/familySides'
 import { initials } from '../../lib/names'
+import { ApproveRequest } from './ApproveRequest'
 import styles from './ManageAccess.module.css'
 
 const dayMs = 24 * 60 * 60 * 1000
@@ -31,13 +33,24 @@ export function relatedLine(relationship: string | null, name: string): string {
 
 export function Requests({
   requests,
+  members,
   onApprove,
   now = new Date(),
 }: {
   requests: UseQueryResult<AccessRequestItem[]>
-  onApprove: (request: AccessRequestItem) => void
+  members: UseQueryResult<Member[]>
+  onApprove: (request: AccessRequestItem, personId?: string) => void
   now?: Date
 }) {
+  // A count too, so a second send to someone of the same first name still moves focus.
+  const [sent, setSent] = useState<{ first: string; n: number } | null>(null)
+  const sentNote = useRef<HTMLParagraphElement>(null)
+  // The card that held focus goes once the request is approved.
+  useEffect(() => {
+    if (sent) {
+      sentNote.current?.focus()
+    }
+  }, [sent])
   if (requests.error) {
     return <p role="alert">{errorMessage(requests.error)}</p>
   }
@@ -46,9 +59,25 @@ export function Requests({
   }
   return (
     <section aria-label="Access requests" className={styles.requests}>
+      {sent && (
+        <p ref={sentNote} tabIndex={-1} role="status" className={styles.sentNote}>
+          Invitation sent to {sent.first}.
+        </p>
+      )}
       {requests.data.length === 0 && <p className={styles.muted}>No requests waiting.</p>}
       {requests.data.map((request) => (
-        <Request key={request.id} request={request} onApprove={onApprove} now={now} />
+        <Request
+          key={request.id}
+          request={request}
+          members={members}
+          // An approval going on through the letter makes an earlier "sent" out of date.
+          onApprove={(r, personId) => {
+            setSent(null)
+            onApprove(r, personId)
+          }}
+          onSent={(first) => setSent((was) => ({ first, n: (was?.n ?? 0) + 1 }))}
+          now={now}
+        />
       ))}
     </section>
   )
@@ -56,11 +85,15 @@ export function Requests({
 
 function Request({
   request,
+  members,
   onApprove,
+  onSent,
   now,
 }: {
   request: AccessRequestItem
-  onApprove: (request: AccessRequestItem) => void
+  members: UseQueryResult<Member[]>
+  onApprove: (request: AccessRequestItem, personId?: string) => void
+  onSent: (first: string) => void
   now: Date
 }) {
   const queryClient = useQueryClient()
@@ -73,6 +106,16 @@ function Request({
       change.mutate()
     }
   }
+  const when = (
+    <>
+      <span className={styles.when}>{requestedWhen(request, now)}</span>
+      {change.error && (
+        <span role="alert" className={styles.rowError}>
+          {changeErrorMessage(change.error, request.status)}
+        </span>
+      )}
+    </>
+  )
 
   return (
     <article aria-labelledby={`ar-${request.id}`} className={styles.request}>
@@ -107,26 +150,21 @@ function Request({
         </div>
       </div>
 
-      <div className={styles.requestActions}>
-        {request.status === 'pending' ? (
-          <>
-            <button
-              type="button"
-              className={`pill ${styles.approve}`}
-              aria-disabled={change.isPending}
-              onClick={() => {
-                if (!change.isPending) {
-                  onApprove(request)
-                }
-              }}
-            >
-              Approve &amp; invite
-            </button>
-            <button type="button" className={`pill ${styles.notNow}`} aria-disabled={change.isPending} onClick={act}>
-              Not now
-            </button>
-          </>
-        ) : (
+      {request.status === 'pending' ? (
+        <ApproveRequest
+          request={request}
+          members={members}
+          busy={change.isPending}
+          onLetter={(personId) => onApprove(request, personId)}
+          onSent={onSent}
+          when={when}
+        >
+          <button type="button" className={`pill ${styles.notNow}`} aria-disabled={change.isPending} onClick={act}>
+            Not now
+          </button>
+        </ApproveRequest>
+      ) : (
+        <div className={styles.requestActions}>
           <div className={styles.setAside}>
             <span className={styles.strong}>Set aside</span>
             <span className={styles.small}>They won’t be told. You can undo this for 90 days.</span>
@@ -134,14 +172,9 @@ function Request({
               Undo
             </button>
           </div>
-        )}
-        <span className={styles.when}>{requestedWhen(request, now)}</span>
-        {change.error && (
-          <span role="alert" className={styles.rowError}>
-            {changeErrorMessage(change.error, request.status)}
-          </span>
-        )}
-      </div>
+          {when}
+        </div>
+      )}
     </article>
   )
 }
