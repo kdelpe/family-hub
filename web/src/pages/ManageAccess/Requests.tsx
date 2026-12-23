@@ -5,6 +5,7 @@ import { ApiError } from '../../api/client'
 import { bornOn } from '../../lib/dates'
 import { errorMessage } from '../../lib/errorMessage'
 import { sideLabel } from '../../lib/familySides'
+import { initials } from '../../lib/names'
 import styles from './ManageAccess.module.css'
 
 const dayMs = 24 * 60 * 60 * 1000
@@ -75,40 +76,35 @@ function Request({
 
   return (
     <article aria-labelledby={`ar-${request.id}`} className={styles.request}>
-      <div className={styles.requestWords}>
-        <div className={styles.requestHead}>
+      {request.note && <p className={styles.requestNote}>“{request.note}”</p>}
+      <div className={styles.requestWho}>
+        <span aria-hidden="true" className={styles.requestAvatar}>
+          {requestInitials(request)}
+        </span>
+        <div className={styles.requestWords}>
           <h2 id={`ar-${request.id}`} className={styles.requestName}>
             {request.full_name}
             {request.nickname && <span className={styles.nickname}> “{request.nickname}”</span>}
           </h2>
-          <span className={styles.when}>{requestedWhen(request, now)}</span>
-        </div>
-        <span className={styles.small}>
+          {request.related_names.map((related, index) => (
+            <span key={index} className={styles.relatedLine}>
+              {relatedLine(request.relationship, related.name)}
+              <span className={related.match ? styles.found : `${styles.found} ${styles.notFound}`}>
+                {related.match ? '✓ In the tree' : 'Not found — check spelling'}
+              </span>
+            </span>
+          ))}
+          <span className={styles.small}>
             {request.birth_date && <>Born {bornOn(request.birth_date, 'day')} · </>}
             {request.email}
-        </span>
-        <div className={styles.chips}>
-          {request.side && <span className={styles.chip}>{sideLabel(request.side)}</span>}
-          <span className={`${styles.chip} ${styles.chipSource}`}>
+          </span>
+          <span className={styles.small}>
             {request.source === 'self'
               ? 'Asked on the sign-in page'
               : `Suggested by ${request.suggested_by?.name ?? 'a member'}`}
+            {request.side && <> · {sideLabel(request.side)}</>}
           </span>
         </div>
-        {request.related_names.length > 0 && (
-          <div className={styles.related}>
-            <strong className={styles.relatedTitle}>Related to</strong>
-            {request.related_names.map((related, index) => (
-              <span key={index} className={styles.relatedLine}>
-                {relatedLine(request.relationship, related.name)}
-                <span className={related.match ? styles.found : `${styles.found} ${styles.notFound}`}>
-                  {related.match ? '✓ In the tree' : 'Not found — check spelling'}
-                </span>
-              </span>
-            ))}
-          </div>
-        )}
-        {request.note && <p className={styles.requestNote}>“{request.note}”</p>}
       </div>
 
       <div className={styles.requestActions}>
@@ -133,12 +129,15 @@ function Request({
         ) : (
           <div className={styles.setAside}>
             <span className={styles.strong}>Set aside</span>
-            <span className={styles.small}>They won’t be told. You can undo this for 90 days.</span>
+            <span className={styles.small}>
+              They won’t be told. You can undo this for 90 days.
+            </span>
             <button type="button" className={styles.undo} aria-disabled={change.isPending} onClick={act}>
               Undo
             </button>
           </div>
         )}
+        <span className={styles.when}>{requestedWhen(request, now)}</span>
         {change.error && (
           <span role="alert" className={styles.rowError}>
             {changeErrorMessage(change.error, request.status)}
@@ -147,6 +146,15 @@ function Request({
       </div>
     </article>
   )
+}
+
+// Requests made before the form asked for each name have only the full name.
+function requestInitials(request: AccessRequestItem): string {
+  if (request.first_name) {
+    return initials({ first_name: request.first_name, last_name: request.last_name })
+  }
+  const words = request.full_name.trim().split(/\s+/)
+  return initials({ first_name: words[0] ?? '', last_name: words.length > 1 ? words[words.length - 1]! : null })
 }
 
 function changeErrorMessage(error: Error, status: AccessRequestItem['status']): string {

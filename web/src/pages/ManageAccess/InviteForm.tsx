@@ -9,6 +9,7 @@ import { errorMessage } from '../../lib/errorMessage'
 import { foldName, fullName, fullNameAndNickname, initials, personMatches } from '../../lib/names'
 import { placeInTree } from '../../lib/placeInTree'
 import { useSignedIn } from '../../lib/useSignedIn'
+import { LinkButton, memberStatus } from './Everyone'
 import styles from './ManageAccess.module.css'
 
 type Role = 'member' | 'admin'
@@ -24,7 +25,15 @@ const maxMatches = 6
 // A request being approved; n changes on every click, so approving the same one again fills the form again.
 export type Approval = { request: AccessRequestItem; n: number }
 
-export function InviteForm({ members, approval }: { members: UseQueryResult<Member[]>; approval: Approval | null }) {
+export function InviteForm({
+  members,
+  approval,
+  now = new Date(),
+}: {
+  members: UseQueryResult<Member[]>
+  approval: Approval | null
+  now?: Date
+}) {
   const { user, person } = useSignedIn()
   // The members list names you too, for when your own person couldn't be read.
   const me = person ?? members.data?.find((m) => m.id === user?.id)?.person ?? undefined
@@ -37,6 +46,8 @@ export function InviteForm({ members, approval }: { members: UseQueryResult<Memb
   // null until picked: the default is you, when you're in the tree.
   const [pickedFrom, setPickedFrom] = useState<string | null>(null)
   const [missingPerson, setMissingPerson] = useState(false)
+  const [choosingSender, setChoosingSender] = useState(false)
+  const [previewing, setPreviewing] = useState(false)
   const [request, setRequest] = useState<AccessRequestItem | null>(null)
   const [seenApproval, setSeenApproval] = useState(approval)
   const [pickName, setPickName] = useState<string | null>(null)
@@ -63,6 +74,8 @@ export function InviteForm({ members, approval }: { members: UseQueryResult<Memb
       setRole('member')
       setPickedFrom(r.suggested_by?.person_id ?? null)
       setMissingPerson(false)
+      setChoosingSender(false)
+      setPreviewing(false)
     }
   }
   // Picked once the tree and logins are known: when exactly one living person without a login has that name.
@@ -99,6 +112,8 @@ export function InviteForm({ members, approval }: { members: UseQueryResult<Memb
       setRole('member')
       setPickedFrom(null)
       setRequest(null)
+      setChoosingSender(false)
+      setPreviewing(false)
     },
   })
   const current = send.variables?.generation === generation
@@ -140,132 +155,133 @@ export function InviteForm({ members, approval }: { members: UseQueryResult<Memb
   return (
     <section aria-label="Invite someone" className={styles.invite}>
       <form className={styles.inviteForm} onSubmit={onSubmit}>
+        <h2 className={styles.inviteTitle}>Send an invitation</h2>
         {sent && <SentNote sent={sent} />}
 
-        <div className={styles.step}>
-          <h2 className={styles.stepTitle}>1 · Who are you inviting?</h2>
-          <span className={styles.stepHint}>Find them in the tree first so we don’t add them twice.</span>
-          <label htmlFor="ma-find" className="visually-hidden">
-            Find a Person in the Tree
-          </label>
-          <input
-            id="ma-find"
-            type="search"
-            autoComplete="off"
-            value={invitee ? fullName(invitee) : query}
-            onChange={(event) => {
-              setQuery(event.target.value)
-              setPersonId(null)
-              setPickName(null)
-              if (!send.isPending) {
-                send.reset()
-              }
-            }}
-            className={styles.input}
-          />
-          {(tree.error ?? members.error) && <p role="alert">{errorMessage((tree.error ?? members.error)!)}</p>}
-          {invitee && tree.data && (
-            <div className={`${styles.personCard} ${styles.personCardOn}`}>
-              <Avatar person={invitee} />
-              <span className={styles.personWords}>
-                <span className={styles.strong}>{fullNameAndNickname(invitee)}</span>
-                <span className={styles.small}>{placeInTree(tree.data, invitee.id)}</span>
-              </span>
-              <span className={styles.selected}>Selected</span>
-            </div>
-          )}
-          {matches.length > 0 && (
-            <ul aria-label="People in the tree" className={styles.matches}>
-              {matches.map((p) => {
-                const taken = withLogin.has(p.id)
-                return (
-                  <li key={p.id}>
-                    <button
-                      type="button"
-                      className={styles.personCard}
-                      aria-disabled={taken}
-                      onClick={() => {
-                        if (taken) {
-                          return
-                        }
-                        setPersonId(p.id)
-                        setMissingPerson(false)
-                      }}
-                    >
-                      <Avatar person={p} />
-                      <span className={styles.personWords}>
-                        <span className={styles.strong}>{fullNameAndNickname(p)}</span>
-                        <span className={styles.small}>
-                          {taken ? 'Already has a login' : placeInTree(tree.data!, p.id)}
+        <div className={styles.letter}>
+          <span aria-hidden="true" className={styles.stamp}>
+            Lakay
+          </span>
+          <div className={styles.step}>
+            <label htmlFor="ma-find" className={styles.letterLabel}>
+              To<span className="visually-hidden"> (find them in the tree)</span>
+            </label>
+            <input
+              id="ma-find"
+              type="search"
+              placeholder="Find them in the tree"
+              autoComplete="off"
+              value={invitee ? fullName(invitee) : query}
+              onChange={(event) => {
+                setQuery(event.target.value)
+                setPersonId(null)
+                setPickName(null)
+                if (!send.isPending) {
+                  send.reset()
+                }
+              }}
+              className={styles.letterInput}
+            />
+            {(tree.error ?? members.error) && <p role="alert">{errorMessage((tree.error ?? members.error)!)}</p>}
+            {invitee && tree.data && (
+              <div className={`${styles.personCard} ${styles.personCardOn}`}>
+                <Avatar person={invitee} />
+                <span className={styles.personWords}>
+                  <span className={styles.strong}>{fullNameAndNickname(invitee)}</span>
+                  <span className={styles.small}>{placeInTree(tree.data, invitee.id)}</span>
+                </span>
+                <span className={styles.selected}>Selected</span>
+              </div>
+            )}
+            {matches.length > 0 && (
+              <ul aria-label="People in the tree" className={styles.matches}>
+                {matches.map((p) => {
+                  const taken = withLogin.has(p.id)
+                  return (
+                    <li key={p.id}>
+                      <button
+                        type="button"
+                        className={styles.personCard}
+                        aria-disabled={taken}
+                        onClick={() => {
+                          if (taken) {
+                            return
+                          }
+                          setPersonId(p.id)
+                          setMissingPerson(false)
+                        }}
+                      >
+                        <Avatar person={p} />
+                        <span className={styles.personWords}>
+                          <span className={styles.strong}>{fullNameAndNickname(p)}</span>
+                          <span className={styles.small}>
+                            {taken ? 'Already has a login' : placeInTree(tree.data!, p.id)}
+                          </span>
                         </span>
-                      </span>
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-          {tree.data && members.data && query.trim() !== '' && !invitee && matches.length === 0 && (
-            <span className={styles.small}>Nobody in the tree by that name.</span>
-          )}
-          {missingPerson && !invitee && (
-            <span role="alert" className={styles.error}>
-              Pick who you’re inviting first.
-            </span>
-          )}
-          <Link to="/tree" className={styles.addFirst}>
-            Not in the tree yet? Add them first
-          </Link>
-        </div>
-
-        <div className={styles.pair}>
-          <div className={styles.step}>
-          <h2 className={styles.stepTitle}>
-            <label htmlFor="ma-email">2 · Their Email</label>
-          </h2>
-          <input
-            id="ma-email"
-            type="email"
-            required
-            autoComplete="off"
-            value={email}
-            onChange={(event) => {
-              setEmail(event.target.value)
-              if (send.isError) {
-                send.reset()
-              }
-            }}
-            className={styles.input}
-          />
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+            {tree.data && members.data && query.trim() !== '' && !invitee && matches.length === 0 && (
+              <span className={styles.small}>Nobody in the tree by that name.</span>
+            )}
+            {missingPerson && !invitee && (
+              <span role="alert" className={styles.error}>
+                Pick who you’re inviting first.
+              </span>
+            )}
+            <Link to="/tree" className={styles.addFirst}>
+              Not in the tree yet? Add them first
+            </Link>
           </div>
-          <div className={styles.step}>
-            <span id="ma-role" className={styles.stepTitle}>
-              Role
-            </span>
-            <div role="group" aria-labelledby="ma-role" className={styles.roles}>
-              {roles.map((r) => (
-                <button
-                  key={r.id}
-                  type="button"
-                  aria-pressed={role === r.id}
-                  className={role === r.id ? `${styles.role} ${styles.roleOn}` : styles.role}
-                  onClick={() => setRole(r.id)}
-                >
-                  {r.label}
-                </button>
-              ))}
-            </div>
-            <span className={styles.hint}>{roles.find((r) => r.id === role)?.hint}</span>
-          </div>
-        </div>
 
-        <div className={styles.step}>
-          <h2 className={styles.stepTitle}>3 · Who is the invitation from?</h2>
-          <span className={styles.stepHint}>People are more likely to join when they see a name they know.</span>
+          <div className={styles.step}>
+            <label htmlFor="ma-email" className={styles.letterLabel}>
+              At<span className="visually-hidden"> (their email)</span>
+            </label>
+            <input
+              id="ma-email"
+              type="email"
+              placeholder="name@example.com"
+              required
+              autoComplete="off"
+              value={email}
+              onChange={(event) => {
+                setEmail(event.target.value)
+                if (send.isError) {
+                  send.reset()
+                }
+              }}
+              className={styles.letterInput}
+            />
+          </div>
+
           {senders.length === 0 ? (
             <span className={styles.small}>Link your login to yourself in the tree to send it in your name.</span>
           ) : (
-            <div role="group" aria-label="Invitation from" className={styles.senders}>
+            <p className={styles.signature}>
+              {from ? `With love, ${from.name}` : 'Not signed yet'}
+              {(senders.length > 1 || !from) && (
+                <>
+                  {' · '}
+                  <button
+                    type="button"
+                    className={styles.textButton}
+                    aria-expanded={choosingSender}
+                    aria-controls="ma-senders"
+                    onClick={() => setChoosingSender((open) => !open)}
+                  >
+                    {from ? 'sign as someone else' : 'pick who it’s from'}
+                  </button>
+                </>
+              )}
+            </p>
+          )}
+          {senders.length > 0 && (
+            <div id="ma-senders" role="group" aria-label="Invitation from" className={styles.senders} hidden={!choosingSender}>
+              <span className={styles.small}>People are more likely to join when they see a name they know.</span>
               {senders.map((s) => (
                 <button
                   key={s.personId}
@@ -274,7 +290,10 @@ export function InviteForm({ members, approval }: { members: UseQueryResult<Memb
                   className={
                     s.personId === from?.personId ? `${styles.choice} ${styles.sender} ${styles.choiceOn}` : `${styles.choice} ${styles.sender}`
                   }
-                  onClick={() => setPickedFrom(s.personId)}
+                  onClick={() => {
+                    setPickedFrom(s.personId)
+                    setChoosingSender(false)
+                  }}
                 >
                   <span className={styles.senderAvatar}>{s.initials}</span>
                   <span className={styles.personWords}>
@@ -287,17 +306,49 @@ export function InviteForm({ members, approval }: { members: UseQueryResult<Memb
           )}
         </div>
 
+        <div className={styles.inviteFoot}>
+          <span className={styles.roleLine}>
+            <span>
+              As {role === 'admin' ? 'an' : 'a'} <strong>{roles.find((r) => r.id === role)?.label}</strong>
+              {' · '}
+              <button
+                type="button"
+                className={styles.textButton}
+                onClick={() => setRole(role === 'member' ? 'admin' : 'member')}
+              >
+                {role === 'member' ? 'make them an admin' : 'make them a member'}
+              </button>
+              {' · '}
+              <button
+                type="button"
+                className={styles.textButton}
+                aria-expanded={previewing}
+                aria-controls="ma-preview"
+                onClick={() => setPreviewing((open) => !open)}
+              >
+                preview the email
+              </button>
+            </span>
+            <span className={styles.hint}>{roles.find((r) => r.id === role)?.hint}</span>
+          </span>
+          <button type="submit" className={`pill ${styles.send}`} aria-disabled={send.isPending}>
+            Send invitation
+          </button>
+        </div>
         {sendError && (
           <p role="alert" className={styles.error}>
             {inviteErrorMessage(sendError, invitee)}
           </p>
         )}
-        <button type="submit" className={`pill ${styles.send}`} aria-disabled={send.isPending}>
-          Send invitation
-        </button>
+        <Preview
+          hidden={!previewing}
+          inviteeFirst={invitee?.first_name ?? null}
+          from={from}
+          approver={from && from.personId !== me?.id ? me : null}
+        />
       </form>
 
-      <Preview inviteeFirst={invitee?.first_name ?? null} from={from} approver={from && from.personId !== me?.id ? me : null} />
+      <UnusedInvites members={members} now={now} />
     </section>
   )
 }
@@ -309,23 +360,25 @@ function SentNote({ sent }: { sent: { inviteeFirst: string; fromName: string | n
         Invitation sent to {sent.inviteeFirst}
         {sent.fromName ? `, from ${sent.fromName}` : ''}
       </strong>
-      <span className={styles.sentHint}>It works for 7 days. You can resend it from the Everyone tab.</span>
+      <span className={styles.sentHint}>It works for 7 days. You can resend it from Invitations not yet used.</span>
     </div>
   )
 }
 
 function Preview({
+  hidden,
   inviteeFirst,
   from,
   approver,
 }: {
+  hidden: boolean
   inviteeFirst: string | null
   from: Sender | null
   approver: { first_name: string; last_name: string | null } | null | undefined
 }) {
   return (
-    <aside aria-label="Invitation preview" className={styles.preview}>
-      <h2 className={styles.previewTitle}>4 · What they’ll get</h2>
+    <aside id="ma-preview" aria-label="Invitation preview" className={styles.preview} hidden={hidden}>
+      <h2 className={styles.previewTitle}>What they’ll get</h2>
       <div className={styles.mail}>
         <div className={styles.mailHead}>
           <span>
@@ -348,6 +401,34 @@ function Preview({
           </span>
         </div>
       </div>
+    </aside>
+  )
+}
+
+function UnusedInvites({ members, now }: { members: UseQueryResult<Member[]>; now: Date }) {
+  const invited = members.data?.filter((m) => m.status === 'invited') ?? []
+  return (
+    <aside aria-labelledby="ma-unused" className={styles.unused}>
+      <h2 id="ma-unused" className={styles.unusedTitle}>
+        Invitations not yet used
+      </h2>
+      {members.data && invited.length === 0 && <p className={styles.small}>None right now.</p>}
+      {invited.length > 0 && (
+        <ul className={styles.unusedList}>
+          {invited.map((m) => (
+            <li key={m.id} className={styles.unusedRow}>
+              <span aria-hidden="true" className={styles.unusedAvatar}>
+                {m.person ? initials(m.person) : '?'}
+              </span>
+              <span className={styles.personWords}>
+                <span className={styles.strong}>{m.person ? fullName(m.person) : m.email}</span>
+                <span className={styles.small}>{memberStatus(m, now)}</span>
+              </span>
+              <LinkButton member={m} label="Resend" />
+            </li>
+          ))}
+        </ul>
+      )}
     </aside>
   )
 }

@@ -18,215 +18,202 @@
   display: none;
 }
 
-.title {
-  margin: 0;
-  font-family: var(--font-serif);
-  font-size: 42px;
-  font-weight: 500;
+/* Three cards in place of a tab bar, each saying what's waiting there (canvas "Members & invites options", D). */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 20px;
+  margin-bottom: 28px;
 }
 
-.tabs {
-  display: flex;
-  gap: 6px;
-  margin: 20px 0 28px;
-  padding: 5px;
-  box-sizing: border-box;
-  border-radius: 30px;
-  background: color-mix(in srgb, var(--text) 6%, var(--bg));
-}
-
-/* Three equal tabs across the page (owner, 2026-12-23: the old bar was small and cramped). */
-.tab {
-  flex: 1 1 0;
-  min-width: 0;
+.card {
+  --ink: var(--accent);
+  --tint: var(--accent-tint);
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 10px;
-  min-height: 52px;
-  padding: 0 16px;
+  gap: 18px;
+  padding: 22px 24px;
   border: 0;
-  border-radius: 25px;
-  background: transparent;
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow:
+    0 1px 0 var(--divider),
+    0 8px 24px rgba(43, 38, 32, 0.05);
   font: inherit;
-  font-size: 17px;
-  font-weight: 600;
-  color: var(--muted);
-  white-space: nowrap;
+  color: var(--text);
+  text-align: left;
   cursor: pointer;
 }
 
-.tab:focus-visible {
+.card_requests {
+  --ink: var(--notice);
+  --tint: var(--notice-tint);
+}
+
+.card_invite {
+  --ink: var(--gold-ink);
+  --tint: var(--gold-tint);
+}
+
+.cardOn {
+  box-shadow:
+    0 0 0 2px var(--ink),
+    0 8px 24px rgba(43, 38, 32, 0.08);
+}
+
+.card:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline-offset: 4px;
 }
 
-.tabShort {
-  display: none;
+.cardIcon {
+  width: 56px;
+  height: 56px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--tint);
+  color: var(--ink);
+  display: grid;
+  place-items: center;
 }
 
-@media (max-width: 600px) {
-  .tab {
-    gap: 6px;
-    padding: 0 8px;
-    font-size: 15px;
-  }
-
-  .tabLong {
-    display: none;
-  }
-
-  .tabShort {
-    display: inline;
-  }
+.cardIcon svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-@media (max-width: 360px) {
-  .tab {
-    gap: 4px;
-    padding: 0 4px;
-    font-size: 14px;
-  }
+.cardWords {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
-.tabOn {
-  background: var(--surface);
-  box-shadow: 0 2px 6px rgba(43, 38, 32, 0.14);
-  color: var(--accent);
+.cardNumber {
+  font-family: var(--font-serif);
+  font-size: 34px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--ink);
 }
 
-.count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 22px;
-  height: 22px;
-  padding: 0 7px;
-  box-sizing: border-box;
-  border-radius: 11px;
-  background: color-mix(in srgb, var(--text) 16%, var(--bg));
-  color: var(--text-2);
-  font-size: 12px;
+.cardLabel {
+  font-size: 17px;
+  font-weight: 600;
 }
 
-.countWaiting {
-  background: #b5532f;
-  color: #fffdf8;
+.cardHint {
+  font-size: 14px;
+  color: var(--muted);
 }
 
-/* Requests */
+/* Requests: notes in a guest book, on a dotted page. */
 
 .requests {
   display: grid;
   /* Two to a row at most, one on narrow screens. */
-  grid-template-columns: repeat(auto-fit, minmax(max(min(100%, 460px), calc(50% - 12px)), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(max(min(100%, 420px), calc(50% - 12px)), 1fr));
   gap: 24px;
   align-items: start;
+  padding: 32px;
+  border-radius: 24px;
+  background-color: var(--surface);
+  background-image: radial-gradient(color-mix(in srgb, var(--accent) 12%, transparent) 1.2px, transparent 1.4px);
+  background-size: 30px 30px;
+  box-shadow: 0 8px 24px rgba(43, 38, 32, 0.06);
 }
 
 .requests > p {
   grid-column: 1 / -1;
+  margin: 0;
+  text-align: center;
+  color: var(--muted);
 }
 
-.card,
 .request {
-  border-radius: 20px;
+  padding: 22px 24px;
+  border: 1px solid var(--divider);
+  outline: 1px solid var(--divider);
+  outline-offset: 4px;
+  border-radius: 6px;
   background: var(--surface);
-  box-shadow:
-    0 10px 28px rgba(43, 38, 32, 0.09),
-    inset 0 0 0 1px rgba(196, 168, 101, 0.25);
-}
-
-.request {
-  padding: 24px 26px;
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
 
-.requestWords {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+.requestNote {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 19px;
+  line-height: 1.4;
 }
 
-.requestHead {
+.requestWho {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 12px;
+  gap: 14px;
+  align-items: flex-start;
+}
+
+.requestAvatar,
+.personAvatar {
+  width: 52px;
+  height: 52px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--accent-tint);
+  box-shadow:
+    0 0 0 3px var(--surface),
+    0 0 0 5px var(--gold);
+  display: grid;
+  place-items: center;
+  font-family: var(--font-serif);
+  font-size: 19px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.requestWords {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .requestName {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: 24px;
-  font-weight: 500;
+  font-size: 22px;
+  font-weight: 600;
 }
 
-.when {
-  font-size: 13px;
+.nickname {
+  font-weight: 400;
   color: var(--muted);
-  white-space: nowrap;
-}
-
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.chip {
-  display: inline-flex;
-  align-items: center;
-  min-height: 26px;
-  padding: 0 10px;
-  border-radius: 13px;
-  background: var(--accent-tint);
-  color: var(--accent);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.chipSource {
-  background: #f4ecd9;
-  color: #7a5f22;
-}
-
-.related {
-  margin-top: 4px;
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--gold, #c4a865) 10%, var(--surface));
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.relatedTitle {
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #7a5f22;
 }
 
 .relatedLine {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  gap: 4px 10px;
   font-size: 15px;
+  color: var(--text-2);
 }
 
 .found {
   display: inline-flex;
   align-items: center;
-  min-height: 26px;
-  padding: 0 10px;
-  border-radius: 13px;
+  min-height: 24px;
+  padding: 0 9px;
+  border-radius: 12px;
   background: var(--accent-tint);
   color: var(--accent);
   font-size: 13px;
@@ -238,48 +225,43 @@
   color: #a2482a;
 }
 
-.requestNote {
-  margin: 4px 0 0;
-  font-family: var(--font-serif);
-  font-style: italic;
-  font-size: 16px;
-  line-height: 1.45;
-  color: var(--text-2);
-}
-
 .requestActions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 10px;
 }
 
-.approve {
-  min-height: 44px;
-  padding: 0 20px;
+.when {
+  margin-left: auto;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.approve,
+.send {
+  min-height: 46px;
+  padding: 0 22px;
   border: 0;
-  border-radius: 22px;
+  border-radius: 23px;
   background: var(--accent);
   color: var(--on-accent);
   font: inherit;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
 }
 
 .notNow {
-  min-height: 44px;
-  padding: 0 18px;
+  min-height: 46px;
+  padding: 0 20px;
   border: 0;
-  border-radius: 22px;
+  border-radius: 23px;
   background: transparent;
-  box-shadow: inset 0 0 0 1px var(--input-border);
+  box-shadow: inset 0 0 0 1.5px var(--input-border);
   font: inherit;
   font-weight: 600;
-  color: var(--text-2);
+  color: var(--text);
   cursor: pointer;
-}
-
-.rowError {
-  flex-basis: 100%;
 }
 
 .setAside {
@@ -303,26 +285,88 @@
   cursor: pointer;
 }
 
-/* Invite someone */
-
-.invite {
-  display: grid;
-  grid-template-columns: minmax(276px, 1fr) minmax(0, 500px);
-  gap: 28px;
-  align-items: start;
+.strong {
+  font-weight: 600;
 }
 
-.inviteForm {
+.small {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.hint {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* Invite: a letter, with the invitations not yet used beside it. */
+
+.invite {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  align-items: flex-start;
+}
+
+.inviteForm,
+.unused {
   min-width: 0;
-  padding: 24px 28px;
-  border-radius: 20px;
+  box-sizing: border-box;
+  padding: 32px;
+  border-radius: 24px;
   background: var(--surface);
-  box-shadow:
-    0 10px 28px rgba(43, 38, 32, 0.09),
-    inset 0 0 0 1px rgba(196, 168, 101, 0.25);
+  box-shadow: 0 8px 24px rgba(43, 38, 32, 0.06);
   display: flex;
   flex-direction: column;
   gap: 18px;
+}
+
+.inviteForm {
+  flex: 1.5 1 520px;
+}
+
+.unused {
+  flex: 1 1 320px;
+  gap: 14px;
+}
+
+.inviteTitle,
+.unusedTitle {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 28px;
+  font-weight: 600;
+}
+
+.unusedTitle {
+  font-size: 24px;
+}
+
+.letter {
+  position: relative;
+  padding: 26px 24px 22px;
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: 0 0 0 1px var(--gold-pale);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.stamp {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  width: 54px;
+  height: 64px;
+  box-sizing: border-box;
+  border: 2px dashed var(--gold);
+  border-radius: 4px;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-serif);
+  font-size: 13px;
+  color: var(--gold-ink);
 }
 
 .step {
@@ -332,38 +376,32 @@
   gap: 8px;
 }
 
-/* Email and role side by side. */
-.pair {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 16px;
+/* Clear of the stamp. */
+.step:first-of-type > label,
+.step:first-of-type > input {
+  margin-right: 80px;
 }
 
-.stepTitle {
-  margin: 0;
-  font-size: 14px;
+.letterLabel {
   font-weight: 600;
-  color: var(--text-2);
 }
 
-.stepHint {
-  color: var(--muted);
-  font-size: 15px;
-}
-
-.label {
-  font-weight: 600;
-  font-size: 15px;
-}
-
-.input {
-  height: 44px;
-  padding: 0 16px;
-  border: 1px solid var(--input-border);
-  border-radius: 12px;
-  background: var(--surface);
+.letterInput {
+  min-height: 48px;
+  padding: 0 14px;
+  border: 0;
+  border-bottom: 1.5px solid var(--input-border);
+  border-radius: 0;
+  background: transparent;
   font: inherit;
+  font-size: 18px;
   color: var(--text);
+}
+
+.letterInput:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
 }
 
 .matches {
@@ -418,15 +456,6 @@
   flex: 1;
 }
 
-.strong {
-  font-weight: 600;
-}
-
-.small {
-  font-size: 14px;
-  color: var(--muted);
-}
-
 .selected {
   font-size: 14px;
   font-weight: 600;
@@ -437,28 +466,42 @@
   font-size: 15px;
 }
 
-.roles {
-  display: flex;
-  padding: 3px;
-  border-radius: 22px;
-  background: color-mix(in srgb, var(--text) 6%, var(--surface));
+.signature {
+  margin: 4px 0 0;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 17px;
+  color: var(--text-2);
 }
 
-.role {
-  flex: 1;
-  min-height: 44px;
+/* A link-looking button, for choices that open in place. */
+.textButton {
+  min-height: 32px;
+  padding: 0;
   border: 0;
-  border-radius: 19px;
   background: transparent;
-  font: inherit;
-  font-weight: 600;
-  color: var(--muted);
+  font-family: var(--font-sans);
+  font-style: normal;
+  font-size: 15px;
+  color: var(--accent);
+  text-decoration: underline;
   cursor: pointer;
 }
 
-.roleOn {
-  background: var(--accent);
-  color: var(--on-accent);
+.inviteFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.roleLine {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 15px;
+  color: var(--text-2);
 }
 
 .choice {
@@ -479,11 +522,6 @@
 .choiceOn {
   border: 2px solid var(--accent);
   background: var(--accent-tint);
-}
-
-.hint {
-  font-size: 13px;
-  color: var(--muted);
 }
 
 .senders {
@@ -510,19 +548,6 @@
   justify-content: center;
   font-family: var(--font-serif);
   font-size: 14px;
-}
-
-.send {
-  align-self: flex-start;
-  min-height: 44px;
-  padding: 0 20px;
-  border: 0;
-  border-radius: 22px;
-  background: var(--accent);
-  color: var(--on-accent);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
 }
 
 .error {
@@ -610,58 +635,90 @@
   font-weight: 600;
 }
 
-/* Everyone */
+.unusedList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.unusedRow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 0;
+  border-top: 1px solid var(--divider);
+}
+
+.unusedAvatar {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--gold-tint);
+  display: grid;
+  place-items: center;
+  font-family: var(--font-serif);
+  font-weight: 600;
+  color: var(--gold-ink);
+}
+
+/* Everyone: a portrait card each. */
 
 .everyone {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
 
-.tableBox {
-  overflow-x: auto;
-  padding: 8px;
-  border-radius: 20px;
+.people {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+  gap: 18px;
+}
+
+.person {
+  min-width: 0;
+  padding: 22px 14px 16px;
+  border-radius: 18px;
   background: var(--surface);
-  box-shadow:
-    0 10px 28px rgba(43, 38, 32, 0.09),
-    inset 0 0 0 1px rgba(196, 168, 101, 0.25);
+  box-shadow: 0 6px 18px rgba(43, 38, 32, 0.06);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
 }
 
-.table {
-  width: 100%;
-  min-width: 760px;
-  border-collapse: collapse;
-  font-size: 15px;
+.personAvatar {
+  width: 72px;
+  height: 72px;
+  margin-bottom: 6px;
+  font-size: 24px;
 }
 
-.table th {
-  padding: 14px 18px;
-  font-weight: 600;
-  text-align: left;
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.table td {
-  padding: 12px 18px;
-}
-
-.table tbody tr {
-  border-top: 1px solid var(--divider);
-}
-
-.name {
+.personName {
   font-family: var(--font-serif);
-  font-size: 17px;
+  font-size: 18px;
+  font-weight: 600;
 }
 
 .unlinked {
+  font-weight: 400;
   color: var(--muted);
 }
 
 .email {
-  color: var(--text-2);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  color: var(--muted);
 }
 
 .badge {
@@ -683,7 +740,7 @@
 
 .badgeInvited {
   background: #f4ecd9;
-  color: #7a5f22;
+  color: var(--gold-ink);
 }
 
 .badgeExpired {
@@ -691,9 +748,17 @@
   color: #a2482a;
 }
 
-.table td.actionCell {
-  padding: 10px 18px;
-  text-align: right;
+.linkAction {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.unusedRow .linkAction {
+  margin-top: 0;
+  align-items: flex-end;
 }
 
 .rowButton {
@@ -717,8 +782,8 @@
 }
 
 .rowError {
+  flex-basis: 100%;
   display: block;
-  margin-top: 6px;
   font-size: 13px;
   color: var(--text);
 }
@@ -729,17 +794,81 @@
   color: var(--muted);
 }
 
-.nickname {
-  font-weight: 400;
-  color: var(--muted);
-}
-
 @media (max-width: 900px) {
   .page {
     padding: 24px 20px 40px;
   }
 
-  .invite {
-    grid-template-columns: minmax(0, 1fr);
+  .requests,
+  .inviteForm,
+  .unused {
+    padding: 20px;
   }
+}
+
+/* One row of three on phones, so the cards don't push the list below the fold. */
+@media (max-width: 600px) {
+  .cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+
+  .card {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 14px 12px;
+    border-radius: 18px;
+  }
+
+  .cardIcon {
+    width: 36px;
+    height: 36px;
+  }
+
+  .cardIcon svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .cardNumber {
+    font-size: 26px;
+  }
+
+  .cardLabel {
+    font-size: 14px;
+    line-height: 1.2;
+  }
+
+  .cardHint {
+    display: none;
+  }
+
+  .stamp {
+    display: none;
+  }
+
+  .step:first-of-type > label,
+  .step:first-of-type > input {
+    margin-right: 0;
+  }
+
+  .letter {
+    padding: 18px 16px;
+  }
+
+  .requests {
+    padding: 12px;
+  }
+
+  .request {
+    padding: 18px 16px;
+  }
+}
+
+/* Kept mounted so their buttons' aria-controls always point somewhere. */
+.senders[hidden],
+.preview[hidden] {
+  display: none;
 }
