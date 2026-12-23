@@ -43,4 +43,33 @@ describe('useReportTimeZone', () => {
 
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
   })
+  it('doesn’t send a zone the server refused again this session', async () => {
+    const fetch = vi.fn(() =>
+      Promise.resolve(new Response(JSON.stringify({ error: { code: 'validation_error', message: 'x' } }), { status: 400 })),
+    )
+    vi.stubGlobal('fetch', fetch)
+
+    renderHook(() => useReportTimeZone('u1'))
+    await waitFor(() => expect(sessionStorage.length).toBe(1))
+    renderHook(() => useReportTimeZone('u1'))
+
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('reports a new zone when the tab comes back into view', async () => {
+    const fetch = vi.fn(ok)
+    vi.stubGlobal('fetch', fetch)
+    renderHook(() => useReportTimeZone('u1'))
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(sessionStorage.length).toBe(1))
+
+    const real = Intl.DateTimeFormat
+    vi.spyOn(Intl, 'DateTimeFormat').mockImplementation(
+      () => ({ resolvedOptions: () => ({ ...new real().resolvedOptions(), timeZone: zone === 'Asia/Tokyo' ? 'Europe/Paris' : 'Asia/Tokyo' }) }) as Intl.DateTimeFormat,
+    )
+    document.dispatchEvent(new Event('visibilitychange'))
+
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
+    vi.restoreAllMocks()
+  })
 })
