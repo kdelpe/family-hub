@@ -99,7 +99,11 @@ export function DateWithPrecision({
               placeholder={draft.precision === 'circa' ? 'e.g. 1965' : 'Year'}
               maxLength={4}
               value={draft.year}
-              onChange={(e) => onChange((d) => ({ ...d, year: e.target.value.replace(/\D/g, ''), day: '' }))}
+              onChange={(e) => {
+                const year = e.target.value.replace(/\D/g, '')
+                // A month carried over from an exact day, unseen here, goes with an emptied year rather than hold the date.
+                onChange((d) => ({ ...d, year, day: '', month: year === '' && d.precision !== 'month' ? '' : d.month }))
+              }}
               aria-invalid={invalid}
               aria-describedby={invalid ? hint : undefined}
               className={`${styles.input} ${styles.yearInput}`}

@@ -544,6 +544,18 @@ describe('AddRelativeButton', () => {
     expect(sheet.getByRole('button', { name: 'Next' })).toBeEnabled()
   })
 
+  it('lets an emptied year take a carried-over month with it', async () => {
+    const sheet = await toDetails()
+    fireEvent.change(sheet.getByLabelText('Date'), { target: { value: '1998-04-12' } })
+    pick('Year')
+    fireEvent.change(sheet.getByRole('textbox', { name: 'Year' }), { target: { value: '' } })
+
+    pick('Exact day')
+
+    expect(sheet.getByLabelText('Date')).toHaveValue('')
+    expect(sheet.getByRole('button', { name: 'Next' })).toBeEnabled()
+  })
+
   it('keeps a month picked without a year through a trip to Exact day', async () => {
     const sheet = await toDetails()
     pick('Month')
