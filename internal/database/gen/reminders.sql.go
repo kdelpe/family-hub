@@ -143,11 +143,11 @@ func (q *Queries) ReleaseReminder(ctx context.Context, arg ReleaseReminderParams
 }
 
 const reminderRecipients = `-- name: ReminderRecipients :many
-SELECT u.id, u.email, u.role, u.email_stop_token, u.person_id, p.first_name, p.nickname
+SELECT u.id, u.email, u.role, u.email_stop_token, u.person_id, u.time_zone, p.first_name, p.nickname,
+  COALESCE((SELECT max(s.day) FROM reminder_sends s WHERE s.user_id = u.id), '0001-01-01')::date AS last_sent
 FROM users u
 LEFT JOIN persons p ON p.id = u.person_id AND p.deleted_at IS NULL
 WHERE u.disabled_at IS NULL AND u.password_hash IS NOT NULL AND u.reminder_emails
-  AND NOT EXISTS (SELECT 1 FROM reminder_sends s WHERE s.day = $1 AND s.user_id = u.id)
 ORDER BY u.id
 `
 
@@ -157,13 +157,16 @@ type ReminderRecipientsRow struct {
 	Role           string
 	EmailStopToken uuid.UUID
 	PersonID       *uuid.UUID
+	TimeZone       *string
 	FirstName      *string
 	Nickname       *string
+	LastSent       time.Time
 }
 
-// Logins that finished their invite, aren't disabled and still want the email.
-func (q *Queries) ReminderRecipients(ctx context.Context, day time.Time) ([]ReminderRecipientsRow, error) {
-	rows, err := q.db.Query(ctx, reminderRecipients, day)
+// Logins that finished their invite, aren't disabled and still want the email, with their time zone and the
+// last day they were mailed, since "today" is each one's own (architecture §5.3).
+func (q *Queries) ReminderRecipients(ctx context.Context) ([]ReminderRecipientsRow, error) {
+	rows, err := q.db.Query(ctx, reminderRecipients)
 	if err != nil {
 		return nil, err
 	}
@@ -177,8 +180,10 @@ func (q *Queries) ReminderRecipients(ctx context.Context, day time.Time) ([]Remi
 			&i.Role,
 			&i.EmailStopToken,
 			&i.PersonID,
+			&i.TimeZone,
 			&i.FirstName,
 			&i.Nickname,
+			&i.LastSent,
 		); err != nil {
 			return nil, err
 		}
@@ -226,6 +231,25 @@ func (q *Queries) SetReminderEmails(ctx context.Context, arg SetReminderEmailsPa
 	var i SetReminderEmailsRow
 	err := row.Scan(&i.Email, &i.ReminderEmails)
 	return i, err
+}
+
+const setTimeZone = `-- name: SetTimeZone :execrows
+UPDATE users SET time_zone = $1
+WHERE id = $2 AND disabled_at IS NULL AND time_zone IS DISTINCT FROM $1
+`
+
+type SetTimeZoneParams struct {
+	TimeZone *string
+	ID       uuid.UUID
+}
+
+// Written only when it changed, as the web app reports it on every visit.
+func (q *Queries) SetTimeZone(ctx context.Context, arg SetTimeZoneParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setTimeZone, arg.TimeZone, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const stopReminderEmails = `-- name: StopReminderEmails :execrows

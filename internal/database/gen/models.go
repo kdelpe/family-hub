@@ -209,4 +209,5 @@ type User struct {
 	PersonID          *uuid.UUID
 	ReminderEmails    bool
 	EmailStopToken    uuid.UUID
+	TimeZone          *string
 }

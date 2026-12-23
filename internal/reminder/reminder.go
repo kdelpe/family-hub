@@ -23,17 +23,15 @@ import (
 const (
 	sendHour = 8
 	// A restart after noon skips the day rather than mail people in the evening.
-	lastSendHour  = 12
-	retryEvery    = 15 * time.Minute
+	lastSendHour = 12
+	// Every zone's 8 am falls on a quarter hour (India's on :30, Nepal's on :45), and owed emails are retried as often.
+	checkEvery    = 15 * time.Minute
 	eventLeadDays = 7
 	keepSendsFor  = 30
 )
 
-var (
-	errPastNoon = errors.New("past noon; the rest of today's reminder emails are skipped")
-	// errTryAgain marks a run that left emails owed which a later try can still send.
-	errTryAgain = errors.New("some reminder emails are owed")
-)
+// errTryAgain marks a run that left emails owed which a later check can still send.
+var errTryAgain = errors.New("some reminder emails are owed")
 
 const releaseTimeout = 5 * time.Second
 
@@ -41,26 +39,23 @@ type Reminders struct {
 	q       *gen.Queries
 	mailer  mail.Mailer
 	baseURL string
-	loc     *time.Location
-	now     func() time.Time
+	// The family's zone, for logins whose device hasn't reported one.
+	loc *time.Location
+	now func() time.Time
 }
 
 func New(pool *pgxpool.Pool, mailer mail.Mailer, baseURL string, loc *time.Location) *Reminders {
 	return &Reminders{q: gen.New(pool), mailer: mailer, baseURL: baseURL, loc: loc, now: time.Now}
 }
 
-// Run sends each day's email at sendHour in the family's timezone until ctx is canceled. Emails still owed
-// are tried again every retryEvery until noon.
+// Run sends each login's email at sendHour in their own time zone until ctx is canceled, checking on every quarter
+// hour; emails still owed go out on a later check, until noon for that login.
 func (r *Reminders) Run(ctx context.Context) {
 	for {
-		var owed bool
-		if now := r.now().In(r.loc); inSendWindow(now) {
-			if err := r.sendDaySafely(ctx, now); err != nil && ctx.Err() == nil {
-				owed = errors.Is(err, errTryAgain)
-				zerolog.Ctx(ctx).Warn().Err(err).Msg("reminder emails")
-			}
+		if err := r.sendDueSafely(ctx, r.now()); err != nil && ctx.Err() == nil {
+			zerolog.Ctx(ctx).Warn().Err(err).Msg("reminder emails")
 		}
-		timer := time.NewTimer(nextWait(r.now().In(r.loc), owed))
+		timer := time.NewTimer(untilNextCheck(r.now()))
 		select {
 		case <-ctx.Done():
 			timer.Stop()
@@ -74,58 +69,56 @@ func inSendWindow(now time.Time) bool {
 	return now.Hour() >= sendHour && now.Hour() < lastSendHour
 }
 
-// sendDaySafely keeps a panic in one day's run from taking the whole server down with it. Those not yet claimed
-// are still owed; the one being sent keeps its claim, so a retry never mails them twice.
-func (r *Reminders) sendDaySafely(ctx context.Context, now time.Time) (err error) {
+// untilNextCheck waits for the next quarter hour, as zones are whole quarter hours from UTC.
+func untilNextCheck(now time.Time) time.Duration {
+	return now.Truncate(checkEvery).Add(checkEvery).Sub(now)
+}
+
+// sendDueSafely keeps a panic in one run from taking the whole server down with it. Those not yet claimed are still
+// owed; the one being sent keeps its claim, so a retry never mails them twice.
+func (r *Reminders) sendDueSafely(ctx context.Context, now time.Time) (err error) {
 	defer func() {
 		if p := recover(); p != nil {
 			err = fmt.Errorf("%w: reminder run panicked: %v", errTryAgain, p)
 		}
 	}()
-	return r.SendDay(ctx, now)
+	return r.SendDue(ctx, now)
 }
 
-func nextWait(now time.Time, owed bool) time.Duration {
-	if owed && inSendWindow(now.Add(retryEvery)) {
-		return retryEvery
-	}
-	return untilNextSend(now)
-}
-
-func untilNextSend(now time.Time) time.Duration {
-	next := time.Date(now.Year(), now.Month(), now.Day(), sendHour, 0, 0, 0, now.Location())
-	if !now.Before(next) {
-		next = time.Date(now.Year(), now.Month(), now.Day()+1, sendHour, 0, 0, 0, now.Location())
-	}
-	return next.Sub(now)
-}
-
-// SendDay emails everyone who wants it and hasn't had now's date yet. Each login is claimed just before its
-// send and given back if the send fails for a reason that may pass, so calling it again mails only those owed.
-func (r *Reminders) SendDay(ctx context.Context, now time.Time) error {
-	local := now.In(r.loc)
-	day := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, time.UTC)
-	if err := r.q.DeleteOldReminderSends(ctx, day.AddDate(0, 0, -keepSendsFor)); err != nil {
+// SendDue emails everyone it's between 8 am and noon for, in their own time zone, who hasn't had their own today
+// yet. Each login is claimed for that day just before its send and given back if the send fails for a reason that
+// may pass, so calling it again mails only those owed.
+func (r *Reminders) SendDue(ctx context.Context, now time.Time) error {
+	if err := r.q.DeleteOldReminderSends(ctx, dayOf(now.In(r.loc)).AddDate(0, 0, -keepSendsFor)); err != nil {
 		zerolog.Ctx(ctx).Warn().Err(err).Msg("delete old reminder sends")
 	}
-	news, err := r.gather(ctx, day)
-	if err != nil {
-		return fmt.Errorf("%w: %w", errTryAgain, err)
-	}
-	recipients, err := r.q.ReminderRecipients(ctx, day)
+	recipients, err := r.q.ReminderRecipients(ctx)
 	if err != nil {
 		return fmt.Errorf("%w: reminder recipients: %w", errTryAgain, err)
 	}
+	zones := map[string]*time.Location{}
+	days := map[time.Time]news{}
 	var errs []error
 	for _, rc := range recipients {
 		// Stop between sends on shutdown: those not yet claimed go out after the restart.
 		if ctx.Err() != nil {
 			return errors.Join(append(errs, ctx.Err())...)
 		}
-		if !inSendWindow(r.now().In(r.loc)) {
-			return errors.Join(append(errs, errPastNoon)...)
+		loc := r.zone(zones, rc.TimeZone)
+		day := dayOf(now.In(loc))
+		// The clock read again, as a long run can reach noon partway.
+		if !inSendWindow(now.In(loc)) || !inSendWindow(r.now().In(loc)) || !rc.LastSent.Before(day) {
+			continue
 		}
-		msg, ok := compose(r.baseURL, r.loc, recipientOf(rc), news)
+		n, ok := days[day]
+		if !ok {
+			if n, err = r.gather(ctx, day); err != nil {
+				errs = append(errs, fmt.Errorf("%w: %w", errTryAgain, err))
+				continue
+			}
+			days[day] = n
+		}
+		msg, ok := compose(r.baseURL, loc, recipientOf(rc), n)
 		if !ok {
 			continue
 		}
@@ -161,6 +154,27 @@ func (r *Reminders) SendDay(ctx context.Context, now time.Time) error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// zone is the login's reported time zone, or the family's when there's none or this server doesn't know it.
+func (r *Reminders) zone(seen map[string]*time.Location, name *string) *time.Location {
+	if name == nil {
+		return r.loc
+	}
+	if loc, ok := seen[*name]; ok {
+		return loc
+	}
+	loc, err := time.LoadLocation(*name)
+	if err != nil {
+		loc = r.loc
+	}
+	seen[*name] = loc
+	return loc
+}
+
+// dayOf is a local date as the database keeps it: midnight UTC.
+func dayOf(local time.Time) time.Time {
+	return time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, time.UTC)
 }
 
 func (r *Reminders) gather(ctx context.Context, day time.Time) (news, error) {

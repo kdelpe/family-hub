@@ -15,9 +15,11 @@ type EmailService interface {
 	Get(ctx context.Context, userID uuid.UUID) (reminder.Setting, error)
 	Set(ctx context.Context, userID uuid.UUID, on bool) (reminder.Setting, error)
 	Stop(ctx context.Context, token uuid.UUID) error
+	SetTimeZone(ctx context.Context, userID uuid.UUID, name string) error
 }
 
-// Emails serves /api/me/emails (the reminder email switch on My profile) and /api/emails/stop (its stop link).
+// Emails serves /api/me/emails (the reminder email switch on My profile), /api/me/time-zone (when it's sent) and
+// /api/emails/stop (its stop link).
 type Emails struct {
 	svc EmailService
 }
@@ -33,6 +35,10 @@ type emailsResponse struct {
 
 type emailsRequest struct {
 	ReminderEmails *bool `json:"reminder_emails"`
+}
+
+type timeZoneRequest struct {
+	TimeZone string `json:"time_zone"`
 }
 
 type stopRequest struct {
@@ -63,6 +69,28 @@ func (e *Emails) Update(w http.ResponseWriter, r *http.Request) {
 	}
 	setting, err := e.svc.Set(r.Context(), userID, *req.ReminderEmails)
 	e.answer(w, r, setting, err, "set reminder setting")
+}
+
+// SetTimeZone saves the zone the web app reports on each visit, so the reminder email comes at 8 am there.
+func (e *Emails) SetTimeZone(w http.ResponseWriter, r *http.Request) {
+	userID, ok := currentUserID(w, r)
+	if !ok {
+		return
+	}
+	var req timeZoneRequest
+	if !httpx.DecodeJSON(w, r, &req) {
+		return
+	}
+	err := e.svc.SetTimeZone(r.Context(), userID, req.TimeZone)
+	switch {
+	case clientGone(r):
+	case errors.Is(err, reminder.ErrBadTimeZone):
+		httpx.Error(w, http.StatusBadRequest, "validation_error", err.Error())
+	case err != nil:
+		internalError(w, r, err, "set time zone")
+	default:
+		w.WriteHeader(http.StatusNoContent)
+	}
 }
 
 // Stop is POST, never GET: mail scanners open every link in an email, and must not turn it off for the reader.

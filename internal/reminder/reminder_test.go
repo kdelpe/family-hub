@@ -18,7 +18,7 @@ import (
 	"github.com/kdelpe/family-hub/internal/testdb"
 )
 
-func TestSendDayMailsEachWantingLoginOnce(t *testing.T) {
+func TestSendDueMailsEachWantingLoginOnce(t *testing.T) {
 	pool := testdb.MigratedPool(t, database.MigrateUp)
 	ctx := t.Context()
 	now := time.Date(2026, 12, 15, 13, 0, 0, 0, time.UTC) // 8:00 in New York
@@ -43,8 +43,8 @@ func TestSendDayMailsEachWantingLoginOnce(t *testing.T) {
 	})
 	r := at8(pool, mailer, now)
 
-	require.NoError(t, r.SendDay(ctx, now))
-	require.NoError(t, r.SendDay(ctx, now.Add(time.Hour)))
+	require.NoError(t, r.SendDue(ctx, now))
+	require.NoError(t, r.SendDue(ctx, now.Add(time.Hour)))
 
 	require.Len(t, sent, 2)
 	assert.Equal(t, "Mackenson’s birthday is today, and Family reunion is a week away", sent["darline@example.com"].Subject)
@@ -53,7 +53,7 @@ func TestSendDayMailsEachWantingLoginOnce(t *testing.T) {
 	assert.NotContains(t, sent["darline@example.com"].Body, "Ghost")
 }
 
-func TestSendDayRetriesOnlyTheFailedSends(t *testing.T) {
+func TestSendDueRetriesOnlyTheFailedSends(t *testing.T) {
 	pool := testdb.MigratedPool(t, database.MigrateUp)
 	ctx := t.Context()
 	now := time.Date(2026, 12, 15, 13, 0, 0, 0, time.UTC)
@@ -73,8 +73,8 @@ func TestSendDayRetriesOnlyTheFailedSends(t *testing.T) {
 	})
 	r := at8(pool, mailer, now)
 
-	require.ErrorIs(t, r.SendDay(ctx, now), errTryAgain)
-	require.NoError(t, r.SendDay(ctx, now.Add(retryEvery)))
+	require.ErrorIs(t, r.SendDue(ctx, now), errTryAgain)
+	require.NoError(t, r.SendDue(ctx, now.Add(checkEvery)))
 
 	require.Len(t, sent, 3)
 	assert.Equal(t, []string{"a@example.com", "b@example.com", "b@example.com"}, []string{sent[0].To, sent[1].To, sent[2].To})
@@ -82,7 +82,7 @@ func TestSendDayRetriesOnlyTheFailedSends(t *testing.T) {
 	assert.Contains(t, sent[2].Body, "  • Jean-Robert Pluviose “Ti Bob”\n")
 }
 
-func TestSendDaySkipsALoginChangedSinceTheListWasRead(t *testing.T) {
+func TestSendDueSkipsALoginChangedSinceTheListWasRead(t *testing.T) {
 	pool := testdb.MigratedPool(t, database.MigrateUp)
 	now := time.Date(2026, 12, 15, 13, 0, 0, 0, time.UTC)
 	addPerson(t, pool, "Mackenson", "1990-12-15", false)
@@ -96,7 +96,7 @@ func TestSendDaySkipsALoginChangedSinceTheListWasRead(t *testing.T) {
 		return nil
 	})
 
-	require.NoError(t, at8(pool, mailer, now).SendDay(t.Context(), now))
+	require.NoError(t, at8(pool, mailer, now).SendDue(t.Context(), now))
 
 	assert.Len(t, sent, 1)
 }
@@ -109,13 +109,13 @@ func TestAPanicInARunIsReportedNotRaised(t *testing.T) {
 	mailer := mocks.NewMailer(t)
 	mailer.EXPECT().Send(mock.Anything, mock.Anything).RunAndReturn(func(context.Context, mail.Message) error { panic("bad row") })
 
-	err := at8(pool, mailer, now).sendDaySafely(t.Context(), now)
+	err := at8(pool, mailer, now).sendDueSafely(t.Context(), now)
 
 	assert.ErrorContains(t, err, "bad row")
 	assert.ErrorIs(t, err, errTryAgain)
 }
 
-func TestSendDayStopsWhenTheServerTakesNoMail(t *testing.T) {
+func TestSendDueStopsWhenTheServerTakesNoMail(t *testing.T) {
 	pool := testdb.MigratedPool(t, database.MigrateUp)
 	now := time.Date(2026, 12, 15, 13, 0, 0, 0, time.UTC)
 	addPerson(t, pool, "Mackenson", "1990-12-15", false)
@@ -124,12 +124,12 @@ func TestSendDayStopsWhenTheServerTakesNoMail(t *testing.T) {
 	mailer := mocks.NewMailer(t)
 	mailer.EXPECT().Send(mock.Anything, mock.Anything).Return(fmt.Errorf("%w: %w: dial", mail.ErrNotSent, mail.ErrServerUnusable)).Once()
 
-	require.ErrorIs(t, at8(pool, mailer, now).SendDay(t.Context(), now), errTryAgain)
+	require.ErrorIs(t, at8(pool, mailer, now).SendDue(t.Context(), now), errTryAgain)
 
 	assert.Zero(t, countRows(t, pool, `SELECT count(*) FROM reminder_sends`))
 }
 
-func TestSendDayStopsBetweenSendsOnShutdown(t *testing.T) {
+func TestSendDueStopsBetweenSendsOnShutdown(t *testing.T) {
 	pool := testdb.MigratedPool(t, database.MigrateUp)
 	now := time.Date(2026, 12, 15, 13, 0, 0, 0, time.UTC)
 	addPerson(t, pool, "Mackenson", "1990-12-15", false)
@@ -142,58 +142,165 @@ func TestSendDayStopsBetweenSendsOnShutdown(t *testing.T) {
 		return nil
 	}).Once()
 
-	require.ErrorIs(t, at8(pool, mailer, now).SendDay(ctx, now), context.Canceled)
+	require.ErrorIs(t, at8(pool, mailer, now).SendDue(ctx, now), context.Canceled)
 
 	assert.Equal(t, 1, countRows(t, pool, `SELECT count(*) FROM reminder_sends`))
 }
 
-func TestSendDayStopsAtNoon(t *testing.T) {
+func TestSendDueSkipsLoginsPastNoonPartway(t *testing.T) {
 	pool := testdb.MigratedPool(t, database.MigrateUp)
 	addPerson(t, pool, "Mackenson", "1990-12-15", false)
 	addUser(t, pool, "a@example.com", "member", nil, `true, NULL`)
 	r := at8(pool, mocks.NewMailer(t), time.Date(2026, 12, 15, 17, 0, 0, 0, time.UTC))
 
-	require.ErrorIs(t, r.SendDay(t.Context(), time.Date(2026, 12, 15, 16, 59, 0, 0, time.UTC)), errPastNoon)
+	require.NoError(t, r.SendDue(t.Context(), time.Date(2026, 12, 15, 16, 59, 0, 0, time.UTC)))
 
 	assert.Zero(t, countRows(t, pool, `SELECT count(*) FROM reminder_sends`))
 }
 
-func TestSchedule(t *testing.T) {
+func TestSendDueMailsEachLoginAt8InTheirOwnZone(t *testing.T) {
 	tests := []struct {
-		name     string
-		now      time.Time
-		inWindow bool
-		wait     time.Duration
+		name string
+		zone string
+		// UTC instants the job checks at, in turn.
+		checks []time.Time
+		// The UTC instant each email went out, if any.
+		want []time.Time
+		// The birthday it tells of, being that login's own today.
+		subject string
 	}{
-		{name: "before 8 waits for 8", now: at(2026, 12, 15, 6, 30), wait: 90 * time.Minute},
-		{name: "at 8 sends, then waits a day", now: at(2026, 12, 15, 8, 0), inWindow: true, wait: 24 * time.Hour},
-		{name: "a morning restart still sends", now: at(2026, 12, 15, 11, 59), inWindow: true, wait: 20*time.Hour + time.Minute},
-		{name: "from noon the day is skipped", now: at(2026, 12, 15, 12, 0), wait: 20 * time.Hour},
-		{name: "the clocks going back still waits for 8", now: at(2026, 11, 1, 0, 0), wait: 9 * time.Hour},
+		{
+			name:   "Los Angeles: at 8 there, not at 8 in New York",
+			zone:   "America/Los_Angeles",
+			checks: []time.Time{utc(2026, 12, 15, 13, 0), utc(2026, 12, 15, 15, 45), utc(2026, 12, 15, 16, 0)},
+			want:   []time.Time{utc(2026, 12, 15, 16, 0)},
+			// Mackenson's birthday is 15 December.
+			subject: "Mackenson’s birthday is today",
+		},
+		{
+			name:    "Tokyo: its own date, a day ahead of New York's",
+			zone:    "Asia/Tokyo",
+			checks:  []time.Time{utc(2026, 12, 15, 23, 0)},
+			want:    []time.Time{utc(2026, 12, 15, 23, 0)},
+			subject: "Rose’s birthday is today",
+		},
+		{
+			name:    "Kolkata: 8 am falls on the half hour",
+			zone:    "Asia/Kolkata",
+			checks:  []time.Time{utc(2026, 12, 15, 2, 15), utc(2026, 12, 15, 2, 30)},
+			want:    []time.Time{utc(2026, 12, 15, 2, 30)},
+			subject: "Mackenson’s birthday is today",
+		},
+		{
+			name:    "never reported one: the family's zone",
+			zone:    "",
+			checks:  []time.Time{utc(2026, 12, 15, 12, 45), utc(2026, 12, 15, 13, 0)},
+			want:    []time.Time{utc(2026, 12, 15, 13, 0)},
+			subject: "Mackenson’s birthday is today",
+		},
+		{
+			name:    "a zone this server doesn't know: the family's zone",
+			zone:    "Mars/Olympus_Mons",
+			checks:  []time.Time{utc(2026, 12, 15, 13, 0)},
+			want:    []time.Time{utc(2026, 12, 15, 13, 0)},
+			subject: "Mackenson’s birthday is today",
+		},
+		{
+			name: "summer time: 8 am moves with the clocks",
+			zone: "America/New_York",
+			// 8 am in New York is 12:00 UTC in summer (EDT), 13:00 in winter.
+			checks:  []time.Time{utc(2026, 7, 4, 11, 45), utc(2026, 7, 4, 12, 0)},
+			want:    []time.Time{utc(2026, 7, 4, 12, 0)},
+			subject: "Lucien’s birthday is today",
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			assert.Equal(t, tt.inWindow, inSendWindow(tt.now))
-			assert.Equal(t, tt.wait, untilNextSend(tt.now))
-			assert.Equal(t, tt.wait, nextWait(tt.now, false))
+			pool := testdb.MigratedPool(t, database.MigrateUp)
+			addPerson(t, pool, "Mackenson", "1990-12-15", false)
+			addPerson(t, pool, "Rose", "1985-12-16", false)
+			addPerson(t, pool, "Lucien", "1950-07-04", false)
+			addUser(t, pool, "a@example.com", "member", nil, `true, NULL`)
+			if tt.zone != "" {
+				exec(t, pool, `UPDATE users SET time_zone = $1`, tt.zone)
+			}
+			mailer := mocks.NewMailer(t)
+			var sentAt []time.Time
+			var subjects []string
+			var clock time.Time
+			mailer.EXPECT().Send(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, m mail.Message) error {
+				sentAt = append(sentAt, clock)
+				subjects = append(subjects, m.Subject)
+				return nil
+			}).Maybe()
+
+			for _, clock = range tt.checks {
+				require.NoError(t, at8(pool, mailer, clock).SendDue(t.Context(), clock))
+			}
+			// Later checks that morning send nothing more.
+			last := tt.checks[len(tt.checks)-1]
+			require.NoError(t, at8(pool, mailer, last.Add(checkEvery)).SendDue(t.Context(), last.Add(checkEvery)))
+
+			assert.Equal(t, tt.want, sentAt)
+			assert.Equal(t, []string{tt.subject}, subjects)
 		})
 	}
 }
 
-func TestNextWaitRetriesOwedEmailsUntilNoon(t *testing.T) {
+func TestSendDueMailsOnceADayWhenTheZoneChangesMidMorning(t *testing.T) {
+	pool := testdb.MigratedPool(t, database.MigrateUp)
+	addPerson(t, pool, "Mackenson", "1990-12-15", false)
+	addUser(t, pool, "a@example.com", "member", nil, `true, NULL`)
+	mailer := mocks.NewMailer(t)
+	mailer.EXPECT().Send(mock.Anything, mock.Anything).Return(nil).Once()
+	ny := utc(2026, 12, 15, 13, 0)
+
+	require.NoError(t, at8(pool, mailer, ny).SendDue(t.Context(), ny))
+	// They fly west, and their device reports it before 8 am there.
+	exec(t, pool, `UPDATE users SET time_zone = 'America/Los_Angeles'`)
+	la := utc(2026, 12, 15, 16, 0)
+	require.NoError(t, at8(pool, mailer, la).SendDue(t.Context(), la))
+
+	assert.Equal(t, 1, countRows(t, pool, `SELECT count(*) FROM reminder_sends`))
+}
+
+func TestUntilNextCheck(t *testing.T) {
 	tests := []struct {
 		name string
 		now  time.Time
 		want time.Duration
 	}{
-		{name: "in the morning, 15 minutes", now: at(2026, 12, 15, 9, 0), want: retryEvery},
-		{name: "a retry would land at noon: wait for tomorrow", now: at(2026, 12, 15, 11, 50), want: 20*time.Hour + 10*time.Minute},
+		{name: "on a quarter hour, the next one", now: utc(2026, 12, 15, 13, 0), want: 15 * time.Minute},
+		{name: "partway, the rest of it", now: utc(2026, 12, 15, 13, 7).Add(30 * time.Second), want: 7*time.Minute + 30*time.Second},
+		{name: "in a half-hour zone, the same quarter hours", now: time.Date(2026, 12, 15, 7, 50, 0, 0, mustLoad("Asia/Kolkata")), want: 10 * time.Minute},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			assert.Equal(t, tt.want, nextWait(tt.now, true))
+			assert.Equal(t, tt.want, untilNextCheck(tt.now))
 		})
 	}
+}
+
+func TestInSendWindow(t *testing.T) {
+	tests := []struct {
+		name string
+		now  time.Time
+		want bool
+	}{
+		{name: "before 8", now: at(2026, 12, 15, 7, 59), want: false},
+		{name: "at 8", now: at(2026, 12, 15, 8, 0), want: true},
+		{name: "a late morning", now: at(2026, 12, 15, 11, 59), want: true},
+		{name: "from noon", now: at(2026, 12, 15, 12, 0), want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, inSendWindow(tt.now))
+		})
+	}
+}
+
+func utc(y int, m time.Month, d, h, min int) time.Time {
+	return time.Date(y, m, d, h, min, 0, 0, time.UTC)
 }
 
 // at8 is a job whose clock reads now, so the noon cutoff doesn't depend on when the tests run.

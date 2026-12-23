@@ -127,6 +127,7 @@ func New(h Handlers, mw Middleware) http.Handler {
 			r.Post("/me/contact-requests/{rid}/revoke", h.Contacts.Revoke)
 			r.Get("/me/emails", h.Emails.Get)
 			r.Patch("/me/emails", h.Emails.Update)
+			r.Put("/me/time-zone", h.Emails.SetTimeZone)
 
 			r.Group(func(r chi.Router) {
 				r.Use(handler.RequireAdmin)
