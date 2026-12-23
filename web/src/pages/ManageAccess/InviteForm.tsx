@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 
 import { type AccessRequestItem, adminKeys, invite, type InviteInput, type Member } from '../../api/admin'
 import { ApiError } from '../../api/client'
-import { type TreePerson, treeQuery } from '../../api/tree'
+import { type Tree, type TreePerson, treeQuery } from '../../api/tree'
 import { errorMessage } from '../../lib/errorMessage'
 import { foldName, fullName, fullNameAndNickname, initials, personMatches } from '../../lib/names'
 import { placeInTree } from '../../lib/placeInTree'
@@ -13,7 +13,7 @@ import { LinkButton, memberStatus } from './Everyone'
 import styles from './ManageAccess.module.css'
 
 type Role = 'member' | 'admin'
-type Sender = { personId: string; name: string; first: string; initials: string; hint: string }
+export type Sender = { personId: string; name: string; first: string; initials: string; hint: string }
 
 const roles: { id: Role; label: string; hint: string }[] = [
   { id: 'member', label: 'Member', hint: 'Sees the family, edits their own profile' },
@@ -22,8 +22,17 @@ const roles: { id: Role; label: string; hint: string }[] = [
 
 const maxMatches = 6
 
+// The tree's names are first and last only, so a middle name would match nobody.
+export const requestName = (r: AccessRequestItem) => (r.first_name && r.last_name ? `${r.first_name} ${r.last_name}` : r.full_name)
+
+// Living people with that name and no login yet: the ones an invite could be for.
+export function sameNameInTree(tree: Tree, members: Member[], name: string): TreePerson[] {
+  const withLogin = new Set(members.flatMap((m) => (m.person ? [m.person.id] : [])))
+  return tree.persons.filter((p) => !p.is_deceased && !withLogin.has(p.id) && foldName(fullName(p)) === foldName(name))
+}
+
 // A request being approved; n changes on every click, so approving the same one again fills the form again.
-export type Approval = { request: AccessRequestItem; n: number }
+export type Approval = { request: AccessRequestItem; personId?: string; n: number }
 
 export function InviteForm({
   members,
@@ -52,6 +61,7 @@ export function InviteForm({
   const [previewing, setPreviewing] = useState(false)
   const [request, setRequest] = useState<AccessRequestItem | null>(null)
   const [seenApproval, setSeenApproval] = useState(approval)
+  const [pickId, setPickId] = useState<string | null>(null)
   const [pickName, setPickName] = useState<string | null>(null)
   // Each approval starts a new form; a send from an earlier one doesn't clear it or show its outcome here.
   const [generation, setGeneration] = useState(0)
@@ -67,11 +77,11 @@ export function InviteForm({
       const r = approval.request
       setGeneration((g) => g + 1)
       setRequest(r)
-      // The tree's names are first and last only, so a middle name would match nobody.
-      const name = r.first_name && r.last_name ? `${r.first_name} ${r.last_name}` : r.full_name
+      const name = requestName(r)
       setQuery(name)
       setPersonId(null)
-      setPickName(name)
+      setPickId(approval.personId ?? null)
+      setPickName(approval.personId ? null : name)
       setEmail(r.email)
       setRole('member')
       setPickedFrom(r.suggested_by?.person_id ?? null)
@@ -80,12 +90,19 @@ export function InviteForm({
       setPreviewing(false)
     }
   }
+  // A person handed over by id is picked only once the tree has them (someone just added may not be read yet),
+  // and only when an invite could be for them.
+  const handed = pickId !== null && tree.data?.persons.find((p) => p.id === pickId)
+  if (handed && members.data) {
+    setPickId(null)
+    if (!handed.is_deceased && !withLogin.has(handed.id)) {
+      setPersonId(handed.id)
+    }
+  }
   // Picked once the tree and logins are known: when exactly one living person without a login has that name.
   if (pickName !== null && tree.data && members.data) {
     setPickName(null)
-    const same = tree.data.persons.filter(
-      (p) => !p.is_deceased && !withLogin.has(p.id) && foldName(fullName(p)) === foldName(pickName),
-    )
+    const same = sameNameInTree(tree.data, members.data, pickName)
     if (same.length === 1) {
       setPersonId(same[0]!.id)
     }
@@ -110,6 +127,7 @@ export function InviteForm({
       }
       setQuery('')
       setPersonId(null)
+      setPickId(null)
       setEmail('')
       setRole('member')
       setPickedFrom(null)
@@ -177,6 +195,8 @@ export function InviteForm({
               onChange={(event) => {
                 setQuery(event.target.value)
                 setPersonId(null)
+                // A choice made here outranks any pick still waiting for the tree.
+                setPickId(null)
                 setPickName(null)
                 if (!send.isPending) {
                   send.reset()
@@ -210,6 +230,7 @@ export function InviteForm({
                             return
                           }
                           setPersonId(p.id)
+                          setPickId(null)
                           setMissingPerson(false)
                         }}
                       >
@@ -446,7 +467,7 @@ function Avatar({ person }: { person: { first_name: string; last_name: string | 
 
 // Whoever suggested the person being approved, then you, then the other admins: each linked to someone, signed
 // up and not disabled, as the server requires of a sender.
-function sendersFor(
+export function sendersFor(
   me: { id: string; first_name: string; last_name: string | null } | undefined,
   members: Member[] | undefined,
   approving: AccessRequestItem | null,
@@ -474,7 +495,7 @@ function sendersFor(
   return senders
 }
 
-function inviteErrorMessage(error: Error, invitee: TreePerson | null): string {
+export function inviteErrorMessage(error: Error, invitee: TreePerson | null): string {
   if (error instanceof ApiError) {
     switch (error.code) {
       case 'email_taken':

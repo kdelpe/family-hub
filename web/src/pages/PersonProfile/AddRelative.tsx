@@ -7,7 +7,7 @@ import { Picture } from '../../components/Picture/Picture'
 import { ApiError } from '../../api/client'
 import { maxPlaceLength, type Person, sexes } from '../../api/persons'
 import { type AddedRelative, addRelative, type NewRelative, type ParentKind, type Relation } from '../../api/relatives'
-import { emptyDate, dateOf } from '../../components/DateWithPrecision/dateDraft'
+import { type DateDraft, emptyDate, dateOf } from '../../components/DateWithPrecision/dateDraft'
 import { DateWithPrecision } from '../../components/DateWithPrecision/DateWithPrecision'
 import { type Tree, treeKeys, type TreePerson } from '../../api/tree'
 import { errorMessage } from '../../lib/errorMessage'
@@ -21,7 +21,9 @@ type Step = 'who' | 'name' | 'details' | 'kind' | 'other' | 'married' | 'ended' 
 // The whole record, so a tree refetch that drops them can't turn the pick into a nameless new person.
 type Who = { person: TreePerson } | 'new'
 type Named = { first_name: string; last_name: string | null; nickname?: string | null; avatar_media_id?: string | null }
-type Names = { first: string; middle: string; last: string; nickname: string }
+export type Names = { first: string; middle: string; last: string; nickname: string }
+// Someone new already known, as from an access request: the sheet opens on their names, filled in.
+export type Prefill = { names: Names; sex: Person['gender']; born: DateDraft }
 
 const relationWord: Record<Relation, string> = { parent: 'parent', child: 'child', partner: 'partner', sibling: 'brother or sister' }
 
@@ -70,10 +72,11 @@ type Props = {
   onRelation: (relation: Relation) => void
   onClose: () => void
   onAdded: (added: AddedRelative, isNew: boolean, word: string) => void
+  prefill?: Prefill
 }
 
 // One question per screen, and an answer moves on by itself (design-notes §4.9).
-export function AddRelative({ tree, byId, links, person, relation, onRelation, onClose, onAdded }: Props) {
+export function AddRelative({ tree, byId, links, person, relation, onRelation, onClose, onAdded, prefill }: Props) {
   const me = person.first_name
   // Fixed when the sheet opens, so a tree refetch midway can't add or drop a question under the admin.
   const [opened] = useState(() => {
@@ -84,12 +87,13 @@ export function AddRelative({ tree, byId, links, person, relation, onRelation, o
   const { parents, partners } = opened
   // Their records as the sheet opened, in case a refetch drops one of them.
   const named = (id: string) => opened.people.get(id)!
-  const [at, setAt] = useState(0)
+  // Back from the names still reaches the search, in case they're in the tree under another spelling.
+  const [at, setAt] = useState(prefill ? 1 : 0)
   const [query, setQuery] = useState('')
-  const [who, setWho] = useState<Who | null>(null)
-  const [names, setNames] = useState<Names>({ first: '', middle: '', last: '', nickname: '' })
-  const [sex, setSex] = useState<Person['gender']>(null)
-  const [born, setBorn] = useState(() => emptyDate())
+  const [who, setWho] = useState<Who | null>(prefill ? 'new' : null)
+  const [names, setNames] = useState<Names>(prefill?.names ?? { first: '', middle: '', last: '', nickname: '' })
+  const [sex, setSex] = useState<Person['gender']>(prefill?.sex ?? null)
+  const [born, setBorn] = useState(() => prefill?.born ?? emptyDate())
   const [place, setPlace] = useState('')
   const [kind, setKind] = useState<ParentKind>('biological')
   const [other, setOther] = useState<string | null>(null)
@@ -531,7 +535,7 @@ export function AddRelative({ tree, byId, links, person, relation, onRelation, o
           // Radix's portal mounts after the step effect ran, so the first screen's focus is set here.
           onOpenAutoFocus={(e) => {
             e.preventDefault()
-            const start = step === 'who' ? (search.current ?? question.current) : question.current
+            const start = step === 'who' ? (search.current ?? question.current) : step === 'name' ? firstBox.current : question.current
             start?.focus()
           }}
           // The profile puts focus back on the Add card itself.

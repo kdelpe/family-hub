@@ -806,6 +806,123 @@
   color: var(--muted);
 }
 
+/* The approve step on a request card: a confirm, or where to add them to the tree (design D). */
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 20px;
+  border-radius: 14px;
+  background: var(--accent-tint);
+  overflow-wrap: anywhere;
+}
+
+.confirmTitle {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.confirmTitle:focus {
+  outline: none;
+}
+
+.notInTree {
+  font-size: 14px;
+  color: var(--gold-ink);
+}
+
+.said {
+  margin: 0;
+  font-style: italic;
+  color: var(--text-2);
+}
+
+.placeChoices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.placeChip {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.placeChipOn {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.placeList {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.placeOption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.placeOption:hover:enabled,
+.placeChip:hover {
+  border-color: var(--accent);
+}
+
+.placeOption:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.placeOptionOn {
+  border: 2px solid var(--accent);
+}
+
+.placeSearch {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.placeSearch input {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--input-border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.placeCancel {
+  align-self: flex-start;
+}
+
 @media (max-width: 900px) {
   .page {
     padding: 24px 20px 40px;

@@ -39,8 +39,8 @@ export function ManageAccess({ now = new Date() }: { now?: Date }) {
   const signedUp = members.data?.filter((m) => m.status === 'active')
   const admins = signedUp?.filter((m) => m.role === 'admin').length ?? 0
 
-  const approve = (request: AccessRequestItem) => {
-    setApproval((current) => ({ request, n: (current?.n ?? 0) + 1 }))
+  const approve = (request: AccessRequestItem, personId?: string) => {
+    setApproval((current) => ({ request, personId, n: (current?.n ?? 0) + 1 }))
     setTab('invite')
     // The focused button is about to be hidden; keyboard users carry on from the card they're taken to.
     document.getElementById('ma-tab-invite')?.focus()
@@ -147,7 +147,7 @@ export function ManageAccess({ now = new Date() }: { now?: Date }) {
 
       {/* All stay mounted, so an invite or resend still sending isn't lost by switching cards. */}
       <div role="tabpanel" id="ma-panel-requests" aria-labelledby="ma-tab-requests" hidden={tab !== 'requests'}>
-        <Requests requests={requests} onApprove={approve} now={now} />
+        <Requests requests={requests} members={members} onApprove={approve} now={now} />
       </div>
       <div role="tabpanel" id="ma-panel-invite" aria-labelledby="ma-tab-invite" hidden={tab !== 'invite'}>
         <InviteForm members={members} approval={approval} now={now} />
