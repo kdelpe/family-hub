@@ -56,6 +56,33 @@ describe('useReportTimeZone', () => {
     expect(fetch).toHaveBeenCalledTimes(1)
   })
 
+  it('still knows a refused zone after another one was sent', async () => {
+    const fetch = vi.fn((_: string, init?: RequestInit) =>
+      Promise.resolve(
+        String(init?.body).includes(zone)
+          ? new Response(JSON.stringify({ error: { code: 'validation_error', message: 'x' } }), { status: 400 })
+          : new Response(null, { status: 204 }),
+      ),
+    )
+    vi.stubGlobal('fetch', fetch)
+    const other = zone === 'Asia/Tokyo' ? 'Europe/Paris' : 'Asia/Tokyo'
+    const real = Intl.DateTimeFormat
+    const on = (z: string) =>
+      vi.spyOn(Intl, 'DateTimeFormat').mockImplementation(() => ({ resolvedOptions: () => ({ ...new real().resolvedOptions(), timeZone: z }) }) as Intl.DateTimeFormat)
+
+    renderHook(() => useReportTimeZone('u1'))
+    await waitFor(() => expect(sessionStorage.getItem('fh-time-zone-refused')).toContain(zone))
+    on(other)
+    document.dispatchEvent(new Event('visibilitychange'))
+    await waitFor(() => expect(sessionStorage.getItem('fh-time-zone-sent')).toBe(`u1 ${other}`))
+    on(zone)
+    document.dispatchEvent(new Event('visibilitychange'))
+    await new Promise((done) => setTimeout(done, 50))
+
+    expect(fetch).toHaveBeenCalledTimes(2)
+    vi.restoreAllMocks()
+  })
+
   it('reports a new zone when the tab comes back into view', async () => {
     const fetch = vi.fn(ok)
     vi.stubGlobal('fetch', fetch)
