@@ -101,8 +101,9 @@
   }
 }
 
-/* Pause motion holds the pages' fade-ins too, not only the scene. */
-.page[data-still] .content * {
+/* Pause motion holds the pages' fade-ins too, not only the scene; on the arrival layout as well. */
+.page[data-still] .content *,
+.arrival[data-still] .stage * {
   animation: none;
   transition: none;
 }
