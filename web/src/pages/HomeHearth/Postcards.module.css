@@ -16,7 +16,7 @@
     width 0.9s cubic-bezier(0.2, 0.7, 0.2, 1),
     height 0.9s cubic-bezier(0.2, 0.7, 0.2, 1),
     rotate 0.9s cubic-bezier(0.2, 0.7, 0.2, 1),
-    opacity 0.9s ease;
+    filter 0.9s ease;
 }
 
 .back {
@@ -84,9 +84,10 @@
     margin: 0 36px;
   }
 
-  /* The next card waits, unseen, under the front one, and fades in as that one is tossed. */
+  /* The next card waits, unseen, under the front one, and fades in as that one is tossed. A filter, as motion owns
+     the card's opacity. */
   .back {
-    opacity: 0;
+    filter: opacity(0);
   }
 
   .back,
