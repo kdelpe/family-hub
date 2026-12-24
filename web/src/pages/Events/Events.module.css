@@ -82,6 +82,8 @@
 
 .chapter {
   position: relative;
+  /* Its own stack, so the year watermark behind it stays above the shell's paper. */
+  isolation: isolate;
   min-width: 0;
 }
 
