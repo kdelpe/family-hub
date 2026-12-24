@@ -5,10 +5,8 @@ import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router'
 
 import { ApiError } from '../api/client'
 import { myRequestsQuery } from '../api/contacts'
-import { Logo } from '../components/Logo/Logo'
 import { initials } from '../lib/names'
 import { errorMessage } from '../lib/errorMessage'
-import { useMotionPaused } from '../lib/motion'
 import { useNarrow } from '../lib/useNarrow'
 import { useReportTimeZone } from '../lib/useReportTimeZone'
 import { useSignedIn } from '../lib/useSignedIn'
@@ -35,12 +33,25 @@ function MenuItem({ path, label, short, icon, narrow }: MenuPage & { narrow: boo
     >
       {({ isActive }) => (
         <>
-          {isActive && <m.span layoutId="menu-current" className={styles.currentPill} transition={{ type: 'spring', stiffness: 380, damping: 32 }} />}
+          {isActive && <m.span layoutId="menu-current" className={styles.currentLine} transition={{ type: 'spring', stiffness: 380, damping: 32 }} />}
           <MenuIcon name={icon} className={styles.icon} />
           <span className={styles.label}>{tab ? short : label}</span>
         </>
       )}
     </NavLink>
+  )
+}
+
+// The tree, the church and its bell tower in one line, as drawn in the album mockup.
+function AlbumMark() {
+  return (
+    <svg viewBox="0 0 96 56" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={styles.mark}>
+      <path d="M14 50V26M14 26c-6-2-10 1-12 5M14 26c-2-5-7-7-11-6M14 26c3-6 8-7 12-5M14 26c5-2 10 0 12 5M14 26c0-5 2-9 6-10" />
+      <path d="M36 50V34l14-10 14 10v16M36 34h28" />
+      <path d="M64 50V20h10v30M66 20l3-7 3 7M69 13V8M67 10h4" />
+      <path d="M47 50v-8a3 3 0 0 1 6 0v8M41 38h3M56 38h3" />
+      <path d="M4 52c20-3 48-3 88 0" />
+    </svg>
   )
 }
 
@@ -66,9 +77,7 @@ export function AppShell() {
   const requests = useQuery({ ...myRequestsQuery(personId ?? ''), enabled: personId !== null, refetchInterval: 60_000 })
   const waiting = requests.data?.filter((r) => r.status === 'pending').length ?? 0
   useReportTimeZone(user?.id ?? null)
-  const home = location.pathname === '/'
   const narrow = useNarrow()
-  const [paused] = useMotionPaused()
   // Not while loading or failed, which show no menu.
   useTabBarRoom(Boolean(user && personSettled))
 
@@ -89,11 +98,11 @@ export function AppShell() {
   }
 
   return (
-    <div data-port-home={home || undefined} data-still={paused || undefined} className={styles.page}>
-      {/* The Open house top bar (owner's pick, 2026-12-18); on a phone its pages become the tab bar along the bottom. */}
+    <div className={styles.page}>
+      {/* On a phone its pages become the tab bar along the bottom. */}
       <header className={styles.top}>
         <Link to="/" aria-label="Pluviose Family Hub, home" className={styles.identity}>
-          {home ? <span aria-hidden="true" className="pm-mark" /> : <Logo size={34} />}
+          <AlbumMark />
           <span className={styles.familyName}>
             Pluviose<span className={styles.hub}> Family Hub</span>
           </span>
