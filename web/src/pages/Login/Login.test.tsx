@@ -1,10 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { authKeys } from '../../api/auth'
+import { SignInLayout } from '../../components/SignInLayout/SignInLayout'
 import { Login } from './Login'
 
 const user = {
@@ -36,7 +37,7 @@ function renderLogin(from?: unknown, state?: object) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const router = createMemoryRouter(
     [
-      { path: '/auth/login', element: <Login /> },
+      { element: <SignInLayout />, children: [{ path: '/auth/login', element: <Login /> }] },
       { path: '/', element: <p>Home page</p> },
       { path: '/tree', element: <p>Tree page</p> },
       { path: '/setup', element: <p>Setup page</p> },
@@ -51,7 +52,12 @@ function renderLogin(from?: unknown, state?: object) {
   return client
 }
 
+function openForm() {
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+}
+
 function signIn() {
+  openForm()
   fireEvent.change(screen.getByLabelText('Email'), { target: { value: user.email } })
   fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'kafe-ak-pen-patat' } })
   fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
@@ -66,7 +72,12 @@ describe('Login', () => {
     stubLogin()
     renderLogin()
 
-    expect(screen.getByRole('heading', { name: 'Byenveni lakay' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Lakay Se Lakay' })).toBeInTheDocument()
+    expect(screen.queryByRole('form')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Request access' })).toHaveAttribute('href', '/auth/request-access')
+    openForm()
+    expect(screen.getByLabelText('Email')).toHaveFocus()
+    expect(screen.queryByRole('link', { name: 'Request access' })).not.toBeInTheDocument()
     expect(screen.getByRole('form', { name: 'Sign in' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Forgot your password?' })).toHaveAttribute('href', '/auth/forgot')
   })
@@ -95,15 +106,76 @@ describe('Login', () => {
   it('ignores a notice it doesn’t know', () => {
     stubLogin()
     renderLogin(undefined, { notice: 'other', email: user.email })
+    openForm()
 
     expect(screen.getByLabelText('Password')).not.toHaveAccessibleDescription()
     expect(screen.getByLabelText('Email')).toHaveValue('')
+  })
+
+  it('returns focus to the welcome button and clears the password on Escape', () => {
+    renderLogin()
+    openForm()
+    const password = screen.getByLabelText('Password')
+    fireEvent.change(password, { target: { value: 'private' } })
+    fireEvent.keyDown(password, { key: 'Escape' })
+    expect(screen.getByRole('button', { name: 'Sign in' })).toHaveFocus()
+    openForm()
+    expect(screen.getByLabelText('Password')).toHaveValue('')
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(screen.queryByRole('form')).toBeNull()
+  })
+
+  it('keeps the same preview and selected slide while opening and closing the form', () => {
+    renderLogin()
+    const preview = screen.getByRole('region', { name: 'A glimpse inside' })
+    const stories = screen.getByRole('button', { name: 'Show Our stories' })
+    fireEvent.click(stories)
+    openForm()
+    expect(screen.getByRole('region', { name: 'A glimpse inside' })).toBe(preview)
+    expect(stories).toHaveAttribute('aria-current', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(screen.getByRole('button', { name: 'Show Our stories' })).toBe(stories)
+    expect(stories).toHaveAttribute('aria-current', 'true')
+  })
+
+  it('rotates the preview every eight seconds until paused or manually navigated', () => {
+    vi.useFakeTimers()
+    try {
+      renderLogin()
+      const advance = () => act(() => { vi.advanceTimersByTime(8000) })
+      const selected = (name: string) => expect(screen.getByRole('button', { name })).toHaveAttribute('aria-current', 'true')
+      advance()
+      selected('Show Our stories')
+      fireEvent.click(screen.getByRole('button', { name: 'Pause' }))
+      advance()
+      selected('Show Our stories')
+      fireEvent.click(screen.getByRole('button', { name: 'Play' }))
+      advance()
+      selected('Show Our gatherings')
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Show Our gatherings' }), { key: 'ArrowRight' })
+      advance()
+      selected('Show Our family')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('previews the archive without opening sign-in or changing the requested destination', async () => {
+    stubLogin({ status: 200, body: user })
+    renderLogin('/tree')
+    expect(screen.getByRole('heading', { name: 'Our roots' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Show Our heritage' }))
+    expect(screen.getByRole('heading', { name: 'Our heritage' })).toBeInTheDocument()
+    expect(screen.queryByRole('form')).toBeNull()
+    signIn()
+    expect(await screen.findByText('Tree page')).toBeInTheDocument()
   })
 
   it('shows and hides the password', () => {
     stubLogin()
     renderLogin()
 
+    openForm()
     fireEvent.click(screen.getByRole('button', { name: 'Show' }))
 
     expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'text')

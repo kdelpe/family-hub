@@ -201,7 +201,7 @@ export function RequestAccess() {
 
   if (send.isSuccess) {
     return (
-      <main className={page.main}>
+      <main className={`${page.main} ${styles.panel}`}>
         <title>Request access — Pluviose Family Hub</title>
         <div role="status" className={page.message}>
           <span className={page.badge} aria-hidden="true">
@@ -239,9 +239,13 @@ export function RequestAccess() {
   const edit = (to: Step) => goTo(to, { editing: true })
 
   return (
-    <main className={page.main}>
+    <main className={`${page.main} ${styles.panel}`}>
       <title>Request access — Pluviose Family Hub</title>
-      <form noValidate aria-labelledby="ra-title" className={page.steps} onSubmit={onSubmit}>
+      <div className={styles.heading}>
+        <span aria-hidden="true">Step {index + 1} of {steps.length}</span>
+        <Link to="/auth/login">Back to sign in</Link>
+      </div>
+      <form noValidate aria-labelledby="ra-title" className={`${page.steps} ${styles.steps}`} onSubmit={onSubmit}>
         <div
           role="progressbar"
           aria-label="Request access"
@@ -249,20 +253,17 @@ export function RequestAccess() {
           aria-valuemax={steps.length}
           aria-valuenow={index + 1}
           aria-valuetext={`Step ${index + 1} of ${steps.length}`}
-          className={page.progress}
+          className={`${page.progress} ${styles.progress}`}
         >
           <span style={{ width: `${((index + 1) / steps.length) * 100}%` }} />
         </div>
-        <p aria-hidden="true" className={page.count}>
-          {index + 1} of {steps.length}
-        </p>
         <div key={step} className={page.step}>
           {step === 'about' && (
             <>
-              <h1 id="ra-title" tabIndex={-1} className="visually-hidden">
-                About you
+              <h1 id="ra-title" tabIndex={-1} className={page.title}>
+                Tell us about yourself
               </h1>
-              <div className={`${page.field} ${styles.two}`}>
+              <div className={`${page.field} ${styles.names}`}>
                 <Field
                   id="ra-first"
                   describedBy={describe('ra-first')}
@@ -292,7 +293,7 @@ export function RequestAccess() {
                   value={answers.nickname}
                   onChange={set('nickname')}
                   autoComplete="nickname"
-                  placeholder="What the family calls you"
+                  placeholder="Mimi"
                 />
               </div>
             </>
@@ -425,7 +426,7 @@ export function RequestAccess() {
 
           {step === 'review' && (
             <>
-              <h1 id="ra-title" tabIndex={-1} className="visually-hidden">
+              <h1 id="ra-title" tabIndex={-1} className={page.title}>
                 Check your request
               </h1>
               <section id="ra-review" tabIndex={-1} aria-labelledby="ra-title" className={styles.summary}>

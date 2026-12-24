@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { type FormEvent, useEffect, useState } from 'react'
+import { type FormEvent, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 
 import { login, startSession } from '../../api/auth'
@@ -7,6 +7,7 @@ import { ApiError } from '../../api/client'
 import { PasswordInput } from '../../components/PasswordInput/PasswordInput'
 import { errorMessage } from '../../lib/errorMessage'
 import { signInNotice, signInNoticeText } from '../../lib/signInNotice'
+import { Welcome } from '../../components/PortMargot/Welcome'
 import styles from './Login.module.css'
 
 export function Login() {
@@ -16,13 +17,18 @@ export function Login() {
   const [password, setPassword] = useState('')
   const navigate = useNavigate()
   const from = returnPath(state)
-  const emailGiven = Boolean(notice?.email)
-  // Their email is already filled in, so the cursor waits where they type next.
-  useEffect(() => {
-    if (emailGiven) {
-      document.getElementById('si-pw')?.focus()
+  const [open, setOpen] = useState(Boolean(notice))
+  const trigger = useRef<HTMLButtonElement>(null)
+  const returning = useRef(false)
+
+  useLayoutEffect(() => {
+    if (open) {
+      document.getElementById(notice?.email ? 'si-pw' : 'si-email')?.focus()
+    } else if (returning.current) {
+      trigger.current?.focus()
     }
-  }, [emailGiven])
+  }, [open, notice?.email])
+
   const queryClient = useQueryClient()
   const signIn = useMutation({
     mutationFn: () => login(email, password),
@@ -51,71 +57,99 @@ export function Login() {
 
   const error = signIn.error ? loginErrorMessage(signIn.error) : null
 
+  const close = () => {
+    if (signIn.isPending) return
+    setPassword('')
+    clearError()
+    returning.current = true
+    setOpen(false)
+  }
+
   return (
     <>
       <title>Sign in — Pluviose Family Hub</title>
       <main className={styles.main}>
-        <h1 lang="ht" className={styles.title}>
-          Byenveni lakay
-        </h1>
-        <p className={styles.welcome}>Welcome home.</p>
-        {notice && (
-          // Read out with the password box, where the cursor lands: a message already there on arrival isn't announced.
-          <p id="si-notice" className={styles.notice}>
-            {signInNoticeText[notice.notice]}
-          </p>
-        )}
-
-        <form aria-label="Sign in" className={styles.form} onSubmit={onSubmit}>
-          <div className={styles.fields}>
-            <label htmlFor="si-email" className="visually-hidden">
-              Email
-            </label>
-            <input
-              id="si-email"
-              type="email"
-              autoComplete="email"
-              placeholder="Email"
-              required
-              readOnly={signIn.isPending}
-              value={email}
-              onChange={(event) => {
-                setEmail(event.target.value)
-                clearError()
-              }}
-              className={styles.field}
-            />
-            <label htmlFor="si-pw" className="visually-hidden">
-              Password
-            </label>
-            <PasswordInput
-              id="si-pw"
-              autoComplete="current-password"
-              placeholder="Password"
-              describedBy={notice ? 'si-notice' : undefined}
-              readOnly={signIn.isPending}
-              value={password}
-              onChange={(value) => {
-                setPassword(value)
-                clearError()
-              }}
-              className={styles.passwordBox}
-            />
+        {!open ? (
+          <div className={styles.scene}>
+            <Welcome />
+            <div className={styles.actions}>
+              <button type="button" className={styles.enter} ref={trigger} onClick={() => setOpen(true)}>
+                Sign in
+              </button>
+              <Link to="/auth/request-access" className={styles.request}>
+                Request access <span aria-hidden="true">↗</span>
+              </Link>
+            </div>
           </div>
+        ) : (
+          <div className={styles.panel} onKeyDown={(event) => {
+            if (event.key === 'Escape') close()
+          }}>
+            <div className={styles.heading}>
+              <h1>Sign in</h1>
+              <button type="button" disabled={signIn.isPending} onClick={close}>
+                <span aria-hidden="true">← </span>Back
+              </button>
+            </div>
+            {notice && (
+              // Read out with the password box, where the cursor lands: a message already there on arrival isn't announced.
+              <p id="si-notice" className={styles.notice}>
+                {signInNoticeText[notice.notice]}
+              </p>
+            )}
 
-          {error && (
-            <p role="alert" className={styles.error}>
-              {error}
-            </p>
-          )}
+            <form aria-label="Sign in" className={styles.form} onSubmit={onSubmit}>
+              <div className={styles.fields}>
+                <label htmlFor="si-email" className="visually-hidden">
+                  Email
+                </label>
+                <input
+                  id="si-email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="Email"
+                  required
+                  readOnly={signIn.isPending}
+                  value={email}
+                  onChange={(event) => {
+                    setEmail(event.target.value)
+                    clearError()
+                  }}
+                  className={styles.field}
+                />
+                <label htmlFor="si-pw" className="visually-hidden">
+                  Password
+                </label>
+                <PasswordInput
+                  id="si-pw"
+                  autoComplete="current-password"
+                  placeholder="Password"
+                  describedBy={notice ? 'si-notice' : undefined}
+                  readOnly={signIn.isPending}
+                  value={password}
+                  onChange={(value) => {
+                    setPassword(value)
+                    clearError()
+                  }}
+                  className={styles.passwordBox}
+                />
+              </div>
 
-          <button type="submit" aria-disabled={signIn.isPending} className={`pill ${styles.go}`}>
-            {signIn.isPending ? 'Signing in…' : 'Sign in'}
-          </button>
-        </form>
-        <Link to="/auth/forgot" className={styles.forgot}>
-          Forgot your password?
-        </Link>
+              {error && (
+                <p role="alert" className={styles.error}>
+                  {error}
+                </p>
+              )}
+
+              <button type="submit" aria-disabled={signIn.isPending} className={`pill ${styles.go}`}>
+                {signIn.isPending ? 'Signing in…' : 'Sign in'}
+              </button>
+            </form>
+            <div className={styles.links}>
+              <Link to="/auth/forgot">Forgot your password?</Link>
+            </div>
+          </div>
+        )}
       </main>
     </>
   )

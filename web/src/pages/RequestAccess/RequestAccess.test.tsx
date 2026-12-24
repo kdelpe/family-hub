@@ -59,7 +59,7 @@ afterEach(() => {
 describe('RequestAccess', () => {
   it('asks one screen at a time and sends everything, thanking them by nickname', async () => {
     const fetch = renderPage()
-    expect(screen.getByText('1 of 6')).toBeInTheDocument()
+    expect(screen.getByText('Step 1 of 6')).toBeInTheDocument()
     expect(screen.getByLabelText('First Name')).toHaveAttribute('placeholder', 'Maya')
     expect(screen.queryByRole('button', { name: 'Back' })).not.toBeInTheDocument()
     type('First Name', ' Nadège ')
@@ -90,7 +90,7 @@ describe('RequestAccess', () => {
     proceed()
 
     expect(screen.getByRole('heading', { name: 'Check your request' })).toBeInTheDocument()
-    expect(screen.getByText('6 of 6')).toBeInTheDocument()
+    expect(screen.getByText('Step 6 of 6')).toBeInTheDocument()
     expect(document.activeElement).toHaveAccessibleName('Check your request')
     expect(screen.getByText('Nadège Monestime Pluviose, “Dede”')).toBeInTheDocument()
     expect(screen.getByText('March 14, 1990')).toBeInTheDocument()
@@ -139,7 +139,7 @@ describe('RequestAccess', () => {
   it.each([
     { name: 'no first name', first: '  ', last: 'Pluviose', alert: 'Add your first name.', focus: 'First Name' },
     { name: 'no last name', first: 'Nadège', last: ' ', alert: 'Add your last name.', focus: 'Last Name' },
-  ])('stays on About you with $name', ({ first, last, alert, focus }) => {
+  ])('stays on Tell us about yourself with $name', ({ first, last, alert, focus }) => {
     renderPage()
     type('First Name', first)
     type('Last Name', last)
@@ -149,7 +149,7 @@ describe('RequestAccess', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(alert)
     expect(screen.getByLabelText(focus)).toHaveFocus()
     expect(screen.getByLabelText(focus)).toHaveAccessibleDescription(alert)
-    expect(screen.getByRole('heading', { name: 'About you' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Tell us about yourself' })).toBeInTheDocument()
   })
 
   it.each([

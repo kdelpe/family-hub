@@ -1,0 +1,168 @@
+.preview {
+  background: url('../../assets/port-margot/paper.svg'), var(--bg);
+  padding: clamp(12px, 2.3dvh, 32px) 3% env(safe-area-inset-bottom);
+  border-top: 1px solid var(--gold);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  touch-action: pan-y pinch-zoom;
+}
+
+.feature {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(12px, 1.4vw, 28px);
+  padding-inline: 1.6vw;
+}
+
+.feature + .feature {
+  border-left: 1px solid var(--gold);
+}
+
+.feature h2 {
+  font: 500 clamp(19px, 1.75vw, 32px)/1.1 var(--font-serif);
+  margin: 0;
+  color: var(--accent);
+}
+
+.feature p {
+  font-size: clamp(15px, 1.14vw, 20px);
+  line-height: 1.3;
+  color: var(--text-2);
+  margin: 6px 0 0;
+  max-width: 25ch;
+}
+
+.print {
+  flex: none;
+  width: min(11vw, 19dvh);
+  aspect-ratio: 1.55;
+  border-radius: 5px;
+  background: url('../../assets/port-margot/chapters.jpg') center 1% / auto 310%;
+}
+
+.stories {
+  background-position-y: 50%;
+}
+
+.gatherings {
+  background-position-y: 99%;
+}
+
+.family,
+.heritage {
+  background-image: url('../../assets/port-margot/heritage.jpg');
+  background-size: auto 206%;
+}
+
+.heritage {
+  background-position-y: 99%;
+}
+
+.controls {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-top: 4px;
+}
+
+.controls button {
+  border: none;
+  background: none;
+  cursor: pointer;
+  color: var(--accent);
+  height: 44px;
+}
+
+.dot {
+  display: grid;
+  place-items: center;
+  width: 32px;
+}
+
+.dot::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 8px;
+  background: var(--gold);
+  box-shadow: inset 0 0 0 1px var(--gold-ink);
+}
+
+.dot[aria-current]::before,
+.dot:hover::before {
+  width: 20px;
+  background: var(--gold-ink);
+  box-shadow: inset 0 0 0 1px var(--gold);
+}
+
+.toggle {
+  font: 600 15px var(--font-sans);
+  width: 64px;
+}
+
+.toggle:hover {
+  text-decoration: underline;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-scene]:not([data-still]) .feature {
+    animation: arrive 480ms ease-out;
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0.72;
+    transform: translateX(6px);
+  }
+}
+
+@media (max-width: 960px), (max-height: 500px) {
+  .row {
+    grid-template-columns: 1fr;
+  }
+
+  .feature + .feature {
+    display: none;
+  }
+
+  .feature {
+    gap: 4vw;
+    min-height: 88px;
+  }
+
+  .print {
+    width: min(30vw, 160px);
+    aspect-ratio: 1.35;
+  }
+
+  .feature p {
+    max-width: 26ch;
+  }
+}
+
+@media (max-height: 500px) {
+  .preview {
+    padding-block: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+  }
+
+  .feature {
+    min-height: 66px;
+    gap: 12px;
+  }
+
+  .print {
+    width: 86px;
+  }
+
+  .feature p {
+    margin-top: 2px;
+  }
+}

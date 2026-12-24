@@ -23,10 +23,16 @@ const pauseControl = () => {
   return (paused: boolean) => set(paused)
 }
 
+it.each(['/auth/login', '/auth/request-access'])('shares the arrival header and carousel on %s', (path) => {
+  const { container } = renderAt(path)
+  expect(screen.getByRole('region', { name: 'A glimpse inside' })).toBeInTheDocument()
+  expect(screen.getByRole('banner')).toHaveTextContent('Pluviose Family Hub')
+  expect(screen.getByRole('button', { name: 'Dark mode' })).toBeInTheDocument()
+  expect(container.querySelector('[data-scene]')).toHaveAttribute('data-scene', 'full')
+})
+
 it.each([
-  { path: '/auth/login', link: 'Request access', to: '/auth/request-access', scene: 'full' },
   { path: '/auth/forgot', link: 'Sign in', to: '/auth/login', scene: 'back' },
-  { path: '/auth/request-access', link: 'Sign in', to: '/auth/login', scene: 'back' },
   { path: '/auth/set-password', link: 'Sign in', to: '/auth/login', scene: 'back' },
 ])('puts the brand bar and the church over $path, linking to $link', ({ path, link, to, scene }) => {
   const { container } = renderAt(path)
@@ -48,7 +54,7 @@ it.each(['/setup', '/emails/stop'])('puts the brand bar and the church over %s, 
 
 it('holds the scene and the page’s fade-ins still while motion is paused', () => {
   const setPaused = pauseControl()
-  const { container } = renderAt('/auth/login')
+  const { container } = renderAt('/auth/forgot')
   expect(container.querySelectorAll('[data-still]')).toHaveLength(0)
 
   act(() => setPaused(true))
@@ -60,7 +66,7 @@ it('holds the scene and the page’s fade-ins still while motion is paused', () 
 })
 
 it('keeps the scene out of the accessibility tree', () => {
-  const { container } = renderAt('/auth/login')
+  const { container } = renderAt('/auth/forgot')
 
   const drawings = container.querySelectorAll('svg')
   expect(drawings.length).toBeGreaterThan(5)
@@ -69,7 +75,7 @@ it('keeps the scene out of the accessibility tree', () => {
 
 it('leans the scene with the mouse, and back to the middle when motion is paused', async () => {
   const setPaused = pauseControl()
-  const { container } = renderAt('/auth/login')
+  const { container } = renderAt('/auth/forgot')
   const page = container.querySelector('[data-scene]')!
   const scene = container.querySelector('svg[viewBox="0 0 1440 400"]')!.parentElement!
   const layers = [...scene.querySelectorAll<HTMLElement>(':scope > *')]

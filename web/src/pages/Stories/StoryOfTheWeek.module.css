@@ -152,36 +152,42 @@
   background: var(--gold-pale);
 }
 
-/* On Home: the Open house card, the still above the words in one column (owner's pick C, 2026-12-18). */
+/* Home's featured entry sits on the same paper as the two family lists. */
 .home {
-  grid-template-columns: minmax(0, 1fr);
-  border-radius: 24px;
+  grid-template-columns: 1fr;
+  border-radius: 4px;
+  background: var(--album-paper);
+  color: var(--text);
+  box-shadow: 0 3px 7px var(--album-shadow);
+  border-top: 2px solid var(--album-rule);
 }
 
 .home .still {
-  width: 100%;
-  min-height: 0;
-  height: clamp(110px, calc(100dvh - 730px), 170px);
-  aspect-ratio: auto;
-}
-
-.home .play i {
-  width: 56px;
-  height: 56px;
-}
-
-.home .play svg {
-  width: 18px;
-  height: 18px;
+  display: none;
 }
 
 .home .heroText {
-  align-self: stretch;
-  padding: 18px 26px 22px;
+  padding: 14px 18px;
 }
 
 .home .heroText h2 {
-  font-size: 26px;
+  font-size: 24px;
+  color: var(--album-ink);
+}
+
+.home .heroText p,
+.home .kick {
+  color: var(--muted);
+}
+
+.home .watch {
+  border-radius: 6px;
+  color: var(--pm-ivory);
+  background: var(--album-button);
+}
+
+.home .watch:hover {
+  background: var(--pm-forest);
 }
 
 .actions {

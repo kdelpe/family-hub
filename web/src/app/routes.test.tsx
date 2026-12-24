@@ -53,8 +53,8 @@ afterEach(() => {
 })
 
 it.each([
-  { path: '/auth/login', heading: 'Byenveni lakay' },
-  { path: '/auth/request-access', heading: 'About you' },
+  { path: '/auth/login', heading: 'Lakay Se Lakay' },
+  { path: '/auth/request-access', heading: 'Tell us about yourself' },
   { path: '/auth/forgot', heading: 'Forgot your password?' },
   { path: '/auth/set-password', heading: 'This link doesn’t work anymore' },
   { path: '/no-such-page', heading: 'Pluviose Family Hub' },
@@ -75,7 +75,7 @@ it('/setup sends someone signed out to sign in', async () => {
   stubApi()
   renderAt('/setup')
 
-  expect(await screen.findByRole('heading', { name: 'Byenveni lakay' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Lakay Se Lakay' })).toBeInTheDocument()
 })
 
 it.each(menuPages)('$path ($label) opens inside the menu', async ({ path, label }) => {
@@ -99,14 +99,25 @@ it('Home stays up, greeting without a name, when the person can’t be read', as
 
   expect(await screen.findByRole('button', { name: 'Your account' })).toHaveTextContent('M')
   await new Promise((resolve) => setTimeout(resolve, 50))
-  expect(screen.getByRole('heading', { level: 1, name: /^Good (morning|afternoon|evening)$/ })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { level: 2, name: /^Good (morning|afternoon|evening)$/ })).toBeInTheDocument()
   expect(vi.mocked(fetch).mock.calls.filter(([url]) => url === '/api/persons/p1')).toHaveLength(1)
+})
+
+it('opens Request access from the welcome screen without replacing the carousel', async () => {
+  renderAt('/auth/login')
+  const preview = await screen.findByRole('region', { name: 'A glimpse inside' })
+  fireEvent.click(screen.getByRole('link', { name: 'Request access' }))
+  expect(await screen.findByRole('heading', { name: 'Tell us about yourself' })).toBeInTheDocument()
+  expect(screen.getByRole('region', { name: 'A glimpse inside' })).toBe(preview)
+  fireEvent.click(screen.getByRole('link', { name: 'Back to sign in' }))
+  expect(await screen.findByRole('heading', { name: 'Lakay Se Lakay' })).toBeInTheDocument()
 })
 
 it('signing in from a page you were sent away from brings you back to it', async () => {
   stubApi()
   renderAt('/members')
 
+  fireEvent.click(await screen.findByRole('button', { name: 'Sign in' }))
   fireEvent.change(await screen.findByLabelText('Email'), { target: { value: maya.email } })
   fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'sample-family-dev' } })
   fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))

@@ -31,9 +31,9 @@ const tree = {
   ],
 }
 
-function renderHome(personId: string | null, home: Omit<Home, 'counts'> & Partial<Home> = nothing, stories: Story[] = []) {
+function renderHome(personId: string | null, home: Omit<Home, 'counts'> & Partial<Home> = nothing, stories: Story[] = [], role = 'admin') {
   const client = new QueryClient()
-  client.setQueryData(authKeys.me, { id: 'u1', email: 'maya.pluviose@example.com', role: 'admin', person_id: personId })
+  client.setQueryData(authKeys.me, { id: 'u1', email: 'maya.pluviose@example.com', role, person_id: personId })
   client.setQueryData(personKeys.one('p1'), { id: 'p1', first_name: 'Maya', last_name: 'Pluviose' })
   client.setQueryData(homeKeys.all, { counts, ...home })
   client.setQueryData(treeKeys.all, tree)
@@ -66,6 +66,17 @@ const story = (featured: boolean): Story => ({
 })
 
 describe('HomeHearth', () => {
+  it('offers story creation to admins', () => {
+    renderHome('p1')
+    expect(screen.getByRole('link', { name: 'Add a story' })).toHaveAttribute('href', '/stories/new')
+  })
+
+  it('links members to the archive without offering story creation', () => {
+    renderHome('p1', nothing, [], 'member')
+    expect(screen.getByRole('link', { name: 'All stories' })).toHaveAttribute('href', '/stories')
+    expect(screen.queryByRole('link', { name: 'Add a story' })).toBeNull()
+  })
+
   it('shows the Story of the week compact, with a way to it', () => {
     renderHome('p1', nothing, [story(true)])
 
@@ -95,13 +106,13 @@ describe('HomeHearth', () => {
   it('greets the viewer by name for the time of day', () => {
     renderHome('p1')
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Good evening, Maya' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Good evening, Maya' })).toBeInTheDocument()
   })
 
   it('greets a login linked to nobody without a name', () => {
     renderHome(null)
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Good evening' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Good evening' })).toBeInTheDocument()
   })
 
   it('lists the birthdays coming up, soonest first, and says when there are none', () => {
@@ -160,7 +171,8 @@ describe('HomeHearth', () => {
     const hero = within(screen.getByRole('region', { name: 'Welcome' }))
     expect(hero.getByText(line)).toBeInTheDocument()
     if (id === 'p1') {
-      expect(hero.queryByRole('link')).toBeNull()
+      expect(hero.queryByRole('link', { name: /See profile/ })).toBeNull()
+      expect(hero.getByRole('link', { name: 'View family tree' })).toHaveAttribute('href', '/tree')
     } else {
       expect(hero.getByRole('link', { name: 'See profile, Mackenson' })).toHaveAttribute('href', '/people/mack')
     }
