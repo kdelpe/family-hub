@@ -26,6 +26,15 @@
   gap: 18px;
 }
 
+/* Shared by the other dialogs that borrow this file's look (details, contacts). */
+.title {
+  margin: 0;
+  align-self: flex-start;
+  font-family: var(--font-serif);
+  font-weight: 500;
+  font-size: 24px;
+}
+
 /* No title, so the close button heads the window (owner's pick A, 2026-12-23). */
 .close {
   position: sticky;
@@ -121,6 +130,15 @@
   width: var(--view);
   height: var(--view);
   transform: translateX(-50%);
+}
+
+/* White under the photo inside the circle, as the saved picture fills what the photo doesn't cover. */
+.frame::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: #fff;
 }
 
 .photo {
