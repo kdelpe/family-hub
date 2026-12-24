@@ -92,26 +92,12 @@
   --lamp-glow: rgba(255, 238, 205, 0.75);
   --wall-shade: rgba(110, 80, 50, 0.16);
   --cover-text-shadow: rgba(0, 0, 0, 0.25);
-  /* The menu as the Members book's cover (owner's pick, 2026-11-25): its text, gold frame and lit current page. */
-  --cover-deep: #244a40;
-  --on-cover: #efe9dc;
-  --on-cover-soft: #c9d8cf;
-  --on-cover-current: #fffdf8;
-  --cover-frame: rgba(217, 195, 140, 0.45);
-  --cover-hover: rgba(255, 253, 248, 0.08);
-  --cover-current: rgba(255, 253, 248, 0.14);
-  --cover-shade: rgba(30, 63, 54, 0.2);
   /* The full-screen photo viewer: a dark room, whatever the theme. */
   --viewer-bg: #141210;
   --viewer-text: #ede6da;
   --viewer-muted: #a89e8f;
   --viewer-link: #8cc5b1;
   --viewer-button: rgba(237, 230, 218, 0.1);
-  /* The sky band across the top of each signed-in page: sage to peach. */
-  --sky-1: #d4e5da;
-  --sky-2: #e7ecd6;
-  --sky-3: #f6e2cc;
-  --sky-4: #f3d6c6;
   /* The sunset behind the pages before sign-in. */
   --sunset-high: #e6c2a8;
   --sunset-low: #f4e6d2;
@@ -186,7 +172,7 @@
   --font-sans: 'Source Sans 3', system-ui, sans-serif;
 }
 
-/* Night on the pages before sign-in (SignInLayout's data-sunset) in Dark mode, set in My profile; the church's windows are the only lights on. Home and Login have separate Port-Margot colors below. */
+/* Night on the pages before sign-in (SignInLayout's data-sunset) in Dark mode, set in My profile; the church's windows are the only lights on. Login has its own colors below. */
 :root[data-theme='dark']:has([data-sunset]) {
   color-scheme: dark;
   --bg: #111a30;
@@ -267,58 +253,30 @@
 :root {
   --pm-ivory: #fff9eb;
   --pm-forest: #17472f;
+  /* The album look of the signed-in pages (owner's pick, mockup 1, 2026-12-23): paper, a desk, maroon ink. */
+  --album-paper: #fbf0df;
+  --album-desk: #f1dfc4;
+  --album-print: #fff6e4;
+  --album-maroon: #640f20;
+  --album-button: #680f20;
+  --album-button-hover: #3f0814;
+  --album-ink: #2b1a17;
+  --album-muted: #4a3a33;
+  --album-label: #8a4b2e;
+  --album-rule: #a87b69;
+  --album-line: #d3b99a;
+  --album-tape: rgb(208 168 100 / 65%);
+  --album-tape-red: rgb(140 40 50 / 85%);
+  --album-tape-red-dark: rgb(120 30 42 / 85%);
+  --album-hibiscus: #b0626a;
+  --album-ring: rgb(100 15 32 / 18%);
+  --album-shadow: rgb(71 39 12 / 24%);
 }
 
-:root:has([data-port-home], [data-scene='full']) {
+
+:root:has([data-scene='full']) {
   --bg: var(--pm-ivory);
   --accent: var(--pm-forest);
-}
-
-:root[data-theme='dark']:has([data-port-home]) {
-  color-scheme: dark;
-  --bg: #0e211b;
-  --surface: #193329;
-  --surface-soft: #213e34;
-  --text: var(--pm-ivory);
-  --text-2: #e4e6db;
-  --muted: #c1cfc7;
-  --border: #486557;
-  --input-border: #81998b;
-  --divider: #385547;
-  --accent: #b3e5be;
-  --accent-hover: #daf6d6;
-  --on-accent: #10291d;
-  --accent-tint: #2c5142;
-  --avatar-soft: #3a564a;
-  --chip: #334f43;
-  --danger: #ffb5a9;
-  --notice: #ffb5a9;
-  --nav-active: #2c5142;
-  --warning-tint: #53342c;
-  --brand-panel: #304c3f;
-}
-
-:root:has([data-port-home]) {
-  --album-ink: #640f20;
-  --album-rule: #a87b69;
-  --album-paper: #fbf0df;
-  --album-desk: #f3e3ca;
-  --album-button: #680f20;
-  --album-shadow: #47270c42;
-  --album-print: #fff6e4;
-  --album-pencil: #573c32;
-  --album-tape: #d0a864a6;
-}
-
-:root[data-theme='dark']:has([data-port-home]) {
-  --album-ink: #f5cfac;
-  --album-rule: #ad8766;
-  --album-paper: #253830;
-  --album-desk: #13261f;
-  --album-button: #871e36;
-  --album-shadow: #0008;
-  --album-print: #eadac1;
-  --album-tape: #c59e62d9;
 }
 
 :root[data-theme='dark']:has([data-scene='full']) {

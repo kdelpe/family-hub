@@ -12,21 +12,8 @@
   gap: 14px 18px;
 }
 
-.headText {
-  flex: 1 1 280px;
-}
-
-.title {
-  margin: 0;
-  font-family: var(--font-serif);
-  font-size: 40px;
-  font-weight: 500;
-  line-height: 1.1;
-}
-
-.sub {
-  margin: 4px 0 0;
-  color: var(--text-2);
+.head:empty {
+  display: none;
 }
 
 .muted {
@@ -276,23 +263,6 @@
   text-decoration: underline;
 }
 
-.addStory {
-  height: 44px;
-  padding: 0 20px;
-  display: inline-flex;
-  align-items: center;
-  border: 1px solid var(--accent);
-  border-radius: 22px;
-  background: var(--accent);
-  font-weight: 600;
-  color: #fff;
-  text-decoration: none;
-}
-
-.addStory:hover {
-  color: #fff;
-}
-
 /* Above the link that covers the print. */
 .continue {
   position: relative;
@@ -350,10 +320,6 @@
 @media (max-width: 600px) {
   .page {
     padding: 24px 16px 40px;
-  }
-
-  .title {
-    font-size: 32px;
   }
 
   .album {

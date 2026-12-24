@@ -24,5 +24,3 @@ function mediaHook(query: string) {
 export const useNarrow: () => boolean = mediaHook('(max-width: 600px)')
 // A phone, or any window too short for a big photo box (a phone on its side).
 export const useSmallScreen: () => boolean = mediaHook('(max-width: 600px), (max-height: 700px)')
-
-export const useCompactHome = mediaHook('(max-width: 1050px), (max-height: 759px)')

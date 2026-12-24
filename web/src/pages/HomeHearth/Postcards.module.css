@@ -1,0 +1,114 @@
+.prints {
+  position: relative;
+  height: clamp(200px, 42dvh, 420px);
+}
+
+/* Each slot's place; the move between them is a CSS transition, the toss and the arrival are motion's. */
+.card {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 16px 16px 50px;
+  background: var(--album-print);
+  box-shadow: 0 14px 30px var(--album-shadow);
+  transition:
+    left 0.9s cubic-bezier(0.2, 0.7, 0.2, 1),
+    top 0.9s cubic-bezier(0.2, 0.7, 0.2, 1),
+    width 0.9s cubic-bezier(0.2, 0.7, 0.2, 1),
+    height 0.9s cubic-bezier(0.2, 0.7, 0.2, 1),
+    rotate 0.9s cubic-bezier(0.2, 0.7, 0.2, 1),
+    filter 0.9s ease;
+}
+
+.back {
+  z-index: 1;
+  left: 0;
+  top: 0;
+  width: 63%;
+  height: 81%;
+  rotate: -4deg;
+}
+
+.front {
+  z-index: 2;
+  left: 35%;
+  top: 17%;
+  width: 65%;
+  height: 83%;
+  rotate: 3deg;
+}
+
+.picture {
+  display: block;
+  height: 100%;
+  background-repeat: no-repeat;
+  background-size: cover;
+}
+
+.caption {
+  position: absolute;
+  inset: auto 0 8px;
+  text-align: center;
+  font: clamp(20px, 2vw, 30px) / 1.2 'Snell Roundhand', 'Segoe Script', 'Bradley Hand', cursive;
+  color: var(--album-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card::after {
+  content: '';
+  position: absolute;
+  top: -18px;
+  left: calc(50% - 75px);
+  width: 150px;
+  height: 40px;
+  background: url('../../assets/port-margot/paper.svg'), var(--album-tape);
+  rotate: -3deg;
+}
+
+.redTape::after {
+  background: repeating-linear-gradient(135deg, var(--album-tape-red) 0 8px, var(--album-tape-red-dark) 8px 12px);
+  rotate: 5deg;
+}
+
+@media (max-width: 1000px) {
+  .prints {
+    height: 300px;
+  }
+}
+
+/* The phone mockup: the front card alone. */
+@media (max-width: 600px) {
+  .prints {
+    height: 150px;
+    margin: 0 36px;
+  }
+
+  /* The next card waits, unseen, under the front one, and fades in as that one is tossed. A filter, as motion owns
+     the card's opacity. */
+  .back {
+    filter: opacity(0);
+  }
+
+  .back,
+  .front {
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    padding: 12px 12px 36px;
+    rotate: 2.5deg;
+  }
+
+  .caption {
+    bottom: 5px;
+    font-size: 22px;
+  }
+
+  .card::after {
+    left: calc(50% - 40px);
+    top: -14px;
+    width: 80px;
+    height: 28px;
+  }
+}
