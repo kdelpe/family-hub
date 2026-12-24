@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { authKeys } from '../../api/auth'
 import { familyKeys } from '../../api/family'
+import { personKeys } from '../../api/persons'
+import { storyKeys } from '../../api/stories'
 import { treeKeys } from '../../api/tree'
 import { Main } from './Main'
 import styles from './Main.module.css'
@@ -132,6 +134,39 @@ const treeMoved = () => document.querySelector<HTMLElement>('[data-stage]')!.sty
 const zoomLevel = () => within(screen.getByRole('group', { name: 'Zoom' })).getByText(/^\d+%$/)
 
 describe('Main', () => {
+  it('follows an immediate relative in the same panel and returns focus on Escape', () => {
+    renderTree('fritz')
+    expect(screen.queryByRole('complementary')).toBeNull()
+    fireEvent.click(cardOf('Jean-Robert'))
+    const panel = () => within(screen.getByRole('complementary', { name: 'Member details' }))
+    expect(panel().getByRole('link', { name: 'View full profile' })).toHaveAttribute('href', '/people/jr')
+    expect(panel().getByText('Your father')).toBeVisible()
+    expect(panel().queryByRole('button', { name: 'Edit info' })).toBeNull()
+    fireEvent.click(panel().getByRole('button', { name: /Show Maya Pluviose/ }))
+    expect(cardOf('Maya')).toHaveAttribute('aria-current', 'true')
+    expect(panel().getByText('Your sister')).toBeVisible()
+    fireEvent.keyDown(cardOf('Maya'), { key: 'Escape' })
+    expect(screen.queryByRole('complementary')).toBeNull()
+    expect(cardOf('Maya')).toHaveFocus()
+  })
+
+  it('uses masked dates, falls back to initials and lists only stories tagging the person', () => {
+    const client = renderTree('fritz')
+    client.setQueryData(personKeys.one('jr'), { ...person('jr', 'Jean-Robert', 'male'), birth_date: '--06-11', birth_date_precision: 'day' })
+    client.setQueryData(storyKeys.published, [
+      { id: '1', title: 'At the market', people: [{ id: 'jr' }] },
+      { id: '2', title: 'The garden', people: [] },
+    ])
+    fireEvent.click(cardOf('Jean-Robert'))
+    const panel = within(screen.getByRole('complementary'))
+    expect(panel.getAllByText('JP')[0]).toBeInTheDocument()
+    expect(panel.getByText('Born June 11')).toBeVisible()
+    expect(panel.getByRole('link', { name: /At the market/ })).toHaveAttribute('href', '/stories/1')
+    expect(panel.queryByText('The garden')).toBeNull()
+    fireEvent.click(panel.getByRole('button', { name: 'Close member details' }))
+    expect(screen.queryByRole('complementary')).toBeNull()
+  })
+
   it('centers on the viewer with their family around them', () => {
     renderTree('fritz')
 
@@ -216,10 +251,10 @@ describe('Main', () => {
     expect(screen.queryByText('Taught in Jacmel for forty years.')).not.toBeInTheDocument()
   })
 
-  it('has no title, Back or Pause motion button around the tree', () => {
+  it('shows a title without extra navigation or motion controls', () => {
     renderTree('fritz')
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Family tree' })).toHaveClass('visually-hidden')
+    expect(screen.getByRole('heading', { level: 1, name: 'Our family tree' })).toBeVisible()
     expect(screen.queryByRole('button', { name: /motion|^Back$/ })).not.toBeInTheDocument()
   })
 
@@ -775,7 +810,7 @@ describe('Main', () => {
   // media query as the CSS's, not the page's height: a long menu beside the tree doesn't count.
   const scrollingPage = (scrolls: boolean) =>
     vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: scrolls && query.includes('max-height: 607.98px'),
+      matches: scrolls && query.includes('max-height: 340px'),
       media: query,
       addEventListener: () => {},
       removeEventListener: () => {},
