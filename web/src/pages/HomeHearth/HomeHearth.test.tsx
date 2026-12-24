@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { authKeys } from '../../api/auth'
 import { type Home, homeKeys } from '../../api/home'
@@ -65,7 +65,25 @@ const story = (featured: boolean): Story => ({
   revision: '1-ab',
 })
 
+// jsdom 31.3+ has matchMedia, and its 1024px window would count as a small screen.
+function screenIsSmall(matches: boolean) {
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches, media: query, addEventListener: () => {}, removeEventListener: () => {} }))
+}
+
 describe('HomeHearth', () => {
+  beforeEach(() => screenIsSmall(false))
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('folds the cards into buttons that open them in a dialog on a small screen', () => {
+    screenIsSmall(true)
+    renderHome('p1', { birthdays: [], newcomers: [] })
+
+    expect(screen.queryByRole('region', { name: 'Coming up' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Coming up' }))
+    const dialog = within(screen.getByRole('dialog', { name: 'Coming up' }))
+    expect(dialog.getByText('No birthdays in the next two weeks.')).toBeInTheDocument()
+  })
+
   it('offers story creation to admins', () => {
     renderHome('p1')
     expect(screen.getByRole('link', { name: 'Add a story' })).toHaveAttribute('href', '/stories/new')
