@@ -13,6 +13,7 @@ import { Toaster } from './components/Toaster/Toaster'
 import './styles/fonts.css'
 import './styles/tokens.css'
 import './styles/base.css'
+import './assets/port-margot/art.css'
 
 applyTheme()
 const queryClient = createQueryClient()

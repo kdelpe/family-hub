@@ -101,8 +101,98 @@
   }
 }
 
-/* Pause motion holds the pages' fade-ins too, not only the scene. */
-.page[data-still] .content * {
+/* Pause motion holds the pages' fade-ins too, not only the scene; on the arrival layout as well. */
+.page[data-still] .content *,
+.arrival[data-still] .stage * {
   animation: none;
   transition: none;
+}
+
+.arrival {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 100dvh;
+}
+
+.arrivalBar {
+  position: absolute;
+  inset: 0 5% auto;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 80px;
+  color: var(--pm-ivory);
+  font: 500 clamp(16px, 2vw, 26px)/1.1 var(--font-serif);
+}
+
+.arrivalBar > span {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.theme {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: inherit;
+  font: 500 16px/1.2 var(--font-serif);
+  min-height: 44px;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.theme svg {
+  width: 18px;
+  height: 18px;
+}
+
+.theme[aria-pressed='true'] svg {
+  fill: var(--gold);
+}
+
+.theme:hover {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+
+@media (max-width: 700px) {
+  .arrivalBar {
+    min-height: 64px;
+  }
+  .arrivalBar > span {
+    gap: 6px;
+  }
+}
+
+@media (max-height: 650px) {
+  .arrivalBar {
+    min-height: 58px;
+  }
+}
+
+.stage {
+  display: flex;
+  align-items: safe center;
+  overflow: auto;
+  padding: 98px 6% 7dvh;
+}
+
+@media (orientation: portrait), (max-width: 700px) and (min-height: 501px), (max-width: 600px) {
+  .stage {
+    align-items: flex-start;
+    padding: max(78px, 11dvh) 6% 12px;
+  }
+}
+
+@media (max-height: 500px) {
+  .stage {
+    padding: 62px 5% 4px;
+  }
 }

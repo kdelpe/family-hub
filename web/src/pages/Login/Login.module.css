@@ -1,42 +1,133 @@
 .main {
   width: 100%;
+}
+
+.scene {
+  text-shadow: 0 2px 14px var(--scrim);
+}
+
+.actions {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  text-align: center;
-  animation: fade 0.45s ease both;
+  flex-wrap: wrap;
+  gap: 4px clamp(16px, 2vw, 36px);
+  margin-top: clamp(20px, 4dvh, 42px);
 }
 
-.title {
+.request,
+.request:hover {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  color: var(--pm-ivory);
+  font: 500 clamp(16px, 1.4vw, 21px)/1.2 var(--font-serif);
+  text-underline-offset: 6px;
+  text-decoration-thickness: 1px;
+}
+
+.request span {
+  font-family: var(--font-sans);
+}
+
+.request:hover {
+  text-decoration-thickness: 2px;
+}
+
+@media (max-width: 420px) {
+  .actions .enter {
+    padding-inline: 22px;
+  }
+}
+
+.enter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 50px;
+  padding: 10px 36px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--pm-ivory);
+  color: var(--pm-button-ink, var(--pm-forest));
+  font: 500 clamp(18px, 1.6vw, 24px)/1.2 var(--font-serif);
+  cursor: pointer;
+}
+
+.enter:hover {
+  background: var(--gold-pale);
+}
+
+.enter:focus-visible {
+  outline: 3px solid var(--pm-ivory);
+  outline-offset: 5px;
+}
+
+.panel {
+  width: min(420px, 100%);
+  border-radius: 16px;
+  background: var(--bg);
+  padding: 20px 28px 14px;
+  box-shadow: 0 12px 40px var(--scrim);
+  color: var(--text);
+}
+
+.heading,
+.links {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 10px;
+}
+
+.heading {
+  margin-bottom: 16px;
+}
+
+.heading h1 {
   margin: 0;
-  font-family: var(--font-serif);
-  font-size: clamp(40px, min(6vw, 7.5vh), 84px);
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: -0.03em;
-  text-wrap: balance;
+  font: 500 34px/1.15 var(--font-serif);
 }
 
-.welcome {
-  margin: min(10px, 1vh) 0 0;
-  font-size: 18px;
-  color: var(--text-2);
+.heading button,
+.links a {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 44px;
+  color: var(--accent);
+  font: 600 16px/1.2 var(--font-sans);
+  text-underline-offset: 4px;
+}
+
+.heading button {
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+
+.heading button:hover {
+  text-decoration: underline;
+}
+
+.links {
+  justify-content: center;
+  margin-top: 6px;
 }
 
 .notice {
-  max-width: 520px;
-  margin: 14px 0 0;
+  margin: 0 0 12px;
   padding: 8px 18px;
   border-radius: 18px;
-  background: var(--pill-cream);
+  background: var(--accent-tint);
   color: var(--accent-hover);
   font-size: 15px;
 }
 
 .form {
   width: 100%;
-  max-width: 520px;
-  margin-top: min(26px, 2.8vh);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -46,19 +137,19 @@
 .fields {
   width: 100%;
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: 10px;
 }
 
 /* .fields raises these above PasswordInput's own box styles, whatever order the stylesheets load in. */
 .fields .field,
 .fields .passwordBox {
-  flex: 1 1 200px;
+  width: 100%;
   min-width: 0;
   height: 52px;
   border: 1px solid var(--input-border);
-  border-radius: 999px;
-  background: var(--field-cream);
+  border-radius: 10px;
+  background: var(--surface);
   color: var(--text);
   font: inherit;
   font-size: 17px;
@@ -88,7 +179,7 @@
   min-width: 64px;
   padding-right: 6px;
   border-left: 0;
-  border-radius: 999px;
+  border-radius: 10px;
 }
 
 .error {
@@ -97,25 +188,90 @@
 }
 
 .go {
+  width: 100%;
   composes: go from '../../styles/sunsetPage.module.css';
 }
 
-.forgot {
-  min-height: 44px;
-  display: inline-flex;
-  align-items: center;
-  color: var(--text);
-  font-size: 15px;
-  text-underline-offset: 3px;
+
+@media (orientation: portrait), (max-width: 700px) and (min-height: 501px), (max-width: 600px) {
+  .panel {
+    margin-inline: auto;
+    padding: 12px 16px 6px;
+  }
 }
 
-@keyframes fade {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
+@media (max-height: 500px) {
+  .panel {
+    padding: 6px 18px;
+    width: min(380px, 100%);
   }
-  to {
-    opacity: 1;
-    transform: none;
+
+  .heading,
+  .links {
+    margin: 0;
+  }
+
+  .heading h1 {
+    font-size: 26px;
+  }
+
+  .fields .field,
+  .fields .passwordBox,
+  .form .go {
+    height: 44px;
+  }
+}
+
+@media (max-height: 500px) and (min-width: 541px) {
+  .panel {
+    width: min(460px, 100%);
+  }
+
+  .fields {
+    flex-direction: row;
+  }
+
+  .fields .field,
+  .fields .passwordBox {
+    flex: 1 1 0;
+  }
+}
+
+@media (max-height: 500px) {
+  .actions {
+    margin-top: 12px;
+  }
+
+  .enter {
+    min-height: 44px;
+    padding-block: 6px;
+  }
+}
+
+@media (max-width: 360px) {
+  .heading {
+    margin-bottom: 8px;
+  }
+
+  .fields .field,
+  .fields .passwordBox,
+  .form .go {
+    height: 46px;
+  }
+
+}
+
+@media (max-height: 350px) and (min-width: 541px) {
+  .panel {
+    padding-block: 2px;
+  }
+
+  .heading button,
+  .links a {
+    min-height: 36px;
+  }
+
+  .form {
+    gap: 6px;
   }
 }

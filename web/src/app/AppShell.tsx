@@ -66,6 +66,7 @@ export function AppShell() {
   const requests = useQuery({ ...myRequestsQuery(personId ?? ''), enabled: personId !== null, refetchInterval: 60_000 })
   const waiting = requests.data?.filter((r) => r.status === 'pending').length ?? 0
   useReportTimeZone(user?.id ?? null)
+  const home = location.pathname === '/'
   const narrow = useNarrow()
   const [paused] = useMotionPaused()
   // Not while loading or failed, which show no menu.
@@ -88,11 +89,11 @@ export function AppShell() {
   }
 
   return (
-    <div data-still={paused || undefined} className={styles.page}>
+    <div data-port-home={home || undefined} data-still={paused || undefined} className={styles.page}>
       {/* The Open house top bar (owner's pick, 2026-12-18); on a phone its pages become the tab bar along the bottom. */}
       <header className={styles.top}>
         <Link to="/" aria-label="Pluviose Family Hub, home" className={styles.identity}>
-          <Logo size={34} />
+          {home ? <span aria-hidden="true" className="pm-mark" /> : <Logo size={34} />}
           <span className={styles.familyName}>
             Pluviose<span className={styles.hub}> Family Hub</span>
           </span>

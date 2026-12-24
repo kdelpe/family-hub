@@ -1,0 +1,45 @@
+.pm-welcome {
+  --pm-photo: url("./desktop.webp");
+  --pm-shadow: 6 30 23;
+  --pm-shade: linear-gradient(90deg, rgb(var(--pm-shadow) / 90%), rgb(var(--pm-shadow) / 50%) 43%, transparent 68%);
+  background: linear-gradient(rgb(var(--pm-shadow) / 86%), transparent max(160px, 25%)), var(--pm-shade), var(--pm-photo) 95% center / cover no-repeat #10251f;
+  color: var(--pm-ivory);
+}
+.pm-landscape {
+  --pm-art: url("./landscape.webp");
+  background: var(--pm-art) center bottom / contain no-repeat;
+  aspect-ratio: 3;
+  width: 100%;
+  pointer-events: none;
+  mask-image: linear-gradient(transparent, black 38%);
+}
+.pm-mark {
+  display: inline-block;
+  width: 2.5rem;
+  height: 2.5rem;
+  flex: none;
+  aspect-ratio: 1;
+  background-color: currentColor;
+  mask: url("./tree.webp") center / contain no-repeat;
+}
+
+:root[data-theme='dark'] .pm-welcome {
+  --pm-shadow: 12 14 24;
+  --pm-photo: url('./desktop-dark.webp');
+}
+
+@media (orientation: portrait), (max-width: 700px) and (min-height: 501px), (max-width: 600px) {
+  .pm-welcome {
+    --pm-photo: url('./mobile.webp');
+    --pm-shade: linear-gradient(rgb(var(--pm-shadow) / 85%), rgb(var(--pm-shadow) / 68%) 39%, transparent 67%);
+    background-position: center, center, center 42%;
+  }
+
+  :root[data-theme='dark'] .pm-welcome {
+    --pm-photo: url('./mobile-dark.webp');
+  }
+}
+
+:root[data-theme='dark'] .pm-landscape {
+  --pm-art: url('./landscape-dark.webp');
+}

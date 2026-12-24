@@ -293,3 +293,71 @@
     padding-bottom: var(--tab-bar);
   }
 }
+
+.page[data-port-home] .top {
+  position: absolute;
+  inset: 0 4% auto;
+  padding: 0;
+  z-index: 5;
+  border-bottom: 1px solid var(--album-rule);
+}
+
+.page[data-port-home] .identity {
+  color: var(--album-ink);
+}
+
+@media (min-width: 601px) {
+  .page[data-port-home] .menu {
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .page[data-port-home] .currentPill {
+    inset: auto 16px 0;
+    height: 2px;
+    background: var(--album-ink);
+  }
+
+  .page[data-port-home] .item {
+    color: var(--album-ink);
+  }
+
+  /* The menu's gold outline is too faint on the ivory page; the album's ink shows in both themes. */
+  .page[data-port-home] .item:focus-visible {
+    outline-color: var(--album-ink);
+  }
+}
+
+@media (max-width: 600px) {
+  .page[data-port-home] .menu {
+    background: var(--pm-forest);
+  }
+}
+
+@media (min-width: 601px) {
+  .page[data-port-home] .top {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .page[data-port-home] .item {
+    font-family: var(--font-serif);
+  }
+}
+
+@media (min-width: 601px) and (max-width: 800px) {
+  .page[data-port-home] .item {
+    padding: 0 7px;
+    font-size: 14px;
+  }
+}
+
+@media (max-height: 500px) {
+  .page[data-port-home] .top {
+    height: 58px;
+  }
+}
+
+.page[data-port-home]::before,
+.page[data-port-home]::after {
+  content: none;
+}

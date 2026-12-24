@@ -1,13 +1,3 @@
-/* Filled down each column, so phones and Tab go First, Last, Maiden, Nickname. */
-.two {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  grid-template-rows: auto auto;
-  grid-auto-flow: column;
-  align-items: end;
-  gap: 14px 12px;
-}
-
 .cell {
   min-width: 0;
 }
@@ -31,15 +21,15 @@
   color: var(--text-2);
 }
 
-/* The relationship takes its longest choice's width, so none is cut off; the name takes the rest. */
 .related {
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 10px;
 }
 
 .relationship {
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -53,12 +43,13 @@
 }
 
 .related .relationship select {
-  width: auto;
+  width: 100%;
+  min-width: 0;
 }
 
 .titleOptional {
   font-family: var(--font-sans);
-  font-size: 0.5em;
+  font-size: 16px;
   font-weight: 400;
   letter-spacing: 0;
   color: var(--text-2);
@@ -145,25 +136,249 @@
   overflow: hidden;
 }
 
-/* Side by side, the boxes cut off "What the family calls you" and wrap "Maiden name (optional)". */
-@media (max-width: 420px) {
-  .two {
-    grid-template-columns: 1fr;
-    grid-template-rows: none;
-    grid-auto-flow: row;
+.panel {
+  --muted: var(--request-muted);
+  --input-border: var(--request-line);
+  --field-cream: var(--request-field);
+  --pill-cream: transparent;
+  --space: clamp(14px, 2.3dvh, 24px);
+  max-width: 560px;
+  min-width: 0;
+  padding: 16px 34px 30px;
+  border-radius: 20px;
+  background: var(--request-glass);
+  backdrop-filter: blur(18px) saturate(70%);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 18%, transparent),
+    0 8px 30px color-mix(in srgb, var(--scrim) 50%, transparent);
+}
+
+:root[data-theme='dark'] .panel {
+  --accent: var(--pm-ivory);
+  --accent-hover: var(--gold-pale);
+}
+
+.heading {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.heading a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  text-underline-offset: 4px;
+}
+
+.panel .progress {
+  height: 3px;
+  margin: 4px 0 var(--space);
+}
+
+.panel .progress span {
+  background: var(--request-progress);
+}
+
+.panel select option {
+  background: var(--surface);
+}
+
+.panel form h1 {
+  font-size: clamp(24px, 3.4dvh, 32px);
+  font-weight: 500;
+  text-align: left;
+}
+
+.names {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: var(--space) 18px;
+}
+
+.cell:nth-child(n + 3) {
+  grid-column: 1 / -1;
+}
+
+.panel form label {
+  padding-left: 0;
+}
+
+.panel .steps :is(input, select, textarea) {
+  border-radius: 10px;
+  padding-inline: 14px;
+}
+
+.panel :is(input, textarea)::placeholder {
+  color: var(--muted);
+}
+
+.panel .actions {
+  margin-top: var(--space);
+}
+
+.panel .actions button {
+  padding-inline: clamp(12px, 4vw, 36px);
+}
+
+@media (orientation: portrait) {
+  .panel {
+    margin-inline: auto;
   }
 }
 
-@media (max-width: 560px) {
-  .related {
-    grid-template-columns: auto minmax(0, 1fr);
+@media (max-width: 620px), (max-height: 790px) {
+  .panel {
+    --space: 14px;
+    padding: 8px 20px 18px;
   }
 
-  .related .relationship select {
-    width: 100%;
+  .panel .names {
+    margin-top: var(--space);
+    column-gap: 12px;
   }
 
-  .relationship {
-    grid-column: 1 / -1;
+  .panel .steps :is(input, select) {
+    height: 44px;
+    padding-inline: 10px;
+  }
+
+  .panel .actions button {
+    height: 46px;
+  }
+
+  .summary {
+    padding: 0 6px;
+    font-size: 15px;
+  }
+
+  .row {
+    grid-template-columns: 5em minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .value {
+    gap: 2px;
+  }
+}
+
+@media (max-width: 420px) {
+  .panel {
+    padding-inline: 16px;
+  }
+
+  .panel form h1 {
+    font-size: 23px;
+  }
+
+  .panel form label {
+    font-size: 14px;
+    line-height: 1.2;
+  }
+
+  .panel .actions button {
+    padding-inline: 12px;
+  }
+}
+
+@media (max-height: 740px) {
+  .panel {
+    --space: 10px;
+    padding-block: 4px 12px;
+  }
+
+  .panel .progress {
+    margin-top: 0;
+  }
+
+  .panel .note {
+    height: 80px;
+    margin-top: 10px;
+  }
+}
+
+/* Keep the primary action in view on short phones. */
+@media (max-height: 660px) {
+  .panel {
+    --space: 7px;
+    padding: 2px 12px 8px;
+  }
+
+  .cell:nth-child(n + 3) {
+    grid-column: auto;
+  }
+
+  .cell label {
+    margin-bottom: 3px;
+  }
+
+  .panel form h1 {
+    font-size: 21px;
+  }
+
+  .row {
+    line-height: 1.2;
+    padding-block: 8px;
+  }
+
+  .panel .birthday,
+  .panel .related {
+    margin-top: 8px;
+    gap: 6px;
+  }
+}
+
+@media (max-height: 500px) and (min-width: 541px) {
+  .panel {
+    --space: 4px;
+    padding-block: 0 4px;
+  }
+
+  .heading a {
+    min-height: 30px;
+  }
+
+  .panel .names {
+    margin-top: 2px;
+    row-gap: 2px;
+  }
+
+  .panel form h1 {
+    font-size: 19px;
+  }
+
+  .panel form label {
+    font-size: 14px;
+    line-height: 1.1;
+  }
+
+  .panel .steps :is(input, select) {
+    height: 40px;
+  }
+
+  .panel .actions button {
+    height: 42px;
+  }
+
+  .summary {
+    margin-top: 6px;
+  }
+
+  .list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 16px;
+  }
+
+  .summary .row {
+    grid-template-columns: 1fr;
+    padding-block: 5px;
+    border-top: none;
   }
 }

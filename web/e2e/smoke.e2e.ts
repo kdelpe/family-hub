@@ -5,10 +5,11 @@ const nadege = '019a0000-0000-7000-8000-000000000008'
 
 test('an admin signs in, adds a relative, and finds them on the tree', async ({ page }) => {
   await page.goto('/auth/login')
+  await page.getByRole('button', { name: 'Sign in' }).click()
   await page.getByLabel('Email').fill('maya.pluviose@example.com')
   await page.getByLabel('Password', { exact: true }).fill('sample-family-dev')
   await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: /Maya$/ })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: /Maya$/ })).toBeVisible()
 
   await page.goto(`/people/${nadege}`)
   await page.getByRole('button', { name: 'Add a relative' }).click()

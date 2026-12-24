@@ -2,6 +2,9 @@ import { useEffect, useRef, type PointerEvent } from 'react'
 import { Link, Outlet, useLocation } from 'react-router'
 
 import { useMotionPaused, useReducedMotion } from '../../lib/motion'
+import { useTheme } from '../../lib/theme'
+import { MenuIcon } from '../MenuIcon/MenuIcon'
+import { FamilyPreview } from '../PortMargot/FamilyPreview'
 import { LogoMark } from '../Logo/Logo'
 import { ChurchScene, Sky } from './ChurchScene'
 import styles from './SignInLayout.module.css'
@@ -13,14 +16,14 @@ const setLean = (scene: HTMLElement | null, mx: number) => {
 }
 
 // The parent route of the pages before sign-in, First setup and the emailed links (no header link: they work signed in too):
-// the sunset over the home church, a brand bar, then the page's own <main>. The church stands full size on Sign in, smaller elsewhere.
+// the sunset over the home church, a brand bar, then the page's own <main>. Login and Request access share the Port-Margot photograph.
 export function SignInLayout() {
   const { pathname } = useLocation()
   const page = pathname.replace(/\/+$/, '')
-  const signIn = page === '/auth/login'
-  const headerLink = signIn
-    ? { to: '/auth/request-access', label: 'Request access' }
-    : page === '/setup' || page === '/emails/stop' || page === '/auth/confirm-email'
+  const [theme, setTheme] = useTheme()
+  const arrival = page === '/auth/login' || page === '/auth/request-access'
+  const headerLink =
+    page === '/setup' || page === '/emails/stop' || page === '/auth/confirm-email'
       ? null
       : { to: '/auth/login', label: 'Sign in' }
   const [paused] = useMotionPaused()
@@ -48,11 +51,33 @@ export function SignInLayout() {
     if (e.pointerType === 'mouse') lean((e.clientX / window.innerWidth - 0.5) * 2)
   }
 
+  if (arrival) {
+    return (
+      <div className={styles.arrival} data-scene="full" data-still={still || undefined}>
+        <header className={styles.arrivalBar}>
+          <span><span aria-hidden="true" className="pm-mark" />Pluviose Family Hub</span>
+          <button
+            className={styles.theme}
+            type="button"
+            aria-pressed={theme === 'dark'}
+            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+          >
+            <MenuIcon name="moon" /> Dark mode
+          </button>
+        </header>
+        <div className={`pm-welcome ${styles.stage}`}>
+          <Outlet />
+        </div>
+        <FamilyPreview />
+      </div>
+    )
+  }
+
   return (
     <div
       className={styles.page}
       data-sunset=""
-      data-scene={signIn ? 'full' : 'back'}
+      data-scene="back"
       data-still={still || undefined}
       onPointerMove={onPointerMove}
       onPointerLeave={() => lean(0)}

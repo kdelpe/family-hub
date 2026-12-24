@@ -1,5 +1,6 @@
 .card {
-  z-index: 30;
+  /* Above dialogs (40/41), as Home's cards open in one; Radix keeps the card part of the dialog it opened from. */
+  z-index: 42;
   box-sizing: border-box;
   width: 280px;
   padding: 16px;

@@ -186,7 +186,7 @@
   --font-sans: 'Source Sans 3', system-ui, sans-serif;
 }
 
-/* Night on the pages before sign-in (SignInLayout's data-sunset) in Dark mode, set in My profile; the church's windows are the only lights on. The signed-in pages have no dark colours yet. */
+/* Night on the pages before sign-in (SignInLayout's data-sunset) in Dark mode, set in My profile; the church's windows are the only lights on. Home and Login have separate Port-Margot colors below. */
 :root[data-theme='dark']:has([data-sunset]) {
   color-scheme: dark;
   --bg: #111a30;
@@ -262,4 +262,95 @@
   --accent: #7cbfa3;
   --on-accent: #0f1f1a;
   --border: #4a5270;
+}
+
+:root {
+  --pm-ivory: #fff9eb;
+  --pm-forest: #17472f;
+}
+
+:root:has([data-port-home], [data-scene='full']) {
+  --bg: var(--pm-ivory);
+  --accent: var(--pm-forest);
+}
+
+:root[data-theme='dark']:has([data-port-home]) {
+  color-scheme: dark;
+  --bg: #0e211b;
+  --surface: #193329;
+  --surface-soft: #213e34;
+  --text: var(--pm-ivory);
+  --text-2: #e4e6db;
+  --muted: #c1cfc7;
+  --border: #486557;
+  --input-border: #81998b;
+  --divider: #385547;
+  --accent: #b3e5be;
+  --accent-hover: #daf6d6;
+  --on-accent: #10291d;
+  --accent-tint: #2c5142;
+  --avatar-soft: #3a564a;
+  --chip: #334f43;
+  --danger: #ffb5a9;
+  --notice: #ffb5a9;
+  --nav-active: #2c5142;
+  --warning-tint: #53342c;
+  --brand-panel: #304c3f;
+}
+
+:root:has([data-port-home]) {
+  --album-ink: #640f20;
+  --album-rule: #a87b69;
+  --album-paper: #fbf0df;
+  --album-desk: #f3e3ca;
+  --album-button: #680f20;
+  --album-shadow: #47270c42;
+  --album-print: #fff6e4;
+  --album-pencil: #573c32;
+  --album-tape: #d0a864a6;
+}
+
+:root[data-theme='dark']:has([data-port-home]) {
+  --album-ink: #f5cfac;
+  --album-rule: #ad8766;
+  --album-paper: #253830;
+  --album-desk: #13261f;
+  --album-button: #871e36;
+  --album-shadow: #0008;
+  --album-print: #eadac1;
+  --album-tape: #c59e62d9;
+}
+
+:root[data-theme='dark']:has([data-scene='full']) {
+  color-scheme: dark;
+  --bg: #191b22;
+  --surface: #262933;
+  --surface-soft: #30333e;
+  --text: var(--pm-ivory);
+  --text-2: #e1ddd6;
+  --muted: #c4c2c4;
+  --border: #555663;
+  --input-border: #858490;
+  --accent: #efd19a;
+  --accent-hover: #fff0cd;
+  --on-accent: #191b22;
+  --pm-button-ink: var(--on-accent);
+  --accent-tint: #39322c;
+  --warning-tint: #53342c;
+}
+
+:root {
+  --request-glass: rgb(255 252 244 / 84%);
+  --request-field: rgb(255 255 255 / 62%);
+  --request-line: rgb(69 57 39 / 52%);
+  --request-muted: #544f46;
+  --request-progress: #997437;
+}
+
+:root[data-theme='dark'] {
+  --request-glass: rgb(15 17 24 / 78%);
+  --request-field: rgb(12 14 18 / 34%);
+  --request-line: rgb(255 249 235 / 52%);
+  --request-muted: #d2cec6;
+  --request-progress: var(--gold);
 }

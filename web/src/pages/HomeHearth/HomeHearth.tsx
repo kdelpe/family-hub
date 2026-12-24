@@ -1,9 +1,9 @@
+import * as Dialog from '@radix-ui/react-dialog'
 import { useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { type FocusEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 
 import { Picture } from '../../components/Picture/Picture'
-import { Church } from '../../components/SignInLayout/Church'
 import { type Birthday, type Home, homeQuery, type Newcomer } from '../../api/home'
 import { publishedStoriesQuery } from '../../api/stories'
 import { addedOn, inDays, monthAndDay } from '../../lib/dates'
@@ -12,6 +12,7 @@ import { errorMessage } from '../../lib/errorMessage'
 import { useMotionPaused } from '../../lib/motion'
 import { fullNameAndNickname, initials } from '../../lib/names'
 import { useRelations } from '../../lib/useRelations'
+import { useCompactHome } from '../../lib/useNarrow'
 import { useSignedIn } from '../../lib/useSignedIn'
 import { PersonHoverCard } from '../../components/PersonHoverCard/PersonHoverCard'
 import { NoStoryOfTheWeek, StoryOfTheWeek } from '../Stories/StoryOfTheWeek'
@@ -34,81 +35,80 @@ export function HomeHearth({ now = new Date() }: { now?: Date }) {
   return (
     <main className={styles.page}>
       <title>Home — Pluviose Family Hub</title>
-      {/* The Open house welcome (owner's pick C, 2026-12-18): a dusk scene with the date, greeting and next birthday. */}
-      <section aria-label="Welcome" data-still={stillAtStart || undefined} className={styles.hero}>
-        <Scene />
-        <div className={styles.heroText}>
+      <section className={styles.welcome} aria-label="Welcome" data-still={stillAtStart || undefined}>
+        <div className={styles.hero}>
+          <div className={styles.heroText}>
+            <h1>Our family,<br />in stories.</h1>
+            <p>From Port-Margot, Haiti,<br />to wherever we call home.</p>
+            <div className={styles.actions}>
+              <Link to="/tree" className={styles.explore}>View family tree</Link>
+              {user?.role === 'admin' ? (
+                <Link to="/stories/new" className={styles.add}>Add a story <span aria-hidden="true">+</span></Link>
+              ) : (
+                <Link to="/stories" className={styles.add}>All stories</Link>
+              )}
+            </div>
+          </div>
+          <div className={styles.prints} aria-hidden="true">
+            <div className={styles.watercolor} />
+            <div className={styles.photo}><span>Port-Margot, Haïti</span></div>
+          </div>
+        </div>
+        <div className={styles.summary}>
+          <h2 className={styles.greeting}>{person ? `${hello}, ${person.first_name}` : hello}</h2>
           <span className={styles.today}>{now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</span>
-          <h1 className={styles.title}>{person ? `${hello}, ${person.first_name}` : hello}</h1>
           {next && <BirthdayLine birthday={next} viewerId={user?.person_id ?? null} />}
         </div>
       </section>
       {/* The cards wait for the stories, so the story doesn't push in among them. */}
       {!stories.isPending && (
         <div className={styles.cards}>
-          {featured ? (
-            <StoryOfTheWeek story={featured} onHome still={stillAtStart} className={styles.story} />
-          ) : (
-            stories.isSuccess && <NoStoryOfTheWeek still={stillAtStart} className={styles.story} />
+          {!stories.isError && (
+            <DashboardItem label="Story of the week">
+              {featured ? (
+                <StoryOfTheWeek story={featured} onHome still={stillAtStart} className={styles.story} />
+              ) : (
+                <NoStoryOfTheWeek still={stillAtStart} className={styles.story} />
+              )}
+            </DashboardItem>
           )}
-          <Card
-            id="home-coming-up"
-            title="Coming up"
-            className={styles.first}
-            query={home}
-            empty="No birthdays in the next two weeks."
-            items={home.data?.birthdays}
-          >
-            {(b) => <BirthdayRow key={b.id} birthday={b} soonest={b === next} viewerId={user?.person_id ?? null} />}
-          </Card>
-          <Newcomers query={home} viewerId={user?.person_id ?? null} now={now} />
+          <DashboardItem label="Coming up">
+            <Card
+              id="home-coming-up"
+              title="Coming up"
+              className={styles.first}
+              query={home}
+              empty="No birthdays in the next two weeks."
+              items={home.data?.birthdays}
+            >
+              {(b) => <BirthdayRow key={b.id} birthday={b} soonest={b === next} viewerId={user?.person_id ?? null} />}
+            </Card>
+          </DashboardItem>
+          <DashboardItem label="New in the tree">
+            <Newcomers query={home} viewerId={user?.person_id ?? null} now={now} />
+          </DashboardItem>
         </div>
       )}
     </main>
   )
 }
 
-// As the mockup drew it (sun, clouds, three hills, a palm and a mango tree), with the family's church.
-function Scene() {
+function DashboardItem({ label, children }: { label: string; children: ReactNode }) {
+  const compact = useCompactHome()
+  if (!compact) return children
+
   return (
-    <div aria-hidden="true" className={styles.scene}>
-      <span className={styles.sun} />
-      <span className={`${styles.cloud} ${styles.cloudA}`} />
-      <span className={`${styles.cloud} ${styles.cloudB}`} />
-      <svg viewBox="0 0 1200 240" preserveAspectRatio="none" className={styles.hills}>
-        <path d="M0 120 C150 50 260 80 390 58 C520 36 610 100 760 72 C900 46 1030 26 1200 78 L1200 240 L0 240Z" fill="#a9bdb4" />
-        <path d="M0 160 C190 110 310 140 470 116 C630 92 730 150 900 126 C1040 106 1120 130 1200 120 L1200 240 L0 240Z" fill="#83a198" />
-        <path d="M0 214 C300 190 900 200 1200 190 L1200 240 L0 240Z" fill="#98a68e" />
-      </svg>
-      {/* The family's home church, as on the pages before sign-in (owner, 2026-12-18), in place of the mockup's chapel. */}
-      <div className={styles.house}>
-        <Church />
-      </div>
-      <svg viewBox="0 0 170 320" className={styles.palm}>
-        <path d="M86 320 C96 240 74 160 96 72" stroke="#7a6a58" strokeWidth="8" fill="none" strokeLinecap="round" />
-        <g fill="#6f8f73">
-          <path d="M96 72 C64 38 28 40 2 66 C34 52 64 58 96 72Z" />
-          <path d="M96 72 C80 30 92 8 112 0 C104 26 102 48 96 72Z" />
-          <path d="M96 72 C126 36 160 40 170 64 C142 54 120 60 96 72Z" />
-          <path d="M96 72 C70 70 40 92 30 126 C52 102 74 88 96 72Z" />
-          <path d="M96 72 C124 76 150 100 156 132 C136 108 116 92 96 72Z" />
-        </g>
-      </svg>
-      <svg viewBox="0 0 220 200" className={styles.mango}>
-        <path d="M108 200 C110 172 104 152 110 128" stroke="#7a6a58" strokeWidth="14" fill="none" strokeLinecap="round" />
-        <g fill="#6f8f73">
-          <circle cx="110" cy="80" r="62" />
-          <circle cx="60" cy="100" r="44" />
-          <circle cx="160" cy="100" r="44" />
-          <circle cx="110" cy="116" r="44" />
-        </g>
-        <g fill="#e2a24a">
-          <ellipse cx="76" cy="132" rx="5.5" ry="7.5" />
-          <ellipse cx="128" cy="142" rx="5.5" ry="7.5" />
-          <ellipse cx="160" cy="124" rx="5.5" ry="7.5" />
-        </g>
-      </svg>
-    </div>
+    <Dialog.Root>
+      <Dialog.Trigger className={styles.shortcut}>{label}</Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Overlay className={styles.overlay} />
+        <Dialog.Content className={styles.detail} aria-describedby={undefined}>
+          <Dialog.Title className="visually-hidden">{label}</Dialog.Title>
+          <Dialog.Close className={styles.close}>Close</Dialog.Close>
+          {children}
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   )
 }
 

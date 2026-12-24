@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { authKeys } from '../../api/auth'
 import { type Home, homeKeys } from '../../api/home'
@@ -31,9 +31,9 @@ const tree = {
   ],
 }
 
-function renderHome(personId: string | null, home: Omit<Home, 'counts'> & Partial<Home> = nothing, stories: Story[] = []) {
+function renderHome(personId: string | null, home: Omit<Home, 'counts'> & Partial<Home> = nothing, stories: Story[] = [], role = 'admin') {
   const client = new QueryClient()
-  client.setQueryData(authKeys.me, { id: 'u1', email: 'maya.pluviose@example.com', role: 'admin', person_id: personId })
+  client.setQueryData(authKeys.me, { id: 'u1', email: 'maya.pluviose@example.com', role, person_id: personId })
   client.setQueryData(personKeys.one('p1'), { id: 'p1', first_name: 'Maya', last_name: 'Pluviose' })
   client.setQueryData(homeKeys.all, { counts, ...home })
   client.setQueryData(treeKeys.all, tree)
@@ -65,7 +65,36 @@ const story = (featured: boolean): Story => ({
   revision: '1-ab',
 })
 
+// jsdom 31.3+ has matchMedia, and its 1024px window would count as a small screen.
+function screenIsSmall(matches: boolean) {
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches, media: query, addEventListener: () => {}, removeEventListener: () => {} }))
+}
+
 describe('HomeHearth', () => {
+  beforeEach(() => screenIsSmall(false))
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('folds the cards into buttons that open them in a dialog on a small screen', () => {
+    screenIsSmall(true)
+    renderHome('p1', { birthdays: [], newcomers: [] })
+
+    expect(screen.queryByRole('region', { name: 'Coming up' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Coming up' }))
+    const dialog = within(screen.getByRole('dialog', { name: 'Coming up' }))
+    expect(dialog.getByText('No birthdays in the next two weeks.')).toBeInTheDocument()
+  })
+
+  it('offers story creation to admins', () => {
+    renderHome('p1')
+    expect(screen.getByRole('link', { name: 'Add a story' })).toHaveAttribute('href', '/stories/new')
+  })
+
+  it('links members to the archive without offering story creation', () => {
+    renderHome('p1', nothing, [], 'member')
+    expect(screen.getByRole('link', { name: 'All stories' })).toHaveAttribute('href', '/stories')
+    expect(screen.queryByRole('link', { name: 'Add a story' })).toBeNull()
+  })
+
   it('shows the Story of the week compact, with a way to it', () => {
     renderHome('p1', nothing, [story(true)])
 
@@ -95,13 +124,13 @@ describe('HomeHearth', () => {
   it('greets the viewer by name for the time of day', () => {
     renderHome('p1')
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Good evening, Maya' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Good evening, Maya' })).toBeInTheDocument()
   })
 
   it('greets a login linked to nobody without a name', () => {
     renderHome(null)
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Good evening' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Good evening' })).toBeInTheDocument()
   })
 
   it('lists the birthdays coming up, soonest first, and says when there are none', () => {
@@ -160,7 +189,8 @@ describe('HomeHearth', () => {
     const hero = within(screen.getByRole('region', { name: 'Welcome' }))
     expect(hero.getByText(line)).toBeInTheDocument()
     if (id === 'p1') {
-      expect(hero.queryByRole('link')).toBeNull()
+      expect(hero.queryByRole('link', { name: /See profile/ })).toBeNull()
+      expect(hero.getByRole('link', { name: 'View family tree' })).toHaveAttribute('href', '/tree')
     } else {
       expect(hero.getByRole('link', { name: 'See profile, Mackenson' })).toHaveAttribute('href', '/people/mack')
     }
