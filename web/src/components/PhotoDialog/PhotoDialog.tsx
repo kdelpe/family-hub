@@ -1,7 +1,7 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, m } from 'motion/react'
-import { type ChangeEvent, type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from 'react'
+import { type ChangeEvent, type CSSProperties, type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from 'react'
 
 import { onSessionEnded, sameSession, sessionGeneration } from '../../api/auth'
 import { removeAvatar, uploadAvatar } from '../../api/media'
@@ -9,12 +9,12 @@ import { type Person, personKeys } from '../../api/persons'
 import { errorMessage } from '../../lib/errorMessage'
 import { initials } from '../../lib/names'
 import { refreshPersonViews } from '../../lib/personViews'
+import { useSmallScreen } from '../../lib/useNarrow'
 import { photoSize, type Placement, squarePhoto } from '../../lib/squarePhoto'
 import { Picture } from '../Picture/Picture'
 import { useToast } from '../Toaster/Toaster'
 import styles from './PhotoDialog.module.css'
 
-const view = 280
 const maxZoom = 3
 // An arrow key moves the photo this share of the circle; with Shift, five times as far.
 const step = 0.02
@@ -22,7 +22,7 @@ const step = 0.02
 type Picked = { file: File; url: string; width: number; height: number }
 
 // The photo's own flow in a dialog (owner, 2026-12-19): choose, drag and zoom it in the circle, then Use this photo;
-// Remove photo lives here too. The page behind never changes. mine words it for the person's own profile; onSaved
+// Remove lives here too. The page behind never changes. mine words it for the person's own profile; onSaved
 // hears the new picture, for a page holding a person that won't be read again (an open sheet).
 export function PhotoDialog({
   person,
@@ -39,6 +39,9 @@ export function PhotoDialog({
 }) {
   const queryClient = useQueryClient()
   const toast = useToast()
+  // The circle's width: smaller on a phone so it fits a 320px screen, and on a short one so the buttons stay near.
+  const view = useSmallScreen() ? 248 : 312
+  const mainButton = useRef<HTMLButtonElement>(null)
   const input = useRef<HTMLInputElement>(null)
   const [picked, setPicked] = useState<Picked | null>(null)
   const [place, setPlace] = useState<Placement>({ zoom: 1, x: 0, y: 0 })
@@ -222,9 +225,12 @@ export function PhotoDialog({
               asChild
               forceMount
               aria-describedby={undefined}
-              onOpenAutoFocus={() => {
+              onOpenAutoFocus={(e) => {
                 const focused = document.activeElement
                 opener.current = lastPressed.current ?? (focused instanceof HTMLElement && focused !== document.body ? focused : null)
+                // The green button, not Remove beside it: Enter on opening mustn't start removing the photo.
+                e.preventDefault()
+                mainButton.current?.focus()
               }}
               onCloseAutoFocus={(e) => {
                 e.preventDefault()
@@ -238,51 +244,77 @@ export function PhotoDialog({
                 exit={{ opacity: 0, scale: 0.96 }}
                 transition={{ duration: 0.18 }}
               >
-                <Dialog.Title className={styles.title}>{mine ? 'Your photo' : `${person.first_name}’s photo`}</Dialog.Title>
-                <div
-                  className={picked ? `${styles.stage} ${styles.movable}` : styles.stage}
-                  {...(picked && { tabIndex: 0, role: 'group', 'aria-label': 'Photo position: move it with the arrow keys' })}
-                  onKeyDown={onKey}
-                  onPointerDown={onDown}
-                  onPointerMove={onMove}
-                  onPointerUp={onUp}
-                  onPointerCancel={onUp}
-                  onWheel={(e) => picked && !busy && setPlace(placed({ ...place, zoom: place.zoom - e.deltaY / 400 }))}
-                >
-                  {picked && size ? (
-                    <img
-                      src={picked.url}
-                      alt={mine ? 'Your new photo' : `${person.first_name}’s new photo`}
-                      draggable={false}
-                      className={styles.photo}
-                      style={{
-                        width: size.width,
-                        height: size.height,
-                        transform: `translate(-50%, -50%) translate(${place.x * view}px, ${place.y * view}px)`,
-                      }}
-                    />
-                  ) : (
+                {/* No title on show (owner, 2026-12-23): it opens from that person's picture; screen readers still hear it. */}
+                <Dialog.Title className="visually-hidden">{mine ? 'Your photo' : `${person.first_name}’s photo`}</Dialog.Title>
+                {picked ? (
+                  <div
+                    className={styles.stage}
+                    style={{ '--view': `${view}px` } as CSSProperties}
+                    tabIndex={0}
+                    role="group"
+                    aria-label="Photo position: move it with the arrow keys"
+                    onKeyDown={onKey}
+                    onPointerDown={onDown}
+                    onPointerMove={onMove}
+                    onPointerUp={onUp}
+                    onPointerCancel={onUp}
+                    onWheel={(e) => !busy && setPlace(placed({ ...place, zoom: place.zoom - e.deltaY / 400 }))}
+                  >
+                    <div className={styles.frame}>
+                      {size && (
+                        <img
+                          src={picked.url}
+                          alt={mine ? 'Your new photo' : `${person.first_name}’s new photo`}
+                          draggable={false}
+                          className={styles.photo}
+                          style={{
+                            width: size.width,
+                            height: size.height,
+                            transform: `translate(-50%, -50%) translate(${place.x * view}px, ${place.y * view}px)`,
+                          }}
+                        />
+                      )}
+                      <span aria-hidden="true" className={styles.ring} />
+                    </div>
+                    <span aria-hidden="true" className={styles.dragHint}>
+                      Drag to move it
+                    </span>
+                  </div>
+                ) : (
+                  <div className={styles.portrait}>
                     <Picture mediaID={person.avatar_media_id} initials={initials(person)} className={styles.current} />
-                  )}
-                  <span aria-hidden="true" className={styles.ring} />
-                </div>
+                    {!has && (
+                      <span aria-hidden="true" className={styles.camera}>
+                        <svg width="24" height="24" viewBox="0 0 24 24">
+                          <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
+                          <circle cx="12" cy="13" r="3.5" />
+                        </svg>
+                      </span>
+                    )}
+                  </div>
+                )}
 
                 {picked && (
-                  <>
-                    <p className={styles.hint}>Drag to move it. Zoom to fit.</p>
-                    <label className={styles.zoom}>
-                      <span>Zoom</span>
-                      <input
-                        type="range"
-                        min={1}
-                        max={maxZoom}
-                        step={0.01}
-                        value={place.zoom}
-                        disabled={busy}
-                        onChange={(e) => setPlace(placed({ ...place, zoom: Number(e.target.value) }))}
-                      />
-                    </label>
-                  </>
+                  <label className={styles.zoom}>
+                    <span className="visually-hidden">Zoom</span>
+                    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                      <circle cx="11" cy="11" r="7" />
+                      <path d="M8 11h6M16.5 16.5L21 21" />
+                    </svg>
+                    <input
+                      type="range"
+                      min={1}
+                      max={maxZoom}
+                      step={0.01}
+                      value={place.zoom}
+                      disabled={busy}
+                      onChange={(e) => setPlace(placed({ ...place, zoom: Number(e.target.value) }))}
+                    />
+                    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24">
+                      <circle cx="11" cy="11" r="7" />
+                      <path d="M8 11h6M11 8v6M16.5 16.5L21 21" />
+                    </svg>
+                  </label>
                 )}
 
                 {problem && (
@@ -295,31 +327,16 @@ export function PhotoDialog({
                   <div className={styles.confirm}>
                     <p>Remove {whose} photo? The initials show again in its place.</p>
                     <div className={styles.buttons}>
-                      <button type="button" disabled={busy} onClick={() => shown.current && !busy && remove.mutate()} className={`pill ${styles.danger}`}>
-                        {remove.isPending ? 'Removing…' : 'Yes, remove'}
-                      </button>
                       <button type="button" disabled={busy} onClick={() => setAsking(false)} className={`pill ${styles.secondary}`}>
                         Keep it
+                      </button>
+                      <button type="button" disabled={busy} onClick={() => shown.current && !busy && remove.mutate()} className={`pill ${styles.danger}`}>
+                        {remove.isPending ? 'Removing…' : 'Yes, remove'}
                       </button>
                     </div>
                   </div>
                 ) : (
                   <div className={styles.buttons}>
-                    {picked ? (
-                      <button
-                        type="button"
-                        disabled={busy}
-                        // The fading copy keeps its handlers, so a press after closing checks shown.
-                        onClick={() => shown.current && !busy && save.mutate({ file: picked.file, place })}
-                        className={`pill ${styles.primary}`}
-                      >
-                        {save.isPending ? 'Saving…' : 'Use this photo'}
-                      </button>
-                    ) : (
-                      <button type="button" disabled={busy} onClick={() => input.current?.click()} className={`pill ${styles.primary}`}>
-                        {has ? 'Choose a new photo' : 'Choose a photo'}
-                      </button>
-                    )}
                     {picked && (
                       <button type="button" disabled={busy} onClick={() => input.current?.click()} className={`pill ${styles.secondary}`}>
                         Choose another
@@ -327,14 +344,33 @@ export function PhotoDialog({
                     )}
                     {!picked && has && (
                       <button type="button" disabled={busy} onClick={() => setAsking(true)} className={`pill ${styles.secondary}`}>
-                        Remove photo
+                        Remove
                       </button>
                     )}
-                    <button type="button" disabled={busy} onClick={close} className={styles.cancel}>
-                      Cancel
-                    </button>
+                    {picked ? (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        // The fading copy keeps its handlers, so a press after closing checks shown.
+                        ref={mainButton}
+                        onClick={() => shown.current && !busy && save.mutate({ file: picked.file, place })}
+                        className={`pill ${styles.primary}`}
+                      >
+                        {save.isPending ? 'Saving…' : 'Use this photo'}
+                      </button>
+                    ) : (
+                      <button type="button" ref={mainButton} disabled={busy} onClick={() => input.current?.click()} className={`pill ${styles.primary}`}>
+                        {has ? 'Choose a new photo' : 'Choose a photo'}
+                      </button>
+                    )}
                   </div>
                 )}
+                {/* Last for Tab; shown first and pinned at the top (CSS), so a short window can't scroll it away. */}
+                <button type="button" aria-label="Close" disabled={busy} onClick={close} className={styles.close}>
+                  <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24">
+                    <path d="M6 6l12 12M18 6L6 18" />
+                  </svg>
+                </button>
               </m.div>
             </Dialog.Content>
           </Dialog.Portal>
