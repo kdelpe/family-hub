@@ -1,0 +1,18 @@
+.box {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  container-type: size;
+}
+
+/* As wide as the box, or twice its height if that's wider: a 2:1 scene then covers the box, centred. */
+.scene {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(100cqw, 200cqh);
+  aspect-ratio: 2 / 1;
+  translate: -50% -50%;
+  background-repeat: no-repeat;
+  background-position-x: center;
+}

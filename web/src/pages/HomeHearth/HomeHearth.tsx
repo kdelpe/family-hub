@@ -3,6 +3,8 @@ import { useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { type FocusEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 
+import chapters from '../../assets/port-margot/chapters.jpg'
+import heritage from '../../assets/port-margot/heritage.jpg'
 import { Picture } from '../../components/Picture/Picture'
 import { type Birthday, type Home, homeQuery, type Newcomer } from '../../api/home'
 import { publishedStoriesQuery } from '../../api/stories'
@@ -12,14 +14,15 @@ import { errorMessage } from '../../lib/errorMessage'
 import { useMotionPaused } from '../../lib/motion'
 import { fullNameAndNickname, initials } from '../../lib/names'
 import { useRelations } from '../../lib/useRelations'
-import { useCompactHome } from '../../lib/useNarrow'
 import { useSignedIn } from '../../lib/useSignedIn'
 import { PersonHoverCard } from '../../components/PersonHoverCard/PersonHoverCard'
 import { NoStoryOfTheWeek, StoryOfTheWeek } from '../Stories/StoryOfTheWeek'
 import styles from './HomeHearth.module.css'
+import { Postcards } from './Postcards'
+import { Scene } from './Scene'
 
-// Home (design-notes §4.1): the greeting, the Story of the week, Coming up and New in the tree. On this day waits
-// for photos (Phase 5).
+// Home (design-notes §4.1): the greeting beside two taped postcards, then "This week" on the desk: the Story of the week,
+// Coming up and New in the tree, each a picture that opens its card. On this day waits for photos (Phase 5).
 export function HomeHearth({ now = new Date() }: { now?: Date }) {
   const { user, person } = useSignedIn()
   const hello = greeting(now)
@@ -31,75 +34,103 @@ export function HomeHearth({ now = new Date() }: { now?: Date }) {
   const stories = useQuery(publishedStoriesQuery)
   // None featured keeps its place empty; only a list that failed leaves it out.
   const featured = stories.data?.find((s) => s.featured)
+  const viewerId = user?.person_id ?? null
 
   return (
-    <main className={styles.page}>
+    <main data-still={paused || undefined} className={styles.page}>
       <title>Home — Pluviose Family Hub</title>
       <section className={styles.welcome} aria-label="Welcome" data-still={stillAtStart || undefined}>
-        <div className={styles.hero}>
-          <div className={styles.heroText}>
-            <h1>Our family,<br />in stories.</h1>
-            <p>From Port-Margot, Haiti,<br />to wherever we call home.</p>
-            <div className={styles.actions}>
-              <Link to="/tree" className={styles.explore}>View family tree</Link>
-              {user?.role === 'admin' ? (
-                <Link to="/stories/new" className={styles.add}>Add a story <span aria-hidden="true">+</span></Link>
-              ) : (
-                <Link to="/stories" className={styles.add}>All stories</Link>
-              )}
-            </div>
-          </div>
-          <div className={styles.prints} aria-hidden="true">
-            <div className={styles.watercolor} />
-            <div className={styles.photo}><span>Port-Margot, Haïti</span></div>
+        <div className={styles.heroText}>
+          <p className={styles.today}>{now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</p>
+          <h1 className={styles.greeting}>
+            {person ? (
+              <>
+                {hello},{' '}
+                <br />
+                {person.first_name}.
+              </>
+            ) : (
+              `${hello}.`
+            )}
+          </h1>
+          {next ? <BirthdayLine birthday={next} viewerId={viewerId} /> : <p className={styles.line}>Our family, in stories.</p>}
+          <div className={styles.actions}>
+            <Link to="/tree" className={styles.explore}>
+              View family tree
+            </Link>
+            {user?.role === 'admin' ? (
+              <Link to="/stories/new" className={styles.add}>
+                Add a story <span aria-hidden="true">+</span>
+              </Link>
+            ) : (
+              <Link to="/stories" className={styles.add}>
+                All stories
+              </Link>
+            )}
           </div>
         </div>
-        <div className={styles.summary}>
-          <h2 className={styles.greeting}>{person ? `${hello}, ${person.first_name}` : hello}</h2>
-          <span className={styles.today}>{now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</span>
-          {next && <BirthdayLine birthday={next} viewerId={user?.person_id ?? null} />}
-        </div>
+        <Postcards />
+        <Hibiscus />
       </section>
-      {/* The cards wait for the stories, so the story doesn't push in among them. */}
+      {/* The desk waits for the stories, so the story doesn't push in among the cards. */}
       {!stories.isPending && (
-        <div className={styles.cards}>
-          {!stories.isError && (
-            <DashboardItem label="Story of the week">
-              {featured ? (
-                <StoryOfTheWeek story={featured} onHome still={stillAtStart} className={styles.story} />
-              ) : (
-                <NoStoryOfTheWeek still={stillAtStart} className={styles.story} />
-              )}
+        <section aria-labelledby="this-week" className={styles.week}>
+          <h2 id="this-week" className={styles.weekTitle}>
+            This week
+          </h2>
+          <div data-pair={stories.isError || undefined} className={styles.cards}>
+            {!stories.isError && (
+              <DashboardItem label="Story of the week" spoken title={featured ? featured.title : 'No story this week'} picture={<Scene image={heritage} of={2} at={0} className={styles.picture} />}>
+                {featured ? <StoryOfTheWeek story={featured} onHome still={stillAtStart} /> : <NoStoryOfTheWeek still={stillAtStart} />}
+              </DashboardItem>
+            )}
+            <DashboardItem label="Coming up" title="Birthdays coming up" picture={<Scene image={chapters} of={3} at={2} className={styles.picture} />}>
+              <Card id="home-coming-up" title="Coming up" query={home} empty="No birthdays in the next two weeks." items={home.data?.birthdays}>
+                {(b) => <BirthdayRow key={b.id} birthday={b} soonest={b === next} viewerId={viewerId} />}
+              </Card>
             </DashboardItem>
-          )}
-          <DashboardItem label="Coming up">
-            <Card
-              id="home-coming-up"
-              title="Coming up"
-              className={styles.first}
-              query={home}
-              empty="No birthdays in the next two weeks."
-              items={home.data?.birthdays}
-            >
-              {(b) => <BirthdayRow key={b.id} birthday={b} soonest={b === next} viewerId={user?.person_id ?? null} />}
-            </Card>
-          </DashboardItem>
-          <DashboardItem label="New in the tree">
-            <Newcomers query={home} viewerId={user?.person_id ?? null} now={now} />
-          </DashboardItem>
-        </div>
+            <DashboardItem label="New in the tree" title="New in the tree" picture={<Scene image={chapters} of={3} at={1} className={styles.picture} />}>
+              <Newcomers query={home} viewerId={viewerId} now={now} />
+            </DashboardItem>
+          </div>
+        </section>
       )}
     </main>
   )
 }
 
-function DashboardItem({ label, children }: { label: string; children: ReactNode }) {
-  const compact = useCompactHome()
-  if (!compact) return children
+// The pencilled hibiscus by the desk, from the album mockup.
+function Hibiscus() {
+  return (
+    <svg viewBox="0 0 300 180" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={styles.hibiscus}>
+      <path d="M120 100c-20-30-10-70 20-74 24 4 26 40 10 70" />
+      <path d="M150 96c20-28 60-34 76-10 6 26-28 44-66 34" />
+      <path d="M156 116c34 4 58 30 46 54-24 12-50-10-56-46" />
+      <path d="M136 118c-6 34-34 56-58 44-12-24 14-48 52-50" />
+      <path d="M118 104c-32-8-62 6-66 32 14 20 48 12 66-26" />
+      <path d="M140 108c20-16 40-32 64-60M204 48l6-6M200 54l9 2M198 44l2-9" />
+      <path d="M130 70c6 10 8 22 10 34M176 80c-10 8-24 16-36 24M174 140c-12-10-24-20-34-32" />
+      <path d="M60 120c-26-6-48 4-58 22 22 10 44 4 58-22zM30 128l-20 10" />
+      <path d="M232 128c22-12 46-8 60 8-18 14-42 12-60-8zM248 132l26 6" />
+    </svg>
+  )
+}
 
+// spoken: the card's name leads the button's, so "Story of the week" is heard before the story's title. The picture
+// is decoration.
+function DashboardItem({ label, spoken = false, title, picture, children }: { label: string; spoken?: boolean; title: string; picture: ReactNode; children: ReactNode }) {
   return (
     <Dialog.Root>
-      <Dialog.Trigger className={styles.shortcut}>{label}</Dialog.Trigger>
+      <Dialog.Trigger className={styles.shortcut}>
+        {picture}
+        <span className={styles.shortcutTitle}>
+          {spoken && <span className="visually-hidden">{label}: </span>}
+          {title}
+          <span aria-hidden="true" className={styles.go}>
+            {' '}→
+          </span>
+        </span>
+      </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className={styles.overlay} />
         <Dialog.Content className={styles.detail} aria-describedby={undefined}>
@@ -354,7 +385,6 @@ function Newcomers({ query, viewerId, now }: { query: UseQueryResult<Home>; view
     <Card
       id="home-new"
       title="New in the tree"
-      className={styles.second}
       query={query}
       empty="Nobody added to the tree in the last month."
       items={ready ? newcomers : undefined}

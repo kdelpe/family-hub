@@ -152,42 +152,36 @@
   background: var(--gold-pale);
 }
 
-/* Home's featured entry sits on the same paper as the two family lists. */
+/* In Home's dialog (design-notes §4.1): the still above the words, in one column. */
 .home {
-  grid-template-columns: 1fr;
-  border-radius: 4px;
-  background: var(--album-paper);
-  color: var(--text);
-  box-shadow: 0 3px 7px var(--album-shadow);
-  border-top: 2px solid var(--album-rule);
+  grid-template-columns: minmax(0, 1fr);
+  border-radius: 24px;
 }
 
 .home .still {
-  display: none;
+  width: 100%;
+  min-height: 0;
+  height: clamp(120px, 26dvh, 220px);
+  aspect-ratio: auto;
+}
+
+.home .play i {
+  width: 56px;
+  height: 56px;
+}
+
+.home .play svg {
+  width: 18px;
+  height: 18px;
 }
 
 .home .heroText {
-  padding: 14px 18px;
+  align-self: stretch;
+  padding: 18px 26px 22px;
 }
 
 .home .heroText h2 {
-  font-size: 24px;
-  color: var(--album-ink);
-}
-
-.home .heroText p,
-.home .kick {
-  color: var(--muted);
-}
-
-.home .watch {
-  border-radius: 6px;
-  color: var(--pm-ivory);
-  background: var(--album-button);
-}
-
-.home .watch:hover {
-  background: var(--pm-forest);
+  font-size: 26px;
 }
 
 .actions {

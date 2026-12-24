@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { authKeys } from '../../api/auth'
 import { type Home, homeKeys } from '../../api/home'
@@ -65,21 +65,32 @@ const story = (featured: boolean): Story => ({
   revision: '1-ab',
 })
 
-// jsdom 31.3+ has matchMedia, and its 1024px window would count as a small screen.
-function screenIsSmall(matches: boolean) {
-  vi.stubGlobal('matchMedia', (query: string) => ({ matches, media: query, addEventListener: () => {}, removeEventListener: () => {} }))
+// Each card's picture under This week, by the card it opens.
+const pictures: Record<string, RegExp> = {
+  'Story of the week': /^Story of the week:/,
+  'Coming up': /^Birthdays coming up$/,
+  'New in the tree': /^New in the tree$/,
+}
+
+// Each card opens from its picture under the greeting; returns the card, opening it first if it isn't open yet.
+function openCard(name: keyof typeof pictures) {
+  if (!screen.queryByRole('dialog', { name })) {
+    const other = screen.queryByRole('dialog')
+    if (other) {
+      fireEvent.keyDown(other, { key: 'Escape' })
+    }
+    fireEvent.click(screen.getByRole('button', { name: pictures[name] }))
+  }
+  return screen.getByRole('region', { name })
 }
 
 describe('HomeHearth', () => {
-  beforeEach(() => screenIsSmall(false))
-  afterEach(() => vi.unstubAllGlobals())
-
-  it('folds the cards into buttons that open them in a dialog on a small screen', () => {
-    screenIsSmall(true)
+  it('opens each card from its picture, and keeps it off the page until then', () => {
     renderHome('p1', { birthdays: [], newcomers: [] })
 
     expect(screen.queryByRole('region', { name: 'Coming up' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Coming up' }))
+    expect(screen.getByRole('button', { name: 'Birthdays coming up' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Birthdays coming up' }))
     const dialog = within(screen.getByRole('dialog', { name: 'Coming up' }))
     expect(dialog.getByText('No birthdays in the next two weeks.')).toBeInTheDocument()
   })
@@ -98,7 +109,7 @@ describe('HomeHearth', () => {
   it('shows the Story of the week compact, with a way to it', () => {
     renderHome('p1', nothing, [story(true)])
 
-    const screenOf = within(screen.getByRole('region', { name: 'Story of the week' }))
+    const screenOf = within(openCard('Story of the week'))
     expect(screenOf.getByRole('heading', { name: 'How we came to Brooklyn' })).toBeInTheDocument()
     expect(screenOf.queryByText(/JFK/)).not.toBeInTheDocument()
     expect(screenOf.getByRole('link', { name: 'Watch the story' })).toHaveAttribute('href', '/stories/brooklyn')
@@ -107,7 +118,7 @@ describe('HomeHearth', () => {
   it('shows a Story of the week with no teller or summary as just its title and when', () => {
     renderHome('p1', nothing, [{ ...story(true), teller: null, summary: null }])
 
-    const screenOf = within(screen.getByRole('region', { name: 'Story of the week' }))
+    const screenOf = within(openCard('Story of the week'))
     expect(screenOf.queryByText(/^Told by/)).not.toBeInTheDocument()
     expect(screenOf.getByText('Recorded October 2026')).toBeInTheDocument()
     expect(screenOf.queryByText(/JFK/)).not.toBeInTheDocument()
@@ -116,7 +127,7 @@ describe('HomeHearth', () => {
   it('keeps the Story of the week in its place, empty, when none is featured', () => {
     renderHome('p1', nothing, [story(false)])
 
-    const screenOf = within(screen.getByRole('region', { name: 'Story of the week' }))
+    const screenOf = within(openCard('Story of the week'))
     expect(screenOf.getByRole('heading', { name: 'No stories yet' })).toBeInTheDocument()
     expect(screenOf.queryByRole('link', { name: 'Watch the story' })).not.toBeInTheDocument()
   })
@@ -124,13 +135,13 @@ describe('HomeHearth', () => {
   it('greets the viewer by name for the time of day', () => {
     renderHome('p1')
 
-    expect(screen.getByRole('heading', { level: 2, name: 'Good evening, Maya' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Good evening, Maya.' })).toBeInTheDocument()
   })
 
   it('greets a login linked to nobody without a name', () => {
     renderHome(null)
 
-    expect(screen.getByRole('heading', { level: 2, name: 'Good evening' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Good evening.' })).toBeInTheDocument()
   })
 
   it('lists the birthdays coming up, soonest first, and says when there are none', () => {
@@ -142,11 +153,11 @@ describe('HomeHearth', () => {
       ],
     })
 
-    const card = within(screen.getByRole('region', { name: 'Coming up' }))
+    const card = within(openCard('Coming up'))
     expect(card.getByRole('link', { name: 'Nadège’s birthday' })).toHaveAttribute('href', '/people/nadege')
     expect(card.getByText('Today')).toBeInTheDocument()
     expect(card.getByText('In 4 days')).toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: 'New in the tree' })).getByText('Nobody added to the tree in the last month.')).toBeInTheDocument()
+    expect(within(openCard('New in the tree')).getByText('Nobody added to the tree in the last month.')).toBeInTheDocument()
   })
 
   it('shows three birthdays at a time, in date order, then the next ones, and keeps the soonest marked', () => {
@@ -157,7 +168,7 @@ describe('HomeHearth', () => {
         newcomers: [],
         birthdays: names.map((first_name, i) => ({ id: first_name, first_name, last_name: null, nickname: null, on: `2026-11-2${i}`, in_days: i })),
       })
-      const card = within(screen.getByRole('region', { name: 'Coming up' }))
+      const card = within(openCard('Coming up'))
       const shown = () => card.getAllByRole('link').map((a) => a.textContent)
       expect(shown()).toEqual(['Ana’s birthday', 'Bruno’s birthday', 'Carla’s birthday'])
       expect(card.queryByRole('button', { name: 'See all' })).toBeNull()
@@ -205,7 +216,7 @@ describe('HomeHearth', () => {
   it('says so when no birthday is coming up', () => {
     renderHome('p1')
 
-    expect(within(screen.getByRole('region', { name: 'Coming up' })).getByText('No birthdays in the next two weeks.')).toBeInTheDocument()
+    expect(within(openCard('Coming up')).getByText('No birthdays in the next two weeks.')).toBeInTheDocument()
   })
 
   it('names newcomers by their relation to you and when they were added', async () => {
@@ -217,7 +228,7 @@ describe('HomeHearth', () => {
       ],
     })
 
-    const card = within(screen.getByRole('region', { name: 'New in the tree' }))
+    const card = within(openCard('New in the tree'))
     expect(card.getByRole('link', { name: 'Naomie Désir “Mimi”' })).toHaveAttribute('href', '/people/naomie')
     expect(await card.findByText('Cousin · added Tuesday')).toBeInTheDocument()
     expect(card.getByText('Added today')).toBeInTheDocument()
@@ -231,7 +242,7 @@ describe('HomeHearth', () => {
       nickname: null, added_at: new Date(`2026-11-1${i}T12:00`).toISOString(),
     }))
     const names = () =>
-      within(screen.getByRole('region', { name: 'New in the tree' }))
+      within(openCard('New in the tree'))
         .getAllByRole('link')
         .map((a) => a.textContent)
 
@@ -253,7 +264,7 @@ describe('HomeHearth', () => {
       vi.useFakeTimers({ shouldAdvanceTime: true })
       renderHome(null, { birthdays: [], newcomers: five })
 
-      fireEvent.pointerEnter(screen.getByRole('region', { name: 'New in the tree' }))
+      fireEvent.pointerEnter(openCard('New in the tree'))
       act(() => vi.advanceTimersByTime(16000))
 
       expect(names()).toEqual(['Ana Pluviose', 'Bea Pluviose', 'Cal Pluviose'])
@@ -262,7 +273,7 @@ describe('HomeHearth', () => {
     it('holds still while a link in it has focus, even once the pointer leaves', () => {
       vi.useFakeTimers({ shouldAdvanceTime: true })
       renderHome(null, { birthdays: [], newcomers: five })
-      const card = screen.getByRole('region', { name: 'New in the tree' })
+      const card = openCard('New in the tree')
 
       act(() => within(card).getByRole('link', { name: 'Ana Pluviose' }).focus())
       fireEvent.pointerEnter(card)
@@ -275,7 +286,7 @@ describe('HomeHearth', () => {
     it('stops with its pause button, and goes again with play', () => {
       vi.useFakeTimers({ shouldAdvanceTime: true })
       renderHome(null, { birthdays: [], newcomers: five })
-      const card = within(screen.getByRole('region', { name: 'New in the tree' }))
+      const card = within(openCard('New in the tree'))
 
       fireEvent.click(card.getByRole('button', { name: 'New in the tree: pause' }))
       fireEvent.blur(card.getByRole('button', { name: 'New in the tree: play' }))
@@ -292,7 +303,7 @@ describe('HomeHearth', () => {
       renderHome(null, { birthdays: [], newcomers: five })
 
       act(() => vi.advanceTimersByTime(4000))
-      fireEvent.pointerEnter(screen.getByRole('region', { name: 'New in the tree' }))
+      fireEvent.pointerEnter(openCard('New in the tree'))
       act(() => vi.advanceTimersByTime(fadeOut * 2))
 
       expect(names()).toEqual(['Ana Pluviose', 'Bea Pluviose', 'Cal Pluviose'])
@@ -301,7 +312,7 @@ describe('HomeHearth', () => {
     it('pages by hand, back and forth, and says which page it shows', () => {
       vi.useFakeTimers({ shouldAdvanceTime: true })
       renderHome(null, { birthdays: [], newcomers: five })
-      const card = within(screen.getByRole('region', { name: 'New in the tree' }))
+      const card = within(openCard('New in the tree'))
       expect(card.getByText('1 of 2')).toBeInTheDocument()
 
       fireEvent.click(card.getByRole('button', { name: 'New in the tree: next' }))
@@ -341,6 +352,7 @@ describe('HomeHearth', () => {
       newcomers: [{ id: 'naomie', first_name: 'Naomie', last_name: 'Désir', nickname: null, added_at: new Date('2026-11-17T12:00').toISOString() }],
     })
 
+    openCard('New in the tree')
     fireEvent.pointerEnter(await screen.findByRole('link', { name: 'Naomie Désir' }), { pointerType: 'mouse' })
 
     const inTree = await screen.findByRole('link', { name: 'In the tree' })
@@ -355,6 +367,7 @@ describe('HomeHearth', () => {
       birthdays: [],
       newcomers: [{ id: 'naomie', first_name: 'Naomie', last_name: 'Désir', nickname: null, added_at: new Date('2026-11-17T12:00').toISOString() }],
     })
+    openCard('New in the tree')
     const name = await screen.findByRole('link', { name: 'Naomie Désir' })
 
     act(() => name.focus())

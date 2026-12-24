@@ -14,12 +14,10 @@ const stills = [styles.v1, styles.v2, styles.v3, styles.v4, styles.v5, styles.v6
 export function StoryOfTheWeek({
   story,
   onHome = false,
-  className,
   still,
 }: {
   story: Story
   onHome?: boolean
-  className?: string
   still?: boolean
 }) {
   const { user } = useSignedIn()
@@ -31,7 +29,7 @@ export function StoryOfTheWeek({
     .join(' · ')
   const aboutLine = about && about.charAt(0).toUpperCase() + about.slice(1)
   return (
-    <section aria-label="Story of the week" data-still={still || undefined} className={[styles.hero, onHome && styles.home, className].filter(Boolean).join(' ')}>
+    <section aria-label="Story of the week" data-still={still || undefined} className={[styles.hero, onHome && styles.home].filter(Boolean).join(' ')}>
       <Still story={story} />
       <div className={styles.heroText}>
         <span className={styles.kick}>Story of the week</span>
@@ -61,9 +59,9 @@ export function StoryOfTheWeek({
 }
 
 // Home keeps the story's place before one is featured, so its row has the mockup's shape.
-export function NoStoryOfTheWeek({ still, className }: { still?: boolean; className?: string }) {
+export function NoStoryOfTheWeek({ still }: { still?: boolean }) {
   return (
-    <section aria-label="Story of the week" data-still={still || undefined} className={[styles.hero, styles.home, className].filter(Boolean).join(' ')}>
+    <section aria-label="Story of the week" data-still={still || undefined} className={`${styles.hero} ${styles.home}`}>
       <span aria-hidden="true" className={`${styles.still} ${styles.emptyStill}`} />
       <div className={styles.heroText}>
         <span className={styles.kick}>Story of the week</span>
