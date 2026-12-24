@@ -22,4 +22,6 @@ function mediaHook(query: string) {
 
 // Phone width, where pages lay out in one column (the same break as the CSS's 600px).
 export const useNarrow: () => boolean = mediaHook('(max-width: 600px)')
+// A phone, or any window too short for a big photo box (a phone on its side).
+export const useSmallScreen: () => boolean = mediaHook('(max-width: 600px), (max-height: 700px)')
 

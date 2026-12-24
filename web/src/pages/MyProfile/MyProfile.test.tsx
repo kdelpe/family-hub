@@ -707,7 +707,7 @@ describe('MyProfile', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Choose a photo' }))
     expect(pick).toHaveBeenCalledOnce()
     expect(screen.queryByRole('form', { name: 'Your details' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     pick.mockRestore()
   })

@@ -6,6 +6,7 @@ import type { Person } from '../../api/persons'
 import { photoSize, squarePhoto } from '../../lib/squarePhoto'
 import { Toaster } from '../Toaster/Toaster'
 import { PhotoButton } from './PhotoButton'
+import { PhotoDialog } from './PhotoDialog'
 
 vi.mock('../../lib/squarePhoto', () => ({ squarePhoto: vi.fn(), photoSize: vi.fn() }))
 
@@ -79,12 +80,30 @@ afterEach(() => {
 })
 
 describe('PhotoDialog', () => {
+  it.each([
+    { name: 'your own', person: maya, mine: true, title: 'Your photo' },
+    { name: 'someone else’s', person: { ...maya, first_name: 'Paolo' }, mine: false, title: 'Paolo’s photo' },
+  ])('names $name photo for screen readers only, with a Close button', ({ person, mine, title }) => {
+    vi.stubGlobal('fetch', vi.fn(() => json(404, { error: { code: 'not_found', message: 'x' } })))
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <Toaster>
+          <PhotoDialog person={person} mine={mine} open onClose={() => {}} />
+        </Toaster>
+      </QueryClientProvider>,
+    )
+
+    expect(screen.getByRole('dialog', { name: title })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: title })).toHaveClass('visually-hidden')
+    expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument()
+  })
+
   it('opens on the current picture, and the file chooser only from Choose a photo', () => {
     const chooser = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {})
     renderButton(maya, {})
 
     expect(chooser).not.toHaveBeenCalled()
-    expect(dialog().queryByRole('button', { name: 'Remove photo' })).not.toBeInTheDocument()
+    expect(dialog().queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument()
     fireEvent.click(dialog().getByRole('button', { name: 'Choose a photo' }))
 
     expect(chooser).toHaveBeenCalledOnce()
@@ -100,12 +119,13 @@ describe('PhotoDialog', () => {
     fireEvent.change(dialog().getByRole('slider', { name: 'Zoom' }), { target: { value: '2' } })
     const stage = photo.parentElement!
     fireEvent.pointerDown(stage, { pointerId: 1, clientX: 100, clientY: 100 })
-    fireEvent.pointerMove(stage, { pointerId: 1, clientX: 156, clientY: 72 })
+    // The circle is 312px wide on a computer: 78px across is a quarter of it.
+    fireEvent.pointerMove(stage, { pointerId: 1, clientX: 178, clientY: 61 })
     fireEvent.pointerUp(stage, { pointerId: 1 })
     fireEvent.click(dialog().getByRole('button', { name: 'Use this photo' }))
 
     expect(await screen.findByText('Photo saved.')).toBeInTheDocument()
-    expect(squarePhoto).toHaveBeenCalledWith(expect.any(File), { zoom: 2, x: 0.2, y: -0.1 })
+    expect(squarePhoto).toHaveBeenCalledWith(expect.any(File), { zoom: 2, x: 0.25, y: -0.125 })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     const calls = fetch.mock.calls.map(([url, init]) => [`${init?.method ?? 'GET'} ${url}`, init?.body])
     expect(calls[0]).toEqual(['POST /api/persons/maya/avatar/upload-url', JSON.stringify({ mime_type: 'image/jpeg', size_bytes: 6 })])
@@ -113,6 +133,29 @@ describe('PhotoDialog', () => {
     expect(calls[2]).toEqual(['PUT /api/persons/maya/avatar', JSON.stringify({ media_id: 'm1', width: 512, height: 512 })])
     // The button shows the new picture even though the person it was given wasn't read again.
     await vi.waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/media/m1/url?variant=display', expect.anything()))
+  })
+
+  it('opens with focus on the green button, not on Remove beside it', () => {
+    renderButton({ ...maya, avatar_media_id: 'a1' }, {})
+
+    expect(dialog().getByRole('button', { name: 'Choose a new photo' })).toHaveFocus()
+  })
+
+  it('measures a drag against the smaller circle on a phone', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {} }))
+    renderButton(maya, saving)
+    pick()
+    const stage = (await dialog().findByRole('img', { name: 'Your new photo' })).parentElement!
+    fireEvent.change(dialog().getByRole('slider', { name: 'Zoom' }), { target: { value: '2' } })
+
+    // 62px is a quarter of the phone's 248px circle.
+    fireEvent.pointerDown(stage, { pointerId: 1, clientX: 100, clientY: 100 })
+    fireEvent.pointerMove(stage, { pointerId: 1, clientX: 162, clientY: 69 })
+    fireEvent.pointerUp(stage, { pointerId: 1 })
+    fireEvent.click(dialog().getByRole('button', { name: 'Use this photo' }))
+
+    expect(await screen.findByText('Photo saved.')).toBeInTheDocument()
+    expect(squarePhoto).toHaveBeenCalledWith(expect.any(File), { zoom: 2, x: 0.25, y: -0.125 })
   })
 
   it('moves the photo any way at the smallest zoom, until its centre reaches the circle’s edge', async () => {
@@ -172,7 +215,7 @@ describe('PhotoDialog', () => {
     renderButton(maya, {})
 
     pick()
-    fireEvent.click(dialog().getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(dialog().getByRole('button', { name: 'Close' }))
     fireEvent.click(screen.getByRole('button', { name: 'Change your photo' }))
     opening.settle({ width: 400, height: 400 })
 
@@ -206,24 +249,24 @@ describe('PhotoDialog', () => {
 
   it('hands focus back to the button that opened it', async () => {
     renderButton(maya, {})
-    fireEvent.click(dialog().getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(dialog().getByRole('button', { name: 'Close' }))
     const button = screen.getByRole('button', { name: 'Change your photo' })
     button.focus()
 
     fireEvent.click(button)
-    fireEvent.click(dialog().getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(dialog().getByRole('button', { name: 'Close' }))
 
     await vi.waitFor(() => expect(button).toHaveFocus())
   })
 
   it('hands focus back to the camera when a click didn’t focus it, as in Safari', async () => {
     renderButton(maya, {})
-    fireEvent.click(dialog().getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(dialog().getByRole('button', { name: 'Close' }))
     const button = screen.getByRole('button', { name: 'Change your photo' })
 
     fireEvent.pointerDown(button)
     fireEvent.click(button)
-    fireEvent.click(dialog().getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(dialog().getByRole('button', { name: 'Close' }))
 
     await vi.waitFor(() => expect(button).toHaveFocus())
   })
@@ -271,7 +314,7 @@ describe('PhotoDialog', () => {
         'DELETE /api/persons/maya/avatar': () => answer.promise,
       },
     )
-    fireEvent.click(dialog().getByRole('button', { name: 'Remove photo' }))
+    fireEvent.click(dialog().getByRole('button', { name: 'Remove' }))
     fireEvent.click(dialog().getByRole('button', { name: 'Yes, remove' }))
 
     fetch.show(null)
@@ -289,7 +332,7 @@ describe('PhotoDialog', () => {
       },
     )
 
-    fireEvent.click(dialog().getByRole('button', { name: 'Remove photo' }))
+    fireEvent.click(dialog().getByRole('button', { name: 'Remove' }))
     expect(dialog().getByText('Remove your photo? The initials show again in its place.')).toBeInTheDocument()
     fireEvent.click(dialog().getByRole('button', { name: 'Yes, remove' }))
 
@@ -301,7 +344,7 @@ describe('PhotoDialog', () => {
   it('keeps the picture when Remove is taken back', () => {
     renderButton({ ...maya, avatar_media_id: 'm1' }, {})
 
-    fireEvent.click(dialog().getByRole('button', { name: 'Remove photo' }))
+    fireEvent.click(dialog().getByRole('button', { name: 'Remove' }))
     fireEvent.click(dialog().getByRole('button', { name: 'Keep it' }))
 
     expect(dialog().getByRole('button', { name: 'Choose a new photo' })).toBeInTheDocument()

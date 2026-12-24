@@ -15,18 +15,18 @@
   height: fit-content;
   max-height: calc(100dvh - 32px);
   overflow-y: auto;
-  width: min(400px, calc(100vw - 32px));
+  width: min(440px, calc(100vw - 32px));
   box-sizing: border-box;
-  padding: 24px;
-  border-radius: 22px;
+  padding: 10px 28px 28px;
+  border-radius: 24px;
   background: var(--surface);
   box-shadow: 0 24px 60px var(--shadow-lift);
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 14px;
+  gap: 18px;
 }
 
+/* Shared by the other dialogs that borrow this file's look (details, contacts). */
 .title {
   margin: 0;
   align-self: flex-start;
@@ -35,25 +35,110 @@
   font-size: 24px;
 }
 
-.stage {
-  position: relative;
-  width: 280px;
-  height: 280px;
+/* No title, so the close button heads the window (owner's pick A, 2026-12-23). */
+.close {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  order: -1;
+  align-self: flex-end;
+  margin: 0 -18px -16px 0;
+  width: 44px;
+  height: 44px;
   flex: none;
-  overflow: hidden;
-  border-radius: 16px;
-  background: var(--surface-soft);
-  touch-action: none;
-  user-select: none;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
 }
 
-.movable {
-  background: #fff;
+.close path {
+  fill: none;
+  stroke: var(--text-2);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.close:hover {
+  background: var(--surface-soft);
+}
+
+.close:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* The person's portrait as the rest of the site shows it: cream rim, gold ring. */
+.portrait {
+  position: relative;
+  align-self: center;
+  width: 240px;
+  height: 240px;
+  flex: none;
+}
+
+.current {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 6px solid var(--surface);
+  box-shadow: 0 0 0 2px var(--gold);
+  background: var(--accent);
+  color: var(--on-accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-serif);
+  font-size: 76px;
+  object-fit: cover;
+}
+
+.portrait .camera {
+  right: 10px;
+  bottom: 10px;
+  width: 48px;
+  height: 48px;
+  box-shadow: 0 4px 10px var(--shadow-lift);
+}
+
+/* A dark box with the circle near its top; the photo shows faintly past the circle, to the box's edges. */
+.stage {
+  position: relative;
+  height: calc(var(--view) + 48px);
+  flex: none;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #2b2620;
+  touch-action: none;
+  user-select: none;
   cursor: grab;
 }
 
-.movable:active {
+.stage:active {
   cursor: grabbing;
+}
+
+.frame {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  width: var(--view);
+  height: var(--view);
+  transform: translateX(-50%);
+}
+
+/* White under the photo inside the circle, as the saved picture fills what the photo doesn't cover. */
+.frame::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: #fff;
 }
 
 .photo {
@@ -64,46 +149,43 @@
   pointer-events: none;
 }
 
-.current {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  background: var(--accent);
-  color: var(--on-accent);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-serif);
-  font-size: 72px;
-  object-fit: cover;
-}
-
 /* Shades what falls outside the circle the picture will be. */
 .ring {
   position: absolute;
   inset: 0;
   border-radius: 50%;
   box-shadow:
-    0 0 0 2px rgba(255, 255, 255, 0.9),
-    0 0 0 999px rgba(28, 25, 21, 0.45);
+    0 0 0 2px rgba(255, 255, 255, 0.95),
+    0 0 0 999px rgba(28, 25, 21, 0.55);
   pointer-events: none;
 }
 
-.hint {
-  margin: 0;
-  font-size: 14px;
-  color: var(--muted);
+.dragHint {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  padding: 3px 12px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.45);
+  color: #f1ebde;
+  font-size: 13px;
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 .zoom {
-  width: 100%;
   display: flex;
   align-items: center;
-  gap: 12px;
-  font-size: 14px;
-  color: var(--text-2);
+  gap: 10px;
+}
+
+.zoom svg {
+  flex: none;
+  fill: none;
+  stroke: var(--text-2);
+  stroke-width: 2;
+  stroke-linecap: round;
 }
 
 .zoom input {
@@ -133,23 +215,26 @@
 }
 
 .buttons {
-  align-self: stretch;
   display: flex;
-  flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 
 .primary,
 .secondary,
 .danger {
-  height: 48px;
-  border-radius: 24px;
+  height: 50px;
+  border-radius: 25px;
   font: inherit;
   font-weight: 600;
   cursor: pointer;
 }
 
 /* The one way to keep the photo: big and green, hard to miss (owner, 2026-12-19). */
+.primary,
+.danger {
+  flex: 1;
+}
+
 .primary {
   border: 0;
   background: var(--accent);
@@ -157,6 +242,8 @@
 }
 
 .secondary {
+  flex: none;
+  padding: 0 22px;
   border: 1px solid var(--input-border);
   background: var(--surface);
   color: var(--text);
@@ -168,22 +255,13 @@
   color: #fff;
 }
 
-.cancel {
-  min-height: 44px;
-  border: 0;
-  background: transparent;
-  font: inherit;
-  color: var(--accent);
-  text-decoration: underline;
-  cursor: pointer;
-}
-
 .buttons button:disabled {
   opacity: 0.55;
   cursor: default;
 }
 
 .buttons button:focus-visible,
+.close:focus-visible,
 .zoom input:focus-visible,
 .stage:focus-visible {
   outline: 2px solid var(--accent);
@@ -225,4 +303,37 @@
   stroke: var(--accent);
   stroke-width: 2;
   stroke-linejoin: round;
+}
+
+/* A phone keeps both buttons' words on one line. */
+@media (max-width: 600px) {
+  .dialog {
+    padding: 8px 20px 20px;
+  }
+
+  .close {
+    margin-right: -10px;
+  }
+
+  .secondary {
+    padding: 0 14px;
+  }
+
+  .primary,
+  .secondary,
+  .danger {
+    white-space: nowrap;
+  }
+}
+
+/* The narrowest phones stack them, the green one on top. */
+@media (max-width: 360px) {
+  .buttons {
+    flex-direction: column-reverse;
+  }
+
+  .primary,
+  .danger {
+    flex: none;
+  }
 }
