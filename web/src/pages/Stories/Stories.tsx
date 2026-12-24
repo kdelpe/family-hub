@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 
 import { draftStoriesQuery, publishedStoriesQuery, searchStoriesQuery, type Story, type StoryPerson } from '../../api/stories'
 import { MenuIcon } from '../../components/MenuIcon/MenuIcon'
+import { PageHead } from '../../components/PageHead/PageHead'
 import { errorMessage } from '../../lib/errorMessage'
 import { fullName, fullNameAndNickname } from '../../lib/names'
 import { useSignedIn } from '../../lib/useSignedIn'
@@ -55,13 +56,13 @@ export function Stories() {
   return (
     <main className={styles.page}>
       <title>Stories — Pluviose Family Hub</title>
+      <PageHead
+        title="Family stories"
+        line={all.length > 0 ? `In their own words · ${stories(all.length)} from ${tellers.length} ${tellers.length === 1 ? 'storyteller' : 'storytellers'}` : 'In their own words'}
+      >
+        {admin && <Link to="/stories/new">+ Add a story</Link>}
+      </PageHead>
       <div className={styles.head}>
-        <div className={styles.headText}>
-          <h1 className={styles.title}>Family stories</h1>
-          <p className={styles.sub}>
-            {all.length > 0 ? `In their own words · ${stories(all.length)} from ${tellers.length} ${tellers.length === 1 ? 'storyteller' : 'storytellers'}` : 'In their own words'}
-          </p>
-        </div>
         {all.length > 0 && (
           <div className={styles.search}>
             <label htmlFor="story-search" className="visually-hidden">
@@ -79,11 +80,6 @@ export function Stories() {
               className={styles.searchInput}
             />
           </div>
-        )}
-        {admin && (
-          <Link to="/stories/new" className={`pill ${styles.addStory}`}>
-            + Add a story
-          </Link>
         )}
       </div>
       {published.isPending ? (

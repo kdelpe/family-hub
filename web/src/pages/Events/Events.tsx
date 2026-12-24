@@ -8,6 +8,7 @@ import { ApiError } from '../../api/client'
 import { createEventKey, deleteEvent, eventKeys, eventsQuery, type FamilyEvent } from '../../api/events'
 import { ConfirmDialog } from '../../components/ConfirmDialog/ConfirmDialog'
 import { useToast } from '../../components/Toaster/Toaster'
+import { PageHead } from '../../components/PageHead/PageHead'
 import { monthAndDay, year } from '../../lib/dates'
 import { errorMessage } from '../../lib/errorMessage'
 import { useMotionPaused, useReducedMotion } from '../../lib/motion'
@@ -135,8 +136,7 @@ export function Events() {
   return (
     <main className={styles.page}>
       <title>Events — Pluviose Family Hub</title>
-      <div className={styles.head}>
-        <h1 className={styles.title}>Events</h1>
+      <PageHead title="Events" line="Every gathering, year by year.">
         {admin && (
           <button
             ref={newButton}
@@ -148,12 +148,11 @@ export function Events() {
               setOpened((n) => (adding ? n : n + 1))
               setAdding((open) => !open)
             }}
-            className={`pill ${styles.newEvent}`}
           >
             + New event
           </button>
         )}
-      </div>
+      </PageHead>
       {/* One panel at a time: the next mounts once the last has gone, so their field ids never meet. */}
       <AnimatePresence mode="wait" initial={false}>
         {adding && (

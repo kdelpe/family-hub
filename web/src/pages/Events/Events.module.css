@@ -1,32 +1,16 @@
 .page {
   min-height: calc(100dvh - var(--account-bar, 0px));
   box-sizing: border-box;
-  padding: 32px 40px;
+  padding: clamp(18px, 3dvh, 32px) clamp(16px, 5vw, 72px) clamp(18px, 3dvh, 28px);
   display: flex;
   flex-direction: column;
-  gap: 24px;
-}
-
-.head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 16px;
-}
-
-.title {
-  margin: 0;
-  flex: 1 1 auto;
-  font-family: var(--font-serif);
-  font-size: 40px;
-  font-weight: 500;
+  gap: clamp(16px, 2.6dvh, 24px);
 }
 
 .muted {
   margin: 0;
   color: var(--muted);
 }
-
 
 /* Year chapters (owner's pick B, 2026-12-18): the years down the side, one event at a time beside them. */
 .chapters {
@@ -65,29 +49,30 @@
   gap: 10px;
   text-align: left;
   font: inherit;
-  color: var(--muted);
+  color: var(--album-muted);
   cursor: pointer;
   transition: color 0.15s ease;
 }
 
 .yearRow:hover {
-  color: var(--text);
+  color: var(--album-maroon);
 }
 
+/* The album's years: maroon ink, the open one larger with a maroon rule beside it. */
 .yearRow[aria-current='true'] {
-  border-left-color: var(--gold);
-  color: var(--accent);
+  border-left-color: var(--album-maroon);
+  color: var(--album-maroon);
 }
 
 .yearNum {
   font-family: var(--font-serif);
-  font-size: 22px;
+  font-size: 26px;
   transition: font-size 0.2s ease;
 }
 
 .yearRow[aria-current='true'] .yearNum {
-  font-size: 30px;
-  font-weight: 500;
+  font-size: 34px;
+  font-weight: 600;
 }
 
 .yearShort {
@@ -128,7 +113,7 @@
   display: block;
   aspect-ratio: 4 / 3;
   padding: 14px 14px 16px;
-  background: var(--surface);
+  background: var(--album-print);
   box-shadow: 0 22px 46px var(--shadow-press);
   rotate: -0.8deg;
   text-decoration: none;
@@ -188,7 +173,7 @@
   font-weight: 600;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--print-date);
+  color: var(--album-label);
 }
 
 .kickerYear {
@@ -203,9 +188,10 @@
 .chapterTitle {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: clamp(30px, 3.4vw, 46px);
+  font-size: clamp(30px, min(3.5vw, 6.4dvh), 50px);
   font-weight: 500;
-  line-height: 1.08;
+  line-height: 1.05;
+  color: var(--album-maroon);
 }
 
 .chapterTitle a {
@@ -245,18 +231,19 @@
 .seeAll {
   display: inline-flex;
   align-items: center;
-  min-height: 48px;
-  padding: 0 24px;
-  border-radius: 24px;
-  background: var(--accent);
-  color: var(--on-accent);
-  font-weight: 600;
+  min-height: 50px;
+  padding: 0 26px;
+  border-radius: 10px;
+  background: var(--album-button);
+  color: var(--pm-ivory);
+  font: 500 19px var(--font-serif);
   text-decoration: none;
 }
 
 .seeAll:hover,
 .seeAll:focus-visible {
-  color: var(--on-accent);
+  background: var(--album-button-hover);
+  color: var(--pm-ivory);
 }
 
 .removeEvent {
@@ -321,24 +308,7 @@
   text-align: right;
 }
 
-/* + New event and its panel (design-notes §4.5). */
-.newEvent:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-
-.newEvent {
-  height: 48px;
-  padding: 0 20px;
-  border: 1px solid var(--accent);
-  border-radius: 24px;
-  background: transparent;
-  color: var(--accent);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
+/* + New event's panel (design-notes §4.5); the button is the page head's. */
 .saved {
   margin: 0;
   color: var(--text-2);
@@ -361,7 +331,6 @@
   margin: -4px;
   padding: 4px;
 }
-
 
 .locked {
   min-width: 0;
@@ -508,6 +477,14 @@
   background: currentColor;
 }
 
+/* Narrower on a short window, so the print keeps its 4:3 and the page fits; 300px is the rest of the page around it
+   (the title, the gaps and the row to the next event), measured at 1280×720. */
+@media (min-width: 801px) {
+  .print {
+    justify-self: center;
+    width: min(100%, max(320px, calc((100dvh - var(--account-bar, 0px) - 300px) * 4 / 3)));
+  }
+}
 
 /* Phones: the years become a row of chips, and the chapter stacks, the print first. */
 @media (max-width: 800px) {
@@ -539,9 +516,9 @@
   }
 
   .yearRow[aria-current='true'] {
-    background: var(--accent);
+    background: var(--album-button);
     box-shadow: none;
-    color: var(--on-accent);
+    color: var(--pm-ivory);
   }
 
   .yearNum,
