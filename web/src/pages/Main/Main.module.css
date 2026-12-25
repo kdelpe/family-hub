@@ -1,136 +1,132 @@
 .page {
-  --card-width: 180px;
-  /* The Open house land's gold, for the branches, the couple boxes and the picture rings. */
-  --land-gold: #c4a865;
-  /* The page fits the window and the tree's panel takes what's left, so the page itself never scrolls; on a window
-     too short for a useful panel, it does. */
+  --card-width: 196px;
+  --accent: var(--album-maroon);
+  --text: var(--album-ink);
+  --muted: var(--album-muted);
+  --surface: var(--album-print);
+  --input-border: var(--album-maroon);
+  --paper: url('../../assets/port-margot/paper.svg');
+  --drawer: clamp(350px, 33vw, 540px);
+  --sheet-height: 46%;
   height: calc(100dvh - var(--account-bar, 0px));
-  min-height: 520px;
-  box-sizing: border-box;
-  padding: 8px 40px 32px;
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
+  min-height: 240px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 0px;
+  grid-template-rows: 100%;
+  overflow: clip;
+  font-family: var(--font-serif);
   line-height: normal;
 }
 
-.top {
-  /* Floats in the tree panel's top-left corner, as the Open house mockup has it (owner's pick, 2026-12-18). Lifted
-     over the zoom control (3) so the search's matches open over the tree, under the account picture (5). */
-  position: absolute;
-  top: 26px;
-  left: 58px;
+.page[data-open='true'] {
+  grid-template-columns: minmax(0, 1fr) var(--drawer);
+}
+
+.drawer {
+  position: relative;
   z-index: 4;
-  width: min(420px, calc(100% - 300px));
-  box-sizing: border-box;
+  min-width: 0;
+  filter: drop-shadow(-5px 2px 9px var(--album-shadow));
+}
+
+.workspace {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+  min-height: 0;
+}
+
+.workspace::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 22px;
+  pointer-events: none;
+  background: var(--paper), var(--album-desk);
+  clip-path: polygon(0 18px, 4% 8px, 7% 20px, 11% 6px, 15% 16px, 19% 4px, 24% 18px, 28% 8px, 33% 20px, 37% 5px, 42% 15px, 46% 3px, 51% 17px, 55% 7px, 60% 19px, 64% 6px, 69% 16px, 73% 4px, 78% 18px, 82% 8px, 87% 20px, 91% 6px, 95% 16px, 100% 8px, 100% 100%, 0 100%);
+}
+
+.top {
+  position: relative;
+  z-index: 4;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 5px;
-  border-radius: 28px;
-  background: color-mix(in srgb, var(--surface) 90%, transparent);
-  box-shadow: 0 8px 22px rgba(43, 38, 32, 0.12);
+  gap: 16px;
+  justify-content: flex-end;
+  padding: 12px var(--bar-inset) 18px;
 }
 
 .toolIcon {
   width: 18px;
   height: 18px;
-  flex: none;
 }
 
-/* Floats in the panel's corner, outside the moving tree, so it stays put. */
 .zoom {
   position: absolute;
-  /* Below the ▲ arrow on the border, which can reach this corner on a narrow panel, and inside the frame. */
-  top: 18px;
-  right: 18px;
-  z-index: 3;
-  height: 44px;
-  border-radius: 22px;
-  background: color-mix(in srgb, var(--surface) 90%, transparent);
-  box-shadow: 0 8px 22px rgba(43, 38, 32, 0.12);
+  right: 26px;
+  bottom: 28px;
   display: flex;
-  align-items: center;
-  overflow: hidden;
+  gap: 8px;
+  z-index: 3;
 }
 
-.zoomButton {
-  height: 100%;
-  border: 0;
-  background: transparent;
-  font: inherit;
-  color: var(--text);
+.zoomButton, .home {
+  min-height: 44px;
+  border-radius: 10px;
   cursor: pointer;
+  display: grid;
+  place-items: center;
 }
 
 .zoomButton {
   width: 44px;
-  font-size: 22px;
+  border: 1px solid var(--accent);
+  background: var(--paper), var(--album-paper);
+  color: var(--accent);
+  font: 26px var(--font-sans);
 }
 
-.zoomLevel {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 56px;
-  padding: 0 4px;
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
+.zoomButton:hover:not(:disabled) { background-color: var(--album-desk); }
+.zoomButton:disabled { opacity: 0.55; cursor: default; }
+
+.top .home {
+  color: var(--album-print);
+  background: var(--album-button);
+  border: none;
+  padding: 0 1.3em;
+  font: 600 clamp(15px, 1.4cqw, 20px) var(--font-serif);
+  white-space: nowrap;
 }
 
-.zoomButton:hover:not(:disabled) {
-  background: var(--chip);
-}
-
-.zoomButton:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-.home {
-  flex: none;
-  height: 44px;
-  padding: 0 18px;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  border: 0;
-  border-radius: 22px;
-  background: var(--accent);
-  color: var(--on-accent);
-  font: inherit;
-  font-size: 15px;
-  font-weight: 600;
-  cursor: pointer;
-}
+.top .home:hover { background: var(--album-button-hover); }
 
 .search {
   position: relative;
-  flex: 1 1 160px;
-  max-width: 380px;
+  width: clamp(200px, 26cqw, 340px);
 }
 
 .searchIcon {
   position: absolute;
-  left: 14px;
-  top: 11px;
-  color: var(--muted);
+  top: 13px;
+  left: 13px;
+  color: var(--accent);
   pointer-events: none;
 }
 
 .searchInput {
   box-sizing: border-box;
   width: 100%;
-  height: 40px;
-  padding: 0 14px 0 40px;
-  border: 1px solid var(--input-border);
-  border-radius: 20px;
-  background: var(--surface);
-  font: inherit;
-  font-size: 15px;
+  height: 44px;
+  padding: 0 10px 0 38px;
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  background: transparent;
+  font: 17px var(--font-serif);
   color: var(--text);
 }
+
+.searchInput::placeholder { color: var(--muted); }
 
 .matches {
   position: absolute;
@@ -179,15 +175,8 @@
 }
 
 .note {
-  margin: 0;
+  margin: 24px var(--bar-inset);
   color: var(--muted);
-}
-
-/* Clear of the search pill, which floats where the panel would be. */
-@media (min-width: 801px) {
-  .note {
-    margin-top: 72px;
-  }
 }
 
 .frame {
@@ -203,10 +192,6 @@
   /* Its own stacking context, so the frame inside stays under the ▲ / ▼ arrows on its border. */
   isolation: isolate;
   overflow: hidden;
-  border-radius: 28px;
-  /* The Open house land: a dusk sky fading to the page's cream (owner's pick, 2026-12-18). */
-  background: linear-gradient(180deg, #eed4bd 0%, #f4e6d2 38%, #f6f1e7 70%);
-  box-shadow: 0 20px 40px rgba(31, 42, 38, 0.14);
   cursor: grab;
   flex: 1;
   min-height: 0;
@@ -219,32 +204,15 @@
 .inside {
   position: absolute;
   inset: 0;
-  clip-path: inset(0 round 28px);
 }
 
-/* Stays put as the tree moves. */
-.land {
+.flower {
   position: absolute;
-  inset: 0;
+  left: 1%;
+  bottom: 14px;
+  color: var(--album-hibiscus);
+  width: min(16%, 235px);
   pointer-events: none;
-}
-
-.sun {
-  position: absolute;
-  right: 12%;
-  top: 60px;
-  width: 110px;
-  height: 110px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(253, 240, 220, 0.9) 0 30%, rgba(231, 180, 138, 0.35) 31%, rgba(231, 180, 138, 0) 70%);
-}
-
-.hills {
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  width: 100%;
-  height: 220px;
 }
 
 .panel:active {
@@ -279,8 +247,7 @@
    set inline. At rest it's whole, so with reduced motion it simply shows. */
 .lines path {
   fill: none;
-  /* Gold, as the Open house tree draws its branches. */
-  stroke: var(--land-gold);
+  stroke: var(--accent);
   stroke-width: 2.5;
   stroke-linejoin: round;
   stroke-linecap: round;
@@ -288,8 +255,13 @@
   animation: draw 0.4s ease-out both;
 }
 
+/* A line to an offscreen grandparent would appear to connect the search field to a portrait. */
+.lines[data-hide-ancestors='true'] :is([data-line^='up:'], [data-chain^='up:']) {
+  visibility: hidden;
+}
+
 .lines .near {
-  stroke: color-mix(in srgb, var(--accent) 55%, white);
+  stroke: color-mix(in srgb, var(--accent) 88%, white);
 }
 
 .lines .over {
@@ -299,32 +271,32 @@
 }
 
 .lines .chain {
+  stroke-width: 3.5px;
   stroke: var(--accent);
   animation: chain 0.18s linear both;
 }
 
-/* Below the focus person, the green runs up its line, from the child's end. */
+/* Below the focus person, the highlight runs up its line, from the child's end. */
 .lines .chainBack {
   animation-name: chain-back;
 }
 
-.still .chain {
+.lines.still path {
   animation: none;
 }
 
-/* Off the green chain while a card is lifted (design-notes §4.2). */
+/* Off the highlight chain while a card is lifted (design-notes §4.2). */
 .dim {
   opacity: 0.45;
 }
 
 .rows {
   position: relative;
-  padding: 84px 20px 32px;
+  padding: 46px 20px 56px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  /* Roomy, not fitted to the panel: the tree is dragged and zoomed (owner, 2026-12-19). */
-  gap: 72px;
+  gap: 32px;
 }
 
 /* Opening the page, the generations arrive in turn (centering, the cards fly instead). Delays are set inline; the
@@ -341,10 +313,9 @@
   gap: 8px;
 }
 
-/* A longer line down to the parents, under the panel's top: their label starts 58px down at 100%, 29px at 50%, clear
-   of the ▲ arrow's 15px inside the border. */
+/* Extra clearance under the grandparents. */
 .spaced {
-  margin-top: 24px;
+  margin-top: 4px;
 }
 
 /* Each animated generation is its own stacking context, so a lifted card's z-index only counts inside its row:
@@ -358,7 +329,7 @@
   display: flex;
   justify-content: center;
   align-items: flex-start;
-  gap: 56px;
+  gap: 36px;
 }
 
 /* The grandchildren's families, well apart and on one line, past the view if need be (owner, 2026-12-19): room for
@@ -368,20 +339,19 @@
 }
 
 .group {
-  --group-pad: 10px;
-  --group-gap: 40px;
+  --group-pad: 4px;
+  --group-gap: 30px;
   position: relative;
   box-sizing: border-box;
   padding: var(--group-pad);
-  border-radius: 30px;
-  /* A soft fill, no outline: lines run into the cards without crossing or running along a border (owner, 2026-12-19). */
-  background: rgba(255, 253, 248, 0.55);
+  border-radius: 7px;
+  box-shadow: inset 0 0 0 1px var(--album-ring);
   display: flex;
   flex-direction: column;
   align-items: center;
   /* Clears a lifted card (.lifted: up 5px and scaled 1.07, so its top rises ~11px, plus the 2px focus ring) under
      the label (owner, 2026-12-20). */
-  --label-gap: 14px;
+  --label-gap: 10px;
   --label-h: 17px;
   gap: var(--label-gap);
 }
@@ -397,9 +367,13 @@
 }
 
 .groupLabel {
-  font-size: 13px;
+  font-size: 15px;
   line-height: var(--label-h);
   color: var(--muted);
+}
+
+.groupRow[data-couple='true'] {
+  background: linear-gradient(var(--accent), var(--accent)) center / var(--group-gap) 2px no-repeat;
 }
 
 .groupRow {
@@ -421,13 +395,10 @@
   position: relative;
   box-sizing: border-box;
   width: var(--card-width);
-  min-height: 172px;
-  padding: 14px 10px 6px;
-  border-radius: 22px;
-  background: rgba(255, 253, 248, 0.96);
-  box-shadow:
-    0 14px 30px rgba(43, 38, 32, 0.12),
-    inset 0 0 0 1px rgba(217, 195, 140, 0.5);
+  padding: 8px 8px 5px;
+  border-radius: 3px;
+  background: var(--paper), var(--album-print);
+  box-shadow: 0 6px 14px var(--album-shadow), 0 1px 3px var(--album-shadow);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -459,12 +430,13 @@
 .peek {
   position: absolute;
   /* Level with the children's row, under the family box's padding. */
-  top: calc(100% + 72px + var(--group-pad, 0px));
+  top: calc(100% + 32px + var(--group-pad, 0px));
   z-index: 3;
   translate: -50% 0;
   width: max-content;
   padding: 10px;
-  border-radius: 30px;
+  border-radius: 7px;
+  box-shadow: inset 0 0 0 1px var(--album-ring);
   background: rgba(255, 253, 248, 0.55);
   display: flex;
   gap: 40px;
@@ -504,21 +476,21 @@
   z-index: 3;
   box-sizing: border-box;
   width: var(--peek-step);
-  height: calc(50% + 72px + var(--group-pad, 0px));
-  border-top: 2.5px solid var(--land-gold);
+  height: calc(50% + 32px + var(--group-pad, 0px));
+  border-top: 2px solid var(--accent);
   pointer-events: none;
   animation: peek-line-in 0.25s ease-out both;
 }
 
 .peekLine.peekLeft {
   right: 100%;
-  border-left: 2.5px solid var(--land-gold);
+  border-left: 2px solid var(--accent);
   border-top-left-radius: 10px;
 }
 
 .peekLine.peekRight {
   left: 100%;
-  border-right: 2.5px solid var(--land-gold);
+  border-right: 2px solid var(--accent);
   border-top-right-radius: 10px;
 }
 
@@ -579,7 +551,7 @@ path.givenWay {
   }
 }
 
-/* Lifted, the selected card keeps its green ring. */
+/* Lifted, the selected card keeps its burgundy ring. */
 .focusCard.lifted {
   box-shadow:
     0 0 0 2px var(--accent),
@@ -618,63 +590,82 @@ path.givenWay {
 }
 
 .profileLink {
-  position: relative;
-  min-height: 32px;
-  padding: 0 10px;
-  display: flex;
-  align-items: center;
-  font-size: 13px;
-  font-weight: 600;
+  position: absolute;
+  bottom: 100%;
+  background: var(--surface);
+  padding: 6px;
   color: var(--accent);
 }
 
+.profileLink:not(:focus-visible) {
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+
+.center { width: 100%; }
+
 .avatar {
-  position: relative;
-  overflow: hidden;
-  flex: none;
-  width: 72px;
-  height: 72px;
-  border-radius: 50%;
-  background: #e5dbc8;
-  color: var(--text);
-  box-shadow:
-    0 0 0 3px #fffdf8,
-    0 0 0 4px #d9c38c;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 104px;
+  color: var(--accent);
+  background: var(--paper), radial-gradient(ellipse, var(--album-print), var(--album-desk) 70%, var(--album-line));
+  font: italic 500 44px var(--font-serif);
+}
+
+.watermark {
+  position: absolute;
+  width: 52%;
+  bottom: -6%;
+  right: -7%;
+  color: var(--album-hibiscus);
+  opacity: 0.48;
+  transform: rotate(-20deg);
+}
+
+.generation:first-child .group:nth-child(odd) .person:first-child .card::before,
+.generation:first-child .group:nth-child(even) .person:last-child .card::before {
+  content: '';
+  position: absolute;
+  width: 38%;
+  height: 21px;
+  left: 31%;
+  top: -11px;
+  transform: rotate(-4deg);
+  background: var(--paper), var(--album-tape);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.caption {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: var(--font-serif);
-  font-size: 24px;
-  font-weight: 600;
-}
-
-.focusAvatar {
-  background: var(--accent);
-  color: var(--on-accent);
+  gap: 7px;
+  width: 100%;
 }
 
 .name {
-  max-width: calc(var(--card-width) - 20px);
-  margin-top: 8px;
-  font-family: var(--font-serif);
-  font-size: 17px;
-  font-weight: 500;
-  line-height: 1.15;
+  font: 700 20px/1.3 var(--font-serif);
+  text-transform: uppercase;
   overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
+}
+
+.you {
+  font: 600 13px var(--font-serif);
+  background: var(--album-button);
+  color: var(--album-print);
+  padding: 2px 9px;
+  border-radius: 20px;
 }
 
 .nickname {
-  max-width: calc(var(--card-width) - 20px);
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.2;
-  color: var(--text-2);
-  white-space: nowrap;
+  max-width: 100%;
+  font: 19px/1.2 var(--font-handwriting);
+  color: var(--album-maroon);
   overflow: hidden;
+  white-space: nowrap;
   text-overflow: ellipsis;
 }
 
@@ -731,18 +722,14 @@ path.givenWay {
   vertical-align: bottom;
 }
 
-/* On the panel's borders, half in and half out (30px tall), so inside they cover only the edge's top of the line down to
-   the parents and the faded bottom, never a card the tree is placed to show. */
+/* Leave the corners free for zoom controls. */
 .edgeTop {
-  top: -15px;
+  top: 8px;
 }
 
 .edgeBottom {
-  bottom: -15px;
+  bottom: 19px;
 }
-
-/* Room for the arrows, so at rest they don't sit on the first or last generation. With .rows, so the phone
-   padding below doesn't undo it. */
 
 @keyframes side {
   from {
@@ -755,7 +742,7 @@ path.givenWay {
   }
 }
 
-/* Hidden until the stroke starts, as in draw: a round cap would show as a dot while the green waits. */
+/* Hidden until the stroke starts, as in draw: a round cap would show as a dot while the highlight waits. */
 @keyframes chain {
   0% {
     stroke-dashoffset: 100;
@@ -809,90 +796,84 @@ path.givenWay {
 }
 
 /* With the menu above the page rather than beside it, the window's height isn't the page's: the panel gets its own. */
-@media (max-width: 800px) {
-  .page {
-    height: auto;
-    min-height: 0;
-    padding-top: 24px;
+@media (prefers-reduced-motion: no-preference) {
+  .page[data-paused='false'] {
+    transition: grid-template-columns 300ms ease, grid-template-rows 300ms ease;
   }
+}
 
-  /* Above the panel, in the page's flow, where the panel is too narrow to float it in; Back to me wraps under the
-     search on the narrowest phones. */
+@container (width > 740px) {
   .top {
-    position: relative;
-    top: auto;
-    left: auto;
-    width: auto;
-    flex-wrap: wrap;
+    position: absolute;
+    top: 12px;
+    right: var(--bar-inset);
+    padding: 0;
+    pointer-events: none;
   }
 
-  .search {
-    min-width: 0;
+  .top > * { pointer-events: auto; }
+  .searchInput { background: var(--paper), var(--album-paper); }
+
+  /* Keep the first portraits below the floating controls at the opening zoom. */
+  .rows { padding-top: 98px; }
+  .spaced {
+    margin-top: 52px;
   }
 
-  .panel {
-    flex: none;
-    height: clamp(440px, calc(100dvh - var(--account-bar, 0px) - 140px), 900px);
+  .edgeTop {
+    top: 19px;
+    left: var(--label-center, 42%);
+    right: auto;
+    transform: translateX(-50%);
   }
 }
 
-/* Where the page scrolls, up and down on touch scrolls it, as the way back to the controls (Main.tsx). */
-@media (max-width: 800px), (max-height: 607.98px) {
-  .panel {
-    touch-action: pan-y;
-  }
+@container (max-width: 740px) {
+  .top { flex-wrap: wrap; gap: 8px; padding: 10px 16px 12px; }
+  .search { flex: 1; min-width: 0; }
+  .searchInput { font-size: 16px; }
+  .top .home { padding-inline: 12px; }
+  .zoom { right: 8px; bottom: 18px; gap: 3px; }
+  .edgeBottom { left: 12px; right: auto; }
+  .edgeWords { max-width: calc(100cqw - 205px); }
+  .frame { --card-width: 156px; }
+  .avatar { height: 90px; }
+  .name { font-size: 16px; }
+  .matches { width: min(330px, 90cqw); max-height: 38dvh; overflow: auto; }
+  .row { gap: 24px; }
+  .group { --group-gap: 20px; }
+  .flower { width: 25%; }
 }
 
-@media (max-width: 600px) {
-  .page {
-    /* Two cards side by side inside a group, on the narrowest phones too. */
-    --card-width: min(150px, calc((100vw - 110px) / 2));
-    padding: 24px 16px 40px;
+@media (max-width: 900px) {
+  .page, .page[data-open='true'] {
+    --drawer: 100vw;
+    grid-template-columns: 100%;
+    grid-template-rows: minmax(0, 1fr) 0%;
   }
 
-  /* Too narrow for most full names on one line. */
-  .name {
-    white-space: normal;
-    overflow-wrap: anywhere;
+  .page[data-open='true'] { grid-template-rows: minmax(0, 1fr) var(--sheet-height); }
+  .page[data-expanded='true'] { --sheet-height: 75%; }
+  .drawer { min-height: 0; }
+  /* Fade outgoing branches before they reach the sheet controls. */
+  .page[data-open='true'][data-expanded='false'] .inside {
+    mask-image: linear-gradient(black calc(100% - 84px), transparent calc(100% - 60px));
   }
+  .page[data-open='true'] .flower { display: none; }
+  .page[data-open='true'] .zoom { bottom: 12px; }
+  .page[data-open='true'] .edgeBottom { bottom: 16px; }
+  .page[data-expanded='true'] .top { display: none; }
+  .page[data-expanded='true'] .zoom { right: 6px; bottom: 4px; }
+}
 
-  /* The first generation starts under the zoom control. */
-  .rows {
-    padding: 74px 8px 26px;
-  }
+@media (max-height: 540px) and (max-width: 900px) {
+  .page { --sheet-height: 50%; }
+  .page[data-open='true'] .zoom { bottom: 4px; }
+  .page[data-open='true'][data-expanded='false'] .inside { mask-image: none; }
+}
 
-  /* Smaller cards rise less when lifted: up to ~12px with the ring. */
-  .group {
-    --group-pad: 8px;
-    --group-gap: 12px;
-    --label-gap: 13px;
-  }
-
-  /* The 28px between rows is less than a risen box's 38px: room for it and the parents' run above. */
-  .labelsAbove {
-    margin-top: 30px;
-  }
-
-  .avatar {
-    width: 48px;
-    height: 48px;
-    font-size: 18px;
-  }
-
-  .card {
-    min-height: 0;
-    padding: 10px 6px 4px;
-    border-radius: 18px;
-  }
-
-  .name {
-    margin-top: 6px;
-    font-size: 15px;
-  }
-
-  .rows {
-    gap: 28px;
-  }
+@media (max-height: 340px) {
+  .panel { touch-action: pan-y; }
 }
 
 @media (prefers-reduced-motion: reduce) {

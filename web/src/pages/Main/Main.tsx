@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
-import { type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode, type Ref, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode, type Ref, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 
 import { Picture } from '../../components/Picture/Picture'
 import { type TreePerson, treeQuery } from '../../api/tree'
-import { PhotoFade } from '../../components/PhotoFade/PhotoFade'
+import { Hibiscus } from '../../components/PortMargot/Hibiscus'
+import { MemberDetails } from './MemberDetails'
 import { errorMessage } from '../../lib/errorMessage'
 import { familyLinks, type FamilyLinks } from '../../lib/familyLinks'
 import { childrenInOrder, focusView, type FocusView, treeChildrenOf, treeParentsOf } from '../../lib/familyView'
@@ -28,10 +29,8 @@ const rowStagger = 80
 const glideMs = 300
 // How far an arrow key moves the tree.
 const keyStep = 60
-// On a window too short (the page's 520px under the 88px top bar) or narrow for the page to fit, it scrolls: then a plain wheel and an up-and-down swipe are left
-// to the page, as the way back to the controls above the tree. The same query as Main.module.css's, so the gestures
-// and touch-action always agree.
-const scrollingPage = '(max-width: 800px), (max-height: 607.98px)'
+// Only very short landscape windows need page scrolling.
+const scrollingPage = '(max-height: 340px)'
 const pageScrolls = () => window.matchMedia?.(scrollingPage).matches ?? false
 // The room kept around the focus person's card when the tree has to move to show it.
 const cardRoom = 16
@@ -40,7 +39,7 @@ const rowLanded = 400
 // lines draw in once they have.
 const flyMs = 520
 const flyEasing = 'cubic-bezier(0.3, 1.2, 0.45, 1)'
-// The green runs along one line of the chain after another, from the lifted card to the focus person.
+// The highlight runs along one line of the chain after another, from the lifted card to the focus person.
 const chainStep = 180
 // A flung tree slows by this much each frame (of 16ms), and is pulled back this hard when past its limits; dragged
 // past them, it moves only this part of the way.
@@ -49,7 +48,7 @@ const flingPull = 0.18
 const stretch = 0.35
 // A line draws in this long (Main.module.css's draw).
 const lineDraw = 400
-// When a lift began and the lines started drawing, on one clock, to time the green against them.
+// When a lift began and the lines started drawing, on one clock, to time the highlight against them.
 const clock = () => performance.now()
 const rowsStyle = { '--row-landed': `${rowLanded}ms` } as CSSProperties
 
@@ -112,57 +111,98 @@ export function Main() {
 
   // Paused from Home, which keeps the button (design-notes §6.4).
   const [paused] = useMotionPaused()
-  const [zoom, setZoom] = useState(1)
+  const [zoom, setZoom] = useState<number | null>(null)
+  const [open, setOpen] = useState(false)
+  // Keep the previous print in the drawer for the duration of the closing transition.
+  const [closing, setClosing] = useState(false)
+  const reducedMotion = useReducedMotion()
+  const [expanded, setExpanded] = useState(false)
+  const select = (id: string) => {
+    setClosing(false)
+    setOpen(true)
+    centerOn(id)
+  }
+  useEffect(() => {
+    if (!closing) return
+    const timer = window.setTimeout(() => setClosing(false), glideMs)
+    return () => window.clearTimeout(timer)
+  }, [closing])
+  const close = useCallback(() => {
+    setClosing(!paused && !reducedMotion)
+    setOpen(false)
+    setExpanded(false)
+    document.querySelector<HTMLButtonElement>('[data-card] button[aria-current="true"]')?.focus({ preventScroll: true })
+  }, [paused, reducedMotion])
+  useEffect(() => {
+    if (!open) return
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented && !document.querySelector('[role="dialog"]')) close()
+    }
+    window.addEventListener('keydown', escape)
+    return () => window.removeEventListener('keydown', escape)
+  }, [open, close])
 
   return (
-    <main className={styles.page}>
-      <title>Family tree — Pluviose Family Hub</title>
-      <h1 className="visually-hidden">Family tree</h1>
-      <div className={styles.top} data-tools>
-        <Search persons={tree.data?.persons ?? []} relations={relations} onPick={centerOn} />
-        {viewerId && people.has(viewerId) && (
-          <button type="button" className={`pill ${styles.home}`} onClick={() => centerOn(viewerId)}>
-            <MenuIcon name="crosshair" className={styles.toolIcon} />
-            Back to me
-          </button>
+    <main className={styles.page} data-open={open && !!view} data-expanded={expanded} data-paused={paused}>
+      <div className={styles.workspace}>
+        <title>Family tree — Pluviose Family Hub</title>
+        <h1 className="visually-hidden">Our family tree</h1>
+        <div className={styles.top} data-tools>
+          <Search persons={tree.data?.persons ?? []} relations={relations} onPick={select} />
+          {viewerId && people.has(viewerId) && (
+            <button type="button" className={`pill ${styles.home}`} onClick={() => {
+              if (open) close()
+              centerOn(viewerId)
+            }}>
+              Back to me
+            </button>
+          )}
+        </div>
+
+        <p aria-live="polite" className="visually-hidden">
+          {status}
+        </p>
+
+        {tree.error && !tree.data ? (
+          <p role="alert" className={styles.note}>
+            {errorMessage(tree.error)}
+          </p>
+        ) : !tree.data || !family ? (
+          <p className={styles.note}>Loading…</p>
+        ) : tree.data.persons.length === 0 ? (
+          <p className={styles.note}>Nobody is in the family tree yet.</p>
+        ) : !focus || !view ? (
+          <p className={styles.note}>Your login isn’t linked to anyone in the tree yet. Find a relative to start.</p>
+        ) : (
+          <FocusTree
+            key={focus}
+            people={people}
+            family={family}
+            view={view}
+            focus={focus}
+            viewerId={viewerId}
+            relations={relations}
+            centered={centered}
+            paused={paused}
+            flyFrom={flyFrom}
+            detailsOpen={open}
+            zoom={zoom}
+            recentered={recentered}
+            backUp={walked?.ids[walked.at - 1]}
+            backDown={walked?.ids[walked.at + 1]}
+            onStep={step}
+            onZoom={setZoom}
+            onCenter={select}
+          />
         )}
       </div>
-
-      <p aria-live="polite" className="visually-hidden">
-        {status}
-      </p>
-
-      {tree.error && !tree.data ? (
-        <p role="alert" className={styles.note}>
-          {errorMessage(tree.error)}
-        </p>
-      ) : !tree.data || !family ? (
-        <p className={styles.note}>Loading…</p>
-      ) : tree.data.persons.length === 0 ? (
-        <p className={styles.note}>Nobody is in the family tree yet.</p>
-      ) : !focus || !view ? (
-        <p className={styles.note}>Your login isn’t linked to anyone in the tree yet. Find a relative to start.</p>
-      ) : (
-        <FocusTree
-          key={focus}
-          people={people}
-          family={family}
-          view={view}
-          focus={focus}
-          viewerId={viewerId}
-          relations={relations}
-          centered={centered}
-          paused={paused}
-          flyFrom={flyFrom}
-          zoom={zoom}
-          recentered={recentered}
-          backUp={walked?.ids[walked.at - 1]}
-          backDown={walked?.ids[walked.at + 1]}
-          onStep={step}
-          onZoom={(change) => setZoom((z) => clampZoom(change(z)))}
-          onCenter={centerOn}
-        />
-      )}
+      <div className={styles.drawer} aria-hidden={!open} inert={!open}>
+        {(open || closing) && tree.data && family && view && focus && (
+          <MemberDetails key={focus} open={open} person={people.get(focus)!} people={people} view={view}
+            tree={tree.data} family={family} relation={relations.get(focus)} onSelect={select} onClose={close}
+            expanded={expanded} onExpand={setExpanded} />
+        )}
+      </div>
     </main>
   )
 }
@@ -193,13 +233,25 @@ function Search({
         id="tree-search"
         type="search"
         autoComplete="off"
-        placeholder="Find a relative…"
+        placeholder="Find a relative"
         value={query}
         onChange={(event) => {
           setQuery(event.target.value)
           setOpen(true)
         }}
-        onKeyDown={(event) => event.key === 'Escape' && setQuery('')}
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowDown' && matches.length) {
+            event.preventDefault()
+            event.currentTarget.parentElement?.querySelector('button')?.focus()
+          } else if (event.key === 'Enter' && matches[0]) {
+            event.preventDefault()
+            setQuery('')
+            onPick(matches[0].id)
+          } else if (event.key === 'Escape' && query) {
+            event.preventDefault()
+            setQuery('')
+          }
+        }}
         className={styles.searchInput}
       />
       {matches.length > 0 && (
@@ -253,12 +305,13 @@ function FocusTree({
   centered,
   paused,
   flyFrom,
-  zoom,
+  detailsOpen,
+  zoom: manualZoom,
   recentered,
   backUp,
   backDown,
   onStep,
-  onZoom,
+  onZoom: onWorkspaceZoom,
   onCenter,
 }: {
   people: Map<string, TreePerson>
@@ -270,12 +323,13 @@ function FocusTree({
   centered: boolean
   paused: boolean
   flyFrom: { to: string; rects: Map<string, DOMRect> } | null
-  zoom: number
+  detailsOpen: boolean
+  zoom: number | null
   recentered: number
   backUp?: string
   backDown?: string
   onStep: (by: 'up' | 'down', to: string) => void
-  onZoom: (change: (zoom: number) => number) => void
+  onZoom: (zoom: number | null) => void
   onCenter: (id: string) => void
 }) {
   const first = (id: string) => people.get(id)!.first_name
@@ -291,8 +345,8 @@ function FocusTree({
     return named.length > 0 ? `${named.map(first).join(' & ')}’s children` : undefined
   }
 
-  // The card under the mouse or keyboard focus: lifted, with the lines to the focus person in green.
-  // at: when the lift began, so the green runs to a schedule that stays put while it lasts.
+  // The card under the mouse or keyboard focus: lifted, with the lines to the focus person highlighted.
+  // at: when the lift began, so the highlight runs to a schedule that stays put while it lasts.
   const [lift, setLift] = useState<{ id: string; at: number } | null>(null)
   const hover = lift?.id ?? null
   const [lines, setLines] = useState<{ width: number; height: number; paths: Line[] }>({ width: 0, height: 0, paths: [] })
@@ -306,19 +360,19 @@ function FocusTree({
   const fly = from !== null
   const chainLines = chainTo(view, focus, hover)
   const chain = new Map(chainLines.map((l, i) => [l.key, { ...l, at: i }]))
-  // Each green line starts once its own line has drawn in and the one before it has run, timed from the lift.
-  const greenDelays = new Map<string, number>()
+  // Each highlighted line starts once its own line has drawn in and the one before it has run, timed from the lift.
+  const highlightDelays = new Map<string, number>()
   if (lift) {
     let free = lift.at
     for (const l of chainLines) {
       const base = lines.paths.find((p) => p.key === l.key)
       const mounted = lineStarts.get(l.key)
       const start = Math.max(free, base && mounted !== undefined ? mounted + base.delay + lineDraw : 0)
-      greenDelays.set(l.key, start - lift.at)
+      highlightDelays.set(l.key, start - lift.at)
       free = start + chainStep
     }
   }
-  // Everyone the green lines touch stays as they are; the rest fade back.
+  // Everyone the highlighted lines touch stays as they are; the rest fade back.
   const lit = chainLines.length > 0 ? new Set([hover!, focus, ...chainLines.flatMap((l) => l.people)]) : null
   // When the pressed button is gone with the old view, keyboard focus lands on the new focus card,
   // quietly: that focus shouldn't lift it.
@@ -339,7 +393,7 @@ function FocusTree({
   // The rows below give way while it shows: the peek takes their place (owner's call, 2026-12-19).
   const givesWay = (key: string) => peekKids.length > 0 && /^(kids|down):|^(children|grandchildren)$/.test(key)
   // The centered person's own lines, up through their parents to each brother and sister and down to their children,
-  // stay a soft green; a lifted card's chain still runs bold on top (owner, 2026-12-20).
+  // stay muted; a lifted card's chain still runs bold on top (owner, 2026-12-20).
   const nearFocus = (key: string) => /^(sib|kids):/.test(key)
   // The sides are the view's (focusView), so the cards stay put however the tree got here (owner, 2026-12-20).
   const siblingAt = (id: string) => view.siblings.findIndex((s) => s.id === id)
@@ -365,7 +419,7 @@ function FocusTree({
       sub={sub ?? relations.get(id) ?? ''}
       isFocus={id === focus}
       former={former}
-      paused={paused}
+      mine={id === viewerId}
       lifted={hover === id}
       dim={lit !== null && !lit.has(id)}
       peek={id === peekAt && peekKids.length > 0 ? peekKids.map((kid) => ({ person: people.get(kid)!, sub: relations.get(kid) ?? '' })) : undefined}
@@ -410,6 +464,8 @@ function FocusTree({
   const siblings = new Map(view.siblings.map((s) => [s.id, siblingCard(s)]))
   const downIds = grandchildIds(view)
   // Top to bottom, the order the generations arrive in; a generation with nobody in it is left out.
+  // Only draw a horizontal union for an actual couple. Co-parents may have no couple link.
+  const couple = (ids: string[]) => ids.length === 2 && family.partnersOf(ids[0]!).some((p) => p.id === ids[1] && !p.ended)
   const generations: { key: string; label: string; ids: string[]; body: ReactNode }[] = []
   if (view.grandparents.length > 0) {
     generations.push({
@@ -417,7 +473,7 @@ function FocusTree({
       label: 'Grandparents',
       ids: view.grandparents.flatMap((g) => g.ids),
       body: view.grandparents.map((g) => (
-        <Group key={g.of} unit={`up-${g.of}`} label={`${first(g.of)}’s parents`}>
+        <Group key={g.of} unit={`up-${g.of}`} couple={couple(g.ids)} label={`${first(g.of)}’s parents`}>
           {g.ids.map((id) => card(id, { sub: labelled(id, parentWords[family.linkOf(g.of, id) ?? 'biological']) }))}
         </Group>
       )),
@@ -428,7 +484,7 @@ function FocusTree({
       key: 'parents',
       label: whose('parents'),
       ids: view.parents,
-      body: <Group unit="parents">{view.parents.map((id) => card(id, { sub: labelled(id, parentWords[family.linkOf(focus, id) ?? 'biological']) }))}</Group>,
+      body: <Group unit="parents" couple={couple(view.parents)}>{view.parents.map((id) => card(id, { sub: labelled(id, parentWords[family.linkOf(focus, id) ?? 'biological']) }))}</Group>,
     })
   }
   generations.push({
@@ -437,7 +493,7 @@ function FocusTree({
     ids: [focus, ...view.partners, ...view.formerPartners, ...view.siblings.map((x) => x.id)],
     body: (() => {
       const household = (
-        <Group key="household" unit="household">
+        <Group key="household" unit="household" couple={view.partners.length === 1 && !view.formerPartners.length}>
           {card(focus)}
           {view.partners.map((id) => card(id))}
           {/* The dashed outline marks a former partner; the words stay the viewer's relation where there is one. */}
@@ -519,21 +575,20 @@ function FocusTree({
   const panel = useRef<HTMLElement>(null)
   // The panel fills what the window leaves (Main.module.css); the tree is laid out at its width, then scaled and
   // moved inside it.
-  const [panelSize, setPanelSize] = useState({ width: 0, height: 0 })
+  const [panelSize, setPanelSize] = useState({ width: 0, height: 0, sheet: false })
   // Where the cards are on the stage, so dragging can keep some of them, not just the empty stage, in sight.
   const [cards, setCards] = useState<{ left: number; right: number; top: number; bottom: number } | null>(null)
   // Down the stage, where the grandparents' cards end (0 with no grandparents shown): the panel's top edge starts
   // there, so the lines run down from it to the parents and the household. And where the focus person's card is.
-  // first: where the row under them starts. tools: how far down and across the panel the search floats, if it does.
+  // Measure the right-hand space occupied by the floating controls.
   const [anchor, setAnchor] = useState<{
     treeTop: number
-    first: { top: number; left: number }
-    tools: { bottom: number; right: number } | null
-    card: { top: number; bottom: number } | null
+    toolbarWidth: number
+    card: { x: number; top: number; bottom: number } | null
     home: number | null
     stageWidth: number
     panelTop: number
-  }>({ treeTop: 0, first: { top: 0, left: 0 }, tools: null, card: null, home: null, stageWidth: 0, panelTop: 0 })
+  }>({ treeTop: 0, toolbarWidth: 0, card: null, home: null, stageWidth: 0, panelTop: 0 })
   useLayoutEffect(() => {
     const p = panel.current
     const st = stage.current
@@ -541,6 +596,7 @@ function FocusTree({
     if (!p || !st || !r) {
       return
     }
+    const toolbar = p.closest('main')?.querySelector<HTMLElement>('[data-tools]')
     const draw = () => {
       const now = clock()
       underParent(st, r, view)
@@ -549,22 +605,20 @@ function FocusTree({
       setLineStarts((starts) =>
         paths.length === starts.size && paths.every((l) => starts.has(l.key)) ? starts : new Map(paths.map((l) => [l.key, starts.get(l.key) ?? now])),
       )
-      setPanelSize({ width: p.clientWidth, height: p.clientHeight })
+      setPanelSize({
+        width: p.clientWidth,
+        height: p.clientHeight,
+        sheet: window.matchMedia?.('(max-width: 900px)').matches ?? false,
+      })
       setLines({ width: st.offsetWidth, height: st.offsetHeight, paths })
       setCards(cardBounds(st, r))
       const grandparents = [...r.querySelectorAll<HTMLElement>('[data-unit^="up-"]')].map((g) => offsetBox(g, st).bottom)
       const card = focusCard.current?.closest<HTMLElement>('[data-card]')
       const treeTop = grandparents.length ? Math.max(...grandparents) : 0
-      const firstRow = [...r.querySelectorAll<HTMLElement>('[data-unit]')].find((g) => !g.dataset.unit?.startsWith('up-'))
-      const firstBox = firstRow && offsetBox(firstRow, st)
-      const first = firstBox ? { top: firstBox.top, left: firstBox.x - firstRow.offsetWidth / 2 } : { top: treeTop, left: 0 }
-      const tools = p.closest('main')?.querySelector<HTMLElement>('[data-tools]')
-      const box = tools && getComputedStyle(tools).position === 'absolute' ? tools.getBoundingClientRect() : null
       const at = p.getBoundingClientRect()
       setAnchor({
         treeTop,
-        first,
-        tools: box && { bottom: box.bottom - at.top + 12, right: box.right - at.left },
+        toolbarWidth: toolbar ? at.right - toolbar.getBoundingClientRect().left : 0,
         card: card ? offsetBox(card, st) : null,
         home: (() => {
           const household = r.querySelector<HTMLElement>('[data-unit="household"]')
@@ -578,6 +632,7 @@ function FocusTree({
     // Cards move without the panel resizing when the web fonts land or a row rewraps.
     const observer = new ResizeObserver(draw)
     observer.observe(p)
+    if (toolbar) observer.observe(toolbar)
     observer.observe(r)
     let live = true
     void document.fonts?.ready.then(() => live && draw())
@@ -593,17 +648,49 @@ function FocusTree({
   const [moved, setDrag] = useState<{ x: number; y: number; free?: boolean } | null>(null)
   const setMoved = (to: { x: number; y: number } | null, free = false) => setDrag(to && { ...to, free })
   const { width, height } = panelSize
+  const [fit, setFit] = useState(false)
+  const bounds = cards && anchor.stageWidth && cards.bottom > cards.top ? cards : null
+  // Match the toolbar container query. Leave half a long label and a gap before search.
+  const inlineArrow = width > 740 && !!upTo
+  const labelCenter = Math.min(width * 0.42, width - anchor.toolbarWidth - 154)
+  const topRoom = width > 740 ? 86 : upTo ? 64 : 32
+  const bottomRoom = width < 740 ? 74 : 84
+  const scale = bounds && width > 40 && height > topRoom + bottomRoom
+    ? Math.min(1, (width - 40) / (bounds.right - bounds.left), (height - topRoom - bottomRoom) / (bounds.bottom - bounds.top))
+    : 1
+  // For large households keep captions readable until the user explicitly asks for the overview.
+  // When grandparents sit above the viewport, use the available height for the nearer generations.
+  const nearer = bounds && anchor.treeTop && bounds.bottom > anchor.treeTop
+    ? (height - 36) / (bounds.bottom - anchor.treeTop)
+    : 1
+  const openingZoom = width < 600 ? 0.9 : Math.min(0.95, Math.max(0.82, nearer))
+  // Each focused household gets its own overview beside the drawer. Keep the full-width
+  // zoom for when it closes, and keep the selected card readable above a phone sheet.
+  const besideDrawer = detailsOpen && !panelSize.sheet && !!bounds
+  const [drawerZoom, setDrawerZoom] = useState<number | null>(null)
+  const onZoom = besideDrawer ? setDrawerZoom : onWorkspaceZoom
+  const workspaceZoom = manualZoom ?? (fit ? scale : Math.max(openingZoom, scale))
+  const zoom = besideDrawer ? drawerZoom ?? scale : workspaceZoom
   // Across, the tree is centered. Down, it starts at the bottom of the grandparents' cards, so nothing shows cut
   // off at the panel's top: the lines come down from its edge to the parents, then the household (owner's call).
   // Zoomed in on a short window, that can leave the focus person's card below the panel: then it moves up to show it.
-  // Where the floating search reaches across the first row, that row starts below it: the room above it shrinks as the
-  // tree zooms out, the search doesn't.
   const resting = (z: number) => {
-    const { treeTop, first, tools, card, home } = anchor
+    const { treeTop, card, home } = anchor
     // The focus person's household in the middle, wherever it falls in its row (siblings can sit all to one side).
-    const x = home === null ? (width * (1 - z)) / 2 : width / 2 - home * z
-    const under = tools && tools.right > x + first.left * z ? Math.max(0, tools.bottom - (first.top - treeTop) * z) : 0
-    const edge = -treeTop * z + under
+    const anchorX = card && width < 600 ? card.x : home
+    const spare = bounds ? width - (bounds.right - bounds.left) * z : 0
+    // Shift only into free space, keeping the leftmost portrait inside the fitted view.
+    const shift = inlineArrow ? Math.min(width * 0.08, Math.max(0, spare / 2 - 20)) : 0
+    const x = bounds && (z <= scale || spare >= 40)
+      ? (width - (bounds.left + bounds.right) * z) / 2 - shift
+      : anchorX === null ? (width * (1 - z)) / 2 : width / 2 - anchorX * z
+    if (bounds && (z <= scale || (bounds.bottom - bounds.top) * z <= height - topRoom - bottomRoom)) {
+      return { x, y: (height + topRoom - bottomRoom - (bounds.top + bounds.bottom) * z) / 2 }
+    }
+    if (bounds && card && height < 480) {
+      return { x, y: (height - (card.top + card.bottom) * z) / 2 - (height > 180 ? 30 : 0) }
+    }
+    const edge = -treeTop * z
     const showCard = card ? Math.max(height - cardRoom - card.bottom * z, cardRoom - card.top * z) : edge
     // Centered on from another view, the person chosen stays at the height they were: the view only slides across.
     const was = from?.get(focus)
@@ -741,7 +828,7 @@ function FocusTree({
     if (there && glidingNow.current) {
       return
     }
-    if (reduced || there) {
+    if (still || there) {
       endGlide()
       return
     }
@@ -769,7 +856,7 @@ function FocusTree({
     endGlide()
     live.current = { at: { x: m.e, y: m.f }, zoom: m.a }
     setMoved({ x: m.e, y: m.f })
-    onZoom(() => m.a)
+    onZoom(m.a)
   }
   // Dragged with one pointer, the tree stretches past its limits and, let go, carries on at the speed it was moving,
   // slowing to a stop and springing back inside them. Not with reduced motion or Pause.
@@ -886,7 +973,7 @@ function FocusTree({
     if (fling.current) {
       fling.current = { raw: { ...live.current.at }, moves: [] }
     }
-    onZoom(() => next)
+    onZoom(next)
   }
   // The − / + buttons and keys: a centered tree stays centered; a moved one zooms about the panel's middle.
   // Mid-glide counts as moved: the glide is taken over where it's shown, which isn't centered.
@@ -959,7 +1046,7 @@ function FocusTree({
       const x = at.x + after.x - before.x
       const y = at.y + after.y - before.y
       place(point.x - ((point.x - x) * next) / zoom, point.y - ((point.y - y) * next) / zoom, next)
-      onZoom(() => next)
+      onZoom(next)
       return
     }
     if (!dragged.current && start.current && Math.hypot(event.clientX - start.current.x, event.clientY - start.current.y) > 5) {
@@ -997,7 +1084,7 @@ function FocusTree({
   }, [still])
   useEffect(() => {
     const stop = (event: Event) => {
-      const inPanel = panel.current?.contains(event.target as Node)
+      const inPanel = event.target instanceof Node && panel.current?.contains(event.target)
       if (inPanel && (event.type === 'pointerdown' || (event.type === 'focusin' && pointers.current.size > 0))) {
         return
       }
@@ -1032,11 +1119,12 @@ function FocusTree({
 
   // Back to the middle at 100% (design-notes §4.2), on centering again on the person already centered: their card,
   // or Back to me on yourself. There's no Recenter button since the Open house tree (owner, 2026-12-18).
-  const resetView = () => {
+  const resetView = (overview = false) => {
+    if (!besideDrawer) setFit(overview)
     stopFling()
-    glideBack(1)
+    glideBack(overview || besideDrawer ? scale : Math.max(openingZoom, scale))
     setMoved(null)
-    onZoom(() => 1)
+    onZoom(null)
   }
   const lastRecentered = useRef(recentered)
   useEffect(() => {
@@ -1048,7 +1136,7 @@ function FocusTree({
   })
 
   return (
-    <div className={styles.frame}>
+    <div className={styles.frame} style={inlineArrow ? { '--label-center': `${labelCenter}px` } as CSSProperties : undefined}>
       {/* Not while the tree rests moved up to show the focus card: a parent's card can then run under it. */}
       {edge(upTo, 'up', 'edgeTop', at.y < -anchor.treeTop * zoom - 0.5)}
       <section
@@ -1115,15 +1203,7 @@ function FocusTree({
       >
         {/* The tree and its dots stay inside the frame; the panel's own corner is the stage's, so nothing moves. */}
         <div className={styles.inside}>
-          {/* The Open house land (owner's pick, 2026-12-18): a dusk sky and faint hills that stay put as the tree moves. */}
-          <div aria-hidden="true" className={styles.land}>
-            <span className={styles.sun} />
-            <svg viewBox="0 0 1200 220" preserveAspectRatio="none" className={styles.hills}>
-              <path d="M0 90 C150 40 260 62 390 46 C520 30 610 76 760 56 C900 38 1030 24 1200 62 L1200 220 L0 220Z" fill="#a9bdb4" opacity="0.55" />
-              <path d="M0 130 C190 96 310 118 470 102 C630 86 730 126 900 108 C1040 94 1120 112 1200 104 L1200 220 L0 220Z" fill="#83a198" opacity="0.5" />
-              <path d="M0 186 C300 168 900 176 1200 166 L1200 220 L0 220Z" fill="#98a68e" opacity="0.6" />
-            </svg>
-          </div>
+          <Hibiscus className={styles.flower} />
           <div
             ref={stage}
             data-stage
@@ -1133,7 +1213,11 @@ function FocusTree({
               transform: at.x === 0 && at.y === 0 && zoom === 1 ? undefined : `translate(${at.x}px, ${at.y}px) scale(${zoom})`,
             }}
           >
-            <div aria-hidden="true" className={still ? `${styles.lines} ${styles.still}` : styles.lines}>
+            <div
+              aria-hidden="true"
+              className={still ? `${styles.lines} ${styles.still}` : styles.lines}
+              data-hide-ancestors={inlineArrow && at.y + anchor.treeTop * zoom <= 0}
+            >
               <svg width={lines.width} height={lines.height}>
                 {lines.paths.map((l) => (
                   <path
@@ -1145,19 +1229,19 @@ function FocusTree({
                     style={{ animationDelay: `${l.delay}ms` }}
                   />
                 ))}
-                {/* Drawn again on top, so a line it shares a stretch with can't cover the green. Mounted with the rest, so
-                    a line still drawing in turns green as it draws. */}
+                {/* Drawn again on top, so a line it shares a stretch with can't cover the highlight. Mounted with the rest, so
+                    a line still drawing in is highlighted as it draws. */}
                 {lines.paths.map((l) => {
-                  const green = chain.get(l.key)
+                  const highlight = chain.get(l.key)
                   return (
                     <path
-                      // Mounted afresh for each lifted card, so its green runs again in order.
-                      key={`over:${l.key}:${green ? lift!.at : ''}`}
-                      data-chain={green ? l.key : undefined}
+                      // Mounted afresh for each lifted card, so its highlight runs again in order.
+                      key={`over:${l.key}:${highlight ? lift!.at : ''}`}
+                      data-chain={highlight ? l.key : undefined}
                       d={l.d}
                       pathLength={100}
-                      className={[styles.over, green && styles.chain, green?.back && styles.chainBack, givesWay(l.key) && styles.givenWay].filter(Boolean).join(' ')}
-                      style={{ animationDelay: `${green ? Math.round(greenDelays.get(l.key) ?? 0) : l.delay}ms` }}
+                      className={[styles.over, highlight && styles.chain, highlight?.back && styles.chainBack, givesWay(l.key) && styles.givenWay].filter(Boolean).join(' ')}
+                      style={{ animationDelay: `${highlight ? Math.round(highlightDelays.get(l.key) ?? 0) : l.delay}ms` }}
                     />
                   )
                 })}
@@ -1166,7 +1250,7 @@ function FocusTree({
             {/* Opening the page, the generations arrive in turn too. */}
             <div
               ref={rows}
-              className={fly ? styles.rows : `${styles.rows} ${styles.arrive}`}
+              className={fly || still ? styles.rows : `${styles.rows} ${styles.arrive}`}
               style={rowsStyle}
             >
               {generations.map((g, row) => (
@@ -1178,7 +1262,6 @@ function FocusTree({
                   spaced={g.key === 'parents' && generations[row - 1]?.key === 'grandparents'}
                   givenWay={givesWay(g.key)}
                   spread={g.key === 'grandchildren'}
-                  labelsAbove={g.key === 'household' && view.families.some(boxed)}
                 >
                   {g.body}
                 </Generation>
@@ -1192,9 +1275,14 @@ function FocusTree({
         <button type="button" aria-label="Zoom out" className={styles.zoomButton} disabled={zoom <= minZoom} onClick={() => zoomBy(-0.1)}>
           −
         </button>
-        <span className={styles.zoomLevel}>{Math.round(zoom * 100)}%</span>
+        <span className="visually-hidden">{Math.round(zoom * 100)}%</span>
         <button type="button" aria-label="Zoom in" className={styles.zoomButton} disabled={zoom >= maxZoom} onClick={() => zoomBy(0.1)}>
           +
+        </button>
+        <button type="button" aria-label="Fit to view" className={styles.zoomButton} onClick={() => resetView(true)}>
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+            <path d="M2 7V2h5m6 0h5v5m0 6v5h-5M7 18H2v-5" />
+          </svg>
         </button>
       </div>
     </div>
@@ -1210,7 +1298,6 @@ function Generation({
   spaced,
   givenWay,
   spread,
-  labelsAbove,
   children,
 }: {
   label: string
@@ -1219,10 +1306,9 @@ function Generation({
   spaced: boolean
   givenWay: boolean
   spread: boolean
-  labelsAbove: boolean
   children: ReactNode
 }) {
-  const classes = [styles.generation, raised && styles.raised, spaced && styles.spaced, givenWay && styles.givenWay, spread && styles.spread, labelsAbove && styles.labelsAbove]
+  const classes = [styles.generation, raised && styles.raised, spaced && styles.spaced, givenWay && styles.givenWay, spread && styles.spread]
     .filter(Boolean)
     .join(' ')
   return (
@@ -1237,7 +1323,7 @@ function Generation({
 }
 
 // labelAbove: the box grows upward, its label in the gap above the row, so its cards line up with loose ones.
-function Group({ unit, label, labelAbove, children }: { unit: string; label?: string; labelAbove?: boolean; children: ReactNode }) {
+function Group({ unit, label, labelAbove, couple, children }: { unit: string; couple?: boolean; label?: string; labelAbove?: boolean; children: ReactNode }) {
   return (
     <div data-unit={unit} className={labelAbove ? `${styles.group} ${styles.labelAbove}` : styles.group}>
       {label && (
@@ -1245,7 +1331,7 @@ function Group({ unit, label, labelAbove, children }: { unit: string; label?: st
           {label}
         </span>
       )}
-      <div className={styles.groupRow}>{children}</div>
+      <div data-couple={couple} className={styles.groupRow}>{children}</div>
     </div>
   )
 }
@@ -1255,7 +1341,7 @@ function Person({
   sub,
   isFocus,
   former,
-  paused,
+  mine,
   lifted,
   dim,
   peek,
@@ -1269,7 +1355,7 @@ function Person({
   sub: string
   isFocus: boolean
   former?: boolean
-  paused: boolean
+  mine: boolean
   lifted: boolean
   dim: boolean
   peek?: { person: TreePerson; sub: string }[]
@@ -1316,18 +1402,27 @@ function Person({
       onBlur={(event) => !event.currentTarget.contains(event.relatedTarget) && onHover(false)}
     >
       <div data-card className={classes}>
-        <button ref={buttonRef} type="button" className={styles.center} onClick={onCenter}>
+        <button
+          ref={buttonRef}
+          aria-label={[fullName(person), person.nickname, sub].filter(Boolean).join(', ')}
+          aria-current={isFocus}
+          type="button"
+          className={styles.center}
+          onClick={onCenter}
+        >
           <Picture
             mediaID={person.avatar_media_id}
             initials={initials(person)}
-            className={isFocus ? `${styles.avatar} ${styles.focusAvatar}` : styles.avatar}
-            placeholder={<PhotoFade person={person} paused={paused} />}
+            className={styles.avatar}
+            placeholder={<Hibiscus className={styles.watermark} />}
           />
-          <span className={styles.name}>{fullName(person)}</span>
+          <span className={styles.caption}>
+            <span className={styles.name}>{person.first_name}<span className="visually-hidden"> {person.last_name}</span></span>
+            {mine && <span aria-hidden="true" className={styles.you}>You</span>}
+          </span>
           {person.nickname && <span className={styles.nickname}>“{person.nickname}”</span>}
-          {sub && <span className={styles.sub}>{sub}</span>}
-          {/* There's no Recenter button: this card, chosen again, puts a moved tree back. */}
-          {isFocus && <span className="visually-hidden">, choose again to put the tree back in the middle</span>}
+          {sub && <span className={/adopt|foster|former|half/i.test(sub) ? styles.sub : 'visually-hidden'}>{sub}</span>}
+
         </button>
         {/* Only on the selected card: a click selects and centers, this link alone opens (owner, 2026-12-18). Not
             draggable as a link, so a drag that starts on it moves the tree. */}
@@ -1345,6 +1440,7 @@ function Person({
             <span key={kid.id} className={`${styles.card} ${styles.peekCard}`}>
               <Picture mediaID={kid.avatar_media_id} initials={initials(kid)} className={styles.avatar} />
               <span className={styles.name}>{fullName(kid)}</span>
+              {kid.nickname && <span className={styles.nickname}>“{kid.nickname}”</span>}
               {kidSub && <span className={styles.sub}>{kidSub}</span>}
             </span>
           ))}
