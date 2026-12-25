@@ -711,8 +711,14 @@ describe('Main', () => {
     const data = { ...tree, persons: tree.persons.map((p) => (p.id === 'jr' ? { ...p, nickname: 'Ti Bob' } : p)) }
     renderTree('fritz', { data })
 
+    expect(within(cardOf('Jean-Robert')).getByText('“Ti Bob”')).not.toHaveClass('visually-hidden')
     expect(cardOf('Jean-Robert')).toHaveTextContent('Jean-Robert Pluviose“Ti Bob”Father')
     expect(cardOf('Nadège')).toHaveTextContent('Nadège PluvioseMother')
+    fireEvent.click(cardOf('Fritz'))
+    const father = screen.getByRole('button', { name: /Show Jean-Robert Pluviose “Ti Bob”, Father/ })
+    expect(father).toHaveTextContent('Jean-Robert “Ti Bob”')
+    fireEvent.click(father)
+    expect(within(screen.getByRole('complementary')).getByText('“Ti Bob”')).toBeVisible()
     fireEvent.change(screen.getByRole('searchbox', { name: 'Find a Relative' }), { target: { value: 'ti bo' } })
     expect(within(screen.getByRole('list', { name: 'Matching relatives' })).getByRole('button', { name: /^Jean-Robert Pluviose\s*“Ti Bob”/ })).toBeInTheDocument()
   })

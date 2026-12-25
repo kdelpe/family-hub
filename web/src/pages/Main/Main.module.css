@@ -660,6 +660,15 @@ path.givenWay {
   border-radius: 20px;
 }
 
+.nickname {
+  max-width: 100%;
+  font: 19px/1.2 var(--font-handwriting);
+  color: var(--album-maroon);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .matchNickname {
   font-weight: 400;
   color: var(--muted);

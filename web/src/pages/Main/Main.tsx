@@ -1420,7 +1420,7 @@ function Person({
             <span className={styles.name}>{person.first_name}<span className="visually-hidden"> {person.last_name}</span></span>
             {mine && <span aria-hidden="true" className={styles.you}>You</span>}
           </span>
-          {person.nickname && <span className="visually-hidden">“{person.nickname}”</span>}
+          {person.nickname && <span className={styles.nickname}>“{person.nickname}”</span>}
           {sub && <span className={/adopt|foster|former|half/i.test(sub) ? styles.sub : 'visually-hidden'}>{sub}</span>}
 
         </button>
@@ -1440,6 +1440,7 @@ function Person({
             <span key={kid.id} className={`${styles.card} ${styles.peekCard}`}>
               <Picture mediaID={kid.avatar_media_id} initials={initials(kid)} className={styles.avatar} />
               <span className={styles.name}>{fullName(kid)}</span>
+              {kid.nickname && <span className={styles.nickname}>“{kid.nickname}”</span>}
               {kidSub && <span className={styles.sub}>{kidSub}</span>}
             </span>
           ))}

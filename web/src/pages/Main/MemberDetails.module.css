@@ -88,6 +88,18 @@
   margin: 0 0 6px;
 }
 
+.nickname {
+  display: block;
+  font: 24px/1.2 var(--font-handwriting);
+  color: var(--album-maroon);
+  margin-bottom: 4px;
+}
+
+.entry .nickname {
+  font-size: 18px;
+  margin: 0;
+}
+
 .intro em { font-size: 19px; }
 .intro p { margin: 6px 0 0; color: var(--text); font-size: 15px; }
 

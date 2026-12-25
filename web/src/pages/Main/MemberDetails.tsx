@@ -43,6 +43,7 @@ export function MemberDetails({ open, person, people, view, tree, family, relati
   const stories = useQuery({ ...publishedStoriesQuery, enabled: open })
   const tagged = stories.data?.filter((story) => story.people.some((p) => p.id === person.id))
   const details = profile.data
+  const nickname = details ? details.nickname : person.nickname
   const birth = details && bornOn(details.birth_date, details.birth_date_precision)
   const death = details?.is_deceased && bornOn(details.death_date, details.death_date_precision)
   const relatives = new Set([
@@ -84,6 +85,7 @@ export function MemberDetails({ open, person, people, view, tree, family, relati
           </div>
           <div>
             <h2>{details ? completeName(details) : fullName(person)}</h2>
+            {nickname && <span className={styles.nickname}>“{nickname}”</span>}
             {relation && <em>{mine ? 'You' : `Your ${relation.toLowerCase()}`}</em>}
             {(birth || details?.birth_place) && <p>Born {[birth, details?.birth_place].filter(Boolean).join(' · ')}</p>}
             {death && <p>Died {death}</p>}
@@ -99,9 +101,13 @@ export function MemberDetails({ open, person, people, view, tree, family, relati
             const p = people.get(id)
             return p && (
               <button type="button" key={id} className={styles.entry} onClick={() => onSelect(id)}
-                aria-label={`Show ${fullName(p)}, ${labels.get(id) ?? 'relative'}`}>
+                aria-label={`Show ${fullName(p)}${p.nickname ? ` “${p.nickname}”` : ''}, ${labels.get(id) ?? 'relative'}`}>
                 <Picture className={styles.small} mediaID={p.avatar_media_id} initials={initials(p)} />
-                <strong>{fullName(p)}</strong><i>{labels.get(id)}</i>
+                <strong>
+                  {p.first_name}
+                  {p.nickname && <span className={styles.nickname}> “{p.nickname}”</span>}
+                </strong>
+                <i>{labels.get(id)}</i>
               </button>
             )
           })}
