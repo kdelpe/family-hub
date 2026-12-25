@@ -255,6 +255,11 @@
   animation: draw 0.4s ease-out both;
 }
 
+/* A line to an offscreen grandparent would appear to connect the search field to a portrait. */
+.lines[data-hide-ancestors='true'] :is([data-line^='up:'], [data-chain^='up:']) {
+  visibility: hidden;
+}
+
 .lines .near {
   stroke: color-mix(in srgb, var(--accent) 88%, white);
 }
@@ -785,6 +790,32 @@ path.givenWay {
 @media (prefers-reduced-motion: no-preference) {
   .page[data-paused='false'] {
     transition: grid-template-columns 300ms ease, grid-template-rows 300ms ease;
+  }
+}
+
+@container (width > 740px) {
+  .top {
+    position: absolute;
+    top: 12px;
+    right: var(--bar-inset);
+    padding: 0;
+    pointer-events: none;
+  }
+
+  .top > * { pointer-events: auto; }
+  .searchInput { background: var(--paper), var(--album-paper); }
+
+  /* Keep the first portraits below the floating controls at the opening zoom. */
+  .rows { padding-top: 98px; }
+  .spaced {
+    margin-top: 52px;
+  }
+
+  .edgeTop {
+    top: 19px;
+    left: var(--label-center, 42%);
+    right: auto;
+    transform: translateX(-50%);
   }
 }
 

@@ -580,16 +580,15 @@ function FocusTree({
   const [cards, setCards] = useState<{ left: number; right: number; top: number; bottom: number } | null>(null)
   // Down the stage, where the grandparents' cards end (0 with no grandparents shown): the panel's top edge starts
   // there, so the lines run down from it to the parents and the household. And where the focus person's card is.
-  // first: where the row under them starts. tools: how far down and across the panel the search floats, if it does.
+  // Measure the right-hand space occupied by the floating controls.
   const [anchor, setAnchor] = useState<{
     treeTop: number
-    first: { top: number; left: number }
-    tools: { bottom: number; right: number } | null
+    toolbarWidth: number
     card: { x: number; top: number; bottom: number } | null
     home: number | null
     stageWidth: number
     panelTop: number
-  }>({ treeTop: 0, first: { top: 0, left: 0 }, tools: null, card: null, home: null, stageWidth: 0, panelTop: 0 })
+  }>({ treeTop: 0, toolbarWidth: 0, card: null, home: null, stageWidth: 0, panelTop: 0 })
   useLayoutEffect(() => {
     const p = panel.current
     const st = stage.current
@@ -597,6 +596,7 @@ function FocusTree({
     if (!p || !st || !r) {
       return
     }
+    const toolbar = p.closest('main')?.querySelector<HTMLElement>('[data-tools]')
     const draw = () => {
       const now = clock()
       underParent(st, r, view)
@@ -615,16 +615,10 @@ function FocusTree({
       const grandparents = [...r.querySelectorAll<HTMLElement>('[data-unit^="up-"]')].map((g) => offsetBox(g, st).bottom)
       const card = focusCard.current?.closest<HTMLElement>('[data-card]')
       const treeTop = grandparents.length ? Math.max(...grandparents) : 0
-      const firstRow = [...r.querySelectorAll<HTMLElement>('[data-unit]')].find((g) => !g.dataset.unit?.startsWith('up-'))
-      const firstBox = firstRow && offsetBox(firstRow, st)
-      const first = firstBox ? { top: firstBox.top, left: firstBox.x - firstRow.offsetWidth / 2 } : { top: treeTop, left: 0 }
-      const tools = p.closest('main')?.querySelector<HTMLElement>('[data-tools]')
-      const box = tools && getComputedStyle(tools).position === 'absolute' ? tools.getBoundingClientRect() : null
       const at = p.getBoundingClientRect()
       setAnchor({
         treeTop,
-        first,
-        tools: box && { bottom: box.bottom - at.top + 12, right: box.right - at.left },
+        toolbarWidth: toolbar ? at.right - toolbar.getBoundingClientRect().left : 0,
         card: card ? offsetBox(card, st) : null,
         home: (() => {
           const household = r.querySelector<HTMLElement>('[data-unit="household"]')
@@ -638,6 +632,7 @@ function FocusTree({
     // Cards move without the panel resizing when the web fonts land or a row rewraps.
     const observer = new ResizeObserver(draw)
     observer.observe(p)
+    if (toolbar) observer.observe(toolbar)
     observer.observe(r)
     let live = true
     void document.fonts?.ready.then(() => live && draw())
@@ -655,7 +650,10 @@ function FocusTree({
   const { width, height } = panelSize
   const [fit, setFit] = useState(false)
   const bounds = cards && anchor.stageWidth && cards.bottom > cards.top ? cards : null
-  const topRoom = upTo ? 64 : 32
+  // Match the toolbar container query. Leave half a long label and a gap before search.
+  const inlineArrow = width > 740 && !!upTo
+  const labelCenter = Math.min(width * 0.42, width - anchor.toolbarWidth - 154)
+  const topRoom = width > 740 ? 86 : upTo ? 64 : 32
   const bottomRoom = width < 740 ? 74 : 84
   const scale = bounds && width > 40 && height > topRoom + bottomRoom
     ? Math.min(1, (width - 40) / (bounds.right - bounds.left), (height - topRoom - bottomRoom) / (bounds.bottom - bounds.top))
@@ -676,14 +674,15 @@ function FocusTree({
   // Across, the tree is centered. Down, it starts at the bottom of the grandparents' cards, so nothing shows cut
   // off at the panel's top: the lines come down from its edge to the parents, then the household (owner's call).
   // Zoomed in on a short window, that can leave the focus person's card below the panel: then it moves up to show it.
-  // Where the floating search reaches across the first row, that row starts below it: the room above it shrinks as the
-  // tree zooms out, the search doesn't.
   const resting = (z: number) => {
-    const { treeTop, first, tools, card, home } = anchor
+    const { treeTop, card, home } = anchor
     // The focus person's household in the middle, wherever it falls in its row (siblings can sit all to one side).
     const anchorX = card && width < 600 ? card.x : home
-    const x = bounds && (z <= scale || (bounds.right - bounds.left) * z <= width - 40)
-      ? (width - (bounds.left + bounds.right) * z) / 2
+    const spare = bounds ? width - (bounds.right - bounds.left) * z : 0
+    // Shift only into free space, keeping the leftmost portrait inside the fitted view.
+    const shift = inlineArrow ? Math.min(width * 0.08, Math.max(0, spare / 2 - 20)) : 0
+    const x = bounds && (z <= scale || spare >= 40)
+      ? (width - (bounds.left + bounds.right) * z) / 2 - shift
       : anchorX === null ? (width * (1 - z)) / 2 : width / 2 - anchorX * z
     if (bounds && (z <= scale || (bounds.bottom - bounds.top) * z <= height - topRoom - bottomRoom)) {
       return { x, y: (height + topRoom - bottomRoom - (bounds.top + bounds.bottom) * z) / 2 }
@@ -691,8 +690,7 @@ function FocusTree({
     if (bounds && card && height < 480) {
       return { x, y: (height - (card.top + card.bottom) * z) / 2 - (height > 180 ? 30 : 0) }
     }
-    const under = tools && tools.right > x + first.left * z ? Math.max(0, tools.bottom - (first.top - treeTop) * z) : 0
-    const edge = -treeTop * z + under
+    const edge = -treeTop * z
     const showCard = card ? Math.max(height - cardRoom - card.bottom * z, cardRoom - card.top * z) : edge
     // Centered on from another view, the person chosen stays at the height they were: the view only slides across.
     const was = from?.get(focus)
@@ -1138,7 +1136,7 @@ function FocusTree({
   })
 
   return (
-    <div className={styles.frame}>
+    <div className={styles.frame} style={inlineArrow ? { '--label-center': `${labelCenter}px` } as CSSProperties : undefined}>
       {/* Not while the tree rests moved up to show the focus card: a parent's card can then run under it. */}
       {edge(upTo, 'up', 'edgeTop', at.y < -anchor.treeTop * zoom - 0.5)}
       <section
@@ -1215,7 +1213,11 @@ function FocusTree({
               transform: at.x === 0 && at.y === 0 && zoom === 1 ? undefined : `translate(${at.x}px, ${at.y}px) scale(${zoom})`,
             }}
           >
-            <div aria-hidden="true" className={still ? `${styles.lines} ${styles.still}` : styles.lines}>
+            <div
+              aria-hidden="true"
+              className={still ? `${styles.lines} ${styles.still}` : styles.lines}
+              data-hide-ancestors={inlineArrow && at.y + anchor.treeTop * zoom <= 0}
+            >
               <svg width={lines.width} height={lines.height}>
                 {lines.paths.map((l) => (
                   <path
