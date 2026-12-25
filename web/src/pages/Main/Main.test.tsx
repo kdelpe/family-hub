@@ -289,6 +289,24 @@ describe('Main', () => {
     expect(stage().style.transform).toMatch(new RegExp(`${scale.replace(/[().]/g, '\\$&')}$`))
   })
 
+  it('fits beside the details panel and restores the full-width zoom on close', () => {
+    layOut({ tree: 1000, focusTop: 700 })
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.matches('[data-stage]') ? 600 : this.matches('[data-card]') ? 190 : 0
+    })
+    renderTree('fritz')
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
+    const original = zoomLevel().textContent
+    fireEvent.click(cardOf('Jean-Robert'))
+    const fitted = zoomLevel().textContent
+    expect(parseInt(fitted!)).toBeLessThan(parseInt(original!))
+    fireEvent.click(screen.getByRole('button', { name: 'Fit to view' }))
+    expect(zoomLevel().textContent).toBe(fitted)
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Close member details' }))
+    expect(zoomLevel().textContent).toBe(original)
+  })
+
   it('moves the tree when dragged, and a drag from a card doesn’t center on them', () => {
     renderTree('fritz')
     const panel = screen.getByRole('region', { name: 'Family tree centered on you' })

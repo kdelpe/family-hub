@@ -54,7 +54,7 @@
   align-items: center;
   gap: 16px;
   justify-content: flex-end;
-  padding: 12px var(--bar-inset) 4px;
+  padding: 12px var(--bar-inset) 18px;
 }
 
 .toolIcon {
@@ -789,7 +789,7 @@ path.givenWay {
 }
 
 @container (max-width: 740px) {
-  .top { flex-wrap: wrap; gap: 8px; padding: 10px 16px 4px; }
+  .top { flex-wrap: wrap; gap: 8px; padding: 10px 16px 12px; }
   .search { flex: 1; min-width: 0; }
   .searchInput { font-size: 16px; }
   .top .home { padding-inline: 12px; }

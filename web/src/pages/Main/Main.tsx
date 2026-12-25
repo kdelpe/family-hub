@@ -185,6 +185,7 @@ export function Main() {
             centered={centered}
             paused={paused}
             flyFrom={flyFrom}
+            detailsOpen={open}
             zoom={zoom}
             recentered={recentered}
             backUp={walked?.ids[walked.at - 1]}
@@ -304,12 +305,13 @@ function FocusTree({
   centered,
   paused,
   flyFrom,
+  detailsOpen,
   zoom: manualZoom,
   recentered,
   backUp,
   backDown,
   onStep,
-  onZoom,
+  onZoom: onWorkspaceZoom,
   onCenter,
 }: {
   people: Map<string, TreePerson>
@@ -321,6 +323,7 @@ function FocusTree({
   centered: boolean
   paused: boolean
   flyFrom: { to: string; rects: Map<string, DOMRect> } | null
+  detailsOpen: boolean
   zoom: number | null
   recentered: number
   backUp?: string
@@ -572,7 +575,7 @@ function FocusTree({
   const panel = useRef<HTMLElement>(null)
   // The panel fills what the window leaves (Main.module.css); the tree is laid out at its width, then scaled and
   // moved inside it.
-  const [panelSize, setPanelSize] = useState({ width: 0, height: 0 })
+  const [panelSize, setPanelSize] = useState({ width: 0, height: 0, sheet: false })
   // Where the cards are on the stage, so dragging can keep some of them, not just the empty stage, in sight.
   const [cards, setCards] = useState<{ left: number; right: number; top: number; bottom: number } | null>(null)
   // Down the stage, where the grandparents' cards end (0 with no grandparents shown): the panel's top edge starts
@@ -602,7 +605,11 @@ function FocusTree({
       setLineStarts((starts) =>
         paths.length === starts.size && paths.every((l) => starts.has(l.key)) ? starts : new Map(paths.map((l) => [l.key, starts.get(l.key) ?? now])),
       )
-      setPanelSize({ width: p.clientWidth, height: p.clientHeight })
+      setPanelSize({
+        width: p.clientWidth,
+        height: p.clientHeight,
+        sheet: window.matchMedia?.('(max-width: 900px)').matches ?? false,
+      })
       setLines({ width: st.offsetWidth, height: st.offsetHeight, paths })
       setCards(cardBounds(st, r))
       const grandparents = [...r.querySelectorAll<HTMLElement>('[data-unit^="up-"]')].map((g) => offsetBox(g, st).bottom)
@@ -659,7 +666,13 @@ function FocusTree({
     ? (height - 36) / (bounds.bottom - anchor.treeTop)
     : 1
   const openingZoom = width < 600 ? 0.9 : Math.min(0.95, Math.max(0.82, nearer))
-  const zoom = manualZoom ?? (fit ? scale : Math.max(openingZoom, scale))
+  // Each focused household gets its own overview beside the drawer. Keep the full-width
+  // zoom for when it closes, and keep the selected card readable above a phone sheet.
+  const besideDrawer = detailsOpen && !panelSize.sheet && !!bounds
+  const [drawerZoom, setDrawerZoom] = useState<number | null>(null)
+  const onZoom = besideDrawer ? setDrawerZoom : onWorkspaceZoom
+  const workspaceZoom = manualZoom ?? (fit ? scale : Math.max(openingZoom, scale))
+  const zoom = besideDrawer ? drawerZoom ?? scale : workspaceZoom
   // Across, the tree is centered. Down, it starts at the bottom of the grandparents' cards, so nothing shows cut
   // off at the panel's top: the lines come down from its edge to the parents, then the household (owner's call).
   // Zoomed in on a short window, that can leave the focus person's card below the panel: then it moves up to show it.
@@ -1109,9 +1122,9 @@ function FocusTree({
   // Back to the middle at 100% (design-notes §4.2), on centering again on the person already centered: their card,
   // or Back to me on yourself. There's no Recenter button since the Open house tree (owner, 2026-12-18).
   const resetView = (overview = false) => {
-    setFit(overview)
+    if (!besideDrawer) setFit(overview)
     stopFling()
-    glideBack(overview ? scale : 1)
+    glideBack(overview || besideDrawer ? scale : Math.max(openingZoom, scale))
     setMoved(null)
     onZoom(null)
   }
