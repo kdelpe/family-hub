@@ -251,10 +251,10 @@ describe('Main', () => {
     expect(screen.queryByText('Taught in Jacmel for forty years.')).not.toBeInTheDocument()
   })
 
-  it('shows a title without extra navigation or motion controls', () => {
+  it('keeps the page heading available to screen readers without taking up tree space', () => {
     renderTree('fritz')
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Our family tree' })).toBeVisible()
+    expect(screen.getByRole('heading', { level: 1, name: 'Our family tree' })).toHaveClass('visually-hidden')
     expect(screen.queryByRole('button', { name: /motion|^Back$/ })).not.toBeInTheDocument()
   })
 

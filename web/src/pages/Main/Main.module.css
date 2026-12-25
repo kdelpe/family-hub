@@ -53,13 +53,8 @@
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 16px var(--bar-inset) 4px;
-}
-
-.top h1 {
-  margin: 0 auto 0 0;
-  font: 600 clamp(30px, 3.25cqw, 54px)/1.15 var(--font-serif);
-  color: var(--accent);
+  justify-content: flex-end;
+  padding: 12px var(--bar-inset) 4px;
 }
 
 .toolIcon {
@@ -373,7 +368,7 @@
 }
 
 .groupRow[data-couple='true'] {
-  background: linear-gradient(var(--accent), var(--accent)) center / 100% 2px no-repeat;
+  background: linear-gradient(var(--accent), var(--accent)) center / var(--group-gap) 2px no-repeat;
 }
 
 .groupRow {
@@ -795,7 +790,6 @@ path.givenWay {
 
 @container (max-width: 740px) {
   .top { flex-wrap: wrap; gap: 8px; padding: 10px 16px 4px; }
-  .top h1 { width: 100%; font-size: 28px; }
   .search { flex: 1; min-width: 0; }
   .searchInput { font-size: 16px; }
   .top .home { padding-inline: 12px; }
@@ -803,7 +797,6 @@ path.givenWay {
   .edgeBottom { left: 12px; right: auto; }
   .edgeWords { max-width: calc(100cqw - 205px); }
   .frame { --card-width: 156px; }
-  .top h1 { line-height: 1.05; }
   .avatar { height: 90px; }
   .name { font-size: 16px; }
   .matches { width: min(330px, 90cqw); max-height: 38dvh; overflow: auto; }
@@ -835,7 +828,6 @@ path.givenWay {
 
 @media (max-height: 540px) and (max-width: 900px) {
   .page { --sheet-height: 50%; }
-  .page[data-open='true'] .top h1 { display: none; }
   .page[data-open='true'] .zoom { bottom: 4px; }
   .page[data-open='true'][data-expanded='false'] .inside { mask-image: none; }
 }

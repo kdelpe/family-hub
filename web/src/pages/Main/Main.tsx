@@ -146,8 +146,8 @@ export function Main() {
     <main className={styles.page} data-open={open && !!view} data-expanded={expanded} data-paused={paused}>
       <div className={styles.workspace}>
         <title>Family tree — Pluviose Family Hub</title>
+        <h1 className="visually-hidden">Our family tree</h1>
         <div className={styles.top} data-tools>
-          <h1>Our family tree</h1>
           <Search persons={tree.data?.persons ?? []} relations={relations} onPick={select} />
           {viewerId && people.has(viewerId) && (
             <button type="button" className={`pill ${styles.home}`} onClick={() => {
@@ -654,22 +654,27 @@ function FocusTree({
     ? Math.min(1, (width - 40) / (bounds.right - bounds.left), (height - topRoom - bottomRoom) / (bounds.bottom - bounds.top))
     : 1
   // For large households keep captions readable until the user explicitly asks for the overview.
-  const zoom = manualZoom ?? (fit ? scale : Math.max(width < 600 ? 0.88 : 0.57, scale))
+  // When grandparents sit above the viewport, use the available height for the nearer generations.
+  const nearer = bounds && anchor.treeTop && bounds.bottom > anchor.treeTop
+    ? (height - 36) / (bounds.bottom - anchor.treeTop)
+    : 1
+  const openingZoom = width < 600 ? 0.9 : Math.min(0.95, Math.max(0.82, nearer))
+  const zoom = manualZoom ?? (fit ? scale : Math.max(openingZoom, scale))
   // Across, the tree is centered. Down, it starts at the bottom of the grandparents' cards, so nothing shows cut
   // off at the panel's top: the lines come down from its edge to the parents, then the household (owner's call).
   // Zoomed in on a short window, that can leave the focus person's card below the panel: then it moves up to show it.
   // Where the floating search reaches across the first row, that row starts below it: the room above it shrinks as the
   // tree zooms out, the search doesn't.
   const resting = (z: number) => {
-    if (bounds && z <= scale) {
-      return { x: (width - (bounds.left + bounds.right) * z) / 2, y: (height + topRoom - bottomRoom - (bounds.top + bounds.bottom) * z) / 2 }
-    }
     const { treeTop, first, tools, card, home } = anchor
     // The focus person's household in the middle, wherever it falls in its row (siblings can sit all to one side).
     const anchorX = card && width < 600 ? card.x : home
-    const x = bounds && (bounds.right - bounds.left) * z <= width - 40
+    const x = bounds && (z <= scale || (bounds.right - bounds.left) * z <= width - 40)
       ? (width - (bounds.left + bounds.right) * z) / 2
       : anchorX === null ? (width * (1 - z)) / 2 : width / 2 - anchorX * z
+    if (bounds && (z <= scale || (bounds.bottom - bounds.top) * z <= height - topRoom - bottomRoom)) {
+      return { x, y: (height + topRoom - bottomRoom - (bounds.top + bounds.bottom) * z) / 2 }
+    }
     if (bounds && card && height < 480) {
       return { x, y: (height - (card.top + card.bottom) * z) / 2 - (height > 180 ? 30 : 0) }
     }
