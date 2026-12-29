@@ -2,12 +2,12 @@ import type { DirectoryEntry } from '../../api/contacts'
 import type { TreePerson } from '../../api/tree'
 import { foldName, fullName } from '../../lib/names'
 
-export type Living = { entry: DirectoryEntry; relation: string | null }
-export type Remembered = { person: TreePerson; relation: string | null }
+export type Living = { entry: DirectoryEntry }
+export type Remembered = { person: TreePerson }
 
 export type BookPage =
   | {
-      kind: 'empty' | 'cover' | 'endpaperFront' | 'welcome' | 'contents' | 'divider' | 'notes' | 'endpaperBack' | 'back'
+      kind: 'empty' | 'cover' | 'endpaperFront' | 'welcome' | 'contents' | 'divider' | 'notes' | 'farewellPhoto' | 'endpaperBack' | 'back'
     }
   | { kind: 'person'; living: Living; letter: string }
   | { kind: 'memorial'; remembered: Remembered }
@@ -35,7 +35,7 @@ const byName = (a: { first_name: string; last_name: string | null }, b: { first_
   fullName(a).localeCompare(fullName(b), undefined, { sensitivity: 'base' })
 
 // The book page by page (design-notes §4.3), laid out as spreads: index 0 is the empty space left of the closed
-// cover, and a Notes page evens out the pages so the back cover lands on a right-hand page.
+// cover, and a Notes page evens out the pages so the back cover lands on a left-hand page.
 export function makeBook(living: Living[], remembered: Remembered[]): Book {
   const people = [...living].sort((a, b) => byName(a.entry, b.entry))
   const gone = [...remembered].sort((a, b) => byName(a.person, b.person))
@@ -45,17 +45,17 @@ export function makeBook(living: Living[], remembered: Remembered[]): Book {
   const memoryStart = pages.length
   pages.push({ kind: 'divider' })
   gone.forEach((r) => pages.push({ kind: 'memorial', remembered: r }))
-  while (pages.length % 2 === 0) {
+  if (pages.length % 2 !== 0) {
     pages.push({ kind: 'notes' })
   }
-  pages.push({ kind: 'endpaperBack' }, { kind: 'back' }, { kind: 'empty' })
+  pages.push({ kind: 'farewellPhoto' }, { kind: 'endpaperBack' }, { kind: 'back' }, { kind: 'empty' })
   const letterStarts: Book['letterStarts'] = []
   pages.forEach((p, index) => {
     if (p.kind === 'person' && p.letter !== letterStarts.at(-1)?.letter) {
       letterStarts.push({ letter: p.letter, index })
     }
   })
-  const keys = pages.map((p, i) => nameOf(p)?.id ?? (p.kind === 'empty' || p.kind === 'notes' ? `${p.kind}-${i === 0 ? 0 : pages.length - i}` : p.kind))
+  const keys = pages.map((p, i) => nameOf(p)?.id ?? (p.kind === 'empty' ? `${p.kind}-${i === 0 ? 0 : pages.length - i}` : p.kind))
   return {
     pages,
     living: people,
@@ -69,7 +69,7 @@ export function makeBook(living: Living[], remembered: Remembered[]): Book {
   }
 }
 
-const numbered = new Set<BookPage['kind']>(['endpaperFront', 'welcome', 'contents', 'person', 'divider', 'memorial', 'notes'])
+const numbered = new Set<BookPage['kind']>(['endpaperFront', 'welcome', 'contents', 'person', 'divider', 'memorial'])
 
 // "1" for the Welcome page and "0" for the bookplate before it (owner, 2026-12-23); the covers and back endpaper have none.
 export const pageNumber = (book: Book, index: number) =>
@@ -78,7 +78,7 @@ export const pageNumber = (book: Book, index: number) =>
 // Where the book can rest: a spread of two pages, or on a phone one page at a time (no blank or Notes pages).
 export const stopsOf = (book: Book, single: boolean): number[][] =>
   single
-    ? book.pages.flatMap((p, i) => (p.kind === 'empty' || p.kind === 'notes' ? [] : [[i]]))
+    ? book.pages.flatMap((p, i) => (['empty', 'notes', 'endpaperFront', 'farewellPhoto'].includes(p.kind) ? [] : [[i]]))
     : Array.from({ length: book.pages.length / 2 }, (_, s) => [2 * s, 2 * s + 1])
 
 // The stop showing a page, or the next one when it isn't shown on its own (the blank before the cover on a phone).
@@ -90,7 +90,3 @@ export const stopOf = (stops: number[][], index: number) =>
 
 export const nameOf = (page: BookPage) =>
   page.kind === 'person' ? page.living.entry : page.kind === 'memorial' ? page.remembered.person : null
-
-// --book-page-1 to -8 in tokens.css: pages take them in turn from Welcome on (its cream sits well beside the
-// endpaper's green), and so do the letter tabs.
-export const pageTints = 8

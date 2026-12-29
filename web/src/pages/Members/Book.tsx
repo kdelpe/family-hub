@@ -1,6 +1,8 @@
-import { type CSSProperties, type PointerEvent as ReactPointerEvent, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { type CSSProperties, type PointerEvent as ReactPointerEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
-import { type Book as BookData, nameOf, pageNumber, pageTints, stopOf, stopsOf } from './bookPages'
+import { type Book as BookData, nameOf, pageNumber, stopOf, stopsOf } from './bookPages'
+import { Directory, FindPage, indexBook } from './AlbumIndex'
+import ui from './AlbumIndex.module.css'
 import { PageContent } from './PageContent'
 import styles from './Members.module.css'
 
@@ -13,6 +15,7 @@ type Drag = {
   side: Dir
   corner: boolean
   x0: number
+  y0: number
   left: number
   right: number
   on: boolean
@@ -30,9 +33,6 @@ const turnMs = 920
 const foldMs = 620
 // Turns queued by quick clicks run at twice the speed, so the book keeps up with them.
 const fastMs = 470
-// On arrival the closed book turns on a table, rises off it as the table sinks away (Members.module.css, 2.2 s), then
-// opens itself.
-export const arrivalMs = 2350
 // Start again rewinds the whole book in about this long, however many pages it has, at no more than this a turn.
 const rewindTotalMs = 700
 const rewindMinMs = 50
@@ -65,9 +65,9 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
   // Like a turn, a scrub belongs to the tabs it started on: a refetch can take letters away.
   const [scrubbed, setScrub] = useState<{ tab: number; top: number; book: BookData } | null>(null)
   const scrub = scrubbed?.book === book ? scrubbed : null
-  // What's typed in the page box until it's taken; otherwise the box shows the page the book is open at.
-  const [draft, setDraft] = useState<string | null>(null)
-  const pageField = useId()
+  const [directory, setDirectory] = useState(false)
+  const entries = useMemo(() => indexBook(book, single, viewerId), [book, single, viewerId])
+  const [tour, setTour] = useState(false)
   const pagesRef = useRef<HTMLDivElement>(null)
   const timer = useRef<number | undefined>(undefined)
   const drag = useRef<Drag | null>(null)
@@ -77,7 +77,7 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
   // Turns queued by clicks during a turn (- back, + on), and while Start again rewinds, its turns' speed.
   const queued = useRef(0)
   const rewindMs = useRef<number | null>(null)
-  // A press on the page mid-turn: it queues a turn once let go, unless it moved (a scroll) or was canceled.
+  // A press on the page mid-turn: it queues a turn once let go, unless it was a scroll or was canceled.
   const tapDuringTurn = useRef<{ id: number; x0: number; y0: number; dir: 1 | -1 } | null>(null)
   useEffect(() => () => window.clearTimeout(timer.current), [])
   useEffect(() => {
@@ -178,65 +178,58 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
     return () => window.clearTimeout(wait)
   }, [turn, stop])
 
-  // Arriving, the closed book turns on a table and rises off it before it opens (owner's call, 2026-12-18); the table
-  // is gone for good after. Not with motion paused.
-  // Not on a phone, where the book waits closed for a tap (owner, 2026-12-23).
-  const [pickUp, setPickUp] = useState(!single && !reduced && !paused && stop === 0)
-  // Reduced motion or Pause motion coming on cancels it for good, so turning it off later can't replay it on another
-  // page; so does a turn (a key pressed meanwhile), which then plays on the book standing up.
-  if (pickUp && (reduced || paused || turn || single)) {
-    setPickUp(false)
-  }
-  // Until it opens itself, the line saying how to open it is kept out of sight (owner's call); it's there for a cover
-  // turned back to, and with reduced motion, when the book stays closed.
-  const [arriving, setArriving] = useState(!single && !reduced && stop === 0)
-  // Any turn, the reader's own included, ends the arrival.
-  if (arriving && turn) {
-    setArriving(false)
-  }
-  // Then it opens itself to the first pages, so it's clear what it is and how it turns (owner's call). Not with reduced
-  // motion, and not once the book's been touched, even by a drag let go back onto the cover.
-  const openOnArrival = useRef(() => {})
+  // The cover waits for a click. The optional tour stops on any manual interaction.
+  const advance = useRef(() => {})
   useLayoutEffect(() => {
-    openOnArrival.current = () => {
-      // A press on the cover still down is the reader opening it themselves; reduced motion may have come on since.
-      if (arriving && stop === 0 && !turn && !drag.current && !reduced && !single) {
-        flipTo(1)
+    advance.current = () => {
+      if (stop === 0) flipTo(1)
+      else if (stop === 1) flipTo(stopOf(stops, book.membersStart))
+      else {
+        setTour(false)
+        setDirectory(true)
       }
-      setArriving(false)
-      // In case its animation never ended (canceled), which would leave the book closed to presses.
-      setPickUp(false)
     }
   })
   useEffect(() => {
-    if (reduced) {
-      return
-    }
-    const wait = window.setTimeout(() => openOnArrival.current(), arrivalMs)
-    return () => window.clearTimeout(wait)
-    // Once, on arrival.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+    if (!tour || turn || paused || reduced) return
+    const timer = window.setTimeout(() => advance.current(), stop === 0 ? 0 : stop === 1 ? 4800 : 2400)
+    return () => window.clearTimeout(timer)
+  }, [tour, turn, stop, paused, reduced])
   // Start again's rewind isn't interrupted: in the gaps between its turns no turn is under way to stop a reader.
   const rewinding = () => rewindMs.current !== null
   const goTo = (index: number) => {
-    if (!rewinding()) {
-      flipTo(stopOf(stops, index), index)
+    if (rewinding() || turn?.mode === 'drag') return
+    const destination = stopOf(stops, index)
+    // An explicit selection supersedes any queued page turns.
+    queued.current = 0
+    if (turn) {
+      window.clearTimeout(timer.current)
+      const el = pagesRef.current
+      // As finish() does: a let-go page's settling transition mustn't carry over to the page jumped to.
+      if (el) {
+        el.style.transition = 'none'
+        el.style.removeProperty('--fa')
+      }
+      setTurn(null)
+      onAt(index)
+    } else {
+      flipTo(destination, index)
+    }
+    if (destination === stop) {
+      pagesRef.current?.querySelector<HTMLElement>(`[data-page="${index}"] a`)?.focus()
     }
   }
-  // From the back cover, every page turns back quickly to Welcome (owner's call), so the book can be read again.
+  // From the back cover, every page turns back quickly to the front cover (owner's call), so the book can be read again.
   const startAgain = () => {
     if (turn) {
       return
     }
     // The button goes as the cover opens: the book takes focus, so the arrow keys still turn.
     pagesRef.current?.focus({ preventScroll: true })
-    // On a phone the bookplate has a stop of its own, before Welcome.
-    const welcome = stopOf(stops, book.welcome)
-    const turns = stop - welcome
-    // One turn away (a very small book) is an ordinary turn: there's nothing to rewind.
-    if (reduced || turns <= 1) {
-      goTo(book.welcome)
+    const turns = stop
+    // Bound the rewind time even when there are hundreds of relatives.
+    if (reduced || turns <= 1 || turns * rewindMinMs > 2 * rewindTotalMs) {
+      goTo(1)
       return
     }
     rewindMs.current = Math.max(rewindMinMs, Math.min(fastMs, rewindTotalMs / turns))
@@ -280,6 +273,7 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
       side,
       corner: !!target.closest('[data-corner]'),
       x0: event.clientX,
+      y0: event.clientY,
       left: box.left,
       right: box.right,
       on: false,
@@ -292,10 +286,6 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
   }
 
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const tap = tapDuringTurn.current
-    if (tap?.id === event.pointerId && Math.hypot(event.clientX - tap.x0, event.clientY - tap.y0) >= 6) {
-      tapDuringTurn.current = null
-    }
     const d = drag.current
     if (!d || event.pointerId !== d.id) {
       return
@@ -305,18 +295,17 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
       return
     }
     const dx = event.clientX - d.x0
-    if (!d.on) {
+    if (!d.on || (Math.abs(dx) >= 9 && (d.dir === 'next') !== (dx < 0))) {
       // A 6px dead zone keeps a click a click.
       if (Math.abs(dx) < 6) {
         return
       }
-      // A spread turns the page grabbed, toward the spine; a single page turns whichever way it's pulled.
-      d.dir = single ? (dx < 0 ? 'next' : 'prev') : d.side
-      d.to = stop + (d.dir === 'next' ? 1 : -1)
-      if ((d.dir === 'next') !== dx < 0 || d.to < 0 || d.to > last) {
-        drag.current = null
-        return
-      }
+      // Follow the current displacement, even if a drag first wobbled the other way.
+      const dir = dx < 0 ? 'next' : 'prev'
+      const to = stop + (dir === 'next' ? 1 : -1)
+      if (to < 0 || to > last) return
+      d.dir = dir
+      d.to = to
       d.on = true
       capture(d.el, d.id)
       // With reduced motion the page doesn't follow the pointer: letting go turns it at once, or not.
@@ -326,9 +315,11 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
         setTurn({ dir: d.dir, to: d.to, mode: 'drag', stops })
       }
     }
-    // Done when the pointer reaches the far edge: the left one turning forward, the right one turning back.
+    // Done when the pointer reaches the far edge: the left one turning forward, the right one turning back. Grabbed
+    // near that edge, half the book (or page) still counts as a whole turn, so the page doesn't jump over at once.
     const far = d.dir === 'next' ? d.left : d.right
-    const p = Math.min(1, Math.max(0, dx / (far - d.x0)))
+    const span = Math.max(Math.abs(far - d.x0), (d.right - d.left) / 2, 1)
+    const p = Math.min(1, Math.max(0, (d.dir === 'next' ? -dx : dx) / span))
     d.p = p
     if (!reduced) {
       const angle = (Math.acos(1 - 2 * p) * 180) / Math.PI
@@ -347,7 +338,10 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
     if (tap?.id === event.pointerId) {
       tapDuringTurn.current = null
       if (!canceled) {
-        step(tap.dir)
+        const dx = event.clientX - tap.x0
+        if (Math.abs(event.clientY - tap.y0) <= Math.max(6, Math.abs(dx))) {
+          step(Math.abs(dx) >= 9 ? (dx < 0 ? 1 : -1) : tap.dir)
+        }
       }
       return
     }
@@ -362,7 +356,11 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
     if (!d.on) {
       // The corners turn by their own click.
       if (!d.corner && !canceled) {
-        step(d.side === 'next' ? 1 : -1)
+        const dx = event.clientX - d.x0
+        if (Math.abs(event.clientY - d.y0) <= Math.max(6, Math.abs(dx))) {
+          const side = Math.abs(dx) >= 9 ? (dx < 0 ? 'next' : 'prev') : d.side
+          step(side === 'next' ? 1 : -1)
+        }
       }
       return
     }
@@ -372,8 +370,9 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
     const lastMove = recent.at(-1)!
     const speed = lastMove[0] > first[0] ? (lastMove[1] - first[1]) / (lastMove[0] - first[0]) : 0
     const toward = d.dir === 'next' ? -speed : speed
-    // Past halfway, or flicked toward the spine: it finishes; otherwise it falls back.
-    const done = !canceled && (d.p > 0.5 ? toward > -0.3 : toward > 0.35 && d.p > 0.03)
+    // A short drag commits, unless the reader brings it back to the starting point.
+    const distance = (event.clientX - d.x0) * (d.dir === 'next' ? -1 : 1)
+    const done = !canceled && distance >= 9 && distance >= Math.abs(event.clientY - d.y0)
     const land = done ? stops[d.to]![0]! : null
     if (reduced) {
       // Reduced motion may have come on mid-drag, with the leaf already out.
@@ -386,7 +385,7 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
       return
     }
     const end = single && d.dir === 'prev' ? (done ? 0 : -180) : done ? (d.dir === 'next' ? -180 : 180) : 0
-    const ms = Math.round(200 + 460 * (done ? 1 - d.p : d.p))
+    const ms = Math.round(180 + (toward > 0.35 ? 230 : 460) * (done ? 1 - d.p : d.p))
     d.el.style.transition = `--fa ${ms}ms cubic-bezier(.25,.8,.35,1)`
     d.el.style.setProperty('--fa', String(end))
     setTurn((t) => t && { ...t, mode: 'settle', ...(land !== null && { land }) })
@@ -430,37 +429,19 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
     }
   }, [single, currentTab])
 
-
   const names = shown.flatMap((p) => {
     const who = nameOf(p)
     return who ? [who.first_name] : []
   })
   const numbers = cur.flatMap((i) => pageNumber(book, i) ?? [])
-  // Only pages the book can show: a phone leaves out the Notes page.
-  const total = Math.max(...stops.flat().map((i) => Number(pageNumber(book, i) ?? 0)))
   // Where the book is going, once that's known (a click, a button, a drag let go to finish): closing, the buttons and page
   // box go as the cover starts to swing, not when it lands.
   const heading = turn?.land !== undefined ? turn.to : stop
   const closed = heading === 0 || heading === last
-  // The box shows the page asked for (a typed page, a person jumped to), from the moment the turn starts; turned to
-  // by Previous or Next, the spread's first numbered page.
-  // Two to a spread, the bookplate shares its spread with Welcome, so the box shows Welcome's 1 there (owner, 2026-12-23).
-  const landed = turn?.land ?? at
-  const boxAt = !single && book.pages[landed]!.kind === 'endpaperFront' ? book.welcome : landed
-  const boxSpread = stops[stopOf(stops, boxAt)]!
-  const boxNumber =
-    (boxSpread.includes(boxAt) ? pageNumber(book, boxAt) : null) ?? boxSpread.flatMap((i) => pageNumber(book, i) ?? [])[0] ?? ''
-  // Anything typed in the page box is taken on Enter or on leaving it; a number that isn't a page puts it back.
-  const goToPage = () => {
-    const n = Number(draft)
-    setDraft(null)
-    if (draft && Number.isInteger(n) && n >= 0 && n <= total) {
-      goTo(book.welcome + n - 1)
-    }
-  }
   let position = numbers.length
     ? `Page${numbers.length > 1 ? `s ${numbers[0]}–${numbers[1]}` : ` ${numbers[0]}`}${names.length ? ` · ${names.join(' & ')}` : ''}`
     : ''
+  if (shown.some((p) => p.kind === 'endpaperBack')) position = 'Closing page'
   if (heading === 0) {
     position = single ? 'Tap the cover to open the book' : 'Click the cover, or drag it, to open the book'
   } else if (heading === last) {
@@ -471,17 +452,16 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
 
   const page = (index: number, place: 'left' | 'right' | 'whole', extra = '') => (
     <div
-      // By who's on it, not where: a page's request buttons mustn't pass to whoever lands there after a refetch.
+      // By who's on it, not where: a portrait's fade mustn't pass to whoever lands there after a refetch.
       key={`${place}-${book.keys[index]}`}
-      data-page
+      data-page={index}
       className={`${styles.page} ${styles[place]} ${extra} ${book.pages[index]!.kind === 'empty' ? styles.hidden : ''} ${place !== 'whole' && isCover(index) ? styles.boardSized : ''}`}
     >
       <PageContent book={book} index={index} outer={place === 'right' ? 'right' : 'left'} viewerId={viewerId} paused={paused} goTo={goTo} />
     </div>
   )
   const isCover = (index: number | null) => index !== null && (book.pages[index]!.kind === 'cover' || book.pages[index]!.kind === 'back')
-  // A turning cover is one stiff board, as big as the green board it lies on; its inside shows the endpaper within a
-  // green rim, as it will once it lands.
+  // The stiff cover carries the inset endpaper on its reverse.
   const board = (index: number | null, outer: 'left' | 'right', back = false) => (
     <div className={`${styles.face} ${back ? styles.back : ''} ${outer === 'right' ? styles.boardFaceRight : styles.boardFaceLeft}`}>
       {index !== null &&
@@ -544,272 +524,282 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
   const stackLeft = stop === 0 || stop === last ? 0 : Math.min(maxStack, 3 + Math.round(stop * 0.8))
   const stackRight = stop === 0 || stop === last ? 0 : Math.min(maxStack, 3 + Math.round((last - stop) * 0.8))
 
+  const choose = (page: number) => {
+    if (directory) {
+      window.clearTimeout(timer.current)
+      queued.current = 0
+      rewindMs.current = null
+      setTurn(null)
+      onAt(page)
+      setDirectory(false)
+      window.requestAnimationFrame(() => pagesRef.current?.focus())
+    } else {
+      goTo(page)
+    }
+  }
+
   return (
-    <div className={`${styles.bookArea} ${paused || reduced ? styles.still : ''} ${single ? styles.single : ''} ${pickUp ? styles.arriving : ''}`}>
-      {pickUp && (
-        <span aria-hidden="true" className={styles.table}>
-          <span className={styles.tableTop} />
-        </span>
-      )}
-      <div
-        className={`${styles.book} ${!single && tgtStop === 0 ? styles.closedStart : ''} ${!single && tgtStop === last ? styles.closedEnd : ''} ${pickUp ? styles.pickUp : ''}`}
-        // The board arrives as a cover lands, which is sooner on a quick turn.
-        style={{ '--land': `${Math.round(((turn?.ms ?? turnMs) - 20) * 0.82)}ms` } as CSSProperties}
-        onAnimationEnd={(event) => event.target === event.currentTarget && setPickUp(false)}
-      >
-        {single ? (
-          <span aria-hidden="true" className={`${styles.board} ${styles.boardWhole} ${tgtStop === 0 || tgtStop === last ? styles.gone : ''}`} />
-        ) : (
-          <>
-            <span aria-hidden="true" className={`${styles.board} ${styles.boardLeft} ${tgtStop === 0 ? styles.gone : ''}`} />
-            <span aria-hidden="true" className={`${styles.board} ${styles.boardRight} ${tgtStop === last ? styles.gone : ''}`} />
-          </>
-        )}
-        <div
-          ref={pagesRef}
-          className={`${styles.pages} ${turnClass}`}
-          style={turn?.ms && turn.ms !== turnMs ? { animationDuration: `${turn.ms - 20}ms` } : undefined}
-          tabIndex={0}
-          role="group"
-          aria-roledescription="book"
-          aria-label={`Members book. ${single ? 'Swipe' : 'Click or drag'} a page, or use the left and right arrow keys, to turn.`}
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={(event) => release(event, false)}
-          onPointerCancel={(event) => release(event, true)}
-          onKeyDown={(event) => {
-            if (!event.currentTarget.contains(event.target as Node)) {
-              return
-            }
-            if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
-              event.preventDefault()
-              step(event.key === 'ArrowRight' ? 1 : -1)
-            }
-          }}
-        >
-          <span aria-hidden="true" className={styles.stack} style={{ left: -stackLeft, width: stackLeft }} />
-          <span aria-hidden="true" className={styles.stack} style={{ right: -stackRight, width: stackRight }} />
-          {single
-            ? page(statics[0]!, 'whole', hint)
-            : [page(statics[0]!, 'left'), page(statics[1]!, 'right', hint)]}
-          {!single && <div aria-hidden="true" className={`${styles.spine} ${tgtStop === 0 || tgtStop === last ? styles.gone : ''}`} />}
-          {turn && front !== null && (
-            // Copies of pages shown elsewhere, mid-turn: kept from screen readers and the keyboard.
-            <div aria-hidden="true" inert className={styles.turning}>
-              {/* No shadow falls where there's no page, beside a cover. */}
-              {!(leafDir === 'next' ? emptyRight : emptyLeft) && (
-                <span className={`${styles.cast} ${leafDir === 'next' ? styles.underNext : styles.underPrev}`} />
-              )}
-              {!single && !(leafDir === 'next' ? emptyLeft : emptyRight) && (
-                <span className={`${styles.cast} ${leafDir === 'next' ? styles.landNext : styles.landPrev}`} />
-              )}
-              {rigid && !single ? (
-                <div className={`${styles.leaf} ${leafDir === 'next' ? styles.leafNext : styles.leafPrev}`}>
-                  <div className={`${styles.seg} ${styles.boardLeaf}`}>
-                    {leafDir === 'next' ? board(front, 'right') : board(front, 'left')}
-                    {leafDir === 'next' ? board(backFace, 'left', true) : board(backFace, 'right', true)}
-                  </div>
-                </div>
-              ) : (
-                <div className={`${styles.leaf} ${leafDir === 'next' ? styles.leafNext : styles.leafPrev} ${rigid ? styles.rigid : ''}`}>
-                  <div className={`${styles.seg} ${styles.sa}`}>
-                    {leafDir === 'next'
-                      ? face(front, styles.square!, 'right', `${styles.innerRight} ${styles.saFrontNext}`)
-                      : face(front, styles.square!, 'left', `${styles.innerLeft} ${styles.saFrontPrev}`)}
-                    {leafDir === 'next'
-                      ? face(backFace, styles.square!, 'left', `${styles.innerLeft} ${styles.saBackNext}`, true)
-                      : face(backFace, styles.square!, 'right', `${styles.innerRight} ${styles.saBackPrev}`, true)}
-                    <div className={`${styles.seg} ${styles.sb}`}>
-                      {leafDir === 'next' ? (
-                        <>
-                          <div className={`${styles.face} ${styles.roundRight}`}>
-                            <div className={`${styles.inner} ${styles.innerRight} ${styles.sbFrontNext}`}>
-                              <PageContent book={book} index={front} outer="right" viewerId={viewerId} paused={paused} goTo={goTo} />
-                            </div>
-                            <span className={styles.shade} />
-                            <span className={styles.gloss} />
-                          </div>
-                          {face(backFace, styles.roundLeft!, 'left', `${styles.innerLeft} ${styles.sbBackNext}`, true)}
-                        </>
-                      ) : (
-                        <>
-                          <div className={`${styles.face} ${styles.roundLeft}`}>
-                            <div className={`${styles.inner} ${styles.innerLeft} ${styles.sbFrontPrev}`}>
-                              <PageContent book={book} index={front} outer="left" viewerId={viewerId} paused={paused} goTo={goTo} />
-                            </div>
-                            <span className={styles.shade} />
-                            <span className={styles.gloss} />
-                          </div>
-                          {face(backFace, styles.roundRight!, 'right', `${styles.innerRight} ${styles.sbBackPrev}`, true)}
-                        </>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-          {stop !== 0 && stop !== last && (
-            <>
-              {!single && (
-                <button type="button" className={`${styles.corner} ${styles.cornerPrev}`} data-corner="prev" aria-label="Previous page" onClick={(event) => event.timeStamp - justDragged.current > 350 && step(-1)} />
-              )}
-              <button
-                type="button"
-                className={`${styles.corner} ${styles.cornerNext}`}
-                data-corner="next"
-                aria-label="Next page"
-                onClick={(event) => event.timeStamp - justDragged.current > 350 && step(1)}
-              />
-            </>
-          )}
+    // Any reading stops the tour: Play tour's own click, which runs after these, starts it again.
+    <div
+      onPointerDownCapture={() => setTour(false)}
+      onKeyDownCapture={() => setTour(false)}
+      onWheelCapture={() => setTour(false)}
+      onClickCapture={() => setTour(false)}
+    >
+      <div className={ui.tools}>
+        <div role="group" aria-label="Member views" className={ui.views}>
+          <button type="button" aria-pressed={!directory} onClick={() => setDirectory(false)}>
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 5Q6 2 1 4v12q5-2 9 1 4-3 9-1V4q-5-2-9 1v12" /></svg>
+            Family album
+          </button>
+          <button type="button" aria-pressed={directory} onClick={() => setDirectory(true)}>
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 2h6v6H2zM12 2h6v6h-6zM2 12h6v6H2zM12 12h6v6h-6z" /></svg>
+            Directory
+          </button>
         </div>
-        {/* On a phone the letters stay along the top, closed too: a tap opens the book at that letter. */}
-        {(single || (tgtStop !== 0 && tgtStop !== last)) && (
-          <nav
-            ref={tabsRef}
-            aria-label="Jump to a letter"
-            className={styles.tabs}
-            onPointerDown={(event) => {
-              // A row of tabs is tapped, not slid along: the tap arrives as each tab's click.
-              if (single || turn || rewinding()) {
-                return
-              }
-              const t = tabAt(event.currentTarget, event.clientY)
-              if (!t) {
-                return
-              }
-              tabDrag.current = { nav: event.currentTarget, id: event.pointerId, start: t.i, cur: t.i, y0: event.clientY, moved: false, book }
-              capture(event.currentTarget, event.pointerId)
-              event.preventDefault()
-            }}
-            onPointerMove={(event) => {
-              const d = tabDrag.current
-              if (d?.book !== book) {
-                tabDrag.current = null
-                return
-              }
-              if (event.pointerId !== d.id || (!d.moved && Math.abs(event.clientY - d.y0) < 6)) {
-                return
-              }
-              const t = tabAt(d.nav, event.clientY)
-              if (t && (!d.moved || t.i !== d.cur)) {
-                d.moved = true
-                d.cur = t.i
-                setScrub({ tab: t.i, top: t.top, book })
-                onAt(tabTargets[t.i]!)
-              }
-            }}
-            onPointerUp={(event) => {
-              const d = tabDrag.current
-              if (!d || event.pointerId !== d.id) {
-                return
-              }
-              tabDrag.current = null
-              tabHandled.current = event.timeStamp
-              if (d.moved || d.book !== book) {
-                setScrub(null)
-              } else {
-                goTo(tabTargets[d.start]!)
-              }
-            }}
-            onPointerCancel={() => {
-              tabDrag.current = null
-              setScrub(null)
-            }}
-          >
-            {tabs.map((t, i) => (
-              <button
-                key={t.label}
-                type="button"
-                data-tab={i}
-                aria-label={t.aria}
-                aria-current={t.on ? 'true' : undefined}
-                className={`${styles.tab} ${t.on ? styles.tabOn : ''} ${scrub?.tab === i ? styles.tabScrub : ''}`}
-                // The page tints in turn, so no two tabs side by side match; the current one stays white.
-                style={t.on ? undefined : { background: `var(--book-page-${(i % pageTints) + 1})` }}
-                // The pointer already handled it; a keyboard Enter or Space arrives only as this click.
-                onClick={(event) => event.timeStamp - tabHandled.current > 400 && goTo(tabTargets[i]!)}
-              >
-                {t.label}
-              </button>
-            ))}
-            {scrub && (
-              <span aria-hidden="true" className={styles.scrub} style={{ top: scrub.top }}>
-                {tabs[scrub.tab]!.label}
-              </span>
-            )}
-          </nav>
-        )}
+        <FindPage entries={entries} onPick={choose} />
       </div>
-      <div className={styles.controls} data-controls>
-        {/* Closed, the line under the cover says how to open it; the buttons and page box come with the open book. */}
-        {!closed && (
-          <>
-            <button type="button" className={single ? styles.roundButton : `pill ${styles.prevButton}`} onClick={() => step(-1)}>
-              ◀ <span className={styles.word}>Previous</span>
-            </button>
-            <form
-              className={styles.pageBox}
-              onSubmit={(event) => {
-                event.preventDefault()
-                goToPage()
+      {directory ? <Directory entries={entries} onPick={choose} /> : (
+        <div className={`${styles.bookArea} ${paused || reduced ? styles.still : ''} ${single ? styles.single : ''}`}>
+          <div
+            className={`${styles.book} ${!single && tgtStop === 0 ? styles.closedStart : ''} ${!single && tgtStop === last ? styles.closedEnd : ''}`}
+            // The board arrives as a cover lands, which is sooner on a quick turn.
+            style={{ '--land': `${Math.round(((turn?.ms ?? turnMs) - 20) * 0.82)}ms` } as CSSProperties}
+          >
+            {single ? (
+              <span aria-hidden="true" className={`${styles.board} ${styles.boardWhole} ${tgtStop === 0 || tgtStop === last ? styles.gone : ''}`} />
+            ) : (
+              <>
+                <span aria-hidden="true" className={`${styles.board} ${styles.boardLeft} ${tgtStop === 0 ? styles.gone : ''}`} />
+                <span aria-hidden="true" className={`${styles.board} ${styles.boardRight} ${tgtStop === last ? styles.gone : ''}`} />
+              </>
+            )}
+            <div
+              ref={pagesRef}
+              className={`${styles.pages} ${turnClass}`}
+              style={turn?.ms && turn.ms !== turnMs ? { animationDuration: `${turn.ms - 20}ms` } : undefined}
+              tabIndex={0}
+              role="group"
+              aria-roledescription="book"
+              aria-label={`Members book. ${single ? 'Swipe' : 'Click or drag'} a page, or use the left and right arrow keys, to turn.`}
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={(event) => release(event, false)}
+              onPointerCancel={(event) => release(event, true)}
+              onKeyDown={(event) => {
+                if (!event.currentTarget.contains(event.target as Node)) {
+                  return
+                }
+                if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+                  event.preventDefault()
+                  step(event.key === 'ArrowRight' ? 1 : -1)
+                }
               }}
             >
-              <label htmlFor={pageField} className={single ? undefined : styles.word}>
-                Page
-              </label>
-              <input
-                id={pageField}
-                className={styles.pageField}
-                inputMode="numeric"
-                autoComplete="off"
-                enterKeyHint="go"
-                size={3}
-                value={draft ?? boxNumber}
-                onFocus={(event) => event.currentTarget.select()}
-                onChange={(event) => setDraft(event.currentTarget.value.replace(/\D/g, ''))}
-                onKeyDown={(event) => event.key === 'Escape' && setDraft(null)}
-                onBlur={goToPage}
-              />
-              <span>of {total}</span>
-            </form>
-          </>
-        )}
-        {/* At the back cover: back a page, or start again from the front. */}
-        {heading === last && (
-          <button
-            type="button"
-            className={`pill ${styles.prevButton}`}
-            onClick={() => {
-              // The button goes as the cover opens: the book takes focus, so the arrow keys still turn.
-              pagesRef.current?.focus({ preventScroll: true })
-              step(-1)
-            }}
-          >
-            ◀ <span className={styles.word}>Previous</span>
-          </button>
-        )}
-        <span
-          aria-live="polite"
-          className={heading === 0 ? styles.position : 'visually-hidden'}
-          // Hidden, not removed, so the book doesn't move when it shows.
-          style={heading === 0 && arriving ? { visibility: 'hidden' } : undefined}
-        >
-          {position}
-        </span>
-        {!closed && (
-          <button type="button" className={single ? styles.roundButton : `pill ${styles.nextButton}`} onClick={() => step(1)}>
-            <span className={styles.word}>Next</span> ▶
-          </button>
-        )}
-        {heading === last && (
-          <button type="button" className={`pill ${styles.nextButton}`} onClick={startAgain}>
-            ↺ <span className={styles.word}>Start again</span>
-          </button>
-        )}
-      </div>
-      {single && !closed && <p className={styles.howTo}>Swipe the page, or tap a letter</p>}
+              <span aria-hidden="true" className={styles.stack} style={{ left: -stackLeft, width: stackLeft }} />
+              <span aria-hidden="true" className={styles.stack} style={{ right: -stackRight, width: stackRight }} />
+              {single
+                ? page(statics[0]!, 'whole', hint)
+                : [page(statics[0]!, 'left'), page(statics[1]!, 'right', hint)]}
+              {!single && <div aria-hidden="true" className={`${styles.spine} ${tgtStop === 0 || tgtStop === last ? styles.gone : ''}`} />}
+              {turn && front !== null && (
+                // Copies of pages shown elsewhere, mid-turn: kept from screen readers and the keyboard.
+                <div aria-hidden="true" inert className={styles.turning}>
+                  {/* No shadow falls where there's no page, beside a cover. */}
+                  {!(leafDir === 'next' ? emptyRight : emptyLeft) && (
+                    <span className={`${styles.cast} ${leafDir === 'next' ? styles.underNext : styles.underPrev}`} />
+                  )}
+                  {!single && !(leafDir === 'next' ? emptyLeft : emptyRight) && (
+                    <span className={`${styles.cast} ${leafDir === 'next' ? styles.landNext : styles.landPrev}`} />
+                  )}
+                  {rigid && !single ? (
+                    <div className={`${styles.leaf} ${leafDir === 'next' ? styles.leafNext : styles.leafPrev}`}>
+                      <div className={`${styles.seg} ${styles.boardLeaf}`}>
+                        {leafDir === 'next' ? board(front, 'right') : board(front, 'left')}
+                        {leafDir === 'next' ? board(backFace, 'left', true) : board(backFace, 'right', true)}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className={`${styles.leaf} ${leafDir === 'next' ? styles.leafNext : styles.leafPrev} ${rigid ? styles.rigid : ''}`}>
+                      <div className={`${styles.seg} ${styles.sa}`}>
+                        {leafDir === 'next'
+                          ? face(front, styles.square!, 'right', `${styles.innerRight} ${styles.saFrontNext}`)
+                          : face(front, styles.square!, 'left', `${styles.innerLeft} ${styles.saFrontPrev}`)}
+                        {leafDir === 'next'
+                          ? face(backFace, styles.square!, 'left', `${styles.innerLeft} ${styles.saBackNext}`, true)
+                          : face(backFace, styles.square!, 'right', `${styles.innerRight} ${styles.saBackPrev}`, true)}
+                        <div className={`${styles.seg} ${styles.sb}`}>
+                          {leafDir === 'next' ? (
+                            <>
+                              <div className={`${styles.face} ${styles.roundRight}`}>
+                                <div className={`${styles.inner} ${styles.innerRight} ${styles.sbFrontNext}`}>
+                                  <PageContent book={book} index={front} outer="right" viewerId={viewerId} paused={paused} goTo={goTo} />
+                                </div>
+                                <span className={styles.shade} />
+                                <span className={styles.gloss} />
+                              </div>
+                              {face(backFace, styles.roundLeft!, 'left', `${styles.innerLeft} ${styles.sbBackNext}`, true)}
+                            </>
+                          ) : (
+                            <>
+                              <div className={`${styles.face} ${styles.roundLeft}`}>
+                                <div className={`${styles.inner} ${styles.innerLeft} ${styles.sbFrontPrev}`}>
+                                  <PageContent book={book} index={front} outer="left" viewerId={viewerId} paused={paused} goTo={goTo} />
+                                </div>
+                                <span className={styles.shade} />
+                                <span className={styles.gloss} />
+                              </div>
+                              {face(backFace, styles.roundRight!, 'right', `${styles.innerRight} ${styles.sbBackPrev}`, true)}
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+              {stop !== 0 && stop !== last && (
+                <>
+                  {!single && (
+                    <button type="button" className={`${styles.corner} ${styles.cornerPrev}`} data-corner="prev" aria-label="Previous page" onClick={(event) => event.timeStamp - justDragged.current > 350 && step(-1)} />
+                  )}
+                  <button
+                    type="button"
+                    className={`${styles.corner} ${styles.cornerNext}`}
+                    data-corner="next"
+                    aria-label="Next page"
+                    onClick={(event) => event.timeStamp - justDragged.current > 350 && step(1)}
+                  />
+                </>
+              )}
+            </div>
+            {/* On a phone the letters stay along the top, closed too: a tap opens the book at that letter. */}
+            {(single || (tgtStop !== 0 && tgtStop !== last)) && (
+              <nav
+                ref={tabsRef}
+                aria-label="Jump to a letter"
+                className={styles.tabs}
+                onPointerDown={(event) => {
+                  // A row of tabs is tapped, not slid along: the tap arrives as each tab's click.
+                  if (single || turn || rewinding()) {
+                    return
+                  }
+                  const t = tabAt(event.currentTarget, event.clientY)
+                  if (!t) {
+                    return
+                  }
+                  tabDrag.current = { nav: event.currentTarget, id: event.pointerId, start: t.i, cur: t.i, y0: event.clientY, moved: false, book }
+                  capture(event.currentTarget, event.pointerId)
+                  event.preventDefault()
+                }}
+                onPointerMove={(event) => {
+                  const d = tabDrag.current
+                  if (d?.book !== book) {
+                    tabDrag.current = null
+                    return
+                  }
+                  if (event.pointerId !== d.id || (!d.moved && Math.abs(event.clientY - d.y0) < 6)) {
+                    return
+                  }
+                  const t = tabAt(d.nav, event.clientY)
+                  if (t && (!d.moved || t.i !== d.cur)) {
+                    d.moved = true
+                    d.cur = t.i
+                    setScrub({ tab: t.i, top: t.top, book })
+                    onAt(tabTargets[t.i]!)
+                  }
+                }}
+                onPointerUp={(event) => {
+                  const d = tabDrag.current
+                  if (!d || event.pointerId !== d.id) {
+                    return
+                  }
+                  tabDrag.current = null
+                  tabHandled.current = event.timeStamp
+                  if (d.moved || d.book !== book) {
+                    setScrub(null)
+                  } else {
+                    goTo(tabTargets[d.start]!)
+                  }
+                }}
+                onPointerCancel={() => {
+                  tabDrag.current = null
+                  setScrub(null)
+                }}
+              >
+                {tabs.map((t, i) => (
+                  <button
+                    key={t.label}
+                    type="button"
+                    data-tab={i}
+                    aria-label={t.aria}
+                    aria-current={t.on ? 'true' : undefined}
+                    className={`${styles.tab} ${t.on ? styles.tabOn : ''} ${scrub?.tab === i ? styles.tabScrub : ''}`}
+                    // The pointer already handled it; a keyboard Enter or Space arrives only as this click.
+                    onClick={(event) => event.timeStamp - tabHandled.current > 400 && goTo(tabTargets[i]!)}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+                {scrub && (
+                  <span aria-hidden="true" className={styles.scrub} style={{ top: scrub.top }}>
+                    {tabs[scrub.tab]!.label}
+                  </span>
+                )}
+              </nav>
+            )}
+          </div>
+          <div className={styles.controls} data-controls>
+            {heading === 0 && (
+              <>
+                {/* Both go as the cover opens: the book takes focus, so the arrow keys turn on (or stop the tour) from there. */}
+                <button className={styles.nextButton} type="button" onClick={() => {
+                  pagesRef.current?.focus({ preventScroll: true })
+                  step(1)
+                }}>Open the album →</button>
+                {!paused && !reduced && (
+                  <button type="button" onClick={() => {
+                    pagesRef.current?.focus({ preventScroll: true })
+                    setTour(true)
+                  }}>▷ Play tour</button>
+                )}
+              </>
+            )}
+            {!closed && (
+              <>
+                <button type="button" className={single ? styles.roundButton : undefined} onClick={() => step(-1)}>
+                  ◀ <span>Previous</span>
+                </button>
+                <FindPage entries={entries} onPick={goTo} jump />
+              </>
+            )}
+            {/* At the back cover: back a page, or start again from the front. */}
+            {heading === last && (
+              <button
+                type="button"
+                onClick={() => {
+                  // The button goes as the cover opens: the book takes focus, so the arrow keys still turn.
+                  pagesRef.current?.focus({ preventScroll: true })
+                  step(-1)
+                }}
+              >
+                ◀ Reopen
+              </button>
+            )}
+            <span aria-live="polite" className="visually-hidden">{position}</span>
+            {!closed && (
+              <button type="button" className={single ? styles.roundButton : styles.nextButton} onClick={() => step(1)}>
+                <span>Next</span> ▶
+              </button>
+            )}
+            {heading === last && (
+              <button type="button" className={styles.nextButton} onClick={startAgain}>
+                ↺ <span>Start again</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

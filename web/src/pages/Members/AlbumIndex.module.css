@@ -1,0 +1,176 @@
+.tools, .directory {
+  width: min(100%, 1160px);
+  margin: auto;
+}
+
+.tools, .heading, .views, .views button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tools {
+  position: relative;
+  z-index: 2;
+  margin-bottom: 14px;
+}
+
+.views, .search input, .jump input, .heading button, .more {
+  background: var(--paper);
+  color: var(--accent);
+  border: 1px solid var(--ink-22);
+  border-radius: 24px;
+  font: inherit;
+  box-shadow: 0 3px 8px #44201012;
+}
+
+.views { padding: 3px; gap: 0; border-radius: 9px; }
+.views button, .heading button, .more {
+  cursor: pointer;
+  padding: 0 18px;
+  min-height: 44px;
+}
+
+.views button {
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  border: none;
+  border-radius: inherit;
+  justify-content: center;
+}
+
+.views button[aria-pressed=true] {
+  background: var(--accent);
+  color: var(--paper);
+}
+
+.views svg {
+  width: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+
+.search, .jump { position: relative; }
+.search input, .jump input {
+  height: 44px;
+  padding: 0 18px;
+  width: 100%;
+  font-size: 16px;
+}
+.search { width: min(32vw, 310px); }
+.search input { padding-left: 42px; border-radius: 9px; }
+.search svg {
+  position: absolute;
+  width: 18px;
+  left: 15px;
+  top: 13px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.8;
+  pointer-events: none;
+}
+.jump { width: clamp(96px, 24vw, 180px); }
+.jump input { text-align: center; padding: 0 4px; }
+.search input::placeholder, .jump input::placeholder { color: var(--text-2); }
+
+.search ul, .jump ul {
+  position: absolute;
+  background: var(--paper);
+  color: var(--text);
+  width: min(340px, 90vw);
+  margin: 0;
+  padding: 6px;
+  right: 0;
+  top: calc(100% + 6px);
+  max-height: 36dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 14px;
+  box-shadow: 0 8px 24px #38150944;
+}
+
+.jump ul { top: auto; bottom: calc(100% + 6px); right: 50%; transform: translateX(50%); }
+.search li, .jump li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  min-height: 44px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.tools li:hover, .jump li:hover, .search li[aria-selected=true], .jump li[aria-selected=true] { background: var(--ink-10); }
+.jump b { color: var(--accent); min-width: 2em; }
+.search small, .jump small { display: block; color: var(--text-2); }
+
+.heading { margin: 20px 0; }
+.heading h2 { font: 32px var(--font-serif); color: var(--accent); margin: 0; }
+.more { display: block; margin: 24px auto; }
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(230px, 45%), 1fr));
+  gap: clamp(12px, 2vw, 32px);
+}
+
+/* Top-aligned, so a card with a nickname line doesn't push its row's prints out of line. */
+.grid button {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  border: none;
+  color: var(--text);
+  background: var(--paper) var(--grain);
+  box-shadow: 0 4px 12px #43231330;
+  cursor: pointer;
+  padding: 10px 10px 18px;
+  font: inherit;
+  overflow-wrap: anywhere;
+  max-width: 280px;
+  margin-top: 6px;
+}
+
+.grid button:hover { box-shadow: 0 6px 20px #43231355; }
+.grid strong { display: block; color: var(--accent); font-size: 1.15em; margin: 12px 0 4px; }
+/* As on the book's page: the name the family uses, in hand. */
+.nickname { color: var(--accent); font: 22px/1.2 var(--font-handwriting); }
+.print { position: relative; display: block; }
+.print::before {
+  content: '';
+  position: absolute;
+  background: var(--album-tape);
+  width: 35%;
+  height: 20px;
+  transform: translateX(-50%) rotate(-4deg);
+  z-index: 1;
+  top: -13px;
+  left: 50%;
+}
+
+.image {
+  display: grid;
+  place-items: center;
+  background: var(--ink-10);
+  aspect-ratio: 1.55;
+  color: var(--accent);
+  font-size: 42px;
+}
+
+@media (max-width: 600px) {
+  .tools { flex-direction: column; margin-bottom: 6px; }
+  .views, .search { width: min(100%, 420px); }
+  .views button { flex: 1; padding: 0; font-size: 15px; }
+  .search ul { width: 100%; }
+}
+
+@media (max-width: 600px) and (max-height: 760px) {
+  .tools { flex-direction: row; }
+  .views, .search { width: auto; }
+  .search { flex: 1; min-width: 0; }
+  .search input { padding-inline: 10px; }
+  .search svg { display: none; }
+  .search ul { width: 90vw; }
+  .views button { font-size: 0; gap: 0; min-width: 44px; }
+}
