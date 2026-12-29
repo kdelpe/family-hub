@@ -316,9 +316,9 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
       }
     }
     // Done when the pointer reaches the far edge: the left one turning forward, the right one turning back. Grabbed
-    // near that edge, at least half the book (a phone's page) still counts as a whole turn, so the page doesn't jump over.
+    // near that edge, half the book (or page) still counts as a whole turn, so the page doesn't jump over at once.
     const far = d.dir === 'next' ? d.left : d.right
-    const span = Math.max(Math.abs(far - d.x0), (d.right - d.left) / (single ? 1 : 2), 1)
+    const span = Math.max(Math.abs(far - d.x0), (d.right - d.left) / 2, 1)
     const p = Math.min(1, Math.max(0, (d.dir === 'next' ? -dx : dx) / span))
     d.p = p
     if (!reduced) {
@@ -452,7 +452,7 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
 
   const page = (index: number, place: 'left' | 'right' | 'whole', extra = '') => (
     <div
-      // By who's on it, not where: a page's request buttons mustn't pass to whoever lands there after a refetch.
+      // By who's on it, not where: a portrait's fade mustn't pass to whoever lands there after a refetch.
       key={`${place}-${book.keys[index]}`}
       data-page={index}
       className={`${styles.page} ${styles[place]} ${extra} ${book.pages[index]!.kind === 'empty' ? styles.hidden : ''} ${place !== 'whole' && isCover(index) ? styles.boardSized : ''}`}

@@ -834,7 +834,6 @@
   overflow-wrap: anywhere;
 }
 
-.relation { color: var(--text-2); font-style: italic; }
 .actions a + a { color: var(--accent); padding: 6px; }
 .openProfile, .explore { border-radius: 7px; min-width: 162px; }
 .right .photoFrame { transform: rotate(2deg); }
@@ -854,12 +853,6 @@
   justify-content: center;
   align-items: center;
   gap: 8px 14px;
-}
-
-.emailText {
-  font-size: 15px;
-  color: var(--text);
-  word-break: break-all;
 }
 
 .emailLink .linkIcon rect {

@@ -18,8 +18,7 @@ export function indexBook(book: Book, single: boolean, viewerId: string | null) 
     const person = nameOf(page)
     const label = person ? fullNameAndNickname(person) : titles[page.kind]
     if (!label) return []
-    const relation = person?.id === viewerId ? 'You' : null
-    return [{ index, person, label, relation, number: pageNumber(book, index), memorial: page.kind === 'memorial' }]
+    return [{ index, person, label, you: !!person && person.id === viewerId, number: pageNumber(book, index), memorial: page.kind === 'memorial' }]
   })
 }
 
@@ -101,7 +100,7 @@ export function FindPage({ entries, onPick, jump = false }: Choose & { jump?: bo
           <li key={e.index} role="option" id={`${id}-${e.index}`} aria-selected={selected === e}
             onMouseDown={(event) => event.preventDefault()} onClick={() => pick(e.index)}>
             {jump && <b>{e.number ?? '◇'}</b>}
-            <span>{e.label}{(e.relation || e.memorial) && <small>{e.relation ?? 'In Memory'}</small>}</span>
+            <span>{e.label}{(e.you || e.memorial) && <small>{e.you ? 'You' : 'In Memory'}</small>}</span>
           </li>
         ))}
       </ul>}
@@ -123,14 +122,14 @@ export function Directory({ entries, onPick }: Choose) {
       </div>
       {!members.length && <p>No members in this section yet.</p>}
       <div className={styles.grid}>
-        {members.slice(0, count).map(({ index, person, relation }) => person && (
+        {members.slice(0, count).map(({ index, person, you }) => person && (
           <button type="button" key={person.id} onClick={() => onPick(index)}>
             <span className={styles.print}>
               <Picture className={styles.image} mediaID={person.avatar_media_id} initials={initials(person)} />
             </span>
             <strong>{fullName(person)}</strong>
             {person.nickname && <span className={styles.nickname}>“{person.nickname}”</span>}
-            {relation && <span>{relation}</span>}
+            {you && <span>You</span>}
           </button>
         ))}
       </div>

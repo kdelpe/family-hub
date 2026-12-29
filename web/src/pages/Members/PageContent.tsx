@@ -290,8 +290,8 @@ function PersonPage({ entry, paused }: { entry: DirectoryEntry; paused: boolean 
                   {envelope}
                 </a>
               ) : (
-                <span key={c.id} className={styles.emailText}>
-                  {c.value}
+                <span key={c.id} role="img" aria-label={`${entry.first_name}’s email: ${c.value}`} title={c.value} className={`pill ${styles.socialLogo} ${styles.emailLink}`}>
+                  {envelope}
                 </span>
               )
             })}
