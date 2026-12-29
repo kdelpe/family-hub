@@ -668,6 +668,24 @@ describe('Members', () => {
     }
   })
 
+  it('stops the tour when the reader scrolls a page, and keeps focus on the book when it starts', async () => {
+    stubMedia({ reduced: false })
+    await renderPage()
+    vi.useFakeTimers()
+    try {
+      const run = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+      press('▷ Play tour')
+      expect(book()).toHaveFocus()
+      await run(1050)
+      expect(position()).toBe('Welcome')
+      fireEvent.wheel(book(), { deltaY: 40 })
+      await run(7000)
+      expect(position()).toBe('Welcome')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('drops a click past the back cover, so a click back after it still turns', async () => {
     stubMedia({ reduced: false })
     vi.useFakeTimers({ shouldAdvanceTime: true })

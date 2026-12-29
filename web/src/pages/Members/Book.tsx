@@ -539,7 +539,13 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
   }
 
   return (
-    <div onPointerDownCapture={() => setTour(false)} onKeyDownCapture={() => setTour(false)}>
+    // Any reading stops the tour: Play tour's own click, which runs after these, starts it again.
+    <div
+      onPointerDownCapture={() => setTour(false)}
+      onKeyDownCapture={() => setTour(false)}
+      onWheelCapture={() => setTour(false)}
+      onClickCapture={() => setTour(false)}
+    >
       <div className={ui.tools}>
         <div role="group" aria-label="Member views" className={ui.views}>
           <button type="button" aria-pressed={!directory} onClick={() => setDirectory(false)}>
@@ -746,12 +752,17 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
           <div className={styles.controls} data-controls>
             {heading === 0 && (
               <>
-                {/* It goes as the cover opens: the book takes focus, so the arrow keys turn on from there. */}
+                {/* Both go as the cover opens: the book takes focus, so the arrow keys turn on (or stop the tour) from there. */}
                 <button className={styles.nextButton} type="button" onClick={() => {
                   pagesRef.current?.focus({ preventScroll: true })
                   step(1)
                 }}>Open the album →</button>
-                {!paused && !reduced && <button type="button" onClick={() => setTour(true)}>▷ Play tour</button>}
+                {!paused && !reduced && (
+                  <button type="button" onClick={() => {
+                    pagesRef.current?.focus({ preventScroll: true })
+                    setTour(true)
+                  }}>▷ Play tour</button>
+                )}
               </>
             )}
             {!closed && (
