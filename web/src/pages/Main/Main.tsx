@@ -406,7 +406,7 @@ function FocusTree({
   const peekAt = hover && view.siblings.some((s) => s.id === hover) ? hover : null
   const peekKids = peekAt ? childrenInOrder(family, peekAt).filter((id) => people.has(id)) : []
   // The rows below give way while it shows: the peek takes their place (owner's call, 2026-12-19).
-  const givesWay = (key: string) => peekKids.length > 0 && /^(kids|down):|^(children|grandchildren)$/.test(key)
+  const givesWay = (key: string) => peekKids.length > 0 && /^(kids|down):|^(children|descendants-\d+)$/.test(key)
   // The centered person's own lines, up through their parents to each brother and sister and down to their children,
   // stay muted; a lifted card's chain still runs bold on top (owner, 2026-12-20).
   const nearFocus = (key: string) => /^(sib|kids):/.test(key)
@@ -477,7 +477,7 @@ function FocusTree({
     return card(id, { sub: word ? (rel ? `${rel} · ${word}` : word[0]!.toUpperCase() + word.slice(1)) : rel })
   }
   const siblings = new Map(view.siblings.map((s) => [s.id, siblingCard(s)]))
-  const downIds = grandchildIds(view)
+  const downIds = descendantIds(view)
   // Top to bottom, the order the generations arrive in; a generation with nobody in it is left out.
   // Only draw a horizontal union for an actual couple. Co-parents may have no couple link.
   const couple = (ids: string[]) => ids.length === 2 && family.partnersOf(ids[0]!).some((p) => p.id === ids[1] && !p.former)
@@ -546,13 +546,16 @@ function FocusTree({
       )),
     })
   }
-  if (view.grandchildren.length > 0) {
+  // Each generation below the children gets its row, down to the youngest (owner, 2026-12-29).
+  for (let depth = 2; view.descendants.some((g) => g.depth === depth); depth++) {
+    const row = view.descendants.flatMap((g, i) => (g.depth === depth ? [{ ...g, id: downIds[i]! }] : []))
+    const words = `${'great-'.repeat(depth - 2)}grandchildren`
     generations.push({
-      key: 'grandchildren',
-      label: 'Grandchildren',
-      ids: view.grandchildren.flatMap((g) => g.ids),
-      body: view.grandchildren.map((g, i) => (
-        <Group key={downIds[i]} unit={`down-${downIds[i]}`} label={familyLabel([g.of, ...g.with])}>
+      key: `descendants-${depth}`,
+      label: words[0]!.toUpperCase() + words.slice(1),
+      ids: row.flatMap((g) => g.ids),
+      body: row.map((g) => (
+        <Group key={g.id} unit={`down-${g.id}`} label={familyLabel([g.of, ...g.with])}>
           {g.ids.map((id) => card(id, { sub: labelled(id, childWords[family.linkOf(id, g.of) ?? 'biological']) }))}
         </Group>
       )),
@@ -561,12 +564,12 @@ function FocusTree({
 
   // Arrows at the panel's top and bottom naming the family that way, until the tree is moved by hand (owner's calls,
   // 2026-11-21). Each goes one generation: back along the line the arrows came by, else up to a parent (the
-  // grandparents are always just above the panel's top: one whose parents' line continues, if any), or down to the
-  // child whose children have children.
+  // grandparents are always just above the panel's top: one whose parents' line continues, if any). Going down only
+  // retraces those steps: every generation below is already shown.
   const upTo =
     backUp ??
     (view.grandparents.find((g) => g.ids.some((id) => treeParentsOf(family, id).length > 0)) ?? view.grandparents[0])?.of
-  const downTo = backDown ?? view.grandchildren.find((g) => g.ids.some((id) => treeChildrenOf(family, id).length > 0))?.of
+  const downTo = backDown
   const edgeWords = (to: string, by: 'up' | 'down') => {
     const more =
       by === 'up'
@@ -1280,7 +1283,7 @@ function FocusTree({
                   raised={hover !== null && g.ids.includes(hover)}
                   spaced={g.key === 'parents' && generations[row - 1]?.key === 'grandparents'}
                   givenWay={givesWay(g.key)}
-                  spread={g.key === 'grandchildren'}
+                  spread={g.key.startsWith('descendants-')}
                 >
                   {g.body}
                 </Generation>
@@ -1473,9 +1476,9 @@ type Line = { key: string; d: string; delay: number }
 // How far a sibling's peek steps out: past the row's end, or into the middle of the gap to the next card or box.
 type PeekStep = 'out' | 'tight' | 'inner' | 'gap'
 
-// Each family of grandchildren by their parent and its place among that parent's families, as in "roody-0".
-function grandchildIds(view: FocusView) {
-  return view.grandchildren.map((g, i) => `${g.of}-${view.grandchildren.slice(0, i).filter((x) => x.of === g.of).length}`)
+// Each family below the children by their parent and its place among that parent's families, as in "roody-0".
+function descendantIds(view: FocusView) {
+  return view.descendants.map((g, i) => `${g.of}-${view.descendants.slice(0, i).filter((x) => x.of === g.of).length}`)
 }
 
 function cardBounds(stage: HTMLElement, rows: HTMLElement) {
@@ -1526,16 +1529,17 @@ function sideExit(card: HTMLElement, stage: HTMLElement) {
 }
 
 // The tree widens downward from the household (owner, 2026-12-19): the children's row is centered under the household,
-// and each family of grandchildren under the line down from their parent, so it drops straight (a parent's several
-// families side by side under it). Where two would overlap, they're pushed apart evenly, no closer than the row lays
-// them out. Shifted with a relative left, which keeps sizes and, unlike a transform, counts in offsetLeft for the lines.
+// and each family below under the line down from their parent, so it drops straight (a parent's several families side
+// by side under it). Where two in a row would overlap, they're pushed apart evenly, no closer than the row lays them
+// out. Row by row, as each follows its parents' row once that has moved. Shifted with a relative left, which keeps
+// sizes and, unlike a transform, counts in offsetLeft for the lines.
 function underParent(stage: HTMLElement, rows: HTMLElement, view: FocusView) {
   const kids = view.children.length > 0 ? rows.querySelector<HTMLElement>('[data-unit="children-0"]')?.parentElement : null
-  const ids = grandchildIds(view)
-  const families = view.grandchildren.flatMap((g, i) => {
+  const ids = descendantIds(view)
+  const families = view.descendants.flatMap((g, i) => {
     const el = rows.querySelector<HTMLElement>(`[data-unit="down-${ids[i]}"]`)
     const parent = rows.querySelector<HTMLElement>(`[data-person="${g.of}"] [data-card]`)
-    return el && parent ? [{ el, parent }] : []
+    return el && parent ? [{ el, parent, depth: g.depth }] : []
   })
   for (const el of [kids, ...families.map((f) => f.el)]) {
     if (el) el.style.left = ''
@@ -1544,8 +1548,14 @@ function underParent(stage: HTMLElement, rows: HTMLElement, view: FocusView) {
   if (kids && household) {
     kids.style.left = `${Math.round(offsetBox(household, stage).x - offsetBox(kids, stage).x)}px`
   }
-  // Left to right, each family joins the cluster before it while they'd overlap; a cluster sits where its members'
-  // wishes average out.
+  for (const depth of [...new Set(families.map((f) => f.depth))]) {
+    spreadUnder(stage, families.filter((f) => f.depth === depth))
+  }
+}
+
+// Left to right, each family joins the cluster before it while they'd overlap; a cluster sits where its members'
+// wishes average out.
+function spreadUnder(stage: HTMLElement, families: { el: HTMLElement; parent: HTMLElement }[]) {
   const laidOut = families.map((f) => offsetBox(f.el, stage).x)
   const clusters: { first: number; offsets: number[]; wants: number[]; x: number }[] = []
   families.forEach((f, i) => {
@@ -1589,7 +1599,7 @@ function measure(panel: HTMLElement, rows: HTMLElement, view: FocusView, focus: 
         ]
       : []),
     ...view.children.map((_, i) => ({ key: `kids:${i}`, from: unit('household'), to: unit(`children-${i}`) })),
-    ...grandchildIds(view).map((id, i) => ({ key: `down:${id}`, from: card(view.grandchildren[i]!.of), to: unit(`down-${id}`) })),
+    ...descendantIds(view).map((id, i) => ({ key: `down:${id}`, from: card(view.descendants[i]!.of), to: unit(`down-${id}`) })),
   ]
   const drawn = links.filter((l): l is { key: string; from: HTMLElement; to: HTMLElement } => !!l.from && !!l.to)
   const delay = (to: HTMLElement) => {
@@ -1679,10 +1689,11 @@ function chainTo(view: FocusView, focus: string, id: string | null): ChainLine[]
   if (childGroup(id) >= 0) {
     return [kids(childGroup(id))]
   }
-  const at = view.grandchildren.findIndex((g) => g.ids.includes(id))
-  const grandchild = view.grandchildren[at]
-  return grandchild
-    ? [{ key: `down:${grandchildIds(view)[at]}`, back: true, people: [grandchild.of, ...grandchild.ids] }, kids(childGroup(grandchild.of))]
+  const at = view.descendants.findIndex((g) => g.ids.includes(id))
+  const family = view.descendants[at]
+  // Up through each parent in turn to the focus person's children.
+  return family
+    ? [{ key: `down:${descendantIds(view)[at]}`, back: true, people: [family.of, ...family.ids] }, ...chainTo(view, focus, family.of)]
     : []
 }
 

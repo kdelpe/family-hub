@@ -65,7 +65,7 @@ describe('focusView', () => {
         { with: ['stanley'], ids: ['naika'] },
         { with: [], ids: ['tim'] },
       ],
-      grandchildren: [{ of: 'naika', with: [], ids: ['naomie'] }],
+      descendants: [{ of: 'naika', depth: 2, with: [], ids: ['naomie'] }],
     })
   })
 
@@ -78,9 +78,10 @@ describe('focusView', () => {
     ])
     expect(view.partners).toEqual(['nadege'])
     expect(view.formerPartners).toEqual(['guerline'])
-    expect(view.grandchildren).toEqual([
-      { of: 'maya', with: ['stanley'], ids: ['naika'] },
-      { of: 'maya', with: [], ids: ['tim'] },
+    expect(view.descendants).toEqual([
+      { of: 'maya', depth: 2, with: ['stanley'], ids: ['naika'] },
+      { of: 'maya', depth: 2, with: [], ids: ['tim'] },
+      { of: 'naika', depth: 3, with: [], ids: ['naomie'] },
     ])
   })
 
@@ -194,7 +195,36 @@ describe('focusView order', () => {
     const view = focusView(household(groups, parents), 'pat')
 
     expect(view.children.map((g) => g.ids)).toEqual(want)
-    expect(view.grandchildren.map((g) => g.of)).toEqual(want.flat().filter((id) => parents.includes(id)))
+    expect(view.descendants.filter((g) => g.depth === 2).map((g) => g.of)).toEqual(want.flat().filter((id) => parents.includes(id)))
+  })
+
+  it('goes down every generation to the youngest, each row in the order of the row above', () => {
+    const family = familyLinks({
+      persons: [],
+      relationships: [
+        ...['a', 'b'].flatMap((kid) => parents(kid, 'top')),
+        ...parents('a1', 'a'),
+        ...parents('b1', 'b'),
+        ...parents('a2', 'a1'),
+        ...parents('b2', 'b1'),
+        ...parents('b3', 'b2'),
+      ],
+    })
+
+    expect(focusView(family, 'top').descendants).toEqual([
+      { of: 'a', depth: 2, with: [], ids: ['a1'] },
+      { of: 'b', depth: 2, with: [], ids: ['b1'] },
+      { of: 'a1', depth: 3, with: [], ids: ['a2'] },
+      { of: 'b1', depth: 3, with: [], ids: ['b2'] },
+      { of: 'b2', depth: 4, with: [], ids: ['b3'] },
+    ])
+  })
+
+  it('stops at someone met before, where the family loops back on itself', () => {
+    const family = familyLinks({ persons: [], relationships: [...parents('kid', 'top'), ...parents('grandkid', 'kid'), ...parents('top', 'grandkid')] })
+
+    // The grandchild already shows above, as a parent of top, so the rows stop rather than go round again.
+    expect(focusView(family, 'top').descendants).toEqual([])
   })
 
   it('lays out the same view however often it’s asked for', () => {
@@ -247,7 +277,10 @@ describe('focusView order', () => {
       relationships: [...parents('p', 'g'), ...['a', 'b', 'c'].flatMap((kid) => parents(kid, 'p')), ...parents('b1', 'b')],
     })
 
-    expect(focusView(family, 'g').grandchildren).toEqual([{ of: 'p', with: [], ids: ['b', 'a', 'c'] }])
+    expect(focusView(family, 'g').descendants).toEqual([
+      { of: 'p', depth: 2, with: [], ids: ['b', 'a', 'c'] },
+      { of: 'b', depth: 3, with: [], ids: ['b1'] },
+    ])
     expect(focusView(family, 'p').children.flatMap((g) => g.ids)).toEqual(['b', 'a', 'c'])
   })
 
@@ -343,7 +376,7 @@ describe('focusView order', () => {
     const rows = [
       focusView(family, 'pat').children.flatMap((g) => g.ids),
       focusView(family, 'ray').children.flatMap((g) => g.ids),
-      focusView(family, 'gus').grandchildren.flatMap((g) => g.ids),
+      focusView(family, 'gus').descendants.filter((g) => g.depth === 2).flatMap((g) => g.ids),
       ...['a', 'b', 'c', 'd'].map((focus) => row(family, focus)),
     ]
 

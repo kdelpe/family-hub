@@ -428,7 +428,6 @@ describe('Main', () => {
     { name: 'up to the parent whose line continues', viewer: 'jonas', next: 'Fritz Pluviose', words: '▲ Fritz’s parents' },
     // The grandparents are just above the panel's top, so the arrow shows though their own line ends with them.
     { name: 'up to a parent whose parents have none above them', viewer: 'fritz', next: 'Jean-Robert Pluviose', words: '▲ Jean-Robert’s parents' },
-    { name: 'down to the child whose children have children', viewer: 'joseph', next: 'Jean-Robert Pluviose', words: '▼ Jean-Robert’s grandchildren' },
   ])('has an arrow at the panel’s edge naming the family it goes $name', ({ viewer, next, words }) => {
     renderTree(viewer)
 
@@ -878,7 +877,16 @@ describe('Main', () => {
       ['0', 'Your household & siblings'],
       ['1', 'Your children'],
       ['2', 'Grandchildren'],
+      ['3', 'Great-grandchildren'],
     ])
+  })
+
+  it('goes down to the youngest generation, so no arrow points further down', () => {
+    renderTree('joseph')
+
+    // Fritz's son Jonas is Joseph's great-grandson.
+    expect(screen.getByRole('button', { name: /^Jonas/ })).toBeInTheDocument()
+    expect(screen.queryByText(/▼/)).not.toBeInTheDocument()
   })
 
   // The page doesn't scroll: the panel fills the window, and its top edge is where the grandparents' cards end, so
