@@ -511,19 +511,19 @@ describe('Members', () => {
     const fritz = within(book())
     expect(fritz.getByRole('heading', { name: 'Fritz Pluviose' })).toBeInTheDocument()
     expect(fritz.getByText('“Fito”')).toBeInTheDocument()
-    expect(fritz.getByText('Sibling')).toBeInTheDocument()
+    expect(fritz.queryByText('Sibling')).not.toBeInTheDocument()
     expect(fritz.queryByText(/\bsides?\b/i)).not.toBeInTheDocument()
     expect(fritz.getByRole('link', { name: 'Email Fritz at fritz.p@example.com' })).toHaveAttribute('href', 'mailto:fritz.p@example.com')
     expect(fritz.getByRole('link', { name: 'Fritz on YouTube' })).toHaveAttribute('href', 'https://www.youtube.com/@fritzpluviose')
     expect(fritz.queryByText(/Find them on/i)).not.toBeInTheDocument()
     expect(fritz.queryByRole('link', { name: /^Email Fritz$/ })).not.toBeInTheDocument()
-    expect(fritz.getByRole('link', { name: /Phone number shared with you/ })).toHaveAttribute('href', '/people/fritz')
+    expect(fritz.queryByText(/shared with you/)).not.toBeInTheDocument()
     expect(fritz.queryByText(/555/)).not.toBeInTheDocument()
     expect(fritz.queryByText('hidden@example.com')).not.toBeInTheDocument()
     expect(fritz.getByRole('link', { name: 'Open profile of Fritz Pluviose›' })).toHaveAttribute('href', '/people/fritz')
   })
 
-  it('offers to ask for what isn’t shared, shows your own page as the family sees it, and someone not on the hub', async () => {
+  it('leaves asking for contacts to the profile, and shows nothing to reach someone not on the hub', async () => {
     await renderPage()
     openBook()
     press('Next ▶')
@@ -531,20 +531,16 @@ describe('Members', () => {
 
     const spread = within(book())
     const own = within(spread.getByRole('heading', { name: 'Maya Pluviose' }).closest<HTMLElement>('[data-page]')!)
-    expect(own.getByText('You')).toBeInTheDocument()
     expect(own.getByRole('link', { name: 'Email Maya at maya.p@example.com' })).toHaveAttribute('href', 'mailto:maya.p@example.com')
     expect(own.queryByText('maya.private@example.com')).not.toBeInTheDocument()
-    expect(own.getByText('Phone number on request')).toBeInTheDocument()
     expect(own.queryByText(/7788/)).not.toBeInTheDocument()
-    expect(own.queryByRole('button', { name: /^Request/ })).not.toBeInTheDocument()
-    expect(own.queryByText('This is your page.')).not.toBeInTheDocument()
-    expect(spread.getByRole('button', { name: 'Request WhatsApp' })).toBeInTheDocument()
-    expect(spread.getByText('Phone number requested')).toBeInTheDocument()
+    expect(spread.queryByText(/on request|requested|Ask to share/i)).not.toBeInTheDocument()
+    expect(spread.queryByRole('button', { name: /^Request/ })).not.toBeInTheDocument()
 
     press('Next ▶')
 
     expect(position()).toBe('Pages 6–7 · Naomie')
-    expect(within(book()).getByText('Not on the hub yet, so there’s nothing to share here.')).toBeInTheDocument()
+    expect(within(book()).queryByText(/Not on the hub yet/)).not.toBeInTheDocument()
     // Who married in shows only as a count on the Contents page, not on each person's page.
     expect(within(book()).queryByText('Married in')).not.toBeInTheDocument()
   })
@@ -950,24 +946,6 @@ describe('Members', () => {
     }
   })
 
-  it('doesn’t pass a request made of one person to whoever takes their page after a refresh', async () => {
-    let everyone = people
-    const client = await renderPage(() => everyone)
-    openBook()
-    press('Jump to N')
-    fireEvent.click(within(book()).getByRole('button', { name: 'Request WhatsApp' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Send request' }))
-    await waitFor(() => expect(within(book()).getAllByText('WhatsApp requested')).not.toEqual([]))
-
-    const nadia: DirectoryEntry = { ...newcomer('nadia', 'Nadia'), has_account: true, contacts: [{ kind: 'whatsapp', requestable: true, my_request_status: 'none' }] }
-    everyone = [...people.filter((p) => p.id !== 'nadege'), nadia]
-    await act(() => client.refetchQueries({ queryKey: ['directory'] }))
-
-    await waitFor(() => expect(position()).toBe('Pages 4–5 · Maya & Nadia'))
-    expect(within(book()).getByRole('button', { name: 'Request WhatsApp' })).toBeInTheDocument()
-    expect(within(book()).queryAllByText('WhatsApp requested')).toEqual([])
-  })
-
   it('drops a scrub along the tabs when a refresh takes letters away', async () => {
     let everyone = people
     const client = await renderPage(() => everyone)
@@ -1011,36 +989,6 @@ describe('Members', () => {
     fireEvent.pointerUp(book(), { pointerId: 1, button: 0, clientX, clientY: 300 })
 
     expect(within(book()).getByText(shows)).toBeInTheDocument()
-  })
-
-  it('keeps the page while the arrow keys move through a reason being typed', async () => {
-    await renderPage()
-    openBook()
-    press('Jump to M')
-    const before = position()
-    press('Request WhatsApp')
-    const box = await screen.findByLabelText('Why are you asking? (optional)')
-
-    fireEvent.keyDown(box, { key: 'ArrowRight' })
-    fireEvent.keyDown(box, { key: 'ArrowLeft' })
-    fireEvent.pointerDown(screen.getByRole('heading', { name: /^Ask / }), { button: 0, pointerId: 1, clientX: 10, clientY: 10 })
-
-    expect(screen.getByRole('dialog')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(position()).toBe(before)
-  })
-
-  it('asks for a detail without fetching the whole family again', async () => {
-    await renderPage()
-    openBook()
-    press('Jump to M')
-    press('Request WhatsApp')
-    fireEvent.click(await screen.findByRole('button', { name: 'Send request' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-
-    expect(await within(book()).findAllByText('WhatsApp requested')).toHaveLength(2)
-    expect(vi.mocked(fetch).mock.calls.filter(([url]) => url === '/api/directory')).toHaveLength(1)
   })
 
   it('shows one page at a time on a phone', async () => {

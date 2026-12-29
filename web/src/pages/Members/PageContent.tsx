@@ -1,20 +1,8 @@
-import { useRef } from 'react'
 import { Link } from 'react-router'
 
-import {
-  type ContactMethod,
-  type DirectoryEntry,
-  isRequestable,
-  kindOf,
-  kindWords,
-  platformLabel,
-  type RequestKind,
-  requestKinds,
-} from '../../api/contacts'
+import { type ContactMethod, type DirectoryEntry, isRequestable, platformLabel } from '../../api/contacts'
 import { Picture } from '../../components/Picture/Picture'
-import { AskButton } from '../../components/AskButton/AskButton'
 import { BrandLogo, hasBrandLogo } from '../../components/BrandLogo/BrandLogo'
-import { CheckPill } from '../../components/CheckPill/CheckPill'
 import { AlbumMark } from '../../components/PortMargot/AlbumMark'
 import { Hibiscus } from '../../components/PortMargot/Hibiscus'
 import { PhotoFade } from '../../components/PhotoFade/PhotoFade'
@@ -33,7 +21,7 @@ const flourish = (where: string) => (
 )
 
 const envelope = (
-  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" className={styles.linkIcon}>
+  <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" className={styles.linkIcon}>
     <rect x="3" y="5" width="18" height="14" rx="2" />
     <path d="M3 7l9 6 9-6" />
   </svg>
@@ -44,15 +32,6 @@ const linkIcon = (
     <path d="M10 14 L14 10 M8.5 16.5 L6.8 18.2 A3.5 3.5 0 0 1 1.8 13.2 L5 10 A3.5 3.5 0 0 1 10 10 M15.5 7.5 L17.2 5.8 A3.5 3.5 0 0 1 22.2 10.8 L19 14 A3.5 3.5 0 0 1 14 14" />
   </svg>
 )
-
-const inSentence: Record<RequestKind, string> = { phone: 'phone number', whatsapp: 'WhatsApp' }
-
-// "Phone number and WhatsApp"
-const onRequestWords = (kinds: RequestKind[]) => {
-  const words = kinds.map((k) => inSentence[k])
-  const list = words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : (words[0] ?? '')
-  return list.charAt(0).toUpperCase() + list.slice(1)
-}
 
 type Props = {
   book: Book
@@ -90,15 +69,15 @@ export function PageContent({ book, index, outer, viewerId, paused, goTo }: Prop
   )
 }
 
-function Body({ page, book, viewerId, paused, goTo }: { page: BookPage } & Omit<Props, 'index' | 'outer'>) {
+function Body({ page, book, paused, goTo }: { page: BookPage } & Omit<Props, 'index' | 'outer'>) {
   switch (page.kind) {
     case 'person':
-      return <PersonPage entry={page.living.entry} relation={page.living.entry.id === viewerId ? 'You' : page.living.relation} paused={paused} />
+      return <PersonPage entry={page.living.entry} paused={paused} />
     case 'memorial': {
-      const { person, relation } = page.remembered
+      const { person } = page.remembered
       return (
         <div className={styles.memorialPage}>
-          <Head person={person} relation={relation} paused={paused} />
+          <Head person={person} paused={paused} />
           <div className={styles.actions}>
             <Link className={styles.openProfile} to={`/people/${person.id}`}>
               Open profile <span className="visually-hidden">of {fullName(person)}</span>›
@@ -262,11 +241,9 @@ function Entry({ title, page, onGo }: { title: string; page: string; onGo: () =>
 
 function Head({
   person,
-  relation,
   paused,
 }: {
   person: { first_name: string; last_name: string | null; nickname: string | null; avatar_media_id?: string | null }
-  relation: string | null
   paused: boolean
 }) {
   return (
@@ -281,37 +258,19 @@ function Head({
       </div>
       <h2 className={styles.name}>{fullName(person)}</h2>
       {person.nickname && <span className={styles.nickname}>“{person.nickname}”</span>}
-      {relation && <span className={styles.relation}>{relation}</span>}
     </div>
   )
 }
 
-// focusRef: a place for focus to land when a control inside goes away (a request already answered).
-function Section({ label, children, focusRef }: { label: string; children: React.ReactNode; focusRef?: React.Ref<HTMLDivElement> }) {
-  return (
-    <div ref={focusRef} tabIndex={focusRef ? -1 : undefined} className={styles.section}>
-      <span className={styles.sectionLabel}>{label}</span>
-      <div className={styles.sectionBody}>{children}</div>
-    </div>
-  )
-}
-
-function PersonPage({ entry, relation, paused }: { entry: DirectoryEntry; relation: string | null; paused: boolean }) {
-  const askSection = useRef<HTMLDivElement>(null)
-  const rows = entry.contacts.filter((c): c is ContactMethod => !isRequestable(c))
-  const family = rows.filter((c) => c.visibility === 'family')
+// Only what's shared with the whole family: asking for the rest happens on the profile (owner, 2026-12-29).
+function PersonPage({ entry, paused }: { entry: DirectoryEntry; paused: boolean }) {
+  const family = entry.contacts.filter((c): c is ContactMethod => !isRequestable(c) && c.visibility === 'family')
   const emails = family.filter((c) => c.kind === 'email')
   const socials = family.filter((c) => c.kind === 'social' || c.kind === 'other')
-  // The values stay on the profile: the book never prints them (design-notes §4.3).
-  const sharedWithYou = requestKinds.filter((k) => rows.some((c) => c.shared_with_you && kindOf(c) === k))
-  // An admin, or you on your own page, gets these rows in full and can't ask, so only learns what's there to ask for.
-  const onRequest = requestKinds.filter((k) => rows.some((c) => c.visibility === 'on_request' && !c.shared_with_you && kindOf(c) === k))
-  const asks = entry.contacts.filter(isRequestable).sort((a, b) => requestKinds.indexOf(a.kind) - requestKinds.indexOf(b.kind))
-  const shown = emails.length + socials.length + sharedWithYou.length + onRequest.length + asks.length > 0
 
   return (
     <div className={styles.personPage}>
-      <Head person={entry} relation={relation} paused={paused} />
+      <Head person={entry} paused={paused} />
       <div className={styles.actions}>
         <Link to={`/people/${entry.id}`} className={styles.openProfile}>
           Open profile <span className="visually-hidden">of {fullName(entry)}</span>›
@@ -323,16 +282,15 @@ function PersonPage({ entry, relation, paused }: { entry: DirectoryEntry; relati
         {/* No labels or Email button: the address is the link, and the platforms' logos say where they lead (owner, 2026-12-19). */}
         {emails.length + socials.length > 0 && (
           <div className={styles.links}>
+            {/* Just the envelope, like the logos (owner, 2026-12-29): the address shows on hover and to screen readers. */}
             {emails.map((c) => {
               const href = mailtoLink(c.value)
               return href ? (
-                <a key={c.id} href={href} aria-label={`Email ${entry.first_name} at ${c.value}`} className={styles.emailLink}>
+                <a key={c.id} href={href} aria-label={`Email ${entry.first_name} at ${c.value}`} title={c.value} className={`pill tap ${styles.socialLogo} ${styles.emailLink}`}>
                   {envelope}
-                  {c.value}
                 </a>
               ) : (
-                <span key={c.id} className={styles.emailLink}>
-                  {envelope}
+                <span key={c.id} className={styles.emailText}>
                   {c.value}
                 </span>
               )
@@ -370,30 +328,6 @@ function PersonPage({ entry, relation, paused }: { entry: DirectoryEntry; relati
               )
             })}
           </div>
-        )}
-        {(asks.length > 0 || sharedWithYou.length > 0 || onRequest.length > 0) && (
-          <Section label="Ask to share" focusRef={askSection}>
-            {sharedWithYou.map((k) => (
-              <CheckPill key={k} size="small" to={`/people/${entry.id}`}>
-                {kindWords[k]} shared with you
-              </CheckPill>
-            ))}
-            {asks.map((c) => (
-              <AskButton
-                key={c.kind}
-                personId={entry.id}
-                firstName={entry.first_name}
-                kind={c.kind}
-                asked={c.my_request_status === 'requested'}
-                size="small"
-                returnFocus={askSection}
-              />
-            ))}
-            {onRequest.length > 0 && <span className={styles.onRequest}>{onRequestWords(onRequest)} on request</span>}
-          </Section>
-        )}
-        {!entry.has_account && !shown && (
-          <div className={styles.notOnHub}>Not on the hub yet, so there’s nothing to share here.</div>
         )}
       </div>
     </div>

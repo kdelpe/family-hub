@@ -18,10 +18,7 @@ export function indexBook(book: Book, single: boolean, viewerId: string | null) 
     const person = nameOf(page)
     const label = person ? fullNameAndNickname(person) : titles[page.kind]
     if (!label) return []
-    const relation = person?.id === viewerId ? 'You'
-      : page.kind === 'person' ? page.living.relation
-      : page.kind === 'memorial' ? page.remembered.relation
-      : null
+    const relation = person?.id === viewerId ? 'You' : null
     return [{ index, person, label, relation, number: pageNumber(book, index), memorial: page.kind === 'memorial' }]
   })
 }
@@ -132,6 +129,7 @@ export function Directory({ entries, onPick }: Choose) {
               <Picture className={styles.image} mediaID={person.avatar_media_id} initials={initials(person)} />
             </span>
             <strong>{label}</strong>
+            {person.nickname && <span>“{person.nickname}”</span>}
             {relation && <span>{relation}</span>}
           </button>
         ))}
