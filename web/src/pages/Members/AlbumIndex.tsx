@@ -1,6 +1,6 @@
 import { useId, useMemo, useState } from 'react'
 import { Picture } from '../../components/Picture/Picture'
-import { fullNameAndNickname, initials, nameMatches } from '../../lib/names'
+import { fullName, fullNameAndNickname, initials, nameMatches } from '../../lib/names'
 import { type Book, type BookPage, nameOf, pageNumber } from './bookPages'
 import styles from './AlbumIndex.module.css'
 
@@ -101,7 +101,7 @@ export function FindPage({ entries, onPick, jump = false }: Choose & { jump?: bo
           <li key={e.index} role="option" id={`${id}-${e.index}`} aria-selected={selected === e}
             onMouseDown={(event) => event.preventDefault()} onClick={() => pick(e.index)}>
             {jump && <b>{e.number ?? '◇'}</b>}
-            <span>{e.label}{e.relation && <small>{e.relation}{e.memorial && ' · In Memory'}</small>}</span>
+            <span>{e.label}{(e.relation || e.memorial) && <small>{e.relation ?? 'In Memory'}</small>}</span>
           </li>
         ))}
       </ul>}
@@ -123,13 +123,13 @@ export function Directory({ entries, onPick }: Choose) {
       </div>
       {!members.length && <p>No members in this section yet.</p>}
       <div className={styles.grid}>
-        {members.slice(0, count).map(({ index, person, label, relation }) => person && (
+        {members.slice(0, count).map(({ index, person, relation }) => person && (
           <button type="button" key={person.id} onClick={() => onPick(index)}>
             <span className={styles.print}>
               <Picture className={styles.image} mediaID={person.avatar_media_id} initials={initials(person)} />
             </span>
-            <strong>{label}</strong>
-            {person.nickname && <span>“{person.nickname}”</span>}
+            <strong>{fullName(person)}</strong>
+            {person.nickname && <span className={styles.nickname}>“{person.nickname}”</span>}
             {relation && <span>{relation}</span>}
           </button>
         ))}

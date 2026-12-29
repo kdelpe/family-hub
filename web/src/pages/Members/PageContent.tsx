@@ -82,7 +82,7 @@ function Body({ page, book, paused, goTo }: { page: BookPage } & Omit<Props, 'in
             <Link className={styles.openProfile} to={`/people/${person.id}`}>
               Open profile <span className="visually-hidden">of {fullName(person)}</span>›
             </Link>
-            <Link to={`/tree?person=${encodeURIComponent(person.id)}`}>View in family tree →</Link>
+            <Link to={`/tree?person=${encodeURIComponent(person.id)}`}>View <span className="visually-hidden">{fullName(person)}</span> in family tree →</Link>
           </div>
           <span className={styles.inMemory}>
             <svg aria-hidden="true" width="12" height="14" viewBox="0 0 10 12">
@@ -275,7 +275,7 @@ function PersonPage({ entry, paused }: { entry: DirectoryEntry; paused: boolean 
         <Link to={`/people/${entry.id}`} className={styles.openProfile}>
           Open profile <span className="visually-hidden">of {fullName(entry)}</span>›
         </Link>
-        <Link to={`/tree?person=${encodeURIComponent(entry.id)}`}>View in family tree →</Link>
+        <Link to={`/tree?person=${encodeURIComponent(entry.id)}`}>View <span className="visually-hidden">{fullName(entry)}</span> in family tree →</Link>
       </div>
       <Hibiscus className={styles.flower} />
       <div className={styles.reach}>

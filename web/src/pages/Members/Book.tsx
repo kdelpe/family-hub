@@ -204,7 +204,12 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
     queued.current = 0
     if (turn) {
       window.clearTimeout(timer.current)
-      pagesRef.current?.style.removeProperty('--fa')
+      const el = pagesRef.current
+      // As finish() does: a let-go page's settling transition mustn't carry over to the page jumped to.
+      if (el) {
+        el.style.transition = 'none'
+        el.style.removeProperty('--fa')
+      }
       setTurn(null)
       onAt(index)
     } else {
@@ -310,9 +315,11 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
         setTurn({ dir: d.dir, to: d.to, mode: 'drag', stops })
       }
     }
-    // Done when the pointer reaches the far edge: the left one turning forward, the right one turning back.
+    // Done when the pointer reaches the far edge: the left one turning forward, the right one turning back. Grabbed
+    // near that edge, at least half the book (a phone's page) still counts as a whole turn, so the page doesn't jump over.
     const far = d.dir === 'next' ? d.left : d.right
-    const p = Math.min(1, Math.max(0, dx / (far - d.x0 || 1)))
+    const span = Math.max(Math.abs(far - d.x0), (d.right - d.left) / (single ? 1 : 2), 1)
+    const p = Math.min(1, Math.max(0, (d.dir === 'next' ? -dx : dx) / span))
     d.p = p
     if (!reduced) {
       const angle = (Math.acos(1 - 2 * p) * 180) / Math.PI
@@ -739,13 +746,17 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
           <div className={styles.controls} data-controls>
             {heading === 0 && (
               <>
-                <button className={styles.nextButton} type="button" onClick={() => step(1)}>Open the album →</button>
-                {!paused && !reduced && <button className={styles.prevButton} type="button" onClick={() => setTour(true)}>▷ Play tour</button>}
+                {/* It goes as the cover opens: the book takes focus, so the arrow keys turn on from there. */}
+                <button className={styles.nextButton} type="button" onClick={() => {
+                  pagesRef.current?.focus({ preventScroll: true })
+                  step(1)
+                }}>Open the album →</button>
+                {!paused && !reduced && <button type="button" onClick={() => setTour(true)}>▷ Play tour</button>}
               </>
             )}
             {!closed && (
               <>
-                <button type="button" className={single ? styles.roundButton : styles.prevButton} onClick={() => step(-1)}>
+                <button type="button" className={single ? styles.roundButton : undefined} onClick={() => step(-1)}>
                   ◀ <span>Previous</span>
                 </button>
                 <FindPage entries={entries} onPick={goTo} jump />
@@ -755,7 +766,6 @@ export function Book({ book, single, at, onAt, viewerId, paused, reduced }: Prop
             {heading === last && (
               <button
                 type="button"
-                className={styles.prevButton}
                 onClick={() => {
                   // The button goes as the cover opens: the book takes focus, so the arrow keys still turn.
                   pagesRef.current?.focus({ preventScroll: true })

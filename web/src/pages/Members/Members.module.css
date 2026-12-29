@@ -1043,7 +1043,9 @@
 }
 .goldSoft { opacity: .7; }
 
+/* The size the Notes page's old mark had. */
 .faintMark {
+  width: 56px;
   color: var(--avatar);
 }
 
@@ -1262,7 +1264,7 @@
    the menu sits above the book. */
 
 @media (max-width: 600px) {
-  .main { --page-h: clamp(365px, 100dvh - var(--account-bar, 0px) - 248px, 690px); }
+  .main { --page-h: clamp(365px, 100dvh - var(--account-bar, 0px) - 266px, 690px); }
   .dedication { padding: 20px 7% 32px; gap: 6px; }
   .dedication p { line-height: 1.25; }
   .dedication .albumPhoto { padding: 0; height: auto; flex: none; width: 100%; overflow: visible; }
@@ -1278,7 +1280,7 @@
 @media (max-width: 600px) and (max-height: 760px) {
   .main {
     padding-top: 6px;
-    --page-h: max(300px, 100dvh - var(--account-bar, 0px) - 186px);
+    --page-h: max(300px, 100dvh - var(--account-bar, 0px) - 196px);
   }
   .bookArea { gap: 8px; }
   .cornerLetter { font-size: 26px; top: 14px; }

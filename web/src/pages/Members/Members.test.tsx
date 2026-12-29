@@ -614,6 +614,32 @@ describe('Members', () => {
     expect(position()).toBe('Pages 4–5 · Maya & Nadège')
   })
 
+  it('marks a remembered relative in search', async () => {
+    await renderPage()
+    fireEvent.change(screen.getByRole('combobox', { name: 'Find a relative' }), { target: { value: 'joseph' } })
+    expect(screen.getByRole('option', { name: /Joseph/ })).toHaveTextContent('In Memory')
+  })
+
+  it('shows a nickname once on a directory card', async () => {
+    await renderPage()
+    press('Directory')
+    const fritz = screen.getByRole('button', { name: /Fritz Pluviose/ })
+    expect(fritz.textContent?.match(/Fito/g)).toHaveLength(1)
+  })
+
+  it('moves focus onto the book when Open the album opens it, so the arrow keys turn on', async () => {
+    await renderPage()
+    press(/Open the album/)
+    expect(book()).toHaveFocus()
+  })
+
+  it('names whose tree each family tree link opens', async () => {
+    await renderPage()
+    openBook()
+    press('Next ▶')
+    expect(within(book()).getByRole('link', { name: /^View Fritz Pluviose in family tree/ })).toHaveAttribute('href', '/tree?person=fritz')
+  })
+
   it('opens a remembered relative from the directory', async () => {
     await renderPage()
     press('Directory')

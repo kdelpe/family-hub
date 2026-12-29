@@ -115,7 +115,11 @@
   gap: clamp(12px, 2vw, 32px);
 }
 
+/* Top-aligned, so a card with a nickname line doesn't push its row's prints out of line. */
 .grid button {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
   border: none;
   color: var(--text);
   background: var(--paper) var(--grain);
@@ -130,6 +134,8 @@
 
 .grid button:hover { box-shadow: 0 6px 20px #43231355; }
 .grid strong { display: block; color: var(--accent); font-size: 1.15em; margin: 12px 0 4px; }
+/* As on the book's page: the name the family uses, in hand. */
+.nickname { color: var(--accent); font: 22px/1.2 var(--font-handwriting); }
 .print { position: relative; display: block; }
 .print::before {
   content: '';
