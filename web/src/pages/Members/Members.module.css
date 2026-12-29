@@ -392,6 +392,11 @@
   transform-origin: right center;
 }
 
+/* Size containers like the still cover and endpaper they turn, so their cq units don't fall back to the window mid-turn. */
+.boardFaceRight, .boardFaceLeft {
+  container-type: size;
+}
+
 .boardFaceRight {
   border-radius: 0 18px 18px 0;
 }
@@ -405,6 +410,7 @@
   position: absolute;
   inset: var(--board-lip) 0;
   background: var(--paper);
+  container-type: size;
 }
 
 .face:has(> .turnIn) {
