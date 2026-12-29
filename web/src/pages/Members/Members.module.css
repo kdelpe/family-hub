@@ -818,8 +818,9 @@
 }
 
 .portrait {
-  width: min(62cqw, 49cqh);
-  height: 31cqh;
+  /* Square at the old height, so the page still fits: profile photos are saved square. */
+  width: min(62cqw, 31cqh);
+  aspect-ratio: 1;
   display: grid;
   place-items: center;
   background: linear-gradient(145deg, #ecdabc, #d9bb99);
@@ -1271,7 +1272,7 @@
   .dedication figcaption, .ornament { display: none; }
   .controls button { min-width: 0; padding-inline: 12px; font-size: 14px; }
   .controls .roundButton { padding: 0; width: clamp(86px, 26vw, 110px); }
-  .portrait { width: min(60cqw, 42cqh); height: 28cqh; }
+  .portrait { width: min(60cqw, 28cqh); }
   .personPage, .memorialPage { gap: 6px; }
   .corner { width: 44px; height: 44px; }
 }
