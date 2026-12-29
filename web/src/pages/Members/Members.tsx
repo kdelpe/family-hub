@@ -14,7 +14,7 @@ import { makeBook } from './bookPages'
 import styles from './Members.module.css'
 
 // Everyone in one place (design-notes §4.3): the living A to Z with how to reach them, and those remembered, as a
-// book that fits the window. It replaces the People grid and the Directory.
+// book and a searchable grid built from the same permission-filtered data.
 export function Members() {
   // Each visit starts at the closed cover, even Members clicked in the menu while already here (owner's call).
   return <MembersBook key={useLocation().key} />
@@ -54,6 +54,7 @@ function MembersBook() {
       <title>Members — Pluviose Family Hub</title>
       <h1 className="visually-hidden">Members</h1>
       {error && <p role="alert">{errorMessage(error)}</p>}
+      {!book && !error && <p role="status">Opening the family album…</p>}
       {book && <Book book={book} single={single} at={at} onAt={setAt} viewerId={viewerId} paused={paused} reduced={reduced} />}
     </main>
   )

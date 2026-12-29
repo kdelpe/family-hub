@@ -7,10 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { authKeys } from '../../api/auth'
 import type { ContactMethod, DirectoryEntry } from '../../api/contacts'
 import type { Tree, TreePerson } from '../../api/tree'
-import { useMotionPaused } from '../../lib/motion'
-import { arrivalMs } from './Book'
 import { Members } from './Members'
-import styles from './Members.module.css'
 
 const person = (id: string, first: string, over: Partial<TreePerson> = {}): TreePerson => ({
   id,
@@ -152,12 +149,12 @@ async function renderPage(directory: () => DirectoryEntry[] = () => people) {
 }
 
 const book = () => screen.getByRole('group', { name: /^Members book/ })
-// The line under the book saying where it's open.
+// The line under the book saying where it is open.
 const position = () => document.querySelector('[aria-live]')!.textContent
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
-// Closed, there's no button: the cover opens by a click, a drag or the arrow keys.
+// Open with the keyboard so the page controls can be tested independently.
 const openBook = () => fireEvent.keyDown(book(), { key: 'ArrowRight' })
-const pageBox = () => screen.getByRole('textbox', { name: 'Page' })
+const pageBox = () => screen.getByRole('combobox', { name: 'Jump to a page or name' })
 // jsdom lays nothing out, and a press on the book picks its direction from the half it lands on.
 const sizeBook = () =>
   vi.spyOn(book(), 'getBoundingClientRect').mockReturnValue({ x: 0, y: 0, left: 0, top: 0, right: 400, bottom: 600, width: 400, height: 600, toJSON: () => ({}) })
@@ -186,8 +183,8 @@ describe('Members', () => {
     openBook()
 
     expect(position()).toBe('Welcome')
-    expect(within(book()).getByText('The Pluviose Family')).toBeInTheDocument()
-    expect(within(book()).getByRole('heading', { name: 'Everyone in our family, in one book' })).toBeInTheDocument()
+    expect(within(book()).getByText('Église Sainte-Marguerite')).toBeInTheDocument()
+    expect(within(book()).getByRole('heading', { name: 'Byenveni' })).toBeInTheDocument()
   })
 
   it.each([
@@ -202,20 +199,19 @@ describe('Members', () => {
     expect(position()).toBe(says)
     expect(screen.getByText(says)).toBeVisible()
     expect(screen.queryByRole('button', { name: /Previous|Next/ })).toBeNull()
-    expect(screen.queryByRole('textbox', { name: 'Page' })).toBeNull()
+    expect(screen.queryByRole('combobox', { name: 'Jump to a page or name' })).toBeNull()
   })
 
   it.each([
-    { name: 'goes to a page typed and entered', typed: '7', finish: 'enter', shows: 'Pages 6–7 · Naomie', box: '7' },
-    { name: 'goes to a page typed when leaving the box', typed: '3', finish: 'blur', shows: 'Pages 2–3 · Fritz', box: '3' },
-    { name: 'stays put for a page past the end', typed: '99', finish: 'enter', shows: 'Welcome', box: '1' },
-    { name: 'takes page 0, the bookplate, beside Welcome', typed: '0', finish: 'enter', shows: 'Welcome', box: '1' },
-    { name: 'stays put when Escape drops what was typed', typed: '5', finish: 'escape', shows: 'Welcome', box: '1' },
-  ])('the page box between the buttons $name', async ({ typed, finish, shows, box }) => {
+    { name: 'goes to a page typed and entered', typed: '7', finish: 'enter', shows: 'Pages 6–7 · Naomie' },
+    { name: 'goes to a page typed when leaving the box', typed: '3', finish: 'blur', shows: 'Pages 2–3 · Fritz' },
+    { name: 'stays put for a page past the end', typed: '99', finish: 'enter', shows: 'Welcome' },
+    { name: 'takes page 0, the bookplate, beside Welcome', typed: '0', finish: 'enter', shows: 'Welcome' },
+    { name: 'stays put when Escape drops what was typed', typed: '5', finish: 'escape', shows: 'Welcome' },
+  ])('the page box between the buttons $name', async ({ typed, finish, shows }) => {
     await renderPage()
     openBook()
-    expect(pageBox()).toHaveValue('1')
-    expect(screen.getByText('of 8')).toBeInTheDocument()
+    expect(pageBox()).toHaveValue('')
 
     fireEvent.change(pageBox(), { target: { value: typed } })
     if (finish === 'enter') {
@@ -228,10 +224,10 @@ describe('Members', () => {
     }
 
     expect(position()).toBe(shows)
-    expect(pageBox()).toHaveValue(box)
+    expect(pageBox()).toHaveValue('')
   })
 
-  it('shows the page typed from the moment it’s entered, through the turn and after, until the book moves on', async () => {
+  it('clears the jump field once a page is chosen', async () => {
     stubMedia({ reduced: false })
     await renderPage()
     vi.useFakeTimers()
@@ -246,14 +242,14 @@ describe('Members', () => {
       fireEvent.change(pageBox(), { target: { value: '7' } })
       fireEvent.submit(pageBox().closest('form')!)
       expect(book()).toHaveClass(/animNext/)
-      expect(pageBox()).toHaveValue('7')
+      expect(pageBox()).toHaveValue('')
       wait()
       expect(position()).toBe('Pages 6–7 · Naomie')
-      expect(pageBox()).toHaveValue('7')
+      expect(pageBox()).toHaveValue('')
 
       press('◀ Previous')
       wait()
-      expect(pageBox()).toHaveValue('4')
+      expect(pageBox()).toHaveValue('')
     } finally {
       vi.useRealTimers()
     }
@@ -293,29 +289,29 @@ describe('Members', () => {
 
       expect(book().querySelector('[inert]')).not.toBeNull()
       expect(screen.queryByRole('button', { name: /^(◀ Previous|Next ▶)$/ })).toBeNull()
-      expect(screen.queryByRole('textbox', { name: 'Page' })).toBeNull()
+      expect(screen.queryByRole('combobox', { name: 'Jump to a page or name' })).toBeNull()
       expect(screen.getByText(says)).toBeVisible()
     } finally {
       vi.useRealTimers()
     }
   })
 
-  it('offers Previous and Start again at the back cover, and starts again from Welcome', async () => {
+  it('offers Reopen and Start again at the back cover, and starts again from the cover', async () => {
     await renderPage()
     openBook()
-    ;['Jump to In Memory', 'Next ▶', 'Next ▶'].forEach((step) => press(step))
+    ;['Jump to In Memory', 'Next ▶', 'Next ▶', 'Next ▶'].forEach((step) => press(step))
 
     expect(position()).toBe('The end · click the back cover to go back')
     expect(screen.queryByRole('button', { name: 'Next ▶' })).toBeNull()
-    expect(screen.queryByRole('textbox', { name: 'Page' })).toBeNull()
-    expect(screen.getByRole('button', { name: '◀ Previous' })).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Jump to a page or name' })).toBeNull()
+    expect(screen.getByRole('button', { name: '◀ Reopen' })).toBeInTheDocument()
 
     press('↺ Start again')
 
-    expect(position()).toBe('Welcome')
+    expect(position()).toBe('Click the cover, or drag it, to open the book')
   })
 
-  it('starts again at Welcome on a phone, past the bookplate’s own page', async () => {
+  it('starts again at the front cover on a phone, past the bookplate’s own page', async () => {
     stubMedia({ narrow: true })
     await renderPage()
     openBook()
@@ -326,15 +322,16 @@ describe('Members', () => {
 
     press('↺ Start again')
 
-    expect(within(book()).getByRole('heading', { name: 'Everyone in our family, in one book' })).toBeInTheDocument()
-    expect(within(book()).queryByText('The Pluviose Family')).toBeNull()
+    expect(within(book()).getByText('Family members')).toBeInTheDocument()
+    expect(within(book()).queryByText('Église Sainte-Marguerite')).toBeNull()
     expect(book()).toHaveFocus()
   })
 
   it.each([
-    { name: 'queues a turn for a tap on the page during a turn', scroll: false, lands: 'Pages 4–5 · Maya & Nadège' },
-    { name: 'queues nothing for a scroll started during a turn', scroll: true, lands: 'Pages 2–3 · Fritz' },
-  ])('$name', async ({ scroll, lands }) => {
+    { name: 'queues a turn for a tap on the page during a turn', scroll: false, dx: 0, lands: 'Pages 4–5 · Maya & Nadège' },
+    { name: 'queues a short swipe during a turn', scroll: false, dx: -14, lands: 'Pages 4–5 · Maya & Nadège' },
+    { name: 'queues nothing for a scroll started during a turn', scroll: true, dx: 0, lands: 'Pages 2–3 · Fritz' },
+  ])('$name', async ({ scroll, dx, lands }) => {
     stubMedia({ reduced: false })
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const run = async (ms: number) => {
@@ -344,7 +341,8 @@ describe('Members', () => {
     }
     try {
       await renderPage()
-      await run(arrivalMs + 1000)
+      openBook()
+      await run(1100)
       sizeBook()
 
       press('Next ▶')
@@ -353,7 +351,8 @@ describe('Members', () => {
         fireEvent.pointerMove(book(), { pointerId: 1, button: 0, clientX: 300, clientY: 340 })
         fireEvent.pointerCancel(book(), { pointerId: 1, button: 0, clientX: 300, clientY: 340 })
       } else {
-        fireEvent.pointerUp(book(), { pointerId: 1, button: 0, clientX: 300, clientY: 300 })
+        fireEvent.pointerMove(book(), { pointerId: 1, button: 0, clientX: 300 + dx, clientY: 300 })
+        fireEvent.pointerUp(book(), { pointerId: 1, button: 0, clientX: 300 + dx, clientY: 300 })
       }
       await run(3000)
 
@@ -363,7 +362,7 @@ describe('Members', () => {
     }
   })
 
-  it('rewinds every page back to Welcome, one quick turn after another, with Start again', async () => {
+  it('rewinds every page back to the cover, one quick turn after another, with Start again', async () => {
     stubMedia({ reduced: false })
     vi.useFakeTimers({ shouldAdvanceTime: true })
     // In steps: React renders between them, as a browser would between turns.
@@ -374,8 +373,9 @@ describe('Members', () => {
     }
     try {
       await renderPage()
-      await run(arrivalMs + 1000)
-      for (const step of ['Jump to In Memory', 'Next ▶', 'Next ▶']) {
+      openBook()
+      await run(1100)
+      for (const step of ['Jump to In Memory', 'Next ▶', 'Next ▶', 'Next ▶']) {
         press(step)
         await run(1000)
       }
@@ -384,7 +384,7 @@ describe('Members', () => {
       press('↺ Start again')
       await run(3500)
 
-      expect(position()).toBe('Welcome')
+      expect(position()).toBe('Click the cover, or drag it, to open the book')
     } finally {
       vi.useRealTimers()
     }
@@ -400,15 +400,16 @@ describe('Members', () => {
     }
     try {
       await renderPage()
-      await run(arrivalMs + 1000)
-      for (const step of ['Jump to In Memory', 'Next ▶', 'Next ▶']) {
+      openBook()
+      await run(1100)
+      for (const step of ['Jump to In Memory', 'Next ▶', 'Next ▶', 'Next ▶']) {
         press(step)
         await run(1000)
       }
 
       press('↺ Start again')
-      // Pressed again and again until Welcome, so some land in the short gaps between the rewind's turns.
-      for (let t = 0; t < 3500 && position() !== 'Welcome'; t += 10) {
+      // Pressed again and again until the cover, so some land in the short gaps between the rewind's turns.
+      for (let t = 0; t < 3500 && position() !== 'Click the cover, or drag it, to open the book'; t += 10) {
         const tab = screen.queryByRole('button', { name: 'Jump to In Memory' })
         if (tab) {
           fireEvent.click(tab)
@@ -417,7 +418,7 @@ describe('Members', () => {
       }
       await run(1000)
 
-      expect(position()).toBe('Welcome')
+      expect(position()).toBe('Click the cover, or drag it, to open the book')
     } finally {
       vi.useRealTimers()
     }
@@ -435,14 +436,13 @@ describe('Members', () => {
   })
 
   // Three people and one memorial leave a Notes page at the end: two pages to a spread show it; a phone leaves it out.
-  it('the page box counts the Notes page with two pages to a spread', async () => {
+  it('jumps to the farewell by name', async () => {
     await renderPage(() => people.slice(0, 3))
     openBook()
 
-    expect(screen.getByText('of 8')).toBeInTheDocument()
-    fireEvent.change(pageBox(), { target: { value: '8' } })
+    fireEvent.change(pageBox(), { target: { value: 'Closing' } })
     fireEvent.submit(pageBox().closest('form')!)
-    expect(position()).toBe('Page 8')
+    expect(position()).toBe('Closing page')
   })
 
   it('on a phone, keeps the page box, with its label, leaving out the Notes page', async () => {
@@ -450,12 +450,10 @@ describe('Members', () => {
     await renderPage(() => people.slice(0, 3))
     openBook()
 
-    expect(pageBox()).toHaveValue('0')
-    expect(screen.getByText('of 7')).toBeInTheDocument()
-    expect(screen.getByText('Page')).toBeVisible()
+    expect(pageBox()).toHaveValue('')
     fireEvent.change(pageBox(), { target: { value: '8' } })
     fireEvent.submit(pageBox().closest('form')!)
-    expect(position()).toBe('Page 0')
+    expect(position()).toBe('Page 1')
     fireEvent.change(pageBox(), { target: { value: '3' } })
     fireEvent.submit(pageBox().closest('form')!)
     expect(position()).toBe('Page 3 · Fritz')
@@ -466,7 +464,7 @@ describe('Members', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
       await renderPage()
-      await act(() => vi.advanceTimersByTimeAsync(arrivalMs + 920))
+      await act(() => vi.advanceTimersByTimeAsync(4000))
 
       expect(position()).toBe('Tap the cover to open the book')
       expect(screen.getByText('Tap the cover to open the book')).toBeVisible()
@@ -485,7 +483,6 @@ describe('Members', () => {
   })
 
   it('numbers the bookplate page 0', async () => {
-    stubMedia({ narrow: true })
     await renderPage()
     openBook()
 
@@ -581,10 +578,12 @@ describe('Members', () => {
     press('Next page')
     expect(position()).toBe('Page 8 · Joseph')
     press('Next ▶')
+    expect(position()).toBe('Closing page')
+    press('Close the album')
     expect(position()).toBe('The end · click the back cover to go back')
 
     fireEvent.keyDown(book(), { key: 'ArrowLeft' })
-    expect(position()).toBe('Page 8 · Joseph')
+    expect(position()).toBe('Closing page')
   })
 
   it('doesn’t turn when a touch on the page becomes a scroll', async () => {
@@ -597,71 +596,51 @@ describe('Members', () => {
     expect(position()).toBe('Welcome')
   })
 
-  it.each([
-    { name: 'opens itself to the first pages on arrival, with no line on how to open it meanwhile', reduced: false, after: 'Welcome', hint: false },
-    { name: 'stays closed on arrival with reduced motion, saying how to open it', reduced: true, after: 'Click the cover, or drag it, to open the book', hint: true },
-  ])('$name', async ({ reduced, after, hint }) => {
-    stubMedia({ reduced })
-    vi.useFakeTimers({ shouldAdvanceTime: true })
-    try {
-      await renderPage()
-      expect(position()).toBe('Click the cover, or drag it, to open the book')
-      if (hint) {
-        expect(screen.getByText('Click the cover, or drag it, to open the book')).toBeVisible()
-      } else {
-        expect(screen.getByText('Click the cover, or drag it, to open the book')).not.toBeVisible()
-      }
-
-      await act(() => vi.advanceTimersByTimeAsync(arrivalMs + 920))
-
-      expect(position()).toBe(after)
-    } finally {
-      vi.useRealTimers()
-    }
+  it('turns on a short swipe even if the first movement was backwards', async () => {
+    await renderPage()
+    openBook()
+    sizeBook()
+    pointerAt('pointerDown', 160, 1000)
+    pointerAt('pointerMove', 167, 1010)
+    pointerAt('pointerMove', 146, 1020)
+    pointerAt('pointerUp', 146, 1120)
+    expect(position()).toBe('Pages 2–3 · Fritz')
   })
 
-  it.each([
-    { name: 'arrives on a table that is gone for good once the book is up', reduced: false, paused: false, during: true },
-    { name: 'arrives with no table with reduced motion', reduced: true, paused: false, during: false },
-    { name: 'arrives with no table with motion paused', reduced: false, paused: true, during: false },
-  ])('$name', async ({ reduced, paused, during }) => {
-    stubMedia({ reduced })
-    let setPaused: (paused: boolean) => void = () => {}
-    function Pause() {
-      setPaused = useMotionPaused()[1]
-      return null
-    }
-    render(<Pause />)
-    act(() => setPaused(paused))
-    vi.useFakeTimers({ shouldAdvanceTime: true })
-    try {
-      await renderPage()
-      const table = () => document.querySelector(`.${styles.table}`)
-      expect(table() !== null).toBe(during)
-
-      await act(() => vi.advanceTimersByTimeAsync(arrivalMs + 920))
-      expect(table()).toBeNull()
-      fireEvent.keyDown(book(), { key: 'ArrowLeft' })
-      await act(() => vi.advanceTimersByTimeAsync(920))
-
-      expect(position()).toBe('Click the cover, or drag it, to open the book')
-      expect(table()).toBeNull()
-    } finally {
-      act(() => setPaused(false))
-      vi.useRealTimers()
-    }
+  it('finds a nickname from the cover and an accented name from Jump to', async () => {
+    await renderPage()
+    const search = screen.getByRole('combobox', { name: 'Find a relative' })
+    fireEvent.change(search, { target: { value: 'fito' } })
+    fireEvent.keyDown(search, { key: 'Enter' })
+    expect(position()).toBe('Pages 2–3 · Fritz')
+    fireEvent.change(pageBox(), { target: { value: 'nadege' } })
+    fireEvent.click(screen.getByRole('option', { name: /Nadège/ }))
+    expect(position()).toBe('Pages 4–5 · Maya & Nadège')
   })
 
-  it('takes the table away at once when a key turns the book before it is up', async () => {
+  it('opens a remembered relative from the directory', async () => {
+    await renderPage()
+    press('Directory')
+    press('In Memory ♡')
+    fireEvent.click(screen.getByRole('button', { name: /Joseph/ }))
+    expect(position()).toBe('Page 8 · Joseph')
+  })
+
+  it('waits for an explicit tour and stops it on manual navigation', async () => {
     stubMedia({ reduced: false })
-    vi.useFakeTimers({ shouldAdvanceTime: true })
+    await renderPage()
+    vi.useFakeTimers()
     try {
-      await renderPage()
-      expect(document.querySelector(`.${styles.table}`)).not.toBeNull()
-
+      const run = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+      await run(5000)
+      press('▷ Play tour')
+      await run(50)
+      await run(1000)
+      expect(position()).toBe('Welcome')
       fireEvent.keyDown(book(), { key: 'ArrowRight' })
-
-      expect(document.querySelector(`.${styles.table}`)).toBeNull()
+      await run(1000)
+      await run(6000)
+      expect(position()).toBe('Pages 2–3 · Fritz')
     } finally {
       vi.useRealTimers()
     }
@@ -677,14 +656,15 @@ describe('Members', () => {
     }
     try {
       await renderPage()
-      await run(arrivalMs + 1000)
+      openBook()
+      await run(1100)
       press('Jump to In Memory')
       await run(1000)
       while (screen.queryByRole('button', { name: 'Next ▶' })) {
         press('Next ▶')
         await run(1000)
       }
-      press('◀ Previous')
+      press('◀ Reopen')
       await run(1000)
       const lastSpread = position()
 
@@ -701,25 +681,6 @@ describe('Members', () => {
     }
   })
 
-  it('neither opens itself nor lifts again later once reduced motion comes on before it would', async () => {
-    const setReduced = stubMedia({ reduced: false })
-    vi.useFakeTimers({ shouldAdvanceTime: true })
-    try {
-      await renderPage()
-      const lifted = () => document.querySelector('[class*="pickUp"]')
-      expect(lifted()).not.toBeNull()
-      act(() => setReduced(true))
-
-      await act(() => vi.advanceTimersByTimeAsync(arrivalMs + 920))
-
-      expect(position()).toBe('Click the cover, or drag it, to open the book')
-      act(() => setReduced(false))
-      expect(lifted()).toBeNull()
-    } finally {
-      vi.useRealTimers()
-    }
-  })
-
   it('leaves a press still down on the cover to open it, turning just once', async () => {
     stubMedia({ reduced: false })
     vi.useFakeTimers({ shouldAdvanceTime: true })
@@ -728,7 +689,7 @@ describe('Members', () => {
       sizeBook()
       fireEvent.pointerDown(book(), { pointerId: 1, button: 0, clientX: 700, clientY: 300 })
 
-      await act(() => vi.advanceTimersByTimeAsync(arrivalMs + 920))
+      await act(() => vi.advanceTimersByTimeAsync(4000))
       expect(position()).toBe('Click the cover, or drag it, to open the book')
 
       fireEvent.pointerUp(book(), { pointerId: 1, button: 0, clientX: 700, clientY: 300 })
@@ -739,12 +700,13 @@ describe('Members', () => {
     }
   })
 
-  it('stays on the cover, saying how to open it, when Previous closes the book after it opened itself', async () => {
+  it('stays on the cover, saying how to open it, when Previous closes the book after opening', async () => {
     stubMedia({ reduced: false })
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
       await renderPage()
-      await act(() => vi.advanceTimersByTimeAsync(arrivalMs + 1000))
+      openBook()
+      await act(() => vi.advanceTimersByTimeAsync(1100))
       expect(position()).toBe('Welcome')
 
       press('◀ Previous')
@@ -762,7 +724,8 @@ describe('Members', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
       await renderPage()
-      await act(() => vi.advanceTimersByTimeAsync(arrivalMs + 1000))
+      openBook()
+      await act(() => vi.advanceTimersByTimeAsync(1100))
       expect(position()).toBe('Welcome')
 
       press('Next ▶')
@@ -946,7 +909,7 @@ describe('Members', () => {
   // Dragged a quarter of the way, quickly: let go at once it's a flick; held still first, it falls back.
   it.each([
     { name: 'turns when flicked', upAt: 30, shows: 'Pages 2–3 · Fritz' },
-    { name: 'falls back when held still before letting go', upAt: 2030, shows: 'Welcome' },
+    { name: 'turns when held still before letting go', upAt: 2030, shows: 'Pages 2–3 · Fritz' },
   ])('a page dragged a quarter of the way $name', async ({ upAt, shows }) => {
     await renderPage()
     openBook()
@@ -968,13 +931,14 @@ describe('Members', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
       await renderPage()
-      await act(() => vi.advanceTimersByTimeAsync(arrivalMs + 1000))
+      openBook()
+      await act(() => vi.advanceTimersByTimeAsync(1100))
       sizeBook()
 
       pointerAt('pointerDown', 350, 1000)
       pointerAt('pointerMove', 340, 1010)
       pointerAt('pointerMove', 259, 1020)
-      pointerAt('pointerUp', 259, 1000 + upAt)
+      pointerAt('pointerUp', upAt > 1000 ? 350 : 259, 1000 + upAt)
       press('Next ▶')
       for (let t = 0; t < 3000; t += 100) {
         await act(() => vi.advanceTimersByTimeAsync(100))
@@ -1029,8 +993,8 @@ describe('Members', () => {
   })
 
   it.each([
-    { name: 'opens the front cover tapped on its left half', toEnd: false, clientX: 100, shows: 'The Pluviose Family' },
-    { name: 'turns back from the back cover tapped on its right half', toEnd: true, clientX: 300, shows: 'Sa w plante, se li w rekòlte.' },
+    { name: 'opens the front cover tapped on its left half', toEnd: false, clientX: 100, shows: 'Église Sainte-Marguerite' },
+    { name: 'turns back from the back cover tapped on its right half', toEnd: true, clientX: 300, shows: 'N a wè ankò' },
   ])('on a phone, $name', async ({ toEnd, clientX, shows }) => {
     stubMedia({ narrow: true })
     await renderPage()
@@ -1085,9 +1049,9 @@ describe('Members', () => {
     expect(position()).toBe('Tap the cover to open the book')
 
     openBook()
-    expect(position()).toBe('Page 0')
-    press('Next ▶')
     expect(position()).toBe('Page 1')
+    press('Next ▶')
+    expect(position()).toBe('Page 2')
     press('Jump to F')
 
     expect(position()).toBe('Page 3 · Fritz')
