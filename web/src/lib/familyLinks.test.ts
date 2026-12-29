@@ -49,9 +49,16 @@ describe('familyLinks', () => {
 
   it('lists each partner once, current first, a reunited couple as current', () => {
     expect(links.partnersOf('maya')).toEqual([
-      { id: 'stanley', married: true, ended: false },
-      { id: 'yves', married: true, ended: true },
+      { id: 'stanley', married: true, ended: false, former: false },
+      { id: 'yves', married: true, ended: true, former: true },
     ])
+  })
+
+  it('keeps a couple parted by a death from being former', () => {
+    const yves = { id: 'yves', first_name: 'Yves', last_name: 'Désir', side: 'first', gender: 'male', is_deceased: true, bio_excerpt: null }
+    const widowed = familyLinks({ ...tree, persons: [yves] as Tree['persons'] })
+
+    expect(widowed.partnersOf('maya').find((p) => p.id === 'yves')).toMatchObject({ ended: true, former: false })
   })
 
   it.each([

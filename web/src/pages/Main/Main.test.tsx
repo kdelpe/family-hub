@@ -738,6 +738,78 @@ describe('Main', () => {
     expect(within(screen.getByRole('list', { name: 'Matching relatives' })).getByRole('button', { name: /^Jean-Robert Pluviose\s*“Ti Bob”/ })).toBeInTheDocument()
   })
 
+  it('shows a step-relation on the card, not only to screen readers', () => {
+    const data = { ...tree, relationships: tree.relationships.map((r) => (r.id === 'c2' ? { ...r, ended: false } : r)) }
+    renderTree('fritz', { data })
+
+    fireEvent.click(cardOf('Jean-Robert'))
+
+    expect(within(cardOf('Guerline')).getByText('Stepmother')).not.toHaveClass('visually-hidden')
+  })
+
+  const parentsCases = [
+    { name: 'joins parents parted by a death', deceased: true, want: 'true' },
+    { name: 'leaves parents who split up unjoined', deceased: false, want: 'false' },
+  ]
+  for (const tt of parentsCases) {
+    it(tt.name, () => {
+      const data = {
+        persons: tree.persons.map((p) => (p.id === 'nadege' ? { ...p, is_deceased: tt.deceased } : p)),
+        relationships: [...tree.relationships, { id: 'c4', type: 'couple', subtype: 'married', ended: true, person_ids: ['jr', 'nadege'] }],
+      }
+      renderTree('fritz', { data })
+
+      expect(document.querySelector('[data-unit="parents"] > [data-couple]')).toHaveAttribute('data-couple', tt.want)
+    })
+  }
+
+  it('keeps showing the closing person while Back to me recenters on you', () => {
+    renderTree('fritz')
+    fireEvent.click(cardOf('Jean-Robert'))
+
+    const home = screen.getByRole('button', { name: 'Back to me' })
+    home.focus()
+    fireEvent.click(home)
+
+    expect(cardOf('Fritz')).toHaveAttribute('aria-current', 'true')
+    expect(document.querySelector('[inert] h2')).toHaveTextContent('Jean-Robert')
+    expect(home).toHaveFocus()
+  })
+
+  it('puts a late spouse with the former ones once there is a partner now', () => {
+    const data = {
+      persons: tree.persons.map((p) => (p.id === 'odette' ? { ...p, is_deceased: true } : p)),
+      relationships: tree.relationships,
+    }
+    renderTree('fritz', { data })
+
+    expect(cardOf('Fabienne').closest('[data-card]')).not.toHaveClass(styles.former!)
+    expect(cardOf('Odette').closest('[data-card]')).toHaveClass(styles.former!)
+  })
+
+  it('puts both late spouses with the former ones when widowed twice', () => {
+    const data = {
+      persons: tree.persons.map((p) => (p.id === 'fabienne' || p.id === 'odette' ? { ...p, is_deceased: true } : p)),
+      relationships: tree.relationships.map((r) => (r.id === 'c1' ? { ...r, ended: true } : r)),
+    }
+    renderTree('fritz', { data })
+
+    expect(cardOf('Fabienne').closest('[data-card]')).toHaveClass(styles.former!)
+    expect(cardOf('Odette').closest('[data-card]')).toHaveClass(styles.former!)
+  })
+
+  it('keeps a spouse who died beside the person centered, not as a former partner', () => {
+    const data = {
+      persons: tree.persons.map((p) => (p.id === 'fabienne' ? { ...p, is_deceased: true } : p)),
+      relationships: tree.relationships.map((r) => (r.id === 'c1' ? { ...r, ended: true } : r)),
+    }
+    renderTree('fritz', { data })
+
+    expect(cardOf('Fabienne')).toHaveTextContent('Wife')
+    expect(cardOf('Fabienne').closest('[data-card]')).not.toHaveClass(styles.former!)
+    expect(cardOf('Odette').closest('[data-card]')).toHaveClass(styles.former!)
+  })
+
   it('keeps the viewer’s relation on a former partner of someone else', () => {
     renderTree('fritz')
 

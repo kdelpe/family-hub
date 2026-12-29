@@ -35,8 +35,13 @@ export function focusView(links: FamilyLinks, focus: string): FocusView {
   }
   const couples = links.partnersOf(focus)
   shown.add(focus)
-  const partners = fresh(couples.filter((p) => !p.ended).map((p) => p.id))
-  const formerPartners = fresh(couples.filter((p) => p.ended).map((p) => p.id))
+  // A spouse who died stays beside them, unless they've a partner now or more than one late spouse (the data can't say
+  // which marriage was last): then the late ones sit with the former ones.
+  const current = couples.filter((p) => !p.ended)
+  const late = couples.filter((p) => p.ended && !p.former)
+  const stays = current.length > 0 ? current : late.length === 1 ? late : []
+  const partners = fresh(stays.map((p) => p.id))
+  const formerPartners = fresh(couples.filter((p) => !stays.includes(p)).map((p) => p.id))
   const order = familyOrder(links)
   const parents = fresh(order.parentsOf(focus))
   const grandparents = parents.map((of) => ({ of, ids: fresh(order.parentsOf(of)) })).filter((g) => g.ids.length > 0)
