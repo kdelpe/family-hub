@@ -127,7 +127,7 @@ const personOf = (name: string) => cardOf(name).closest<HTMLElement>('[data-pers
 // The lines drawn green: the chain between the open quick look and the focus person.
 const chain = () => [...document.querySelectorAll('[data-chain]')].map((p) => p.getAttribute('data-chain')).sort()
 
-// Clicking the centered person's card again puts a moved or zoomed tree back in the middle at 100%.
+// Clicking the centered person's card again puts a moved or zoomed tree back in the middle at the opening zoom.
 const recenter = () => fireEvent.click(document.querySelector<HTMLButtonElement>('[class*="focusCard"] button')!)
 const treeMoved = () => document.querySelector<HTMLElement>('[data-stage]')!.style.transform !== ''
 
@@ -148,6 +148,21 @@ describe('Main', () => {
     fireEvent.keyDown(cardOf('Maya'), { key: 'Escape' })
     expect(screen.queryByRole('complementary')).toBeNull()
     expect(cardOf('Maya')).toHaveFocus()
+  })
+
+  it('clears the search on Escape from a match without closing the details panel', () => {
+    renderTree('fritz')
+    fireEvent.click(cardOf('Jean-Robert'))
+    const search = screen.getByRole('searchbox', { name: 'Find a Relative' })
+    search.focus()
+    fireEvent.change(search, { target: { value: 'maya' } })
+    fireEvent.keyDown(search, { key: 'ArrowDown' })
+    const match = within(screen.getByRole('list', { name: 'Matching relatives' })).getAllByRole('button')[0]!
+    expect(match).toHaveFocus()
+    fireEvent.keyDown(match, { key: 'Escape' })
+    expect(search).toHaveValue('')
+    expect(search).toHaveFocus()
+    expect(screen.getByRole('complementary', { name: 'Member details' })).toBeInTheDocument()
   })
 
   it('uses masked dates, falls back to initials and lists only stories tagging the person', () => {

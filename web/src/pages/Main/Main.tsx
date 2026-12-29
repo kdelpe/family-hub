@@ -19,9 +19,9 @@ import styles from './Main.module.css'
 const maxMatches = 6
 const minZoom = 0.5
 const maxZoom = 1.5
-const clampZoom = (zoom: number) => Math.min(maxZoom, Math.max(minZoom, zoom))
+const clampZoom = (zoom: number, lowest = minZoom) => Math.min(maxZoom, Math.max(lowest, zoom))
 // The buttons move in steps of 10%, landing on whole steps after a pinch.
-const zoomStep = (zoom: number, by: number) => clampZoom(Math.round((zoom + by) * 10) / 10)
+const zoomStep = (zoom: number, by: number, lowest = minZoom) => clampZoom(Math.round((zoom + by) * 10) / 10, lowest)
 // Each generation arrives this many ms after the one above and has landed after rowLanded (handed to
 // Main.module.css as --row-landed); a line draws once the generation it reaches has landed (design-notes §4.2).
 const rowStagger = 80
@@ -224,6 +224,14 @@ function Search({
       className={styles.search}
       onFocus={() => setOpen(true)}
       onBlur={(event) => !event.currentTarget.contains(event.relatedTarget) && setOpen(false)}
+      // On the box, not the input: Escape from a match too, before the details panel's own Escape closes it.
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && query) {
+          event.preventDefault()
+          setQuery('')
+          event.currentTarget.querySelector('input')?.focus()
+        }
+      }}
     >
       <label htmlFor="tree-search" className="visually-hidden">
         Find a Relative
@@ -247,9 +255,6 @@ function Search({
             event.preventDefault()
             setQuery('')
             onPick(matches[0].id)
-          } else if (event.key === 'Escape' && query) {
-            event.preventDefault()
-            setQuery('')
           }
         }}
         className={styles.searchInput}
@@ -658,6 +663,8 @@ function FocusTree({
   const scale = bounds && width > 40 && height > topRoom + bottomRoom
     ? Math.min(1, (width - 40) / (bounds.right - bounds.left), (height - topRoom - bottomRoom) / (bounds.bottom - bounds.top))
     : 1
+  // Fit to view can go below 50% on a big family; zooming out by hand from there mustn't jump back up to 50%.
+  const lowestZoom = Math.min(minZoom, scale)
   // For large households keep captions readable until the user explicitly asks for the overview.
   // When grandparents sit above the viewport, use the available height for the nearer generations.
   const nearer = bounds && anchor.treeTop && bounds.bottom > anchor.treeTop
@@ -963,7 +970,7 @@ function FocusTree({
   const zoomAround = (change: (z: number) => number, point?: { x: number; y: number }) => {
     takeOverGlide()
     const { at, zoom } = live.current
-    const next = clampZoom(change(zoom))
+    const next = clampZoom(change(zoom), lowestZoom)
     if (point && next !== zoom) {
       place(point.x - ((point.x - at.x) * next) / zoom, point.y - ((point.y - at.y) * next) / zoom, next)
     } else {
@@ -977,7 +984,7 @@ function FocusTree({
   }
   // The − / + buttons and keys: a centered tree stays centered; a moved one zooms about the panel's middle.
   // Mid-glide counts as moved: the glide is taken over where it's shown, which isn't centered.
-  const zoomBy = (step: number) => zoomAround((z) => zoomStep(z, step), moved || glidingNow.current ? { x: width / 2, y: height / 2 } : undefined)
+  const zoomBy = (step: number) => zoomAround((z) => zoomStep(z, step, lowestZoom), moved || glidingNow.current ? { x: width / 2, y: height / 2 } : undefined)
 
   // The wheel: with Ctrl (also how a trackpad pinch arrives) it zooms, which React's wheel listener can't stop the
   // page doing; without, it moves the tree, as the page itself doesn't scroll.
@@ -1042,7 +1049,7 @@ function FocusTree({
       const box = p.getBoundingClientRect()
       const point = { x: after.x - box.left, y: after.y - box.top }
       const { at, zoom } = live.current
-      const next = before.spread > 0 ? clampZoom((zoom * after.spread) / before.spread) : zoom
+      const next = before.spread > 0 ? clampZoom((zoom * after.spread) / before.spread, lowestZoom) : zoom
       const x = at.x + after.x - before.x
       const y = at.y + after.y - before.y
       place(point.x - ((point.x - x) * next) / zoom, point.y - ((point.y - y) * next) / zoom, next)
@@ -1117,7 +1124,7 @@ function FocusTree({
     }
   }, [])
 
-  // Back to the middle at 100% (design-notes §4.2), on centering again on the person already centered: their card,
+  // Back to the middle at the opening zoom (design-notes §4.2), on centering again on the person already centered: their card,
   // or Back to me on yourself. There's no Recenter button since the Open house tree (owner, 2026-12-18).
   const resetView = (overview = false) => {
     if (!besideDrawer) setFit(overview)
@@ -1272,7 +1279,7 @@ function FocusTree({
       </section>
       {edge(downTo, 'down', 'edgeBottom')}
       <div role="group" aria-label="Zoom" className={styles.zoom}>
-        <button type="button" aria-label="Zoom out" className={styles.zoomButton} disabled={zoom <= minZoom} onClick={() => zoomBy(-0.1)}>
+        <button type="button" aria-label="Zoom out" className={styles.zoomButton} disabled={zoom <= lowestZoom} onClick={() => zoomBy(-0.1)}>
           −
         </button>
         <span className="visually-hidden">{Math.round(zoom * 100)}%</span>

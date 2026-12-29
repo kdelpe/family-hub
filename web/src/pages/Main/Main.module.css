@@ -855,8 +855,8 @@ path.givenWay {
   .page[data-open='true'] { grid-template-rows: minmax(0, 1fr) var(--sheet-height); }
   .page[data-expanded='true'] { --sheet-height: 75%; }
   .drawer { min-height: 0; }
-  /* Fade outgoing branches before they reach the sheet controls. */
-  .page[data-open='true'][data-expanded='false'] .inside {
+  /* Fade outgoing branches before they reach the sheet controls; not while a card has keyboard focus, which could sit in the fade. */
+  .page[data-open='true'][data-expanded='false'] .inside:not(:has(:focus-visible)) {
     mask-image: linear-gradient(black calc(100% - 84px), transparent calc(100% - 60px));
   }
   .page[data-open='true'] .flower { display: none; }
