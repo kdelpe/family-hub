@@ -113,26 +113,26 @@ export function Main() {
   const [paused] = useMotionPaused()
   const [zoom, setZoom] = useState<number | null>(null)
   const [open, setOpen] = useState(false)
-  // Keep the previous print in the drawer for the duration of the closing transition.
-  const [closing, setClosing] = useState(false)
+  // The person shown as the drawer slides shut: Back to me recenters at once, which mustn't swap the print mid-slide.
+  const [leaving, setLeaving] = useState<{ id: string; view: FocusView } | null>(null)
   const reducedMotion = useReducedMotion()
   const [expanded, setExpanded] = useState(false)
   const select = (id: string) => {
-    setClosing(false)
+    setLeaving(null)
     setOpen(true)
     centerOn(id)
   }
   useEffect(() => {
-    if (!closing) return
-    const timer = window.setTimeout(() => setClosing(false), glideMs)
+    if (!leaving) return
+    const timer = window.setTimeout(() => setLeaving(null), glideMs)
     return () => window.clearTimeout(timer)
-  }, [closing])
+  }, [leaving])
   const close = useCallback(() => {
-    setClosing(!paused && !reducedMotion)
+    setLeaving(!paused && !reducedMotion && focus && view ? { id: focus, view } : null)
     setOpen(false)
     setExpanded(false)
     document.querySelector<HTMLButtonElement>('[data-card] button[aria-current="true"]')?.focus({ preventScroll: true })
-  }, [paused, reducedMotion])
+  }, [paused, reducedMotion, focus, view])
   useEffect(() => {
     if (!open) return
     const escape = (event: KeyboardEvent) => {
@@ -142,6 +142,7 @@ export function Main() {
     return () => window.removeEventListener('keydown', escape)
   }, [open, close])
 
+  const shown = open && focus && view ? { id: focus, view } : leaving
   return (
     <main className={styles.page} data-open={open && !!view} data-expanded={expanded} data-paused={paused}>
       <div className={styles.workspace}>
@@ -197,9 +198,9 @@ export function Main() {
         )}
       </div>
       <div className={styles.drawer} aria-hidden={!open} inert={!open}>
-        {(open || closing) && tree.data && family && view && focus && (
-          <MemberDetails key={focus} open={open} person={people.get(focus)!} people={people} view={view}
-            tree={tree.data} family={family} relation={relations.get(focus)} onSelect={select} onClose={close}
+        {shown && tree.data && family && people.has(shown.id) && (
+          <MemberDetails key={shown.id} open={open} person={people.get(shown.id)!} people={people} view={shown.view}
+            tree={tree.data} family={family} relation={relations.get(shown.id)} onSelect={select} onClose={close}
             expanded={expanded} onExpand={setExpanded} />
         )}
       </div>
@@ -469,8 +470,10 @@ function FocusTree({
   const siblings = new Map(view.siblings.map((s) => [s.id, siblingCard(s)]))
   const downIds = grandchildIds(view)
   // Top to bottom, the order the generations arrive in; a generation with nobody in it is left out.
-  // Only draw a horizontal union for an actual couple. Co-parents may have no couple link.
-  const couple = (ids: string[]) => ids.length === 2 && family.partnersOf(ids[0]!).some((p) => p.id === ids[1] && !p.ended)
+  // Only draw a horizontal union for an actual couple. Co-parents may have no couple link. A couple parted by a death
+  // stays one (as relation.ts doesn't call them former).
+  const parted = (a: string, b: string) => !people.get(a)?.is_deceased && !people.get(b)?.is_deceased
+  const couple = (ids: string[]) => ids.length === 2 && family.partnersOf(ids[0]!).some((p) => p.id === ids[1] && !(p.ended && parted(ids[0]!, ids[1]!)))
   const generations: { key: string; label: string; ids: string[]; body: ReactNode }[] = []
   if (view.grandparents.length > 0) {
     generations.push({
@@ -1430,7 +1433,7 @@ function Person({
             {mine && <span aria-hidden="true" className={styles.you}>You</span>}
           </span>
           {person.nickname && <span className={styles.nickname}>“{person.nickname}”</span>}
-          {sub && <span className={/adopt|foster|former|half/i.test(sub) ? styles.sub : 'visually-hidden'}>{sub}</span>}
+          {sub && <span className={/adopt|foster|former|half|step/i.test(sub) ? styles.sub : 'visually-hidden'}>{sub}</span>}
 
         </button>
         {/* Only on the selected card: a click selects and centers, this link alone opens (owner, 2026-12-18). Not
