@@ -6,7 +6,6 @@ import { directoryQuery } from '../../api/contacts'
 import { treeQuery } from '../../api/tree'
 import { errorMessage } from '../../lib/errorMessage'
 import { useMotionPaused, useReducedMotion } from '../../lib/motion'
-import { relationsTo } from '../../lib/relation'
 import { useNarrow } from '../../lib/useNarrow'
 import { useSignedIn } from '../../lib/useSignedIn'
 import { Book } from './Book'
@@ -36,13 +35,10 @@ function MembersBook() {
     if (!directory.isSuccess || !tree.data) {
       return null
     }
-    const relations = viewerId ? relationsTo(tree.data, viewerId) : new Map<string, string>()
-    const living = directory.data.map((entry) => ({ entry, relation: relations.get(entry.id) ?? null }))
-    const remembered = tree.data.persons
-      .filter((p) => p.is_deceased)
-      .map((person) => ({ person, relation: relations.get(person.id) ?? null }))
+    const living = directory.data.map((entry) => ({ entry }))
+    const remembered = tree.data.persons.filter((p) => p.is_deceased).map((person) => ({ person }))
     return makeBook(living, remembered)
-  }, [directory.isSuccess, directory.data, tree.data, viewerId])
+  }, [directory.isSuccess, directory.data, tree.data])
 
   const at = book ? (book.indexOf.get(place.key) ?? Math.min(place.index, book.pages.length - 1)) : 0
   const setAt = (index: number) => book && setPlace({ key: book.keys[index]!, index })

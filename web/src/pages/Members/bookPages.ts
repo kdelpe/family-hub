@@ -2,8 +2,8 @@ import type { DirectoryEntry } from '../../api/contacts'
 import type { TreePerson } from '../../api/tree'
 import { foldName, fullName } from '../../lib/names'
 
-export type Living = { entry: DirectoryEntry; relation: string | null }
-export type Remembered = { person: TreePerson; relation: string | null }
+export type Living = { entry: DirectoryEntry }
+export type Remembered = { person: TreePerson }
 
 export type BookPage =
   | {
