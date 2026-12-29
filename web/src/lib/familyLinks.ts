@@ -1,7 +1,8 @@
 import type { Tree, TreeRelationship } from '../api/tree'
 
 export type ParentLink = Extract<TreeRelationship, { type: 'parent_child' }>['subtype']
-export type Partner = { id: string; married: boolean; ended: boolean }
+// former: ended while both are alive; a couple parted by a death stays a couple (as relation.ts words it).
+export type Partner = { id: string; married: boolean; ended: boolean; former: boolean }
 
 export type FamilyLinks = {
   // Family parents and children: biological and adoptive. Foster links never make family (§3.4).
@@ -24,6 +25,7 @@ export function familyLinks(tree: Tree): FamilyLinks {
   const fosterChildren = new Map<string, string[]>()
   const links = new Map<string, ParentLink>()
   const couples = new Map<string, Map<string, Partner>>()
+  const deceased = new Set(tree.persons.filter((p) => p.is_deceased).map((p) => p.id))
   const addTo = (map: Map<string, Set<string>>, key: string, value: string) => {
     const set = map.get(key) ?? new Set<string>()
     set.add(value)
@@ -56,7 +58,7 @@ export function familyLinks(tree: Tree): FamilyLinks {
         const theirs = couples.get(x) ?? new Map<string, Partner>()
         const known = theirs.get(y)
         if (!known || (known.ended && !r.ended)) {
-          theirs.set(y, { id: y, married: r.subtype === 'married', ended: r.ended })
+          theirs.set(y, { id: y, married: r.subtype === 'married', ended: r.ended, former: r.ended && !deceased.has(x) && !deceased.has(y) })
         }
         couples.set(x, theirs)
       }

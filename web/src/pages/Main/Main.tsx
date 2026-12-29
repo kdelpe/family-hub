@@ -127,12 +127,21 @@ export function Main() {
     const timer = window.setTimeout(() => setLeaving(null), glideMs)
     return () => window.clearTimeout(timer)
   }, [leaving])
-  const close = useCallback(() => {
-    setLeaving(!paused && !reducedMotion && focus && view ? { id: focus, view } : null)
+  // Read when closing, so close stays the same function as the tree recenters (the Escape listener depends on it).
+  const showing = useRef({ focus, view })
+  useLayoutEffect(() => {
+    showing.current = { focus, view }
+  })
+  const shut = useCallback((refocus: boolean) => {
+    const { focus: id, view: was } = showing.current
+    setLeaving(!paused && !reducedMotion && id && was ? { id, view: was } : null)
     setOpen(false)
     setExpanded(false)
-    document.querySelector<HTMLButtonElement>('[data-card] button[aria-current="true"]')?.focus({ preventScroll: true })
-  }, [paused, reducedMotion, focus, view])
+    if (refocus) document.querySelector<HTMLButtonElement>('[data-card] button[aria-current="true"]')?.focus({ preventScroll: true })
+  }, [paused, reducedMotion])
+  const close = useCallback(() => shut(true), [shut])
+  // Back to me keeps focus on itself: the card it would go back to is replaced as the tree recenters.
+  const closeKeepingFocus = () => shut(false)
   useEffect(() => {
     if (!open) return
     const escape = (event: KeyboardEvent) => {
@@ -152,7 +161,7 @@ export function Main() {
           <Search persons={tree.data?.persons ?? []} relations={relations} onPick={select} />
           {viewerId && people.has(viewerId) && (
             <button type="button" className={`pill ${styles.home}`} onClick={() => {
-              if (open) close()
+              if (open) closeKeepingFocus()
               centerOn(viewerId)
             }}>
               Back to me
@@ -470,10 +479,8 @@ function FocusTree({
   const siblings = new Map(view.siblings.map((s) => [s.id, siblingCard(s)]))
   const downIds = grandchildIds(view)
   // Top to bottom, the order the generations arrive in; a generation with nobody in it is left out.
-  // Only draw a horizontal union for an actual couple. Co-parents may have no couple link. A couple parted by a death
-  // stays one (as relation.ts doesn't call them former).
-  const parted = (a: string, b: string) => !people.get(a)?.is_deceased && !people.get(b)?.is_deceased
-  const couple = (ids: string[]) => ids.length === 2 && family.partnersOf(ids[0]!).some((p) => p.id === ids[1] && !(p.ended && parted(ids[0]!, ids[1]!)))
+  // Only draw a horizontal union for an actual couple. Co-parents may have no couple link.
+  const couple = (ids: string[]) => ids.length === 2 && family.partnersOf(ids[0]!).some((p) => p.id === ids[1] && !p.former)
   const generations: { key: string; label: string; ids: string[]; body: ReactNode }[] = []
   if (view.grandparents.length > 0) {
     generations.push({
