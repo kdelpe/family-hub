@@ -239,6 +239,13 @@ describe('Main', () => {
       expect(chain()).toEqual(['down:maya-1', 'kids:0'])
     })
 
+    it('runs a great-grandchild’s line up through each parent to the centered person', () => {
+      renderTree('fritz', { url: '/tree?person=joseph' })
+
+      fireEvent.pointerEnter(personOf('Jonas'), { pointerType: 'mouse' })
+      expect(chain()).toEqual(['down:fritz-0', 'down:jr-0', 'kids:0'])
+    })
+
     it.each([
       { name: 'a half-sister beside you', url: '/tree', boxed: ['sabine'], loose: ['maya'], want: ['Jean-Robert & Guerline’s children'] },
       { name: 'half-siblings beside a half-sister', url: '/tree?person=sabine', boxed: ['fritz', 'maya'], loose: [], want: ['Jean-Robert & Nadège’s children'] },

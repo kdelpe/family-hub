@@ -19,9 +19,8 @@ export type FocusView = {
   formerPartners: string[]
   // The focus person's children, one group per other parent, so each marriage shows as its own household.
   children: { with: string[]; ids: string[] }[]
-  // Every generation below the children, down to the youngest (owner, 2026-12-29): each person's children, one group
-  // per run with the same other parent, as for the children. depth 2 is the grandchildren; rows in depth order, each
-  // left to right in the order of the row above.
+  // Every generation below the children to the youngest (owner, 2026-12-29), grouped as the children are; depth 2 is
+  // the grandchildren. Rows in depth order, each in the order of the row above.
   descendants: { of: string; depth: number; with: string[]; ids: string[] }[]
 }
 
@@ -77,16 +76,16 @@ export function focusView(links: FamilyLinks, focus: string): FocusView {
   const kids = fresh(childrenOf(focus))
   const children = order.groups(focus, kids)
   const descendants: FocusView['descendants'] = []
-  // Claimed in the row's stored order, so who shows someone met twice doesn't hang on the reordering; then left to
-  // right in their parents' order.
+  // Claimed in stored order, so who shows someone met twice doesn't hang on the reordering; then in their parents' order.
   let claimIn = kids
   let across = children.flatMap((g) => g.ids)
   for (let depth = 2; claimIn.length > 0; depth++) {
     const row = claimIn.flatMap((of) => order.groups(of, fresh(childrenOf(of))).map((g) => ({ of, depth, ...g })))
-    row.sort((x, y) => across.indexOf(x.of) - across.indexOf(y.of))
+    claimIn = row.flatMap((g) => g.ids)
+    const place = new Map(across.map((id, i) => [id, i]))
+    row.sort((x, y) => place.get(x.of)! - place.get(y.of)!)
     descendants.push(...row)
     across = row.flatMap((g) => g.ids)
-    claimIn = across
   }
   return { grandparents, parents, siblings, siblingsLeft, families, partners, formerPartners, children, descendants }
 }

@@ -8,7 +8,7 @@ import { Hibiscus } from '../../components/PortMargot/Hibiscus'
 import { MemberDetails } from './MemberDetails'
 import { errorMessage } from '../../lib/errorMessage'
 import { familyLinks, type FamilyLinks } from '../../lib/familyLinks'
-import { childrenInOrder, focusView, type FocusView, treeChildrenOf, treeParentsOf } from '../../lib/familyView'
+import { childrenInOrder, focusView, type FocusView, treeParentsOf } from '../../lib/familyView'
 import { useMotionPaused, useReducedMotion } from '../../lib/motion'
 import { fullName, initials, personMatches } from '../../lib/names'
 import { relationsTo } from '../../lib/relation'
@@ -569,14 +569,8 @@ function FocusTree({
   const upTo =
     backUp ??
     (view.grandparents.find((g) => g.ids.some((id) => treeParentsOf(family, id).length > 0)) ?? view.grandparents[0])?.of
-  const downTo = backDown
-  const edgeWords = (to: string, by: 'up' | 'down') => {
-    const more =
-      by === 'up'
-        ? treeParentsOf(family, to).length > 0
-        : treeChildrenOf(family, to).some((child) => treeChildrenOf(family, child).length > 0)
-    return more ? `${first(to)}’s ${by === 'up' ? 'parents' : 'grandchildren'}` : `Back to ${first(to)}`
-  }
+  const edgeWords = (to: string, by: 'up' | 'down') =>
+    by === 'up' && treeParentsOf(family, to).length > 0 ? `${first(to)}’s parents` : `Back to ${first(to)}`
   const edge = (to: string | undefined, by: 'up' | 'down', where: string, hidden = false) =>
     to &&
     !moved &&
@@ -1292,7 +1286,7 @@ function FocusTree({
           </div>
         </div>
       </section>
-      {edge(downTo, 'down', 'edgeBottom')}
+      {edge(backDown, 'down', 'edgeBottom')}
       <div role="group" aria-label="Zoom" className={styles.zoom}>
         <button type="button" aria-label="Zoom out" className={styles.zoomButton} disabled={zoom <= lowestZoom} onClick={() => zoomBy(-0.1)}>
           −
@@ -1478,7 +1472,12 @@ type PeekStep = 'out' | 'tight' | 'inner' | 'gap'
 
 // Each family below the children by their parent and its place among that parent's families, as in "roody-0".
 function descendantIds(view: FocusView) {
-  return view.descendants.map((g, i) => `${g.of}-${view.descendants.slice(0, i).filter((x) => x.of === g.of).length}`)
+  const seen = new Map<string, number>()
+  return view.descendants.map((g) => {
+    const n = seen.get(g.of) ?? 0
+    seen.set(g.of, n + 1)
+    return `${g.of}-${n}`
+  })
 }
 
 function cardBounds(stage: HTMLElement, rows: HTMLElement) {
@@ -1528,11 +1527,8 @@ function sideExit(card: HTMLElement, stage: HTMLElement) {
   return { edge, x: edge + side * Math.min(sideStep, gap / 2), y: Math.round((c.top + c.bottom) / 2), side }
 }
 
-// The tree widens downward from the household (owner, 2026-12-19): the children's row is centered under the household,
-// and each family below under the line down from their parent, so it drops straight (a parent's several families side
-// by side under it). Where two in a row would overlap, they're pushed apart evenly, no closer than the row lays them
-// out. Row by row, as each follows its parents' row once that has moved. Shifted with a relative left, which keeps
-// sizes and, unlike a transform, counts in offsetLeft for the lines.
+// Children centered under the household, each family below under its parent's line (owner, 2026-12-19), row by row as
+// each follows the row above. A relative left, unlike a transform, counts in offsetLeft for the lines.
 function underParent(stage: HTMLElement, rows: HTMLElement, view: FocusView) {
   const kids = view.children.length > 0 ? rows.querySelector<HTMLElement>('[data-unit="children-0"]')?.parentElement : null
   const ids = descendantIds(view)
@@ -1689,12 +1685,18 @@ function chainTo(view: FocusView, focus: string, id: string | null): ChainLine[]
   if (childGroup(id) >= 0) {
     return [kids(childGroup(id))]
   }
-  const at = view.descendants.findIndex((g) => g.ids.includes(id))
-  const family = view.descendants[at]
-  // Up through each parent in turn to the focus person's children.
-  return family
-    ? [{ key: `down:${descendantIds(view)[at]}`, back: true, people: [family.of, ...family.ids] }, ...chainTo(view, focus, family.of)]
-    : []
+  // Up through each parent in turn to one of the focus person's children.
+  const ids = descendantIds(view)
+  const lines: ChainLine[] = []
+  for (let at = view.descendants.findIndex((g) => g.ids.includes(id)); at >= 0; ) {
+    const family = view.descendants[at]!
+    lines.push({ key: `down:${ids[at]}`, back: true, people: [family.of, ...family.ids] })
+    if (childGroup(family.of) >= 0) {
+      return [...lines, kids(childGroup(family.of))]
+    }
+    at = view.descendants.findIndex((g) => g.ids.includes(family.of))
+  }
+  return []
 }
 
 // Where each card is shown, by person: its wrapper's box, unskewed by a lift, unless the card is still flying.
