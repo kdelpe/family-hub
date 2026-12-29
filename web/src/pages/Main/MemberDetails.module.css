@@ -79,7 +79,7 @@
 }
 
 .photo {
-  aspect-ratio: 1.23;
+  aspect-ratio: 1;
   font: italic 36px var(--font-serif);
 }
 
@@ -163,7 +163,7 @@
   font-size: 15px;
 }
 
-.thumbnail { width: 32%; aspect-ratio: 1.7; border-radius: 5px; }
+.thumbnail { width: 24%; aspect-ratio: 1; border-radius: 5px; }
 
 .actions {
   margin-top: 22px;

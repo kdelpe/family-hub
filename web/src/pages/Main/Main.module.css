@@ -608,7 +608,8 @@ path.givenWay {
   display: grid;
   place-items: center;
   width: 100%;
-  height: 104px;
+  /* Square, as profile photos are saved (cropped for a circle): a wider print cut off heads and chins. */
+  aspect-ratio: 1;
   color: var(--accent);
   background: var(--paper), radial-gradient(ellipse, var(--album-print), var(--album-desk) 70%, var(--album-line));
   font: italic 500 44px var(--font-serif);
@@ -837,7 +838,6 @@ path.givenWay {
   .edgeBottom { left: 12px; right: auto; }
   .edgeWords { max-width: calc(100cqw - 205px); }
   .frame { --card-width: 156px; }
-  .avatar { height: 90px; }
   .name { font-size: 16px; }
   .matches { width: min(330px, 90cqw); max-height: 38dvh; overflow: auto; }
   .row { gap: 24px; }
