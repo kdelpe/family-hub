@@ -787,6 +787,17 @@ describe('Main', () => {
     expect(cardOf('Odette').closest('[data-card]')).toHaveClass(styles.former!)
   })
 
+  it('puts both late spouses with the former ones when widowed twice', () => {
+    const data = {
+      persons: tree.persons.map((p) => (p.id === 'fabienne' || p.id === 'odette' ? { ...p, is_deceased: true } : p)),
+      relationships: tree.relationships.map((r) => (r.id === 'c1' ? { ...r, ended: true } : r)),
+    }
+    renderTree('fritz', { data })
+
+    expect(cardOf('Fabienne').closest('[data-card]')).toHaveClass(styles.former!)
+    expect(cardOf('Odette').closest('[data-card]')).toHaveClass(styles.former!)
+  })
+
   it('keeps a spouse who died beside the person centered, not as a former partner', () => {
     const data = {
       persons: tree.persons.map((p) => (p.id === 'fabienne' ? { ...p, is_deceased: true } : p)),
