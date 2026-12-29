@@ -48,7 +48,7 @@
   position: absolute;
   inset: auto 0 8px;
   text-align: center;
-  font: clamp(20px, 2vw, 30px) / 1.2 'Snell Roundhand', 'Segoe Script', 'Bradley Hand', cursive;
+  font: clamp(20px, 2vw, 30px) / 1.2 var(--font-handwriting);
   color: var(--album-ink);
   white-space: nowrap;
   overflow: hidden;

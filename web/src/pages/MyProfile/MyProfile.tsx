@@ -79,7 +79,7 @@ function MyHeader({ person, isAdmin }: { person: Person; isAdmin: boolean }) {
         photoLabel="Change your photo"
       >
         {/* An admin's own page is this one, so they get the full dialog: birthplace, sex, death date, date precision. */}
-        {isAdmin ? <EditInfoButton person={person} mine /> : <Details person={person} />}
+        {isAdmin ? <EditInfoButton person={person} mine /> : <OwnDetailsButton person={person} />}
         {isAdmin ? <AddRelativeButton person={person} /> : <SuggestRelativeLink />}
       </ProfileHeader>
       <PhotoDialog person={person} mine open={photo} onClose={() => setPhoto(false)} />
@@ -148,7 +148,7 @@ const exactDateOf = (p: Person) =>
   p.birth_date_precision === 'day' && /^\d{4}-\d{2}-\d{2}$/.test(p.birth_date ?? '') ? p.birth_date! : ''
 
 // Name and birthday are each person's to fix: admins can't know every birthday (architecture §4).
-function Details({ person }: { person: Person }) {
+export function OwnDetailsButton({ person }: { person: Person }) {
   const queryClient = useQueryClient()
   const [editing, setEditing] = useState(false)
   const [first, setFirst] = useState('')
