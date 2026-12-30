@@ -880,3 +880,31 @@
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
+
+/* Personal profile dashboard: warm scrapbook paper with the existing editable profile and email controls. */
+.page {
+  max-width: 1280px;
+  padding-top: clamp(24px, 4vh, 44px);
+  background-image: url('../../assets/port-margot/paper.svg');
+  background-size: 420px auto;
+}
+.profileCard, .card {
+  border-radius: 5px;
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--album-ink) 10%, transparent);
+}
+.header {
+  position: relative;
+  background: linear-gradient(115deg, color-mix(in srgb, var(--profile-sunset-1) 92%, var(--album-paper)) 0%, var(--profile-sunset-2) 55%, var(--profile-sunset-3) 100%);
+}
+.header::after {
+  content: '';
+  position: absolute;
+  right: 18px;
+  bottom: 12px;
+  width: 58px;
+  height: 20px;
+  background: var(--album-tape);
+  transform: rotate(-7deg);
+  opacity: .55;
+  pointer-events: none;
+}
