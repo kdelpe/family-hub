@@ -19,8 +19,9 @@ export type FocusView = {
   formerPartners: string[]
   // The focus person's children, one group per other parent, so each marriage shows as its own household.
   children: { with: string[]; ids: string[] }[]
-  // Each child's children, one group per run with the same other parent, as for the children.
-  grandchildren: { of: string; with: string[]; ids: string[] }[]
+  // Every generation below the children to the youngest (owner, 2026-12-29), grouped as the children are; depth 2 is
+  // the grandchildren. Rows in depth order, each in the order of the row above.
+  descendants: { of: string; depth: number; with: string[]; ids: string[] }[]
 }
 
 // The generations around one person (architecture §7, design-notes §4.2). Each person appears once, in the
@@ -73,13 +74,20 @@ export function focusView(links: FamilyLinks, focus: string): FocusView {
     }
   }
   const kids = fresh(childrenOf(focus))
-  // Claimed in stored order, so who shows a grandchild met twice doesn't hang on the reordering.
-  const grandchildren = kids.flatMap((of) => order.groups(of, fresh(childrenOf(of))).map((g) => ({ of, ...g })))
   const children = order.groups(focus, kids)
-  // Left to right, the families of grandchildren in their parents' order.
-  const across = children.flatMap((g) => g.ids)
-  grandchildren.sort((x, y) => across.indexOf(x.of) - across.indexOf(y.of))
-  return { grandparents, parents, siblings, siblingsLeft, families, partners, formerPartners, children, grandchildren }
+  const descendants: FocusView['descendants'] = []
+  // Claimed in stored order, so who shows someone met twice doesn't hang on the reordering; then in their parents' order.
+  let claimIn = kids
+  let across = children.flatMap((g) => g.ids)
+  for (let depth = 2; claimIn.length > 0; depth++) {
+    const row = claimIn.flatMap((of) => order.groups(of, fresh(childrenOf(of))).map((g) => ({ of, depth, ...g })))
+    claimIn = row.flatMap((g) => g.ids)
+    const place = new Map(across.map((id, i) => [id, i]))
+    row.sort((x, y) => place.get(x.of)! - place.get(y.of)!)
+    descendants.push(...row)
+    across = row.flatMap((g) => g.ids)
+  }
+  return { grandparents, parents, siblings, siblingsLeft, families, partners, formerPartners, children, descendants }
 }
 
 const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id))

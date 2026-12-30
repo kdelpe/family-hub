@@ -239,6 +239,13 @@ describe('Main', () => {
       expect(chain()).toEqual(['down:maya-1', 'kids:0'])
     })
 
+    it('runs a great-grandchild’s line up through each parent to the centered person', () => {
+      renderTree('fritz', { url: '/tree?person=joseph' })
+
+      fireEvent.pointerEnter(personOf('Jonas'), { pointerType: 'mouse' })
+      expect(chain()).toEqual(['down:fritz-0', 'down:jr-0', 'kids:0'])
+    })
+
     it.each([
       { name: 'a half-sister beside you', url: '/tree', boxed: ['sabine'], loose: ['maya'], want: ['Jean-Robert & Guerline’s children'] },
       { name: 'half-siblings beside a half-sister', url: '/tree?person=sabine', boxed: ['fritz', 'maya'], loose: [], want: ['Jean-Robert & Nadège’s children'] },
@@ -428,7 +435,6 @@ describe('Main', () => {
     { name: 'up to the parent whose line continues', viewer: 'jonas', next: 'Fritz Pluviose', words: '▲ Fritz’s parents' },
     // The grandparents are just above the panel's top, so the arrow shows though their own line ends with them.
     { name: 'up to a parent whose parents have none above them', viewer: 'fritz', next: 'Jean-Robert Pluviose', words: '▲ Jean-Robert’s parents' },
-    { name: 'down to the child whose children have children', viewer: 'joseph', next: 'Jean-Robert Pluviose', words: '▼ Jean-Robert’s grandchildren' },
   ])('has an arrow at the panel’s edge naming the family it goes $name', ({ viewer, next, words }) => {
     renderTree(viewer)
 
@@ -878,7 +884,16 @@ describe('Main', () => {
       ['0', 'Your household & siblings'],
       ['1', 'Your children'],
       ['2', 'Grandchildren'],
+      ['3', 'Great-grandchildren'],
     ])
+  })
+
+  it('goes down to the youngest generation, so no arrow points further down', () => {
+    renderTree('joseph')
+
+    // Fritz's son Jonas is Joseph's great-grandson.
+    expect(screen.getByRole('button', { name: /^Jonas/ })).toBeInTheDocument()
+    expect(screen.queryByText(/▼/)).not.toBeInTheDocument()
   })
 
   // The page doesn't scroll: the panel fills the window, and its top edge is where the grandparents' cards end, so
