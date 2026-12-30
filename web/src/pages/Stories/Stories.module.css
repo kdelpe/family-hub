@@ -326,3 +326,16 @@
     padding: 16px;
   }
 }
+
+/* Screening room hero above an heirloom print collection. */
+.page { gap: clamp(20px, 3vw, 34px); }
+.album { padding-top: 18px; border-top: 1px solid color-mix(in srgb, var(--album-rule) 48%, transparent); }
+.prints { grid-template-columns: repeat(auto-fill, minmax(min(100%, 245px), 1fr)); gap: clamp(18px, 2.5vw, 30px); }
+.print { padding: 11px 11px 15px; background: var(--album-print) url('../../assets/port-margot/paper.svg'); box-shadow: 0 3px 8px #2b1a1718, 0 13px 25px #2b1a1712; }
+.print::before, .print::after { background: var(--album-tape); width: 22px; height: 22px; }
+.print h3 { color: var(--album-maroon); font-size: 21px; }
+.who { color: var(--album-label); }
+.chip[aria-pressed='true'] { background: var(--album-maroon); border-color: var(--album-maroon); color: var(--album-print); }
+.teller { background: var(--album-print); }
+.teller[aria-pressed='true'] { background: var(--album-maroon); color: var(--album-print); }
+@media (max-width: 600px) { .page { padding: 22px 16px 36px; } }
