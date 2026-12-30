@@ -75,67 +75,21 @@ describe('Events', () => {
   const thanksgiving = event({ id: 'a', title: 'Thanksgiving', date: '2026-11-26', date_precision: 'day', location: 'Fritz’s house', description: 'Everyone under one roof.' })
   const reunion = event({ id: 'b', title: 'Reunion', date: '2025-07', date_precision: 'month' })
   const wedding = event({ id: 'c', title: 'Wedding', date: '1984', date_precision: 'year' })
-  const shown = () => screen.getByRole('heading', { level: 2 }).textContent
-  const years = () => within(screen.getByRole('navigation', { name: 'Years' }))
-
-  it('opens on the newest event, with its date, place and story, the years down the side', () => {
+  it('shows every event as a scrapbook print with date, place, story, and album link', () => {
     renderPage([thanksgiving, reunion, wedding])
-
-    const chapter = within(screen.getByRole('article'))
-    expect(chapter.getByRole('link', { name: 'Thanksgiving' })).toHaveAttribute('href', '/events/a')
-    expect(chapter.getByText(/^1 of 3/).textContent).toBe('1 of 3 · 2026')
-    expect(chapter.getByText('November 26, 2026 · Fritz’s house')).toBeInTheDocument()
-    expect(chapter.getByText('Everyone under one roof.')).toBeInTheDocument()
-    expect(years().getAllByRole('button').map((b) => b.textContent)).toEqual(['2026 Nov 26, Thanksgiving', '2025 Jul, Reunion', '1984 , Wedding'])
-    expect(years().getByRole('button', { name: /Thanksgiving/ })).toHaveAttribute('aria-current', 'true')
+    const cards = screen.getAllByRole('article')
+    expect(cards).toHaveLength(3)
+    const card = within(cards[0]!)
+    expect(card.getByRole('heading', { name: 'Thanksgiving' })).toBeInTheDocument()
+    expect(card.getByText('November 26, 2026 · Fritz’s house')).toBeInTheDocument()
+    expect(card.getByText('Everyone under one roof.')).toBeInTheDocument()
+    expect(card.getByRole('link', { name: 'Thanksgiving' })).toHaveAttribute('href', '/events/a')
   })
 
-  it('shows the event picked down the side, and moves along with Newer and Older', () => {
-    renderPage([thanksgiving, reunion, wedding])
-
-    fireEvent.click(years().getByRole('button', { name: /Wedding/ }))
-    expect(shown()).toBe('Wedding')
-    expect(screen.queryByRole('button', { name: /Older/ })).toBeNull()
-
-    fireEvent.click(screen.getByRole('button', { name: /Newer/ }))
-    expect(shown()).toBe('Reunion')
-    expect(years().getByRole('button', { name: /Reunion/ })).toHaveAttribute('aria-current', 'true')
-    fireEvent.click(screen.getByRole('button', { name: /Older/ }))
-    expect(shown()).toBe('Wedding')
-  })
-
-  it('takes focus into the next chapter from Older, and keeps its year in sight', () => {
-    const scrolled = vi.fn()
-    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: scrolled })
-    renderPage([thanksgiving, reunion, wedding])
-
-    fireEvent.click(screen.getByRole('button', { name: /Older/ }))
-
-    expect(screen.getByRole('article', { name: 'Reunion' })).toHaveFocus()
-    expect(scrolled.mock.contexts.at(-1)).toBe(years().getByRole('button', { name: /Reunion/ }))
-    delete (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView
-  })
-
-  it('writes a year known roughly as c. 1962 above the title', () => {
-    renderPage([event({ id: 'r', title: 'Rose’s kitchen', date: '1962', date_precision: 'circa' })])
-
-    expect(within(screen.getByRole('article')).getByText(/^1 of 1/).textContent).toBe('1 of 1 · c. 1962')
-  })
-
-  it('keeps the event shown in the address, replacing it, so Back from its page returns to it', () => {
-    renderPage([thanksgiving, reunion, wedding], 'member', { at: '/?event=b' })
-    expect(shown()).toBe('Reunion')
-
-    fireEvent.click(years().getByRole('button', { name: /Wedding/ }))
-
-    expect(lastRouter.state.location.search).toBe('?event=c')
-    expect(lastRouter.state.historyAction).toBe('REPLACE')
-  })
-
-  it('opens on the newest when the address names an event that isn’t there', () => {
-    renderPage([thanksgiving, reunion], 'member', { at: '/?event=gone' })
-
-    expect(shown()).toBe('Thanksgiving')
+  it('opens the selected event from its scrapbook print', () => {
+    renderPage([thanksgiving, reunion, wedding], 'member', { at: '/' })
+    fireEvent.click(screen.getByRole('link', { name: 'Reunion' }))
+    expect(lastRouter.state.location.pathname).toBe('/events/b')
   })
 
   describe('removing an event', () => {
@@ -155,9 +109,8 @@ describe('Events', () => {
       vi.stubGlobal('fetch', fetch)
       return deleted
     }
-    const listed = () => years().queryAllByRole('button').map((b) => b.textContent)
+    const listed = () => screen.queryAllByRole('article').map((card) => within(card).getByRole('heading', { level: 2 }).textContent)
     const removeWedding = () => {
-      fireEvent.click(years().getByRole('button', { name: /Wedding/ }))
       fireEvent.click(screen.getByRole('button', { name: 'Remove “Wedding”' }))
       fireEvent.click(within(screen.getByRole('dialog', { name: 'Remove “Wedding”?' })).getByRole('button', { name: 'Remove' }))
     }
@@ -166,7 +119,6 @@ describe('Events', () => {
 
     it('offers Remove to admins only', () => {
       renderPage([picnic, party], 'member')
-      fireEvent.click(years().getByRole('button', { name: /Wedding/ }))
 
       expect(screen.queryByRole('button', { name: 'Remove “Wedding”' })).toBeNull()
     })
@@ -177,15 +129,15 @@ describe('Events', () => {
 
       removeWedding()
 
-      await waitFor(() => expect(listed()).toEqual(['2025 , Picnic']))
-      expect(shown()).toBe('Picnic')
+      await waitFor(() => expect(listed()).toEqual(['Picnic']))
+      expect(listed()).toContain('Picnic')
       expect(screen.getByText('Removed “Wedding”.')).toBeInTheDocument()
       await act(() => lastClient.refetchQueries({ queryKey: eventKeys.all }))
-      expect(listed()).toEqual(['2025 , Picnic'])
+      expect(listed()).toEqual(['Picnic'])
       fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
-      expect(await years().findByRole('button', { name: /Wedding/ })).toBeInTheDocument()
+      expect(await screen.findByRole('heading', { name: 'Wedding' })).toBeInTheDocument()
       // Back on the event put back.
-      expect(shown()).toBe('Wedding')
+      expect(listed()).toContain('Wedding')
       expect(deleted).toEqual([])
     })
 
@@ -198,7 +150,7 @@ describe('Events', () => {
       letToastRunOut()
 
       await waitFor(() => expect(deleted).toEqual(['/api/events/w']))
-      expect(listed()).toEqual(['2025 , Picnic'])
+      expect(listed()).toEqual(['Picnic'])
     })
 
     it('clears the note and sends nothing when the session ends during Undo', async () => {
@@ -222,11 +174,11 @@ describe('Events', () => {
       letToastRunOut()
 
       expect(await screen.findByText(/^Couldn’t remove “Wedding”\./)).toBeInTheDocument()
-      expect(await years().findByRole('button', { name: /Wedding/ })).toBeInTheDocument()
+      expect(await screen.findByRole('heading', { name: 'Wedding' })).toBeInTheDocument()
     })
   })
 
-  it('writes each kind of date as the design does', () => {
+  it('writes each kind of date on the scrapbook prints', () => {
     const dates = [
       event({ id: 'a', title: 'A month', date: '2025-07', date_precision: 'month' }),
       event({ id: 'b', title: 'A year', date: '1990', date_precision: 'year' }),
@@ -234,13 +186,9 @@ describe('Events', () => {
       event({ id: 'd', title: 'Undated' }),
     ]
     renderPage(dates)
-
-    const whens = dates.map((d) => {
-      fireEvent.click(years().getByRole('button', { name: new RegExp(`, ${d.title}$`) }))
-      return within(screen.getByRole('article')).queryByText(/^(July 2025|1990|Around 1962)$/, { selector: 'p' })?.textContent ?? null
-    })
-    expect(years().getAllByRole('button').map((b) => b.querySelector('span')?.textContent)).toEqual(['2025', '1990', 'c. 1962', 'Undated'])
-    expect(whens).toEqual(['July 2025', '1990', 'Around 1962', null])
+    expect(screen.getByText('July 2025')).toBeInTheDocument()
+    expect(screen.getByText('1990')).toBeInTheDocument()
+    expect(screen.getByText('Around 1962')).toBeInTheDocument()
   })
 
   it('says when there are no events yet', () => {
