@@ -23,6 +23,7 @@ type MediaService interface {
 	SetAvatar(ctx context.Context, viewer family.Viewer, personID, mediaID uuid.UUID, width, height *int32) error
 	RemoveAvatar(ctx context.Context, viewer family.Viewer, personID uuid.UUID) error
 	Album(ctx context.Context, eventID uuid.UUID) ([]media.AlbumItem, error)
+	Covers(ctx context.Context) ([]media.Cover, error)
 	Update(ctx context.Context, id uuid.UUID, patch media.Patch) (media.Media, error)
 	Delete(ctx context.Context, id uuid.UUID) error
 }
@@ -80,6 +81,19 @@ type albumItemResponse struct {
 
 type albumResponse struct {
 	Media []albumItemResponse `json:"media"`
+}
+
+type coverResponse struct {
+	EventID uuid.UUID             `json:"event_id"`
+	Kind    string                `json:"kind"`
+	URL     string                `json:"url"`
+	Photos  int64                 `json:"photos"`
+	Videos  int64                 `json:"videos"`
+	People  []eventPersonResponse `json:"people"`
+}
+
+type coversResponse struct {
+	Covers []coverResponse `json:"covers"`
 }
 
 type updateMediaRequest struct {
@@ -197,6 +211,24 @@ func (m *Media) List(w http.ResponseWriter, r *http.Request) {
 	resp := albumResponse{Media: make([]albumItemResponse, 0, len(items))}
 	for _, item := range items {
 		resp.Media = append(resp.Media, albumItemResponse{mediaResponse: toMediaResponse(item.Media), URL: item.URL})
+	}
+	httpx.JSON(w, http.StatusOK, resp)
+}
+
+// Covers gives every event's cover and photo count in one answer, for the Events page.
+func (m *Media) Covers(w http.ResponseWriter, r *http.Request) {
+	covers, err := m.svc.Covers(r.Context())
+	if err != nil {
+		m.fail(w, r, err, "list covers")
+		return
+	}
+	resp := coversResponse{Covers: make([]coverResponse, 0, len(covers))}
+	for _, c := range covers {
+		people := make([]eventPersonResponse, 0, len(c.People))
+		for _, p := range c.People {
+			people = append(people, eventPersonResponse(p))
+		}
+		resp.Covers = append(resp.Covers, coverResponse{EventID: c.EventID, Kind: c.Kind, URL: c.URL, Photos: c.Photos, Videos: c.Videos, People: people})
 	}
 	httpx.JSON(w, http.StatusOK, resp)
 }

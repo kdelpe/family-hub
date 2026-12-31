@@ -290,6 +290,34 @@ func TestListMedia(t *testing.T) {
 	}
 }
 
+func TestMediaCovers(t *testing.T) {
+	tests := []struct {
+		name       string
+		covers     []media.Cover
+		coversErr  error
+		wantStatus int
+		wantBody   string
+	}{
+		{name: "every event's cover, count and people", covers: []media.Cover{{EventID: testEventID, Kind: "photo", URL: "https://media.example.com/c?sig", Photos: 3, Videos: 1,
+			People: []media.Person{{ID: testPersonID, FirstName: "Rosa"}}}},
+			wantStatus: http.StatusOK, wantBody: `{"covers":[{"event_id":"` + testEventID.String() + `","kind":"photo","url":"https://media.example.com/c?sig","photos":3,"videos":1,` +
+				`"people":[{"id":"` + testPersonID.String() + `","first_name":"Rosa","last_name":null,"nickname":null}]}]}`},
+		{name: "no photos anywhere", covers: []media.Cover{}, wantStatus: http.StatusOK, wantBody: `{"covers":[]}`},
+		{name: "bucket error", coversErr: errors.New("bucket down"), wantStatus: http.StatusInternalServerError, wantBody: internalBody},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc := mocks.NewMediaService(t)
+			svc.EXPECT().Covers(mock.Anything).Return(tt.covers, tt.coversErr)
+			req := httptest.NewRequest(http.MethodGet, "/api/media/covers", nil)
+
+			rec := serveAs(t, auth.RoleMember, handler.NewMedia(svc).Covers, req)
+
+			assertBody(t, rec, tt.wantStatus, tt.wantBody)
+		})
+	}
+}
+
 func TestUpdateMedia(t *testing.T) {
 	tests := []struct {
 		name      string
