@@ -71,6 +71,12 @@ describe('Events', () => {
   const thanksgiving = event({ id: 'a', title: 'Thanksgiving', date: '2026-11-26', date_precision: 'day', location: 'Fritz’s house', description: 'Everyone under one roof.' })
   const reunion = event({ id: 'b', title: 'Reunion', date: '2025-07', date_precision: 'month' })
   const wedding = event({ id: 'c', title: 'Wedding', date: '1984', date_precision: 'year' })
+  it('titles the page Events for screen readers only, so the prints start at the top', () => {
+    renderPage([thanksgiving])
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Events' })).toHaveClass('visually-hidden')
+  })
+
   it('shows every event as a scrapbook print with date, place, story, and album link', () => {
     renderPage([thanksgiving, reunion, wedding])
     const cards = screen.getAllByRole('article')

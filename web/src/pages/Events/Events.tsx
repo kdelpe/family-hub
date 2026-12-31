@@ -110,7 +110,7 @@ export function Events() {
   return (
     <main className={styles.page}>
       <title>Events — Pluviose Family Hub</title>
-      <PageHead title="Gathered together" line="The moments we keep close.">
+      <PageHead title="Events" quiet>
         {admin && (
           <button
             ref={newButton}
