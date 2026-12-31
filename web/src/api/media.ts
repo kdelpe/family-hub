@@ -10,6 +10,7 @@ export const mediaKeys = {
   url: (id: string) => ['media', id, 'url'] as const,
   albums: ['media', 'album'] as const,
   album: (eventID: string) => ['media', 'album', eventID] as const,
+  covers: ['media', 'covers'] as const,
 }
 
 // Kept a little under the links' hour, so an open page never uses a stale one.
@@ -33,6 +34,16 @@ export type AlbumItem = {
 // Oldest first: the first is the event's cover.
 export const getAlbum = (eventID: string, { signal }: { signal?: AbortSignal } = {}) =>
   api<{ media: AlbumItem[] }>('GET', `/media?event_id=${encodeURIComponent(eventID)}`, { signal }).then((r) => r.media)
+
+// Each event's first photo or video, with how many of each it has and everyone tagged in them; events without any are left out.
+export type EventCover = { event_id: string; kind: 'photo' | 'video'; url: string; photos: number; videos: number; people: TaggedPerson[] }
+
+export const coversQuery = {
+  queryKey: mediaKeys.covers,
+  queryFn: async ({ signal }: { signal?: AbortSignal }) => (await api<{ covers: EventCover[] }>('GET', '/media/covers', { signal })).covers,
+  staleTime: linksFresh,
+  gcTime: linksFresh,
+}
 
 export type PreparedPhoto = { name: string; original: Blob; display: Blob | null; width: number; height: number }
 
