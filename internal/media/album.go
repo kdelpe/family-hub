@@ -56,13 +56,7 @@ func (s *Service) Album(ctx context.Context, eventID uuid.UUID) ([]AlbumItem, er
 	}
 	items := make([]AlbumItem, 0, len(rows))
 	for _, row := range rows {
-		key := row.StorageKey
-		display := variantKey(row.Variants, displayVariant)
-		hasDisplay := display != ""
-		if hasDisplay {
-			key = display
-		}
-		url, err := s.store.PresignGet(ctx, key)
+		url, hasDisplay, err := s.displayURL(ctx, row.StorageKey, row.Variants)
 		if err != nil {
 			return nil, err
 		}
@@ -73,6 +67,66 @@ func (s *Service) Album(ctx context.Context, eventID uuid.UUID) ([]AlbumItem, er
 		items = append(items, AlbumItem{URL: url, Media: toMedia(row.ID, row.EventID, row.Kind, row.MimeType, row.SizeBytes, row.Caption, row.Width, row.Height, hasDisplay, people, row.CreatedAt)})
 	}
 	return items, nil
+}
+
+// displayURL links the display copy when there is one, else the original.
+func (s *Service) displayURL(ctx context.Context, original string, variants []byte) (string, bool, error) {
+	key := original
+	display := variantKey(variants, displayVariant)
+	if display != "" {
+		key = display
+	}
+	url, err := s.store.PresignGet(ctx, key)
+	if err != nil {
+		return "", false, fmt.Errorf("presign %s: %w", key, err)
+	}
+	return url, display != "", nil
+}
+
+// Cover is an event's first photo or video, with its link for an hour, how many of each its album holds and who's tagged in it.
+type Cover struct {
+	EventID uuid.UUID
+	Kind    string
+	URL     string
+	Photos  int64
+	Videos  int64
+	People  []Person
+}
+
+// Covers gives every event with photos its cover and count at once, for the Events page; events without any are left out.
+func (s *Service) Covers(ctx context.Context) ([]Cover, error) {
+	var rows []gen.ListEventCoversRow
+	tagged := map[uuid.UUID][]Person{}
+	err := s.read(ctx, func(q *gen.Queries) error {
+		var err error
+		if rows, err = q.ListEventCovers(ctx); err != nil {
+			return fmt.Errorf("list event covers: %w", err)
+		}
+		tags, err := q.ListEventCoverTags(ctx)
+		if err != nil {
+			return fmt.Errorf("list event cover tags: %w", err)
+		}
+		for _, t := range tags {
+			tagged[t.EventID] = append(tagged[t.EventID], Person{ID: t.ID, FirstName: t.FirstName, LastName: t.LastName, Nickname: t.Nickname})
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	covers := make([]Cover, 0, len(rows))
+	for _, row := range rows {
+		url, _, err := s.displayURL(ctx, row.StorageKey, row.Variants)
+		if err != nil {
+			return nil, err
+		}
+		people := tagged[row.EventID]
+		if people == nil {
+			people = []Person{}
+		}
+		covers = append(covers, Cover{EventID: row.EventID, Kind: row.Kind, URL: url, Photos: row.PhotoCount, Videos: row.VideoCount, People: people})
+	}
+	return covers, nil
 }
 
 // Update changes an event photo's caption or who's in it.
