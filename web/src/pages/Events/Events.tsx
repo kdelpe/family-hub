@@ -239,7 +239,7 @@ function EventPrint({
         <h2 id={`event-${event.id}`}>
           <Link to={page}>{event.title}</Link>
         </h2>
-        {event.description && <p>{event.description}</p>}
+        {event.description && <p className={styles.story}>{event.description}</p>}
         {cover && <InThesePhotos people={cover.people} />}
         <div className={styles.eventFoot}>
           <span>{loaded && (cover ? albumSize(cover) : 'Open the album')}</span>
