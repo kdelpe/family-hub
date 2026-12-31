@@ -1,7 +1,7 @@
 import { useIsMutating, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, m } from 'motion/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useLocation } from 'react-router'
 
 import { onSessionEnded, sameSession, sessionGeneration } from '../../api/auth'
 import { ApiError } from '../../api/client'
@@ -12,13 +12,14 @@ import { PageHead } from '../../components/PageHead/PageHead'
 import { errorMessage } from '../../lib/errorMessage'
 import { useMotionPaused, useReducedMotion } from '../../lib/motion'
 import { useSignedIn } from '../../lib/useSignedIn'
-import { useAlbum } from './Album'
+import { coversQuery, type EventCover, linksRetryAfter, mediaKeys } from '../../api/media'
+import { InThesePhotos } from './Album'
 import styles from './Events.module.css'
 import { NewEvent } from './NewEvent'
 import { hideEvent, unhideEvent, usePendingRemovals } from './pendingRemovals'
 import { whenItHappened } from './whenItHappened'
 
-// Events (design-notes §4.5): one event at a time, the years down the side (owner's pick, 2026-12-18).
+// Events (design-notes §4.5): every event as a print in a family scrapbook (owner's redesign, 2026-12-30).
 export function Events() {
   const events = useQuery(eventsQuery)
   const { user } = useSignedIn()
@@ -42,16 +43,23 @@ export function Events() {
   const removed = useRef(false)
   const hidden = usePendingRemovals()
   const list = useMemo(() => (events.data ?? []).filter((e) => !hidden.has(e.id)), [events.data, hidden])
-  const [, setParams] = useSearchParams()
-  const show = (e: FamilyEvent) => setParams({ event: e.id }, { replace: true })
-  // Undo may run after leaving Events; it then only puts the event back.
-  const mounted = useRef(true)
-  useEffect(() => {
-    mounted.current = true
-    return () => {
-      mounted.current = false
+  // Every cover in one read, not an album per event (design-notes §4.5).
+  const covers = useQuery(coversQuery)
+  const coverOf = useMemo(() => new Map((covers.data ?? []).map((c) => [c.event_id, c])), [covers.data])
+  // An expired link fails every cover at once; one fresh read serves them all.
+  const refreshCovers = () => {
+    if (Date.now() - covers.dataUpdatedAt > linksRetryAfter) {
+      void queryClient.invalidateQueries({ queryKey: mediaKeys.covers }, { cancelRefetch: false })
     }
-  }, [])
+  }
+  // Back from an event lands on its print, focused so it's in view, not at the top of a long scrapbook.
+  const cameFrom = (useLocation().state as { print?: string } | null)?.print
+  const listed = list.length > 0
+  useEffect(() => {
+    if (cameFrom && listed) {
+      document.querySelector<HTMLElement>(`#event-${CSS.escape(cameFrom)} a`)?.focus()
+    }
+  }, [cameFrom, listed])
   // It leaves Events at once; the server is only told once Undo has run out.
   const remove = (gone: FamilyEvent) => {
     // Signed out or in as someone else during Undo: nothing is sent, and no answer is shown to them.
@@ -59,12 +67,7 @@ export function Events() {
     hideEvent(gone.id)
     toast({
       text: `Removed “${gone.title}”.`,
-      undo: () => {
-        unhideEvent(gone.id)
-        if (mounted.current) {
-          show(gone)
-        }
-      },
+      undo: () => unhideEvent(gone.id),
       onDone: () => {
         if (!sameSession(since)) {
           unhideEvent(gone.id)
@@ -140,7 +143,6 @@ export function Events() {
               onClose={close}
               onSaved={(added) => {
                 setSaved(added.title)
-                show(added)
                 close()
               }}
             />
@@ -157,11 +159,29 @@ export function Events() {
       ) : !list.length ? (
         <p className={styles.muted}>No events yet.</p>
       ) : (
-        <section aria-label="Family events" className={styles.scrapbook}>
-          {list.map((item) => (
-            <EventPrint key={item.id} event={item} onRemove={admin ? () => { removed.current = false; setRemoving(item); setAsking(true) } : undefined} />
-          ))}
-        </section>
+        <>
+          {covers.isError && !covers.data && <p role="alert">The photos couldn’t be loaded. {errorMessage(covers.error)}</p>}
+          <section aria-label="Family events" className={styles.scrapbook}>
+            {list.map((item) => (
+              <EventPrint
+                key={item.id}
+                event={item}
+                cover={coverOf.get(item.id)}
+                loaded={covers.data !== undefined}
+                onCoverError={refreshCovers}
+                onRemove={
+                  admin
+                    ? () => {
+                        removed.current = false
+                        setRemoving(item)
+                        setAsking(true)
+                      }
+                    : undefined
+                }
+              />
+            ))}
+          </section>
+        </>
       )}
       <ConfirmDialog
         open={asking}
@@ -182,23 +202,60 @@ export function Events() {
   )
 }
 
-function EventPrint({ event, onRemove }: { event: FamilyEvent; onRemove?: () => void }) {
-  const album = useAlbum(event.id)
-  const cover = album.data?.[0]
+function EventPrint({
+  event,
+  cover,
+  loaded,
+  onCoverError,
+  onRemove,
+}: {
+  event: FamilyEvent
+  cover: EventCover | undefined
+  loaded: boolean
+  onCoverError: () => void
+  onRemove?: () => void
+}) {
   const when = whenItHappened(event)
-  const count = album.data?.length ?? 0
+  const page = `/events/${event.id}`
   return (
-    <article className={styles.eventPrint}>
-      <Link to={`/events/${event.id}`} className={styles.eventPhoto} aria-label={`Open ${event.title}`}>
-        {cover ? (cover.kind === 'video' ? <video src={cover.url} preload="metadata" muted /> : <img src={cover.url} alt="" draggable={false} />) : <span>{album.isError ? 'Photos unavailable' : count ? '' : 'A moment to remember'}</span>}
+    <article className={styles.eventPrint} aria-labelledby={`event-${event.id}`}>
+      {/* The title is the one link a keyboard or screen reader meets; the photo and the foot are for the mouse. */}
+      <Link to={page} tabIndex={-1} aria-hidden="true" className={styles.eventPhoto}>
+        {cover ? (
+          cover.kind === 'video' ? (
+            <video src={cover.url} preload="metadata" muted onError={onCoverError} />
+          ) : (
+            <img src={cover.url} alt="" draggable={false} onError={onCoverError} />
+          )
+        ) : (
+          loaded && <span>A moment to remember</span>
+        )}
       </Link>
       <div className={styles.eventWords}>
-        <p className={styles.kicker}>{when || 'Family gathering'}{event.location && ` · ${event.location}`}</p>
-        <h2><Link to={`/events/${event.id}`}>{event.title}</Link></h2>
+        <p className={styles.kicker}>
+          {when || 'Family gathering'}
+          {event.location && ` · ${event.location}`}
+        </p>
+        <h2 id={`event-${event.id}`}>
+          <Link to={page}>{event.title}</Link>
+        </h2>
         {event.description && <p>{event.description}</p>}
-        <div className={styles.eventFoot}><span>{count ? `${count} ${count === 1 ? 'photo' : 'photos'}` : 'Open the album'}</span><Link to={`/events/${event.id}`}>View event →</Link></div>
-        {onRemove && <button type="button" aria-label={`Remove “${event.title}”`} onClick={onRemove} className={styles.removeEvent}>Remove</button>}
+        {cover && <InThesePhotos people={cover.people} />}
+        <div className={styles.eventFoot}>
+          <span>{loaded && (cover ? albumSize(cover) : 'Open the album')}</span>
+          <Link to={page} tabIndex={-1} aria-hidden="true">
+            View event →
+          </Link>
+        </div>
+        {onRemove && (
+          <button type="button" aria-label={`Remove “${event.title}”`} onClick={onRemove} className={styles.removeEvent}>
+            Remove
+          </button>
+        )}
       </div>
     </article>
   )
 }
+
+const albumSize = ({ photos, videos }: EventCover) =>
+  [photos && `${photos} ${photos === 1 ? 'photo' : 'photos'}`, videos && `${videos} ${videos === 1 ? 'video' : 'videos'}`].filter(Boolean).join(' · ')

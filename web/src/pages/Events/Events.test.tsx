@@ -4,11 +4,11 @@ import { domMax, LazyMotion, MotionGlobalConfig } from 'motion/react'
 import { StrictMode } from 'react'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { authKeys, endSession } from '../../api/auth'
 import { eventKeys, type FamilyEvent } from '../../api/events'
-import { mediaKeys } from '../../api/media'
+import { type EventCover, mediaKeys } from '../../api/media'
 import { treeKeys } from '../../api/tree'
 import { Toaster } from '../../components/Toaster/Toaster'
 import { Events } from './Events'
@@ -33,7 +33,7 @@ let lastRouter: ReturnType<typeof createMemoryRouter>
 
 // motion: with Motion's features and animations on, so a closing panel stays mounted while it leaves.
 // strict: under StrictMode, as the app runs, which runs effects twice in development.
-function renderPage(events?: FamilyEvent[], role = 'member', { motion = false, strict = false, at = '/', extraAlbums = [] as FamilyEvent[] } = {}) {
+function renderPage(events?: FamilyEvent[], role = 'member', { motion = false, strict = false, at = '/' as string | { pathname: string; state: unknown }, covers = [] as EventCover[] | null } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   lastClient = client
   client.setQueryData(authKeys.me, { id: 'u1', email: 'maya.pluviose@example.com', role, person_id: null })
@@ -41,9 +41,9 @@ function renderPage(events?: FamilyEvent[], role = 'member', { motion = false, s
   if (events) {
     client.setQueryData(eventKeys.all, events)
   }
-  // Each chapter reads its event's photos; none here.
-  for (const e of [...(events ?? []), ...extraAlbums]) {
-    client.setQueryData(mediaKeys.album(e.id), [])
+  // Every event's cover comes in one read; none here unless given. null leaves it to fetch.
+  if (covers) {
+    client.setQueryData(mediaKeys.covers, covers)
   }
   const router = createMemoryRouter([{ path: '/', element: <Events /> }], { initialEntries: [at] })
   lastRouter = router
@@ -61,14 +61,10 @@ function renderPage(events?: FamilyEvent[], role = 'member', { motion = false, s
   render(strict ? <StrictMode>{app}</StrictMode> : app)
 }
 
-// jsdom doesn't scroll; Events keeps the year shown in sight with it.
-beforeEach(() => {
-  Element.prototype.scrollIntoView = vi.fn()
-})
-
 afterEach(() => {
   MotionGlobalConfig.skipAnimations = true
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 describe('Events', () => {
@@ -84,6 +80,60 @@ describe('Events', () => {
     expect(card.getByText('November 26, 2026 · Fritz’s house')).toBeInTheDocument()
     expect(card.getByText('Everyone under one roof.')).toBeInTheDocument()
     expect(card.getByRole('link', { name: 'Thanksgiving' })).toHaveAttribute('href', '/events/a')
+  })
+
+  it('shows each event’s cover, photo count and who’s in them, from one read for every event', () => {
+    const rose = { id: 'rose', first_name: 'Rose', last_name: 'Monestime', nickname: null }
+    renderPage([thanksgiving, reunion], 'member', {
+      covers: [{ event_id: 'a', kind: 'photo', url: 'https://media.example.com/a.jpg', photos: 3, videos: 1, people: [rose] }],
+    })
+
+    const [first, second] = screen.getAllByRole('article').map((card) => within(card))
+    expect(first!.getByText('3 photos · 1 video')).toBeInTheDocument()
+    expect(document.querySelector('img')).toHaveAttribute('src', 'https://media.example.com/a.jpg')
+    expect(first!.getByRole('link', { name: 'Rose Monestime' })).toHaveAttribute('href', '/people/rose')
+    expect(second!.getByText('A moment to remember', { exact: false })).toBeInTheDocument()
+    expect(lastClient.getQueryCache().findAll({ queryKey: ['media'] }).map((q) => q.queryKey)).toEqual([mediaKeys.covers])
+  })
+
+  it('says nothing in the photo spot until the covers are in', () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
+    renderPage([thanksgiving], 'member', { covers: null })
+
+    expect(screen.queryByText('A moment to remember')).toBeNull()
+    expect(screen.queryByText('Open the album')).toBeNull()
+  })
+
+  it('reads the covers again when an old link fails', async () => {
+    const fetch = vi.fn(() => new Promise(() => {}))
+    vi.stubGlobal('fetch', fetch)
+    renderPage([thanksgiving], 'member', { covers: [{ event_id: 'a', kind: 'photo', url: 'https://media.example.com/a.jpg', photos: 1, videos: 0, people: [] }] })
+    // Six minutes on: the links may have run out.
+    const now = Date.now() + 6 * 60_000
+    vi.spyOn(Date, 'now').mockReturnValue(now)
+
+    fireEvent.error(document.querySelector('img')!)
+
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/media/covers', expect.anything()))
+  })
+
+  it('says when the photos couldn’t be loaded', async () => {
+    vi.stubGlobal('fetch', vi.fn((url: string) => (url === '/api/media/covers' ? Promise.resolve(new Response('{}', { status: 500 })) : new Promise(() => {}))))
+    renderPage([thanksgiving], 'member', { covers: null })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The photos couldn’t be loaded.')
+  })
+
+  it('gives each print one link for keyboards and screen readers, its title', () => {
+    renderPage([thanksgiving])
+
+    expect(within(screen.getByRole('article')).getAllByRole('link').map((l) => l.textContent)).toEqual(['Thanksgiving'])
+  })
+
+  it('back from an event, focuses its print', () => {
+    renderPage([thanksgiving, reunion, wedding], 'member', { at: { pathname: '/', state: { print: 'b' } } })
+
+    expect(screen.getByRole('link', { name: 'Reunion' })).toHaveFocus()
   })
 
   it('opens the selected event from its scrapbook print', () => {
@@ -130,14 +180,11 @@ describe('Events', () => {
       removeWedding()
 
       await waitFor(() => expect(listed()).toEqual(['Picnic']))
-      expect(listed()).toContain('Picnic')
       expect(screen.getByText('Removed “Wedding”.')).toBeInTheDocument()
       await act(() => lastClient.refetchQueries({ queryKey: eventKeys.all }))
       expect(listed()).toEqual(['Picnic'])
       fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
       expect(await screen.findByRole('heading', { name: 'Wedding' })).toBeInTheDocument()
-      // Back on the event put back.
-      expect(listed()).toContain('Wedding')
       expect(deleted).toEqual([])
     })
 
@@ -186,9 +233,7 @@ describe('Events', () => {
       event({ id: 'd', title: 'Undated' }),
     ]
     renderPage(dates)
-    expect(screen.getByText('July 2025')).toBeInTheDocument()
-    expect(screen.getByText('1990')).toBeInTheDocument()
-    expect(screen.getByText('Around 1962')).toBeInTheDocument()
+    expect(screen.getAllByRole('article').map((card) => card.querySelector('p')?.textContent)).toEqual(['July 2025', '1990', 'Around 1962', 'Family gathering'])
   })
 
   it('says when there are no events yet', () => {

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useLayoutEffect, useRef } from 'react'
-import { createSearchParams, Link, useParams } from 'react-router'
+import { Link, useParams } from 'react-router'
 
 import { eventsQuery, type FamilyEvent } from '../../api/events'
 import { year } from '../../lib/dates'
@@ -47,7 +47,7 @@ export function EventPage() {
   return (
     <main ref={pageRef} tabIndex={-1} className={styles.page}>
       <title>{`${event?.title ?? 'Event'} — Pluviose Family Hub`}</title>
-      <Link to={`/events?${createSearchParams({ event: id })}`} className={styles.back}>
+      <Link to="/events" state={{ print: id }} className={styles.back}>
         ‹ Events
       </Link>
       {events.isPending ? (
