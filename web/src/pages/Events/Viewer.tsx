@@ -343,6 +343,7 @@ function EditPanel({ eventID, item, onClose, onDeleted }: { eventID: string; ite
       if (reading) {
         void queryClient.invalidateQueries({ queryKey: albumKey, exact: true })
       }
+      void queryClient.invalidateQueries({ queryKey: mediaKeys.covers })
       if (live.current) {
         onClose()
       }
@@ -362,6 +363,7 @@ function EditPanel({ eventID, item, onClose, onDeleted }: { eventID: string; ite
       }
       queryClient.setQueryData<AlbumItem[]>(albumKey, (old) => old?.filter((i) => i.id !== item.id))
       void queryClient.invalidateQueries({ queryKey: albumKey })
+      void queryClient.invalidateQueries({ queryKey: mediaKeys.covers })
     },
   })
   const busy = save.isPending || remove.isPending

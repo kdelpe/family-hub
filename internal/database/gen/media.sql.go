@@ -182,6 +182,100 @@ func (q *Queries) GetPendingMedia(ctx context.Context, id uuid.UUID) (GetPending
 	return i, err
 }
 
+const listEventCoverTags = `-- name: ListEventCoverTags :many
+SELECT DISTINCT m.event_id::uuid AS event_id, p.id, p.first_name, p.last_name, p.nickname, lower(p.search_name) AS sort_name
+FROM media_tags mt
+JOIN media m ON m.id = mt.media_id
+JOIN events e ON e.id = m.event_id AND e.deleted_at IS NULL
+JOIN persons p ON p.id = mt.person_id AND p.deleted_at IS NULL
+WHERE m.status = 'ready' AND m.deleted_at IS NULL AND NOT m.for_story
+ORDER BY 1, sort_name, p.id
+`
+
+type ListEventCoverTagsRow struct {
+	EventID   uuid.UUID
+	ID        uuid.UUID
+	FirstName string
+	LastName  *string
+	Nickname  *string
+	SortName  string
+}
+
+// Everyone tagged in each event's album, once per event, for the Events page's "In these photos".
+func (q *Queries) ListEventCoverTags(ctx context.Context) ([]ListEventCoverTagsRow, error) {
+	rows, err := q.db.Query(ctx, listEventCoverTags)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListEventCoverTagsRow
+	for rows.Next() {
+		var i ListEventCoverTagsRow
+		if err := rows.Scan(
+			&i.EventID,
+			&i.ID,
+			&i.FirstName,
+			&i.LastName,
+			&i.Nickname,
+			&i.SortName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listEventCovers = `-- name: ListEventCovers :many
+SELECT DISTINCT ON (m.event_id) e.id AS event_id, m.kind, m.storage_key, m.variants,
+  count(*) FILTER (WHERE m.kind = 'photo') OVER (PARTITION BY m.event_id) AS photo_count,
+  count(*) FILTER (WHERE m.kind = 'video') OVER (PARTITION BY m.event_id) AS video_count
+FROM media m
+JOIN events e ON e.id = m.event_id AND e.deleted_at IS NULL
+WHERE m.status = 'ready' AND m.deleted_at IS NULL AND NOT m.for_story
+ORDER BY m.event_id, m.created_at, m.id
+`
+
+type ListEventCoversRow struct {
+	EventID    uuid.UUID
+	Kind       string
+	StorageKey string
+	Variants   []byte
+	PhotoCount int64
+	VideoCount int64
+}
+
+// Each event's cover (its album's first, oldest first) and how many photos and videos it has, so Events is one read.
+func (q *Queries) ListEventCovers(ctx context.Context) ([]ListEventCoversRow, error) {
+	rows, err := q.db.Query(ctx, listEventCovers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListEventCoversRow
+	for rows.Next() {
+		var i ListEventCoversRow
+		if err := rows.Scan(
+			&i.EventID,
+			&i.Kind,
+			&i.StorageKey,
+			&i.Variants,
+			&i.PhotoCount,
+			&i.VideoCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listEventMedia = `-- name: ListEventMedia :many
 SELECT id, event_id, kind, storage_key, mime_type, size_bytes, caption, variants, width, height, created_at
 FROM media

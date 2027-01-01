@@ -73,6 +73,7 @@ func TestRoutes(t *testing.T) {
 		{name: "the requests queue needs a session", method: http.MethodGet, path: "/api/admin/access-requests", wantStatus: http.StatusUnauthorized, wantType: "application/json"},
 		{name: "adding a person needs a session", method: http.MethodPost, path: "/api/persons", wantStatus: http.StatusUnauthorized, wantType: "application/json"},
 		{name: "linking people needs a session", method: http.MethodPost, path: "/api/relationships", wantStatus: http.StatusUnauthorized, wantType: "application/json"},
+		{name: "event covers need a session", method: http.MethodGet, path: "/api/media/covers", wantStatus: http.StatusUnauthorized, wantType: "application/json"},
 		{name: "adding a relative needs a session", method: http.MethodPost, path: "/api/persons/" + testID + "/relatives", wantStatus: http.StatusUnauthorized, wantType: "application/json"},
 		{name: "logout without a session still clears", method: http.MethodPost, path: "/api/auth/logout", wantStatus: http.StatusNoContent},
 		{name: "cross-site POST to /api is refused", method: http.MethodPost, path: "/api/auth/login", header: http.Header{"Sec-Fetch-Site": {"cross-site"}}, wantStatus: http.StatusForbidden, wantType: "application/json"},

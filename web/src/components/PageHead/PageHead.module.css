@@ -6,6 +6,10 @@
   gap: 16px 32px;
 }
 
+.quiet {
+  justify-content: flex-end;
+}
+
 .title {
   margin: 0;
   font: 500 clamp(44px, min(5vw, 8dvh), 72px) / 1 var(--font-serif);

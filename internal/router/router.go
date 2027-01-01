@@ -101,6 +101,7 @@ func New(h Handlers, mw Middleware) http.Handler {
 			r.Get("/events", h.Events.List)
 			r.Get("/events/{id}", h.Events.Get)
 			r.Get("/media", h.Media.List)
+			r.Get("/media/covers", h.Media.Covers)
 			r.Get("/media/{id}", h.Media.Get)
 			r.Get("/media/{id}/url", h.Media.URL)
 			// Anyone may change their own picture, admins anyone's; the service checks (§4).

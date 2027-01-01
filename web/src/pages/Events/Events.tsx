@@ -1,7 +1,7 @@
 import { useIsMutating, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, m } from 'motion/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useLocation } from 'react-router'
 
 import { onSessionEnded, sameSession, sessionGeneration } from '../../api/auth'
 import { ApiError } from '../../api/client'
@@ -9,26 +9,17 @@ import { createEventKey, deleteEvent, eventKeys, eventsQuery, type FamilyEvent }
 import { ConfirmDialog } from '../../components/ConfirmDialog/ConfirmDialog'
 import { useToast } from '../../components/Toaster/Toaster'
 import { PageHead } from '../../components/PageHead/PageHead'
-import { monthAndDay, year } from '../../lib/dates'
 import { errorMessage } from '../../lib/errorMessage'
 import { useMotionPaused, useReducedMotion } from '../../lib/motion'
 import { useSignedIn } from '../../lib/useSignedIn'
-import { InThesePhotos, useAlbum, useRefreshOnError } from './Album'
+import { coversQuery, type EventCover, linksRetryAfter, mediaKeys } from '../../api/media'
+import { InThesePhotos } from './Album'
 import styles from './Events.module.css'
 import { NewEvent } from './NewEvent'
 import { hideEvent, unhideEvent, usePendingRemovals } from './pendingRemovals'
 import { whenItHappened } from './whenItHappened'
 
-// Beside the year down the side: "Nov 26", "Jul", or nothing when only the year is known.
-const shortDate = (event: FamilyEvent) => {
-  if (event.date_precision !== 'day' && event.date_precision !== 'month') {
-    return ''
-  }
-  const { month, day } = monthAndDay(event.date!)
-  return event.date_precision === 'day' ? `${month} ${day}` : month
-}
-
-// Events (design-notes §4.5): one event at a time, the years down the side (owner's pick, 2026-12-18).
+// Events (design-notes §4.5): every event as a print in a family scrapbook (owner's redesign, 2026-12-30).
 export function Events() {
   const events = useQuery(eventsQuery)
   const { user } = useSignedIn()
@@ -52,48 +43,32 @@ export function Events() {
   const removed = useRef(false)
   const hidden = usePendingRemovals()
   const list = useMemo(() => (events.data ?? []).filter((e) => !hidden.has(e.id)), [events.data, hidden])
-  // The event shown is in the address, so Back from its page returns to it; replaced, so Back still leaves Events.
-  const [params, setParams] = useSearchParams()
-  const found = list.findIndex((e) => e.id === params.get('event'))
-  const at = found === -1 ? 0 : found
-  const event = list[at]
-  const show = (e: FamilyEvent | undefined) => e && setParams({ event: e.id }, { replace: true })
-  // The newest, when none is named, goes in the address too, so Back from its page returns to it.
-  useEffect(() => {
-    if (found === -1 && event && events.isSuccess && !events.isFetching) {
-      setParams({ event: event.id }, { replace: true })
+  // Every cover in one read, not an album per event (design-notes §4.5).
+  const covers = useQuery(coversQuery)
+  const coverOf = useMemo(() => new Map((covers.data ?? []).map((c) => [c.event_id, c])), [covers.data])
+  // An expired link fails every cover at once; one fresh read serves them all.
+  const refreshCovers = () => {
+    if (Date.now() - covers.dataUpdatedAt > linksRetryAfter) {
+      void queryClient.invalidateQueries({ queryKey: mediaKeys.covers }, { cancelRefetch: false })
     }
-  }, [found, event, events.isSuccess, events.isFetching, setParams])
-  // Undo may run after leaving Events; it then only puts the event back.
-  const mounted = useRef(true)
+  }
+  // Back from an event lands on its print, focused so it's in view, not at the top of a long scrapbook.
+  const cameFrom = (useLocation().state as { print?: string } | null)?.print
+  // A failed read hides the prints; focus waits for them to come back.
+  const shown = events.isSuccess && list.length > 0
   useEffect(() => {
-    mounted.current = true
-    return () => {
-      mounted.current = false
+    if (cameFrom && shown) {
+      document.querySelector<HTMLElement>(`#event-${CSS.escape(cameFrom)} a`)?.focus()
     }
-  }, [])
-  // Newer and Older go with the chapter they're in, so focus follows into the next one.
-  const focusChapterRef = useRef(false)
-  const yearsList = useRef<HTMLOListElement>(null)
-  useEffect(() => {
-    yearsList.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-    // Again when the list comes back after a failed reread replaced it.
-  }, [event?.id, events.isError])
-
+  }, [cameFrom, shown])
   // It leaves Events at once; the server is only told once Undo has run out.
   const remove = (gone: FamilyEvent) => {
     // Signed out or in as someone else during Undo: nothing is sent, and no answer is shown to them.
     const since = sessionGeneration()
-    show(list[at + 1] ?? list[at - 1])
     hideEvent(gone.id)
     toast({
       text: `Removed “${gone.title}”.`,
-      undo: () => {
-        unhideEvent(gone.id)
-        if (mounted.current) {
-          show(gone)
-        }
-      },
+      undo: () => unhideEvent(gone.id),
       onDone: () => {
         if (!sameSession(since)) {
           unhideEvent(gone.id)
@@ -134,9 +109,9 @@ export function Events() {
   const [motionPaused] = useMotionPaused()
 
   return (
-    <main className={styles.page}>
+    <main data-still={motionPaused || undefined} className={styles.page}>
       <title>Events — Pluviose Family Hub</title>
-      <PageHead title="Events" line="Every gathering, year by year.">
+      <PageHead title="Events" quiet>
         {admin && (
           <button
             ref={newButton}
@@ -169,7 +144,6 @@ export function Events() {
               onClose={close}
               onSaved={(added) => {
                 setSaved(added.title)
-                show(added)
                 close()
               }}
             />
@@ -183,52 +157,32 @@ export function Events() {
         <p className={styles.muted}>Loading…</p>
       ) : events.isError ? (
         <p role="alert">{errorMessage(events.error)}</p>
-      ) : !event ? (
+      ) : !list.length ? (
         <p className={styles.muted}>No events yet.</p>
       ) : (
-        <div className={styles.chapters}>
-          <nav aria-label="Years" className={styles.years}>
-            <ol ref={yearsList}>
-              {list.map((e) => (
-                <li key={e.id}>
-                  <button
-                    type="button"
-                    aria-current={e.id === event.id ? 'true' : undefined}
-                    onClick={() => show(e)}
-                    className={styles.yearRow}
-                  >
-                    <span className={styles.yearNum}>{year(e.date, e.date_precision) ?? 'Undated'}</span>{' '}
-                    <span className={styles.yearShort}>{shortDate(e)}</span>
-                    <span className="visually-hidden">, {e.title}</span>
-                  </button>
-                </li>
-              ))}
-            </ol>
-          </nav>
-          <AnimatePresence mode="wait" initial={false}>
-            <Chapter
-              key={event.id}
-              event={event}
-              place={`${at + 1} of ${list.length}`}
-              newer={list[at - 1]}
-              older={list[at + 1]}
-              onShow={(e) => {
-                focusChapterRef.current = true
-                show(e)
-              }}
-              focusRef={focusChapterRef}
-              onRemove={
-                admin
-                  ? () => {
-                      removed.current = false
-                      setRemoving(event)
-                      setAsking(true)
-                    }
-                  : undefined
-              }
-            />
-          </AnimatePresence>
-        </div>
+        <>
+          {covers.isError && !covers.data && <p role="alert">The photos couldn’t be loaded. {errorMessage(covers.error)}</p>}
+          <section aria-label="Family events" className={styles.scrapbook}>
+            {list.map((item) => (
+              <EventPrint
+                key={item.id}
+                event={item}
+                cover={coverOf.get(item.id)}
+                loaded={covers.data !== undefined}
+                onCoverError={refreshCovers}
+                onRemove={
+                  admin
+                    ? () => {
+                        removed.current = false
+                        setRemoving(item)
+                        setAsking(true)
+                      }
+                    : undefined
+                }
+              />
+            ))}
+          </section>
+        </>
       )}
       <ConfirmDialog
         open={asking}
@@ -249,108 +203,60 @@ export function Events() {
   )
 }
 
-function Chapter({
+function EventPrint({
   event,
-  place,
-  newer,
-  older,
-  onShow,
-  focusRef,
+  cover,
+  loaded,
+  onCoverError,
   onRemove,
 }: {
   event: FamilyEvent
-  place: string
-  newer?: FamilyEvent
-  older?: FamilyEvent
-  onShow: (e: FamilyEvent) => void
-  focusRef: { current: boolean }
+  cover: EventCover | undefined
+  loaded: boolean
+  onCoverError: () => void
   onRemove?: () => void
 }) {
-  const album = useAlbum(event.id)
-  const self = useRef<HTMLElement>(null)
-  useEffect(() => {
-    if (focusRef.current) {
-      focusRef.current = false
-      self.current?.focus()
-    }
-  }, [focusRef])
-  const onError = useRefreshOnError(album, event.id)
-  const cover = album.data?.[0]
-  const count = album.data?.length ?? 0
-  const y = year(event.date, event.date_precision)
   const when = whenItHappened(event)
   const page = `/events/${event.id}`
   return (
-    <m.article
-      ref={self}
-      tabIndex={-1}
-      aria-label={event.title}
-      initial={{ opacity: 0, y: 14 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, transition: { duration: 0.12 } }}
-      transition={{ type: 'spring', stiffness: 300, damping: 32 }}
-      className={styles.chapter}
-    >
-      {y && (
-        <span aria-hidden="true" className={styles.bigYear}>
-          {y.replace('c. ', '')}
-        </span>
-      )}
-      <div className={styles.spread}>
-        <Link to={page} tabIndex={-1} aria-hidden="true" className={styles.print}>
-          {cover ? (
-            cover.kind === 'video' ? (
-              <video src={cover.url} preload="metadata" muted onError={onError} />
-            ) : (
-              <img src={cover.url} alt="" draggable={false} onError={onError} />
-            )
+    <article className={styles.eventPrint} aria-labelledby={`event-${event.id}`}>
+      {/* The title is the one link a keyboard or screen reader meets; the photo and the foot are for the mouse. */}
+      <Link to={page} tabIndex={-1} aria-hidden="true" className={styles.eventPhoto}>
+        {cover ? (
+          cover.kind === 'video' ? (
+            <video src={cover.url} preload="metadata" muted onError={onCoverError} />
           ) : (
-            album.data && <span className={styles.noPhotos}>No photos or videos yet</span>
-          )}
-        </Link>
-        <div className={styles.words}>
-          <p className={styles.kicker}>
-            {place}
-            {y && <span className={styles.kickerYear}> · {y}</span>}
-          </p>
-          <h2 className={styles.chapterTitle}>
-            <Link to={page}>{event.title}</Link>
-          </h2>
-          {(when || event.location) && <p className={styles.when}>{[when, event.location].filter(Boolean).join(' · ')}</p>}
-          {event.description && <p className={styles.story}>{event.description}</p>}
-          {album.isError && !album.data && <p role="alert">The photos couldn’t be loaded. {errorMessage(album.error)}</p>}
-          <InThesePhotos album={album} />
-          <div className={styles.chapterActions}>
-            <Link to={page} className={`pill ${styles.seeAll}`}>
-              {count > 0 ? `See all ${count} ${count === 1 ? 'photo' : 'photos'} ›` : 'Open the event ›'}
-            </Link>
-            {onRemove && (
-              <button type="button" aria-label={`Remove “${event.title}”`} onClick={onRemove} className={styles.removeEvent}>
-                Remove
-              </button>
-            )}
-          </div>
+            <img src={cover.url} alt="" draggable={false} onError={onCoverError} />
+          )
+        ) : (
+          loaded && <span>A moment to remember</span>
+        )}
+      </Link>
+      <div className={styles.eventWords}>
+        <p className={styles.kicker}>
+          {when || 'Family gathering'}
+          {event.location && ` · ${event.location}`}
+        </p>
+        <h2 id={`event-${event.id}`}>
+          <Link to={page}>{event.title}</Link>
+        </h2>
+        {event.description && <p className={styles.story}>{event.description}</p>}
+        {cover && <InThesePhotos people={cover.people} />}
+        <div className={styles.eventFoot}>
+          <span>{loaded && (cover ? albumSize(cover) : 'Open the album')}</span>
+          <Link to={page} tabIndex={-1} aria-hidden="true">
+            View event →
+          </Link>
         </div>
+        {onRemove && (
+          <button type="button" aria-label={`Remove “${event.title}”`} onClick={onRemove} className={styles.removeEvent}>
+            Remove
+          </button>
+        )}
       </div>
-      {(newer || older) && (
-        <div className={styles.neighbors}>
-          <Neighbor event={newer} label="‹ Newer" onShow={onShow} />
-          <Neighbor event={older} label="Older ›" onShow={onShow} older />
-        </div>
-      )}
-    </m.article>
+    </article>
   )
 }
 
-function Neighbor({ event, label, onShow, older = false }: { event?: FamilyEvent; label: string; onShow: (e: FamilyEvent) => void; older?: boolean }) {
-  if (!event) {
-    return <span />
-  }
-  const y = year(event.date, event.date_precision)
-  return (
-    <button type="button" onClick={() => onShow(event)} className={older ? `${styles.neighbor} ${styles.older}` : styles.neighbor}>
-      <small>{label}</small>
-      <span>{y ? `${event.title} · ${y}` : event.title}</span>
-    </button>
-  )
-}
+const albumSize = ({ photos, videos }: EventCover) =>
+  [photos && `${photos} ${photos === 1 ? 'photo' : 'photos'}`, videos && `${videos} ${videos === 1 ? 'video' : 'videos'}`].filter(Boolean).join(' · ')

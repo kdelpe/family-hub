@@ -3,7 +3,7 @@ import { type ChangeEvent, type CSSProperties, useEffect, useRef, useState } fro
 import { Link } from 'react-router'
 
 import { onSessionEnded, sameSession, sessionGeneration } from '../../api/auth'
-import { type AlbumItem, getAlbum, linksFresh, linksRetryAfter, mediaKeys, SessionChanged, uploadEventPhoto } from '../../api/media'
+import { type AlbumItem, getAlbum, linksFresh, linksRetryAfter, mediaKeys, SessionChanged, type TaggedPerson, uploadEventPhoto } from '../../api/media'
 import { useToast } from '../../components/Toaster/Toaster'
 import { errorMessage, refusedMessage } from '../../lib/errorMessage'
 import { fullName } from '../../lib/names'
@@ -86,9 +86,9 @@ function Shown({ item, alt, onError, className }: { item: AlbumItem; alt: string
   )
 }
 
-export function InThesePhotos({ album }: { album: Album }) {
-  const people = new Map<string, AlbumItem['people'][number]>()
-  for (const item of album.data ?? []) {
+export function InThesePhotos({ album, people: given }: { album?: Album; people?: TaggedPerson[] }) {
+  const people = new Map<string, TaggedPerson>((given ?? []).map((p) => [p.id, p]))
+  for (const item of album?.data ?? []) {
     for (const p of item.people) {
       people.set(p.id, p)
     }
@@ -249,6 +249,7 @@ function AddPhotos({ eventID, onDone }: { eventID: string; onDone: (status: stri
       if (!sameSession(since)) {
         return
       }
+      void queryClient.invalidateQueries({ queryKey: mediaKeys.covers })
       await queryClient.invalidateQueries({ queryKey: mediaKeys.album(eventID) })
       // Someone else may have signed in while the album was read again.
       if (!sameSession(since)) {

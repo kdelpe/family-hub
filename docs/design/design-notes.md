@@ -344,7 +344,7 @@ Interaction:
 - The page edges stop growing at 18px, since a big family has thousands of pages. No library: the CSS-property approach above.
 
 ### 4.5 Events
-Title **Events**. Segmented **Timeline / Media**, plus two buttons shown to admins (and to members once `MEMBERS_CAN_CONTRIBUTE` is on):
+Title **Events**, for screen readers only: no visible heading, so the prints start under the top bar, with **+ New event** alone on the right above them (owner, 2026-12-30; *Gathered together* / *The moments we keep close.* was tried and dropped as crowding the page). Segmented **Timeline / Media**, plus two buttons shown to admins (and to members once `MEMBERS_CAN_CONTRIBUTE` is on):
 - **+ New event** opens an inline panel: *What happened?*, *Where?*, *When?* with a precision switch (**Exact day · Month · Year · About**, matching the date + precision columns), *Tell the story* (optional), Cancel / **Save event**. *Who was there?* is gone (owner's call, 2026-11-25): people will be tagged, with captions, on the event's photos once uploads arrive. The event just saved is shown.
 - **+ Upload** opens an inline panel: drop zone (*"Drag photos and videos here"* + **Choose files**), the cap in plain words (*"Photos and videos up to 2 GB each. Recording a longer interview? Add it as a story instead."*), **Add to event** picker (or *No event — just add to Media*), then a progress row per file (thumbnail tile, name, bar, "64% · 1.1 of 1.7 GB").
 - **Timeline (until 2026-12-18; now year chapters, below):** year column, a dot on a vertical line, event cards with title, date (precision-aware: "c. 1962"), story, photo strip, tagged-people chips. **Since 2026-11-25 (owner's calls):** every card, on either side of the line, puts the date and place on their own line under the title, and the tagged people aren't shown on the timeline (events saved before then keep theirs).
@@ -353,14 +353,14 @@ Title **Events**. Segmented **Timeline / Media**, plus two buttons shown to admi
   - Hidden until Phase 5 brings media: the Timeline / Media switch, **+ Upload**, the photo strip and the photo count.
   - Dates are written "November 13, 1984", "July 2025", "1984" and "Around 1962"; a year is "c. 1962" when roughly known.
   - Undated events come last.
-- **Year chapters (owner's pick B, 2026-12-18; replaces the album-page timeline and its year handle):** one event at a time, the years down the side.
-  - **Down the side:** one row per event, newest first: its year in serif (*c. 1962*; *Undated* when there's no date) and a short date beside it (*Nov 26*, *Jul*, nothing for a year alone), the event's title for screen readers. The one shown is larger, in `--accent`, with a gold edge. The list scrolls on its own when it's long.
-  - **The chapter:** the event's cover photo as a large print (photo corners, slightly askew; *No photos or videos yet* in a dashed frame before the first) beside *2 of 5 · 1984* in small caps, the title (the link to its page), *date · place* in italic serif, the story, *In these photos: …*, and **See all N photos ›** (*Open the event ›* with none). The year is drawn faint and very large behind it. Under it, **‹ Newer** / **Older ›** with the next events' titles and years.
-  - The event shown is in the address (`/events?event=<id>`, replaced rather than added, so Back still leaves Events); an event's **‹ Events** returns to its chapter. An address naming an event that isn't there opens on the newest.
-  - **Phones:** the years become a row of chips that scrolls sideways, and the chapter stacks, the print first.
-  - The chapter fades and rises into place when another is picked.
-- **Removing an event (admins, 2026-11-22):** **Remove** beside See all asks *"Remove “…”?"* with *"It leaves Events for everyone. You'll have a few seconds to undo."*, **Keep it** / **Remove** (§2.4a).
-  - The event goes at once, the next one along takes its place, and a toast says *Removed “…”.* with **Undo** (§2.4b).
+- **Year chapters (owner's pick B, 2026-12-18 until 2026-12-30):** one event at a time with the years down the side, replaced by the scrapbook below.
+- **Scrapbook (owner's redesign, 2026-12-30, PR #231):** every event at once, newest first, as mounted prints in a grid (as many columns as fit, at least 310px each; one on a phone), each slightly tilted, lifting a little on hover.
+  - **Each print:** the cover in a 4:3 photo with a strip of tape (*A moment to remember* when there are no photos yet; nothing while the covers load), then *date · place* in small caps (*Family gathering* when undated), the title (the link to its page), the story, *In these photos: …*, and a foot line with *N photos* (*Open the album* with none) and **View event →**.
+  - The title is the print's one link for keyboards and screen readers; the photo and **View event →** open the page too, for the mouse.
+  - The foot line counts photos and videos apart (*3 photos · 1 video*) and waits, like the photo, for the covers.
+  - Every cover, count and tagged name comes in one read, `GET /api/media/covers`, not an album per event. A cover whose link has expired asks for them again; a failed read says *The photos couldn't be loaded.* above the prints.
+- **Removing an event (admins, 2026-11-22):** **Remove**, under the print's foot line, asks *"Remove “…”?"* with *"It leaves Events for everyone. You'll have a few seconds to undo."*, **Keep it** / **Remove** (§2.4a).
+  - The print goes at once and a toast says *Removed “…”.* with **Undo** (§2.4b).
   - The server is only told once the toast runs out, so Undo has nothing to put back; closing the tab before then keeps the event.
   - If the server refuses, the event comes back and a toast says *Couldn't remove “…”.* and why.
 - **+ New event, as built:** shown to admins only, since members can't add events yet.
@@ -371,14 +371,14 @@ Title **Events**. Segmented **Timeline / Media**, plus two buttons shown to admi
     - **Year** and **About:** a year box.
     - Save waits for a title, and for a four-digit year and a month when they're asked for. The date is optional.
   - **+ Add person** opens a name search of the tree (five matches at a time). Each pick becomes a chip with a remove ×.
-  - Saving closes the panel, says *Saved "…"*, and the event's chapter is shown, in its place by date.
+  - Saving closes the panel and says *Saved "…"*; the new print takes its place by date.
   - A refused save keeps the panel and what was typed, and says why.
 
 ### 4.5a An event (`/events/<id>`)
 
-Owner's picks, 2026-11-25: layout **B2, full-width cover**, and the **full-screen viewer** for its photos. The chapter's title, cover and See all open its page, and Events stays lit in the menu.
+Owner's picks, 2026-11-25: layout **B2, full-width cover**, and the **full-screen viewer** for its photos. Its print's title, cover and View event open its page (the chapter's, until 2026-12-30), and Events stays lit in the menu.
 
-- **‹ Events** back to its chapter on Events. On the album paper (owner's pick, 2026-12-17, replacing the full-width cover): the **cover**, the event's first photo in a 4:3 print of at most 320px, with the title, *date · place*, the story and *In these photos: …* (names from the photos' tags) beside it; they stack on a phone. Under them, **Photos and videos · N** and its photos and videos as mounted prints (photo corners, a slight tilt, an italic caption and who's in it): **one row of four** (two by two on a phone); **Show all N photos** opens the rest in place. Videos show a play button and their length.
+- **‹ Events** back to Events, on the print it was opened from (focused, so it's in view). On the album paper (owner's pick, 2026-12-17, replacing the full-width cover): the **cover**, the event's first photo in a 4:3 print of at most 320px, with the title, *date · place*, the story and *In these photos: …* (names from the photos' tags) beside it; they stack on a phone. Under them, **Photos and videos · N** and its photos and videos as mounted prints (photo corners, a slight tilt, an italic caption and who's in it): **one row of four** (two by two on a phone); **Show all N photos** opens the rest in place. Videos show a play button and their length.
 - **Admins** add photos with a dashed *Add photos or videos* print at the end of the row (owner, 2026-12-17: no separate button), so they see three prints and it; it shows *Adding… 3 of 5* and a bar while uploads run, and the outcome appears beside the count. A caption and who's in a photo are edited in the viewer.
 - **Year chapters' look (owner's pick, 2026-12-18):** on the page itself, not the dotted album paper: the cover a larger mounted print (up to 440px, slightly askew), *2026 · 12 PHOTOS* in small caps above the title, the title in large serif, *date · place* in muted italic, and the year drawn faint and very large behind.
 - **Fits one laptop screen** down to Newer / Older until Show all (owner, 2026-12-17): beside the menu, *‹ Events* sits on the account picture's line; the cover is at most 320px wide, the row at most 760px, and **Show all N photos** is a link beside the count.

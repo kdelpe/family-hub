@@ -21,8 +21,9 @@ export function refreshPersonViews(queryClient: QueryClient) {
     homeKeys.all,
     eventKeys.all,
     storyKeys.all,
-    // Albums name who's in their photos.
+    // Albums and covers name who's in their photos.
     mediaKeys.albums,
+    mediaKeys.covers,
   ]) {
     void queryClient.invalidateQueries({ queryKey })
   }
