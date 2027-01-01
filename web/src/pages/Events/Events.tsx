@@ -54,12 +54,13 @@ export function Events() {
   }
   // Back from an event lands on its print, focused so it's in view, not at the top of a long scrapbook.
   const cameFrom = (useLocation().state as { print?: string } | null)?.print
-  const listed = list.length > 0
+  // A failed read hides the prints; focus waits for them to come back.
+  const shown = events.isSuccess && list.length > 0
   useEffect(() => {
-    if (cameFrom && listed) {
+    if (cameFrom && shown) {
       document.querySelector<HTMLElement>(`#event-${CSS.escape(cameFrom)} a`)?.focus()
     }
-  }, [cameFrom, listed])
+  }, [cameFrom, shown])
   // It leaves Events at once; the server is only told once Undo has run out.
   const remove = (gone: FamilyEvent) => {
     // Signed out or in as someone else during Undo: nothing is sent, and no answer is shown to them.
@@ -108,7 +109,7 @@ export function Events() {
   const [motionPaused] = useMotionPaused()
 
   return (
-    <main className={styles.page}>
+    <main data-still={motionPaused || undefined} className={styles.page}>
       <title>Events — Pluviose Family Hub</title>
       <PageHead title="Events" quiet>
         {admin && (

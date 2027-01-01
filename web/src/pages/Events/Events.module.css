@@ -264,7 +264,8 @@
 .eventFoot { display: flex; justify-content: space-between; gap: 12px; align-items: center; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--album-line); color: var(--muted); font-size: 13px; }
 .eventFoot a { color: var(--album-button); font-weight: 600; text-decoration: none; }
 .eventFoot a:hover { text-decoration: underline; }
+/* CSS isn't under MotionConfig, so the site's Pause (data-still) is checked here too, as on Home. */
 @media (prefers-reduced-motion: no-preference) {
-  .eventPrint { transition: transform .2s ease, box-shadow .2s ease; }
-  .eventPrint:hover, .eventPrint:focus-within { transform: translateY(-3px) rotate(0); box-shadow: 0 13px 28px color-mix(in srgb, var(--text) 18%, transparent); }
+  .page:not([data-still]) .eventPrint { transition: transform .2s ease, box-shadow .2s ease; }
+  .page:not([data-still]) .eventPrint:hover, .page:not([data-still]) .eventPrint:focus-within { transform: translateY(-3px) rotate(0); box-shadow: 0 13px 28px color-mix(in srgb, var(--text) 18%, transparent); }
 }

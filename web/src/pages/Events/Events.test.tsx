@@ -11,6 +11,7 @@ import { eventKeys, type FamilyEvent } from '../../api/events'
 import { type EventCover, mediaKeys } from '../../api/media'
 import { treeKeys } from '../../api/tree'
 import { Toaster } from '../../components/Toaster/Toaster'
+import { useMotionPaused } from '../../lib/motion'
 import { Events } from './Events'
 
 const event = (over: Partial<FamilyEvent>): FamilyEvent => ({
@@ -140,6 +141,37 @@ describe('Events', () => {
     renderPage([thanksgiving, reunion, wedding], 'member', { at: { pathname: '/', state: { print: 'b' } } })
 
     expect(screen.getByRole('link', { name: 'Reunion' })).toHaveFocus()
+  })
+
+  it('back from an event, focuses its print once a failed read of the events comes back', async () => {
+    let events: Promise<Response> = Promise.resolve(new Response('{}', { status: 500 }))
+    vi.stubGlobal('fetch', vi.fn((url: string) => (url === '/api/events' ? events : new Promise(() => {}))))
+    // The list is already cached when the read fails: it's there, but the prints aren't shown.
+    renderPage([thanksgiving, reunion], 'member', { at: { pathname: '/', state: { print: 'b' } } })
+    await act(() => lastClient.refetchQueries({ queryKey: eventKeys.all }))
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+
+    events = Promise.resolve(Response.json({ events: [thanksgiving, reunion] }))
+    await act(() => lastClient.refetchQueries({ queryKey: eventKeys.all }))
+
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Reunion' })).toHaveFocus())
+  })
+
+  it('keeps the prints still on hover while motion is paused', () => {
+    let setPaused: (paused: boolean) => void = () => {}
+    function Pause() {
+      setPaused = useMotionPaused()[1]
+      return null
+    }
+    render(<Pause />)
+    act(() => setPaused(true))
+    try {
+      renderPage([thanksgiving])
+
+      expect(screen.getByRole('main')).toHaveAttribute('data-still')
+    } finally {
+      act(() => setPaused(false))
+    }
   })
 
   it('opens the selected event from its scrapbook print', () => {
